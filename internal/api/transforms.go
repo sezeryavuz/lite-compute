@@ -69,12 +69,12 @@ func (s *Service) transform(c *call) answer {
 		return storage()
 	}
 	projected := estimate.SavedBytes
-	release, e := s.store.Reserve(projected+estimate.MembershipBytes, estimate.ScratchBytes)
+	hold, e := s.store.ReserveWorker(projected+estimate.MembershipBytes+reviewMetadata, "parquet")
 	if e != nil {
 		return problem(e)
 	}
-	defer release()
-	return s.requestWork(c, inputs, q, s.store.Path(v.Input()), right, func(o Output, dir string) answer {
+	defer hold.Release()
+	return s.watchWork(c, inputs, hold, q, s.store.Path(v.Input()), right, func(o Output, dir string) answer {
 		for _, id := range inputs {
 			if !s.allowed(c.p, id) {
 				return hidden()
@@ -133,13 +133,13 @@ func (s *Service) transform(c *call) answer {
 		if e != nil || info.Size() > projected {
 			return fail(429, "OUTPUT_LIMIT", "Reduce transformation output.")
 		}
-		obj, e := s.store.SaveFile(path, projected)
+		obj, e := hold.SaveFile(path, projected)
 		if e != nil {
 			return problem(e)
 		}
 		var membership Object
 		if mapSize != 0 {
-			membership, e = s.store.SaveFile(filepath.Join(dir, "membership"), mapSize)
+			membership, e = hold.SaveFile(filepath.Join(dir, "membership"), mapSize)
 			if e != nil {
 				return problem(e)
 			}

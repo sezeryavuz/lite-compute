@@ -172,13 +172,13 @@ func project(b []byte, a Action) (Map, *Fault) {
 	return response, nil
 }
 
-func receive(st *catalog.Store, r io.Reader, f File) (catalog.Object, int64, *Fault) {
+func receive(st *catalog.Store, hold *catalog.Reservation, r io.Reader, f File) (catalog.Object, int64, *Fault) {
 	var h hash.Hash = sha256.New()
 	if strings.HasPrefix(f.Checksum, "md5:") {
 		h = md5.New()
 	}
 	lr := &io.LimitedReader{R: r, N: f.Size}
-	o, e := st.Save(io.TeeReader(lr, h), f.Size)
+	o, e := hold.Save(io.TeeReader(lr, h), f.Size)
 	n := f.Size - lr.N
 	if e != nil {
 		return catalog.Object{}, n, Fail("TRANSFER", "Transfer interrupted.")

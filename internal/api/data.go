@@ -107,12 +107,12 @@ func (s *Service) upload(c *call) answer {
 	if n < 1 || n > s.store.Limits.Source {
 		return fail(413, "SOURCE_SIZE", "Supply an explicit file size within the profile limit.")
 	}
-	release, e := s.store.Reserve(n+65536, n)
+	hold, e := s.store.ReserveUpload(n + 65536)
 	if e != nil {
 		return problem(e)
 	}
-	defer release()
-	raw, e := s.store.Save(c.r.Body, n)
+	defer hold.Release()
+	raw, e := hold.Save(c.r.Body, n)
 	if e != nil {
 		return problem(e)
 	}
@@ -213,17 +213,17 @@ func (s *Service) draft(c *call) answer {
 	}
 	before = Digest(u)
 	projected := s.validationBytes(u, schema)
-	release, e := s.store.Reserve(projected, projected)
+	hold, e := s.store.ReserveWorker(projected+reviewMetadata, schema.Format)
 	if e != nil {
 		return problem(e)
 	}
-	defer release()
+	defer hold.Release()
 	ctx, done := s.watch(c, u.ID)
 	defer done()
 	if ctx.Err() != nil {
 		return hidden()
 	}
-	result := s.checkDraft(ctx, u, schema, projected)
+	result := s.checkDraft(ctx, u, schema, projected, hold)
 	if ctx.Err() != nil {
 		return hidden()
 	}

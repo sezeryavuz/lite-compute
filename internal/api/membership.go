@@ -160,7 +160,7 @@ func pairedOrder(method any) bool {
 	return strings.HasPrefix(id, "paired@") || strings.HasPrefix(id, "signed_rank@")
 }
 
-func saveMembership(st *Store, dir string, r *Result, exact, paired bool) (Object, error) {
+func saveMembership(st *Reservation, dir string, r *Result, exact, paired bool) (Object, error) {
 	if exact {
 		if !validMembership(exactBits(r), r, true, false) {
 			return Object{}, ErrStorage

@@ -325,18 +325,19 @@ func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *cat
 	p.mu.Unlock()
 	defer stop()
 	defer cancel()
+	var hold *catalog.Reservation
 	if a.Op == "file" {
 		d, e := catalog.Data(p.st.DB, a.Dataset)
 		if e != nil || !d.Rights.Fetch || d.Rights.Version != a.DOI || d.Rights.Source != "Zenodo" || !d.Rights.Process || !d.Rights.Retain {
 			return nil, nil, Fail("RIGHTS", "Confirm processing rights and the pinned source version.")
 		}
-		release, e := p.st.Reserve(a.File.Size+65536, a.File.Size)
+		hold, e = p.st.ReserveUpload(a.File.Size + 65536)
 		if e != nil {
 			return nil, nil, Fail("DISK_RESERVE", "Check saved and staging capacity.")
 		}
-		defer release()
+		defer hold.Release()
 		guard := Action{Op: "lookup", Record: a.Record, Search: a.Search}
-		metadata, _, f := p.send(ctx, i.generation, guard)
+		metadata, _, f := p.send(ctx, i.generation, guard, nil)
 		if f != nil {
 			return nil, nil, f
 		}
@@ -353,7 +354,7 @@ func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *cat
 			return nil, nil, Fail("RIGHTS", "Source no longer accessible.")
 		}
 	}
-	return p.send(ctx, i.generation, a)
+	return p.send(ctx, i.generation, a, hold)
 }
 func (p *Manager) pace() int64 {
 	p.mu.Lock()
@@ -361,7 +362,10 @@ func (p *Manager) pace() int64 {
 	return p.effective().Pace
 }
 
-func (p *Manager) send(ctx context.Context, generation string, a Action) (out Map, obj *catalog.Object, fault *Fault) {
+func (p *Manager) send(ctx context.Context, generation string, a Action, hold *catalog.Reservation) (out Map, obj *catalog.Object, fault *Fault) {
+	if a.Op == "file" && (hold == nil || a.File == nil || !hold.Covers(a.File.Size)) {
+		return nil, nil, Fail("DISK_RESERVE", "Check transfer capacity.")
+	}
 	p.mu.Lock()
 	p.expire()
 	now := p.now()
@@ -469,7 +473,7 @@ func (p *Manager) send(ctx context.Context, generation string, a Action) (out Ma
 		if resp.ContentLength != ev.Bytes {
 			return nil, nil, Fail("LENGTH", "The provider changed the declared file size.")
 		}
-		o, n, f := receive(p.st, io.TeeReader(resp.Body, progress{&p.received}), *a.File)
+		o, n, f := receive(p.st, hold, io.TeeReader(resp.Body, progress{&p.received}), *a.File)
 		size = n
 		if f != nil {
 			return nil, nil, f

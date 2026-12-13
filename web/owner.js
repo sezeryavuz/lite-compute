@@ -39,7 +39,8 @@ async function showStorage(){
     ["Originals",x.raw],["Prepared data",x.material],["Run diagnostics",x.detail],["Row membership",x.membership],["Catalogue",x.catalogue],
     ["Drafts",x.drafts],["Unlinked data",x.unreferenced],["Scratch",x.scratch],["Staging",x.staging],
     ["Journal",x.journal],["Cache",x.cache],["App diagnostics",x.diagnostics],
-    ["Reserved for writes",x.reserved],["Reserved on disk",x.physical],["Protected reserve",l.reserve]
+    ["Reserved for writes",x.reserved],["Remaining worker space",x.scratchReserved],["Remaining journal space",x.journalReserved],
+    ["Total reserved on disk",x.physical],["Control space",x.control],["Protected reserve",l.reserve]
   ];
   el.innerHTML='<div class="split"><div>'+panel(
     '<span class="kicker">'+esc(l.profile)+' profile</span><h2 class="big">'+humanBytes(x.saved)+'</h2>'+
@@ -57,7 +58,7 @@ async function showStorage(){
     '<p>Stop the service for backups. Verify each snapshot and keep its checksum and current access controls separately.</p>')+
     '</div><div>'+panel('<h2>What uses space</h2>'+
     table(["Category","Size","Bytes"],categories.map(([label,n])=>[label,humanBytes(n),n]))+
-    '<p>Includes reservations for future use. Sizes overlap. Active drafts expire after '+l.draftHours+' h. App diagnostics expire at '+l.logHours+' h or '+s.diagnosticMiB+' MiB. Provider cache is off.</p>'+
+    '<p>Total reserved on disk includes the space still needed for writes, active or queued workers and the journal. Worker slots reuse scratch after cleanup. Control space is separate. Active drafts expire after '+l.draftHours+' h. App diagnostics expire at '+l.logHours+' h or '+s.diagnosticMiB+' MiB. Provider cache is off.</p>'+
     details("Counts, deadlines and admission limits",l))+
     panel('<h2>Activity</h2><p>'+q.active+' active · '+q.queued+' queued · '+q.slotsUsed+' of '+l.slots+' slots in use</p>'+
     table(["Item","Count"],[["Versions",x.versions],["Attempts",x.attempts],["Failed attempts",s.failedAttempts],["Replay differences",s.replayDifferences]]))+

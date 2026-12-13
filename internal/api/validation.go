@@ -11,6 +11,9 @@ import (
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
+// Allow for the 4 MiB worker reply, the request and catalogue framing.
+const reviewMetadata = 6 * MiB
+
 func (s *Service) validationBytes(d Draft, schema Schema) int64 {
 	projected := int64(2 * MiB)
 	if schema.Format != "csv@1.0.0" {
@@ -21,14 +24,14 @@ func (s *Service) validationBytes(d Draft, schema Schema) int64 {
 
 // Synchronous and queued validation read the same immutable bytes in the
 // same confined worker. Material becomes visible only with the full table.
-func (s *Service) checkDraft(ctx context.Context, d Draft, schema Schema, projected int64) answer {
+func (s *Service) checkDraft(ctx context.Context, d Draft, schema Schema, projected int64, hold *Reservation) answer {
 	if !s.store.Valid(d.Raw) {
 		return storage()
 	}
-	return s.work(ctx, Request{Action: "validate", Schema: schema}, s.store.Path(d.Raw), "", func(o Output, dir string) answer {
+	return s.work(ctx, hold, Request{Action: "validate", Schema: schema}, s.store.Path(d.Raw), "", func(o Output, dir string) answer {
 		d.Table = o.Table
 		if schema.Format != "csv@1.0.0" {
-			obj, e := s.store.SaveFile(filepath.Join(dir, "table.parquet"), projected)
+			obj, e := hold.SaveFile(filepath.Join(dir, "table.parquet"), projected)
 			if e != nil {
 				return problem(e)
 			}
@@ -69,7 +72,7 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 		return ErrInvisible
 	}
 	n := s.validationBytes(d, d.Validation.Schema)
-	release, e := st.Reserve(n, n)
+	hold, e := st.ReserveWorker(n+reviewMetadata, d.Validation.Schema.Format)
 	if e != nil {
 		return e
 	}
@@ -97,12 +100,12 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 			return finishOperation(tx, operation, 202, "validation:"+d.ID+":"+d.Validation.ID)
 		})
 		if e != nil {
-			release()
+			hold.Release()
 			return e
 		}
 	}
 	ctx, cancel := s.lifetime(s.ctx, p, d.ID)
-	q.offer(&task{draft: &d, principal: p, ctx: ctx, cancel: cancel, release: release})
+	q.offer(&task{draft: &d, principal: p, ctx: ctx, cancel: cancel, claim: hold})
 	q.start()
 	return nil
 }
@@ -182,7 +185,7 @@ func (q *queue) validate(t *task) {
 	if e != nil || !s.allowed(t.principal, d.ID) {
 		return
 	}
-	a = s.checkDraft(t.ctx, d, d.Validation.Schema, s.validationBytes(d, d.Validation.Schema))
+	a = s.checkDraft(t.ctx, d, d.Validation.Schema, s.validationBytes(d, d.Validation.Schema), t.claim)
 }
 
 func (s *Service) cancelValidation(c *call) answer {

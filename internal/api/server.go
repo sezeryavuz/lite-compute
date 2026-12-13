@@ -434,13 +434,14 @@ func (s *Service) allowed(p Principal, id string) bool {
 func (s *Service) get(c *call, id, kind string, v any) bool {
 	return catalog.Get(s.store.DB, id, kind, v) == nil && s.allowed(c.p, id)
 }
-func (s *Service) work(ctx context.Context, q Request, input, right string, receive func(Output, string) answer) answer {
-	dir, e := s.store.Scratch()
+func (s *Service) work(ctx context.Context, claim *catalog.Reservation, q Request, input, right string, receive func(Output, string) answer) answer {
+	dir, e := claim.Scratch()
 	if e != nil {
-		return storage()
+		return problem(e)
 	}
 	defer os.RemoveAll(dir)
 	q.Limits = s.store.Limits
+	q.Limits.Scratch = claim.ScratchLimit()
 	o := s.engine.Run(ctx, q, input, right, dir)
 	if o.Error != nil {
 		return problem(o.Error)

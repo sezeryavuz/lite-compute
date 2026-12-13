@@ -80,12 +80,21 @@ func (s *Service) watch(c *call, records ...string) (context.Context, func()) {
 }
 
 func (s *Service) requestWork(c *call, ids []string, q Request, input, right string, receive func(Output, string) answer) answer {
+	claim, e := s.store.ReserveWorker(0, q.Schema.Format)
+	if e != nil {
+		return problem(e)
+	}
+	defer claim.Release()
+	return s.watchWork(c, ids, claim, q, input, right, receive)
+}
+
+func (s *Service) watchWork(c *call, ids []string, claim *Reservation, q Request, input, right string, receive func(Output, string) answer) answer {
 	ctx, done := s.watch(c, ids...)
 	defer done()
 	if ctx.Err() != nil {
 		return hidden()
 	}
-	result := s.work(ctx, q, input, right, receive)
+	result := s.work(ctx, claim, q, input, right, receive)
 	if ctx.Err() != nil || !s.auth.valid(c.p) {
 		return hidden()
 	}
@@ -127,6 +136,6 @@ func (q *queue) prune() {
 		q.checkTransition(err)
 		q.remove(i, false)
 		t.cancel()
-		t.release()
+		t.claim.Release()
 	}
 }

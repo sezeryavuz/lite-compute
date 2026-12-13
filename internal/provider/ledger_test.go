@@ -295,7 +295,12 @@ func TestRealPayload(t *testing.T) {
 		if f := p.reserve(ev, Defaults, now.UnixMilli()); f != nil {
 			t.Fatal(f)
 		}
-		o, n, f := receive(p.st, stream(), file)
+		hold, err := p.st.ReserveUpload(size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o, n, f := receive(p.st, hold, stream(), file)
+		hold.Release()
 		if f != nil || n != size || !p.st.Valid(o) {
 			t.Fatal(f, n)
 		}
@@ -304,11 +309,16 @@ func TestRealPayload(t *testing.T) {
 		}
 		*now = now.Add(2 * time.Second)
 	}
-	if _, n, f := receive(p.st, strings.NewReader("a,b"), file); f == nil || n != 3 {
+	hold, err := p.st.ReserveUpload(size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Release()
+	if _, n, f := receive(p.st, hold, strings.NewReader("a,b"), file); f == nil || n != 3 {
 		t.Fatal(f, n)
 	}
 	file.Size = 4
-	if _, _, f := receive(p.st, strings.NewReader("a,b\n"), file); f == nil {
+	if _, _, f := receive(p.st, hold, strings.NewReader("a,b\n"), file); f == nil {
 		t.Fatal("checksum")
 	}
 }

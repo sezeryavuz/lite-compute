@@ -24,15 +24,15 @@ var ErrInvisible = errors.New("object unavailable")
 var ErrConflict = errors.New("revision changed")
 
 type Store struct {
-	schema             int
-	DB                 *sql.DB
-	Root               string
-	Limits             Limits
-	lock               *os.File
-	mu                 sync.Mutex
-	maintenance        sync.Mutex
-	quarantine         atomic.Bool
-	reserved, physical int64
+	schema      int
+	DB          *sql.DB
+	Root        string
+	Limits      Limits
+	lock        *os.File
+	mu          sync.Mutex
+	maintenance sync.Mutex
+	quarantine  atomic.Bool
+	claims      map[*Reservation]bool
 }
 
 func Open(root, profile string, init bool) (*Store, error) {
@@ -216,33 +216,36 @@ func (s *Store) Free() int64 {
 }
 
 type Space struct {
-	Objects      int64  `json:"objects"`
-	Catalogue    int64  `json:"catalogue"`
-	Drafts       int64  `json:"drafts"`
-	Disconnected int64  `json:"unreferenced"`
-	Cache        int64  `json:"cache"`
-	Diagnostics  int64  `json:"diagnostics"`
-	Available    int64  `json:"available"`
-	Admission    int64  `json:"diskAvailable"`
-	Raw          int64  `json:"raw"`
-	Material     int64  `json:"material"`
-	Detail       int64  `json:"detail"`
-	Membership   int64  `json:"membership"`
-	Versions     int    `json:"versions"`
-	Attempts     int    `json:"attempts"`
-	Saved        int64  `json:"saved"`
-	Reserved     int64  `json:"reserved"`
-	Physical     int64  `json:"physical"`
-	Free         int64  `json:"free"`
-	Scratch      int64  `json:"scratch"`
-	Journal      int64  `json:"journal"`
-	Staging      int64  `json:"staging"`
-	Warning      string `json:"warning"`
+	Objects         int64  `json:"objects"`
+	Catalogue       int64  `json:"catalogue"`
+	Drafts          int64  `json:"drafts"`
+	Disconnected    int64  `json:"unreferenced"`
+	Cache           int64  `json:"cache"`
+	Diagnostics     int64  `json:"diagnostics"`
+	Available       int64  `json:"available"`
+	Admission       int64  `json:"diskAvailable"`
+	Raw             int64  `json:"raw"`
+	Material        int64  `json:"material"`
+	Detail          int64  `json:"detail"`
+	Membership      int64  `json:"membership"`
+	Versions        int    `json:"versions"`
+	Attempts        int    `json:"attempts"`
+	Saved           int64  `json:"saved"`
+	Reserved        int64  `json:"reserved"`
+	Control         int64  `json:"control"`
+	ScratchReserved int64  `json:"scratchReserved"`
+	JournalReserved int64  `json:"journalReserved"`
+	Physical        int64  `json:"physical"`
+	Free            int64  `json:"free"`
+	Scratch         int64  `json:"scratch"`
+	Journal         int64  `json:"journal"`
+	Staging         int64  `json:"staging"`
+	Warning         string `json:"warning"`
 }
 
 func (s *Store) space() Space {
 	size := func(name string) int64 { return runner.Size(filepath.Join(s.Root, name)) }
-	x := Space{Catalogue: size("catalog.sqlite"), Cache: size("cache"), Diagnostics: size("diagnostics"), Reserved: s.reserved, Physical: s.physical, Free: s.Free(), Scratch: size("scratch"), Staging: size("staging"), Journal: size("catalog.sqlite-journal")}
+	x := Space{Catalogue: size("catalog.sqlite"), Cache: size("cache"), Diagnostics: size("diagnostics"), Free: s.Free(), Scratch: size("scratch"), Staging: size("staging"), Journal: size("catalog.sqlite-journal")}
 	var linked int64
 	err := s.DB.QueryRow(`WITH counted AS (
  SELECT o.id,bytes,min(p.role) AS role,min(r.kind='draft') AS draft FROM objects o JOIN parts p ON object=o.id JOIN records r ON r.id=record GROUP BY o.id)
@@ -256,12 +259,13 @@ func (s *Store) space() Space {
 	x.Disconnected = max(0, size("objects")-linked)
 	x.Objects = linked - x.Drafts
 	x.Saved = x.Objects + x.Catalogue
+	s.projections(&x)
 	x.Available = s.Limits.Saved - x.Saved - x.Drafts - x.Disconnected - x.Reserved
-	x.Admission = x.Free - x.Physical - s.Limits.Reserve
+	x.Admission = x.Free - x.Physical - s.Limits.Reserve - x.Control
 	switch {
 	case s.quarantine.Load():
 		x.Warning = "QUARANTINE"
-	case x.Saved >= s.Limits.Saved || x.Free <= s.Limits.Reserve:
+	case x.Available <= 0 || x.Admission <= 0:
 		x.Warning = "CAPACITY"
 	case x.Saved*100 >= s.Limits.Saved*95:
 		x.Warning = "CLEAN_DISPOSABLE"
@@ -271,34 +275,6 @@ func (s *Store) space() Space {
 	return x
 }
 func (s *Store) Space() Space { s.mu.Lock(); defer s.mu.Unlock(); return s.space() }
-func (s *Store) Reserve(saved, temp int64) (func(), error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	x := s.space()
-	if s.quarantine.Load() {
-		return nil, ErrStorage
-	}
-	if x.Saved*100 >= s.Limits.Saved*95 {
-		if _, e := s.Cleanup(false, "", true); e != nil {
-			return nil, e
-		}
-		x = s.space()
-	}
-	if saved < 0 || temp < 0 || saved > x.Available {
-		return nil, Fail("SAVED_LIMIT", "Export or deliberately remove data before writing.")
-	}
-	// Include rollback pages and metadata growth even for an empty worker output.
-	if temp > x.Admission || saved > x.Admission-temp-8*MiB {
-		return nil, Fail("DISK_RESERVE", "Free disk space or reduce the workload.")
-	}
-	physical := saved + temp + 8*MiB
-	if physical < 0 || physical > x.Free-s.Limits.Reserve-x.Physical {
-		return nil, Fail("DISK_RESERVE", "Free disk space or reduce the workload.")
-	}
-	s.reserved += saved
-	s.physical += physical
-	return sync.OnceFunc(func() { s.mu.Lock(); defer s.mu.Unlock(); s.reserved -= saved; s.physical -= physical }), nil
-}
 func syncDir(name string) error {
 	d, e := os.Open(name)
 	if e != nil {
@@ -356,14 +332,26 @@ type Object struct {
 	Bytes int64  `json:"bytes"`
 }
 
-func (s *Store) Save(src io.Reader, limit int64) (Object, error) {
+func (s *Store) save(src io.Reader, limit int64, r *Reservation) (Object, error) {
+	if limit < 0 || limit > 1<<40 {
+		return Object{}, ErrStorage
+	}
 	f, e := os.CreateTemp(filepath.Join(s.Root, "staging"), "lc-")
 	if e != nil {
 		return Object{}, e
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
-	sum, n, e := Hash(io.TeeReader(io.LimitReader(src, limit+1), f))
+	s.mu.Lock()
+	if !s.claims[r] || r.stage != "" || limit > r.saved-r.spent {
+		s.mu.Unlock()
+		return Object{}, ErrStorage
+	}
+	r.stage = f.Name()
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); r.stage = ""; s.mu.Unlock() }()
+	dest := &spaceWriter{s: s, f: f}
+	sum, n, e := Hash(io.TeeReader(io.LimitReader(src, limit+1), dest))
 	if e != nil {
 		return Object{}, e
 	}
@@ -378,24 +366,16 @@ func (s *Store) Save(src io.Reader, limit int64) (Object, error) {
 	if os.Rename(f.Name(), p) != nil || syncDir(filepath.Dir(p)) != nil || syncDir(filepath.Dir(f.Name())) != nil {
 		return Object{}, ErrStorage
 	}
+	s.mu.Lock()
+	r.stage = ""
+	r.spent += n
+	s.mu.Unlock()
 	x := s.Space()
-	if x.Free < s.Limits.Reserve || x.Saved+x.Drafts+x.Disconnected > s.Limits.Saved {
+	if x.Admission < 0 || x.Available < 0 || s.SpaceUnsafe() {
 		_ = os.Remove(p)
 		return Object{}, ErrStorage
 	}
 	return o, nil
-}
-func (s *Store) SaveFile(path string, limit int64) (Object, error) {
-	info, e := os.Lstat(path)
-	if e != nil || !info.Mode().IsRegular() {
-		return Object{}, ErrStorage
-	}
-	f, e := os.Open(path)
-	if e != nil {
-		return Object{}, e
-	}
-	defer f.Close()
-	return s.Save(f, limit)
 }
 func Attach(tx *sql.Tx, record, role string, o Object) error {
 	if o.ID == "" {

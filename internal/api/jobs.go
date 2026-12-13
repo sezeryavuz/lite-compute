@@ -16,13 +16,14 @@ import (
 )
 
 type task struct {
-	draft     *Draft
-	job       Job
-	version   Version
-	principal Principal
-	ctx       context.Context
-	cancel    context.CancelFunc
-	release   func()
+	draft       *Draft
+	job         Job
+	version     Version
+	principal   Principal
+	ctx         context.Context
+	cancel      context.CancelFunc
+	claim       *Reservation
+	detailLimit int64
 }
 type queue struct {
 	mu      sync.Mutex
@@ -98,7 +99,8 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 	if v.Table.Schema.Format == "csv@1.0.0" {
 		estimate = int64(v.Table.Rows)*256 + MiB
 	}
-	scratch := min(st.Limits.Scratch, estimate+v.Input().Bytes)
+	detailLimit := min(st.Limits.Scratch, 256*MiB, estimate)
+	estimate = detailLimit + reviewMetadata
 	if v.Table.Schema.Format != "csv@1.0.0" {
 		estimate += int64(maskSize(v.Table.Rows)) * 2
 	}
@@ -111,9 +113,8 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 		if f := cost.inherit(g); f != nil {
 			return problem(f)
 		}
-		scratch = st.Limits.Scratch
 	}
-	release, e := st.Reserve(estimate, scratch)
+	claim, e := st.ReserveWorker(estimate, v.Table.Schema.Format)
 	if e != nil {
 		return problem(e)
 	}
@@ -138,12 +139,12 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 			return finishOperation(tx, key, 202, "job:"+j.ID)
 		})
 		if e != nil {
-			release()
+			claim.Release()
 			return problem(e)
 		}
 	}
 	ctx, cancel := q.s.lifetime(q.s.ctx, p, v.ID, j.ReferenceRun, j.DiagnosticDraft)
-	q.offer(&task{job: j, version: v, principal: p, ctx: ctx, cancel: cancel, release: release})
+	q.offer(&task{job: j, version: v, principal: p, ctx: ctx, cancel: cancel, claim: claim, detailLimit: detailLimit})
 	q.start()
 	return answer{202, j}
 }
@@ -166,7 +167,7 @@ func (q *queue) start() {
 				delete(q.active, t.id())
 				delete(q.writers, t.dataset())
 				t.cancel()
-				t.release()
+				t.claim.Release()
 				q.slots -= slots
 				q.start()
 			}()
@@ -250,8 +251,9 @@ func (q *queue) execute(t *task) {
 	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || j.Reference == nil && !st.Valid(v.Input()) {
 		return
 	}
-	dir, e := st.Scratch()
+	dir, e := t.claim.Scratch()
 	if e != nil {
+		failure = Fail("DISK_RESERVE", "Review the free disk before retrying.")
 		return
 	}
 	defer os.RemoveAll(dir)
@@ -262,6 +264,7 @@ func (q *queue) execute(t *task) {
 		return
 	}
 	limits := st.Limits
+	limits.Scratch = t.claim.ScratchLimit()
 	input := st.Path(v.Input())
 	if j.Reference != nil {
 		var err *Fault
@@ -283,11 +286,11 @@ func (q *queue) execute(t *task) {
 	if o.Result == nil || o.Result.Counts.Total != v.Table.Rows {
 		return
 	}
-	detail, e := st.SaveFile(filepath.Join(dir, "detail"), min(st.Limits.Scratch, 256*MiB))
+	detail, e := t.claim.SaveFile(filepath.Join(dir, "detail"), t.detailLimit)
 	if e != nil {
 		return
 	}
-	membership, e := saveMembership(st, dir, o.Result, v.Table.Schema.Format == "csv@1.0.0", pairedOrder(j.Recipe["method"]))
+	membership, e := saveMembership(t.claim, dir, o.Result, v.Table.Schema.Format == "csv@1.0.0", pairedOrder(j.Recipe["method"]))
 	if e != nil || ctx.Err() != nil || !s.auth.valid(t.principal) || !s.allowed(t.principal, v.ID) {
 		return
 	}
@@ -351,7 +354,7 @@ func (q *queue) cancelLocked(id string) {
 	for i, t := range q.pending {
 		if t.id() == id {
 			t.cancel()
-			t.release()
+			t.claim.Release()
 			q.remove(i, false)
 			q.start()
 			break

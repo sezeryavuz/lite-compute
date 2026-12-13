@@ -204,7 +204,15 @@ func TestPartialAndDeadline(t *testing.T) {
 	a := Action{Op: "file", Record: "1", Dataset: ID(), File: &File{Key: "a.csv", Size: int64(len(sample)), Checksum: "sha256:" + Sum([]byte(sample))}, Metadata: Sum(nil), DOI: ExampleDOI}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	_, o, f := p.send(ctx, p.current.generation, a)
+	if _, _, f := p.send(ctx, p.current.generation, a, nil); f == nil || f.Code != "DISK_RESERVE" {
+		t.Fatal("missing reservation")
+	}
+	hold, e := p.st.ReserveUpload(a.File.Size)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer hold.Release()
+	_, o, f := p.send(ctx, p.current.generation, a, hold)
 	if f == nil || f.Code != "INTERRUPTED" || o != nil {
 		t.Fatal(f)
 	}
@@ -216,7 +224,7 @@ func TestPartialAndDeadline(t *testing.T) {
 	ctx, cancel = context.WithCancel(context.Background())
 	cancel()
 	p.wire = wireFunc(func(r *http.Request) (*http.Response, error) { t.Fatal("cancelled dispatch"); return nil, io.EOF })
-	p.send(ctx, p.current.generation, a)
+	p.send(ctx, p.current.generation, a, hold)
 	if after, _ := count(p.st.DB, "zenodo", "", now.UnixMilli()); after != u {
 		t.Fatal("unsent charged")
 	}
