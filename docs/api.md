@@ -348,6 +348,28 @@ relation and ordered digests before attaching the object. For pairs,
 The bitmaps remain in the library. The [membership test](../tests/contract/membership.py)
 regenerates both from a synthetic study and checks restart and withdrawal.
 
+## Reading the analysis budget
+
+`POST /versions/{id}/preview` returns `estimate` together with the chosen
+population. The estimate gives the limits for the selected method. It is
+a ceiling. Actual use depends on the observations, design and platform.
+
+| Field | Meaning |
+| --- | --- |
+| `memoryMiB` | Per-worker memory allowance. 320 for exact computation, 704 for general computation on small and laptop, 1536 for general computation on large |
+| `bufferMiB` | Query buffer inside that allowance. Zero on the exact route. Check the installed policy for lower limits |
+| `scratchBytes` | Disk allowance for the active work directory, including spill files |
+| `deadlineSeconds` | Elapsed limit across calculation stages |
+
+The coordinator, staging, saved results, file cache and journal are
+separately accounted. The advertised worker memory is not a total host
+size. The service checks the active disk and queue again at admission.
+A successful preview does not guarantee a slot. Read the
+[operator limits](operations/local.md#what-a-lower-limit-affects)
+before setting resource budgets. Earlier builds showed 704 MiB for a
+general calculation on the large profile even though the worker enforced
+1536 MiB. Refresh the preview after an upgrade.
+
 ## Reading the preparation estimate
 
 A preview returns `estimate` beside the table. Inspect `steps`, `joins` and

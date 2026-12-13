@@ -382,5 +382,8 @@ function reviewSelection(r,v,policy,pop,estimate){
     (r.hypotheses?details("Hypothesis IDs in row order",r.hypotheses):"")+
     (pop.exclusions.byGroup?details("Counts by group",pop.exclusions.byGroup):"")+
     (pop.exclusions.unknownGroup?details("Records with no group label",pop.exclusions.unknownGroup):"")+
-    '<p class="cost">'+esc(r.method)+' · up to '+estimate.memoryMiB+' MiB · '+estimate.deadlineSeconds+' s limit</p>';
+    '<p class="cost">'+esc(r.method)+' · '+esc(estimate.deadlineSeconds)+' s limit<br>'+
+    'Worker memory limit · '+esc(estimate.memoryMiB)+' MiB'+
+    (estimate.bufferMiB?' including a query buffer up to '+esc(estimate.bufferMiB)+' MiB':'')+
+    '<br>Scratch space limit · '+esc(humanBytes(estimate.scratchBytes))+'</p>';
 }

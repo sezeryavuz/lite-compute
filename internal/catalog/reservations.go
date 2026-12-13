@@ -16,7 +16,6 @@ import (
 // the admission threshold. A rolling journal is shared by one DB writer.
 const controlBytes int64 = 8 * MiB
 const journalBytes int64 = 8 * MiB
-const exactScratch int64 = 64 * MiB
 
 // A reservation has one writer. All fields except immutable inputs and
 // the release guard are protected by Store.mu. Objects consume the saved
@@ -46,7 +45,7 @@ func (load *workload) include(r *Reservation) {
 // by the next occupant of a slot. The laptop permits one heavy operation
 // or up to two small ones, never a mixture of the two.
 func (load workload) peak(l Limits) int64 {
-	light := min(l.Scratch, exactScratch)
+	light := l.WorkerBudget(true).ScratchBytes
 	if l.Profile == "large" {
 		heavy := min(load.heavy, l.Slots)
 		return int64(heavy)*l.Scratch + int64(min(load.light, l.Slots-heavy))*light
@@ -152,10 +151,7 @@ func (r *Reservation) ScratchLimit() int64 {
 	if !r.worker {
 		return 0
 	}
-	if r.exact {
-		return min(exactScratch, r.store.Limits.Scratch)
-	}
-	return r.store.Limits.Scratch
+	return r.store.Limits.WorkerBudget(r.exact).ScratchBytes
 }
 
 // Recheck physical headroom before external file I/O. A successful

@@ -553,7 +553,7 @@ func (s *Service) analysis(c *call) answer {
 			return hidden()
 		}
 		c.tag(tag)
-		return ok(Map{"version": v.ID, "recipe": recipe, "population": o.Result, "estimate": Map{"memoryMiB": map[bool]int{true: 320, false: 704}[v.Table.Schema.Format == "csv@1.0.0"], "deadlineSeconds": s.store.Limits.Deadline}})
+		return ok(Map{"version": v.ID, "recipe": recipe, "population": o.Result, "estimate": s.store.Limits.WorkerBudget(v.Table.Schema.Format == "csv@1.0.0")})
 	})
 }
 func (s *Service) submit(c *call, v Version, recipe Map, ref *Reference, diagnosticDraft, referenceRun string) answer {

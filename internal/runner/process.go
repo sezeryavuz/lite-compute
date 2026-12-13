@@ -119,11 +119,13 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 	failure := func(code string) Output {
 		return Output{Error: Fail(code, "Check isolation, runtime integrity and resource limits.")}
 	}
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(q.Limits.Deadline)*time.Second)
+	isExact := q.Schema.Format == "csv@1.0.0" || q.Action == "compare-diagnostics"
+	budget := q.Limits.WorkerBudget(isExact)
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(budget.DeadlineSeconds)*time.Second)
 	defer cancel()
 	var cmd *exec.Cmd
-	capBytes := int64(320 * MiB)
-	if q.Schema.Format == "csv@1.0.0" || q.Action == "compare-diagnostics" {
+	capBytes := int64(budget.MemoryMiB) * MiB
+	if isExact {
 		cmd = exec.CommandContext(ctx, e.Binary, "exact-child")
 		if q.Action != "probe" {
 			in, err := os.Open(source)
@@ -147,15 +149,11 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 		if _, e := e.verifyWorkers(); e != nil {
 			return failure("WORKER_UNAVAILABLE")
 		}
-		capBytes = 704 * MiB
-		if q.Limits.Profile == "large" {
-			capBytes = 1536 * MiB
-		}
 		cmd = exec.CommandContext(ctx, filepath.Join(e.Runtime, "python/bin/python3"), "-I", "-B", filepath.Join(e.Runtime, "workers/main.py"), source, right, q.Action, q.Limits.Profile)
 	}
 	cmd.Dir = scratch
 	cmd.Env = []string{"TZ=UTC", "LANG=C", "LC_ALL=C", "GOMAXPROCS=1", "GOTRACEBACK=none", "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VECLIB_MAXIMUM_THREADS=1", "MKL_NUM_THREADS=1", "HOME=/nonexistent", "TMPDIR=" + scratch}
-	cmd.Env = append(cmd.Env, "LC_SCRATCH_BYTES="+strconv.FormatInt(q.Limits.Scratch, 10), "LC_BUFFER_MIB="+strconv.Itoa(q.Limits.Buffer))
+	cmd.Env = append(cmd.Env, "LC_SCRATCH_BYTES="+strconv.FormatInt(budget.ScratchBytes, 10), "LC_BUFFER_MIB="+strconv.Itoa(budget.BufferMiB))
 	check := func() string {
 		if q.Action == "probe" || q.Action == "stats-probe" {
 			return ""

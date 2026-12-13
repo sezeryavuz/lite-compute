@@ -10555,17 +10555,34 @@
             "properties": {
               "memoryMiB": {
                 "type": "integer",
-                "minimum": 0
+                "enum": [
+                  320,
+                  704,
+                  1536
+                ]
               },
               "deadlineSeconds": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 1,
+                "maximum": 600
+              },
+              "bufferMiB": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 768
+              },
+              "scratchBytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8589934592
               }
             },
             "additionalProperties": false,
             "required": [
               "memoryMiB",
-              "deadlineSeconds"
+              "deadlineSeconds",
+              "bufferMiB",
+              "scratchBytes"
             ]
           }
         },

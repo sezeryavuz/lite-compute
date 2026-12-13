@@ -271,6 +271,14 @@ still apply. Very low allowances can make even a small calculation fail.
 Run `python3 tests/contract/reduced_limits.py "$exe"` with a built executable
 to rehearse the laptop example, successive reductions and a fresh replay.
 
+The [analysis preview](../api.md#reading-the-analysis-budget) gives the
+per-worker memory, query buffer, scratch and time limits before a fit.
+Test exact and general workers across small and laptop libraries with
+`python3 tests/contract/allocation.py "$exe"`. On a host with at least
+20 GiB of free scratch and reserve space, add `--profiles large` to
+exercise the 1536 MiB allowance. Each test reopens the selected profile
+before examining its preview and checks that scratch is cleared.
+
 ## Understand a refused write
 
 Open **Settings → Storage**. Saved use counts the catalogue plus objects
