@@ -11,7 +11,7 @@ go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}
     mkdir -p "$dest"
     test -f "$dir/LICENSE"
     for path in "$dir"/LICENSE* "$dir"/NOTICE*; do
-      if test -f "$path"; then cp "$path" "$dest/"; fi
+      if test -f "$path"; then install -m 0644 "$path" "$dest/"; fi
     done
   done
 test -f "$out"/modernc.org/sqlite@*/LICENSE

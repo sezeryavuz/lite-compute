@@ -26,9 +26,16 @@ RUN python3 -B packaging/runtime.py linux-$TARGETARCH && \
     mv build/linux-$TARGETARCH /app && python3 -B packaging/notices.py /app
 COPY workers/*.py /app/workers/
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS system
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS target-libs
+
+FROM --platform=$BUILDPLATFORM python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS system
+ARG TARGETARCH
+COPY --from=target-libs /usr/lib/ /base/lib/
+COPY --from=target-libs /usr/share/doc/ /base/doc/
+COPY --from=target-libs /usr/share/common-licenses/ /base/common/
+COPY --from=target-libs /var/lib/dpkg/status /base/db/status
 COPY packaging/system.sh /system.sh
-RUN --network=none sh /system.sh
+RUN --network=none sh /system.sh "$TARGETARCH"
 
 FROM scratch
 COPY --from=system /runtime/ /
