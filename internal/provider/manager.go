@@ -3,6 +3,7 @@ package provider
 
 import (
 	"context"
+	"database/sql"
 	"io"
 	"net/http"
 	"os"
@@ -90,8 +91,12 @@ func New(st *catalog.Store, enable, simulate bool, ceilings ...Allowance) (*Mana
 		if Decode(b, &p.requested) != nil || !p.requested.valid() {
 			return nil, catalog.ErrStorage
 		}
+	} else if e != sql.ErrNoRows {
+		return nil, catalog.ErrStorage
 	}
-	_, e := st.DB.Exec("UPDATE ledger SET state='uncertain' WHERE state='pending'")
+	// A pending dispatch may have happened after a slow reservation. Charge
+	// the full reservation from recovery unless its recorded time is later.
+	_, e := st.DB.Exec("UPDATE ledger SET state='uncertain',time=max(time,?) WHERE state='pending'", p.now().UnixMilli())
 	return p, e
 }
 
@@ -455,6 +460,10 @@ func (p *Manager) send(ctx context.Context, generation string, a Action, hold *c
 			fault = Fail("LEDGER", "Reconcile usage before retrying.")
 		}
 	}()
+	// A slow durable reservation must never let the next send start
+	// early. While it is pending no peer can dispatch. Settle the
+	// rolling windows using the time at the transport boundary.
+	ev.Started = p.now().UnixMilli()
 	resp, err := p.wire.RoundTrip(req)
 	req.Header.Del("Authorization")
 	if err != nil {

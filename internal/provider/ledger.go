@@ -65,6 +65,7 @@ type usage struct {
 }
 type event struct {
 	ID, Provider, Op, Search string
+	Started                  int64
 	Bytes                    int64
 }
 type query interface{ QueryRow(string, ...any) *sql.Row }
@@ -183,27 +184,43 @@ func (p *Manager) reserve(ev event, l Allowance, now int64) *Fault {
 	}
 	return blocked
 }
-func cooldown(h http.Header, now int64, strikes int, jitter int64) int64 {
-	next := int64(0)
-	v := h.Get("Retry-After")
-	if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 && n < (1<<50) {
-		next = now + n*1000
-	} else if date, err := http.ParseTime(v); err == nil && date.UnixMilli() > now {
-		next = date.UnixMilli()
-	} else {
-		next = now + (60000 << min(strikes, 10)) + jitter
+
+// Bad feedback closes the affected route through observe. An explicit
+// exhaustion or 429 additionally pauses every provider sharing the IP.
+func zeroBalance(h http.Header) bool {
+	for _, v := range h.Values("X-RateLimit-Remaining") {
+		if n, err := strconv.ParseUint(v, 10, 31); err == nil && n == 0 {
+			return true
+		}
 	}
-	if reset, e := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64); e == nil && reset > 0 && reset < 1<<50 {
-		next = max(next, reset*1000)
+	return false
+}
+
+func cooldown(h http.Header, now int64, strikes int, jitter int64) int64 {
+	fallback := now + (60000 << min(max(0, strikes), 10)) + jitter
+	next := latestReset(h, now)
+	values := h.Values("Retry-After")
+	if len(values) == 0 {
+		return max(next, fallback)
+	}
+	for _, v := range values {
+		if n, err := strconv.ParseUint(v, 10, 50); err == nil {
+			next = max(next, now+int64(n)*1000)
+		} else if date, err := http.ParseTime(v); err == nil && date.UnixMilli() > now {
+			next = max(next, date.UnixMilli())
+		} else {
+			next = max(next, fallback)
+		}
 	}
 	return next
 }
+
 func (p *Manager) finish(ev event, n int64, state string, h http.Header, status int) error {
 	return p.st.Tx(func(tx *sql.Tx) error {
 		if e := observe(tx, ev.Provider, h, p.now().UnixMilli()); e != nil {
 			return e
 		}
-		if status == 429 || h.Get("X-RateLimit-Remaining") == "0" {
+		if status == 429 || zeroBalance(h) {
 			var strikes int
 			_ = tx.QueryRow("SELECT strikes FROM cooldown WHERE bucket='*'").Scan(&strikes)
 			until := cooldown(h, p.now().UnixMilli(), strikes, time.Now().UnixNano()%5000)
@@ -212,7 +229,7 @@ func (p *Manager) finish(ev event, n int64, state string, h http.Header, status 
 				return e
 			}
 		}
-		result, e := tx.Exec("UPDATE ledger SET bytes=?,state=? WHERE id=? AND state='pending'", n, state, ev.ID)
+		result, e := tx.Exec("UPDATE ledger SET time=max(time,?),bytes=?,state=? WHERE id=? AND state='pending'", ev.Started, n, state, ev.ID)
 		if e != nil {
 			return e
 		}

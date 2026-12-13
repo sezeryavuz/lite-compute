@@ -39,45 +39,64 @@ func storeFeedback(tx *sql.Tx, provider string, f feedback) error {
 	_, e := tx.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", "feedback:"+provider, Canon(f))
 	return e
 }
+
+// An intermediary can forward more than one copy of a rate header.
+// Observe the lowest allowance and the latest known release. A malformed
+// allowance is not permission to keep the previous positive balance.
+func lowerHint(h http.Header, name string) (int, bool) {
+	values := h.Values(name)
+	if len(values) == 0 {
+		return 0, false
+	}
+	low := (1 << 31) - 1
+	for _, v := range values {
+		n, err := strconv.ParseUint(v, 10, 31)
+		if err != nil {
+			return 0, true
+		}
+		low = min(low, int(n))
+	}
+	return low, true
+}
+
+func latestReset(h http.Header, now int64) int64 {
+	var next int64
+	for _, v := range h.Values("X-RateLimit-Reset") {
+		if n, err := strconv.ParseUint(v, 10, 50); err == nil && int64(n) > now/1000 {
+			next = max(next, int64(n)*1000)
+		}
+	}
+	return next
+}
+
 func observe(tx *sql.Tx, provider string, h http.Header, now int64) error {
-	remaining, limit := h.Get("X-RateLimit-Remaining"), h.Get("X-RateLimit-Limit")
-	if remaining == "" && limit == "" {
+	remaining, hasBalance := lowerHint(h, "X-RateLimit-Remaining")
+	limit, hasLimit := lowerHint(h, "X-RateLimit-Limit")
+	if !hasBalance && !hasLimit {
 		return nil
 	}
 	f, e := observed(tx, provider, now)
 	if e != nil {
 		return e
 	}
-	reset, e := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64)
-	if e != nil || reset <= now/1000 || reset > 1<<40 {
-		reset = now/1000 + 3601
+	reset := latestReset(h, now)
+	if reset == 0 {
+		reset = now + hour + 1000
 	}
-	// A new window cannot shorten an existing unexpired one.
-	previous := f.Until
-	if remaining != "" {
-		n, err := strconv.ParseUint(remaining, 10, 31)
-		if err != nil {
-			n = 0
-		}
-		if !f.Known || int(n) <= f.Remaining {
-			f.Remaining = int(n)
-			f.Known = true
-			f.Until = max(f.Until, reset*1000)
-		}
+	if hasBalance && (!f.Known || remaining <= f.Remaining) {
+		f.Remaining = remaining
+		f.Known = true
+		f.Until = max(f.Until, reset)
 	}
-	if limit != "" {
-		n, err := strconv.ParseUint(limit, 10, 31)
-		if err != nil || n == 0 {
-			f.Known = true
-			f.Remaining = 0
-		}
-		if f.PerMinute == 0 || int(n) < f.PerMinute {
-			f.PerMinute = int(n)
-			f.Until = max(f.Until, reset*1000)
-		}
+	if hasLimit && limit == 0 {
+		f.Known = true
+		f.Remaining = 0
+	} else if hasLimit && (f.PerMinute == 0 || limit <= f.PerMinute) {
+		f.PerMinute = limit
+		f.Until = max(f.Until, reset)
 	}
-	if f.Until == previous && f.Known && f.Remaining == 0 {
-		f.Until = max(f.Until, reset*1000)
+	if f.Known && f.Remaining == 0 {
+		f.Until = max(f.Until, reset)
 	}
 	return storeFeedback(tx, provider, f)
 }
@@ -126,6 +145,10 @@ func (u usage) eligibleTime(l Allowance, op string, now int64) int64 {
 			next = max(next, u.SearchNext)
 		}
 	}
+	// A file always needs a fresh metadata read before its own debit.
+	if u.Metadata >= l.Metadata {
+		next = max(next, u.MetaNext)
+	}
 	if op == "file" {
 		if u.Files >= l.Transfers {
 			next = max(next, u.FileNext)
@@ -133,8 +156,6 @@ func (u usage) eligibleTime(l Allowance, op string, now int64) int64 {
 		if u.Bytes >= l.Bytes {
 			next = max(next, u.ByteNext)
 		}
-	} else if u.Metadata >= l.Metadata {
-		next = max(next, u.MetaNext)
 	}
 	if next <= now {
 		return 0

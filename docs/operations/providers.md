@@ -67,7 +67,11 @@ Each page, refresh, lookup, test, preflight and deliberate retry consumes
 a metadata attempt. File attempts are charged separately. Preview,
 disconnected work and a repeat returning a prior status are free. A
 partial file consumes its received bytes. An unresolved reservation after
-interruption keeps its full debit. A provider pause can outlive the job.
+interruption keeps its full debit for a new rolling day from recovery. If
+the recorded time is later, the service requires the clock to catch up.
+Pacing starts at dispatch, including when a database wait delays a request.
+Repeated response headers use the smallest allowance and latest reset. A
+provider pause can outlive the job.
 There are no automatic retries. A 429 applies the later of a valid
 Retry-After or reset signal, with at least 60 s of conservative backoff
 and jitter when Retry-After is missing or invalid. A lower observed
@@ -75,7 +79,8 @@ remaining balance can reduce headroom across restarts. An installation
 cannot observe other users behind the same outbound IP.
 
 Review remaining capacity, earliest local releases and blocking reasons
-before sending. A recorded time is a chance to check again. Other windows
+before sending. File eligibility also depends on capacity for the fresh
+record check. A recorded time is a chance to check again. Other windows
 or a new provider response may still block a request. Reducing a limit below
 existing usage blocks future dispatch until consumption expires. Replacing
 a credential, resetting preferences or restarting cannot clear the ledger.
