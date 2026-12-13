@@ -98,14 +98,29 @@ async function datasetPage(filters,offset=0){
 async function versions(dataset){
   show('<div class="row"><div>'+heading("Study · "+smallID(dataset.id),dataset.title)+'</div>'+button("backLibrary","All studies")+'</div>'+
     '<p>'+esc(dataset.rights.creator)+' · '+esc(dataset.rights.citation)+'</p>'+
-    '<div class="split"><div>'+panel('<h2>Immutable versions</h2><div id="versions">Loading…</div>')+
+    '<div class="split"><div><div id="drafts" hidden></div>'+panel('<h2>Immutable versions</h2><div id="versions">Loading…</div>')+
     panel('<h2>Permissions</h2><p>'+esc(rightsSummary(dataset.rights))+' · '+esc(dataset.rights.audience)+'</p>'+
       details("Rights and citation",dataset.rights)+button("removeReview","Review withdrawal or deletion"))+'</div>'+
     '<div>'+panel('<h2>Run history</h2><div id="history">Loading…</div>')+
     '<details><summary>Inspect jobs</summary><div id="attempts">Loading…</div></details></div></div>');
   bind("#removeReview",()=>deletionReview(dataset));
   bind("#backLibrary",()=>library());
-  await Promise.all([versionPage(dataset),runPage(dataset),jobPage(dataset)]);
+  await Promise.all([draftPage(dataset),versionPage(dataset),runPage(dataset),jobPage(dataset)]);
+}
+async function draftPage(d,offset=0){
+  const box=$("#drafts");
+  const {items}=await get("/datasets/"+d.id+"/drafts?limit=4&offset="+offset);
+  if(!box.isConnected||!offset&&!items.length)return;
+  const rows=items.slice(0,3);
+  box.innerHTML=panel('<h2>Unfinished imports</h2>'+rows.map((u,i)=>
+    '<article><h3>'+esc(u.format||"Source file")+' · '+humanBytes(u.bytes)+'</h3>'+
+    '<p>'+esc(u.state)+(u.parent?' · corrects '+esc(smallID(u.parent)):"")+' · expires '+esc(new Date(u.expires*1000).toLocaleString())+'</p>'+
+    '<p class="examplesText">SHA-256 · '+esc(u.sha256)+'</p>'+
+    button("draft"+i,"Review "+smallID(u.id))+'</article>').join("")+
+    pager("drafts",offset,items.length>3));
+  box.hidden=false;
+  rows.forEach((u,i)=>bind("#draft"+i,()=>resumeDraft(d,u.id)));
+  turnPage("drafts",offset,3,n=>draftPage(d,n));
 }
 async function versionPage(d,offset=0){
   const box=$("#versions");

@@ -89,19 +89,53 @@ function importTable(d=null,parent=null){
     if(file.size>limit)throw new Error("The file exceeds the current source or available storage limit.");
     if(!fileInput.isConnected)return;
     const dataset=d||await post("/datasets",{title,description,tags,rights});
-    const draft=await post("/datasets/"+dataset.id+"/drafts",file);
+    const {data:draft}=await api("/datasets/"+dataset.id+"/drafts","POST",file,null,parent?.id);
     if(fileInput.isConnected)await inspectDraft(dataset,draft,format,parent);
   });
 }
 
-async function inspectDraft(d,draft,format,parent=null){
+async function resumeDraft(d,id){
+  show(heading("Private draft",d.title)+panel('<p id="loadingReview" role="status">Checking the latest review…</p>'));
+  const loading=$("#loadingReview");
+  const initial=await api("/drafts/"+id);
+  const u=initial.data, review=u.validation;
+  const parent=u.parent?await get("/versions/"+u.parent):null;
+  if(!loading.isConnected)return;
+  if(u.dataset!==d.id||parent&&parent.dataset!==d.id)throw new Error("Check the draft and its source.");
+  if(u.table){
+    freezeReview(d,u,u.table.schema,initial.tag,null,parent);
+    return;
+  }
+  const state=review?.state, fault=review?.error;
+  const spec=review?.schema;
+  const selected=spec?.format||parent?.table.schema.format||"csv";
+  const info=state==="failed"&&fault?fault.code+" · "+fault.message:state==="cancelled"?"The last review was cancelled.":"This draft has no frozen version.";
+  show(heading("Private draft",d.title)+
+    panel('<h2>'+humanBytes(u.raw.bytes)+' · '+esc(smallID(u.id))+'</h2><p>'+esc(info)+'</p>'+
+      details("Source and current review",{raw:u.raw,parent:u.parent,review})+
+      select("resumeReader","Review format",readerNames)+
+      '<div class="actions">'+button("inspectAgain","Inspect this source",true)+button("backToStudy","Study history")+'</div>'));
+  $("#resumeReader").value=selected;
+  bind("#inspectAgain",()=>inspectDraft(d,u,$("#resumeReader").value,parent,spec));
+  bind("#backToStudy",()=>versions(d));
+  if(["queued","running","cancelling"].includes(state)){
+    const checked=await checkSource(id,spec,initial);
+    freezeReview(d,checked.data,checked.data.table.schema,checked.tag,null,parent);
+  }
+}
+
+async function inspectDraft(d,draft,format,parent=null,restore=null){
   show(heading("Private draft",d.title)+panel('<h2>Inspecting the source…</h2>'+
     '<p>Only a sample is read for suggestions. Full validation follows your review.</p>'+
     details("Verified upload",draft.raw)+'<div id="retryInspection"></div>'));
   const target=$("#retryInspection");
   try{
     const result=await post("/drafts/"+draft.id+"/inspect",{format});
-    if(target.isConnected)schemaReview(d,draft,result.inspection,parent);
+    if(target.isConnected){
+      const cols=result.inspection.proposal.columns;
+      const match=restore?.format===format&&restore.columns.length===cols.length&&restore.columns.every((c,i)=>c.name===cols[i].name);
+      schemaReview(d,draft,result.inspection,parent,match?restore:null);
+    }
   }catch(e){
     if(target.isConnected){
       target.innerHTML=select("otherReader","Review format",readerNames)+button("inspectAgain","Inspect with this reader");
@@ -224,7 +258,7 @@ function schemaReview(d,draft,peek,parent,restore){
     if(!$("#acceptSchema").checked)throw new Error("Confirm the schema review before validation.");
     const spec=$("#useJson").checked?JSON.parse($("#advancedSchema").value):proposal();
     if(spec.format!==format)throw new Error("Inspect this reader separately before changing formats.");
-    const {data:u,tag}=await api("/drafts/"+draft.id+"/schema","PUT",spec);
+    const {data:u,tag}=await checkSource(draft.id,spec);
     if($("#fullCheck"))freezeReview(d,u,spec,tag,peek,parent);
   });
 }
@@ -244,11 +278,72 @@ function freezeReview(d,draft,spec,tag,peek,parent){
     panel('<h2>Save this interpretation?</h2><p>Changes to the file or its interpretation require a linked version and another validation.</p>'+
       field("note","Version note",parent?"Reviewed replacement":"First reviewed version")+
       '<div class="actions">'+button("freeze","Freeze version",true)+button("editColumns","Edit interpretation")+'</div>'));
-  bind("#editColumns",()=>schemaReview(d,draft,peek,parent,spec));
+  bind("#editColumns",()=>peek?schemaReview(d,draft,peek,parent,spec):inspectDraft(d,draft,spec.format,parent,spec));
   bind("#freeze",async()=>{
     const note=inputText("note");
     if(!note)throw new Error("Name the version before freezing.");
     const v=await post("/datasets/"+d.id+"/versions",{draft:draft.id,note,parent:parent?.id||""},tag);
     await prepare(d,v);
   });
+}
+
+async function checkSource(id,schema,resume=null){
+  const path="/drafts/"+id;
+  const focused=document.activeElement, original=Array.from(main.children);
+  const notice=document.createElement("section");
+  notice.className="panel verification";
+  notice.setAttribute("aria-label","Full validation");
+  notice.innerHTML='<span class="kicker">Checking the complete source</span>'+
+    '<h2 tabindex="-1" aria-live="polite">Submitting validation…</h2>'+
+    '<p>You can reopen this import from the library. A version can be saved after all records pass.</p>'+button("cancelValidation","Cancel validation");
+  const title=notice.querySelector("h2"),stop=notice.querySelector("button");
+  stop.disabled=true;
+  const prior=original.filter(el=>!el.inert);
+  prior.forEach(el=>el.inert=true);
+  main.prepend(notice);
+  title.focus();
+  const ensureView=()=>{
+    if(!notice.isConnected)throw Object.assign(new Error("Review changed."),{abandoned:true});
+  };
+  try{
+    const {data}=resume||await api(path+"/schema","PUT",schema);
+    const review=data.validation?.id;
+    if(!review)throw new Error("A validation job is required. Check the service version.");
+    let state=data.validation.state;
+    stop.disabled=false;
+    stop.onclick=async()=>{
+      stop.disabled=true;
+      try{await post(path+"/validation/cancel",{validation:review})}
+      catch(err){if(notice.isConnected){stop.disabled=false;notify(err.message)}}
+    };
+    const start=performance.now();
+    let delay=40;
+    for(;;){
+      ensureView();
+      if(performance.now()-start>3600000)throw new Error("Review the current draft status before retrying.");
+      const label=state==="queued"?"Waiting for a free worker…":state==="cancelling"?"Stopping validation…":"Validating every record…";
+      if(state==="cancelling")stop.disabled=true;
+      if(title.textContent!==label)title.textContent=label;
+      await new Promise(done=>setTimeout(done,delay));
+      ensureView();
+      delay=Math.min(500,delay*1.5);
+      const checked=await api(path);
+      ensureView();
+      const validation=checked.data.validation;
+      if(!validation||validation.id!==review)throw new Error("This review was replaced. Review the latest interpretation.");
+      state=validation.state;
+      if(state==="succeeded"&&checked.data.table)return checked;
+      if(state==="cancelled")throw new Error("Validation cancelled. No version was created.");
+      if(state==="failed"){
+        const f=validation.error;
+        if(!f)throw new Error("Validation stopped. Review the source and try again.");
+        throw Object.assign(new Error(f.code+" · "+f.message+(f.records?" Records "+f.records.join(", "):"")+(f.column?" · "+f.column:"")),{fault:f});
+      }
+      if(!["queued","running","cancelling"].includes(state))throw new Error("Unknown validation status. Check the service version.");
+    }
+  }finally{
+    notice.remove();
+    prior.forEach(el=>el.inert=false);
+    if(focused?.isConnected)focused.focus({preventScroll:true});
+  }
 }

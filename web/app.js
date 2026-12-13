@@ -46,17 +46,19 @@ function bind(selector,fn,event="click") {
     if(event==="click")el.disabled=true;
     $("#status").textContent="Working…";
     try{await fn(e)}
-    catch(err){notify(err.message || "The operation failed. Review your inputs.")}
+    catch(err){if(!err.abandoned)notify(err.message || "The operation failed. Review your inputs.")}
     finally{el.disabled=false;$("#status").textContent=""}
   });
 }
-async function api(path,method="GET",body,etag) {
+async function api(path,method="GET",body,etag,parent="") {
   const headers={};
   if(method!=="GET") {
     headers["X-CSRF-Token"]=csrf;
     headers["Idempotency-Key"]=crypto.randomUUID();
   }
+  if(parent)headers["X-Parent-Version"]=parent;
   if(etag) headers["If-Match"]=etag;
+  if(method==="PUT"&&path.startsWith("/drafts/")&&path.endsWith("/schema"))headers.Prefer="respond-async";
   if(path.includes("/credentials"))headers["Submission-Id"]=crypto.randomUUID();
   if(body instanceof Blob){
     headers["X-Content-SHA256"]=body.size<8*1024*1024?await hash(await body.arrayBuffer()):
@@ -121,12 +123,12 @@ function sample(t,status){
 }
 async function ingest(title,bytes,schema,rights,d=null,parent=null){
   d=d||await post("/datasets",{title,rights});
-  const draft=await post("/datasets/"+d.id+"/drafts",bytes);
+  const {data:draft}=await api("/datasets/"+d.id+"/drafts","POST",bytes,null,parent?.id);
   return validateDraft(d,draft,schema,parent);
 }
 async function validateDraft(d,draft,schema,parent=null){
   const title=d.title;
-  const {data:u,tag}=await api("/drafts/"+draft.id+"/schema","PUT",schema);
+  const {data:u,tag}=await checkSource(draft.id,schema);
   show(heading("Validated draft",title)+
     '<div class="split">'+panel('<h2>'+u.table.rows+' observations</h2>'+sample(u.table))+
     panel('<h2>Freeze this interpretation?</h2><p>Inspect the first '+u.table.sample.length+' rows. Validation covered all rows.</p>'+
@@ -417,7 +419,7 @@ function receive(){
           if(!bytes||await hash(bytes)!==item.sha256)throw new Error("Original source missing or corrupt.");
           d=await post("/datasets",{title:"Replay",rights:item.rights});
           const u=await post("/datasets/"+d.id+"/drafts",bytes);
-          const {data,tag}=await api("/drafts/"+u.id+"/schema","PUT",item.schema);
+          const {data,tag}=await checkSource(u.id,item.schema);
           if(data.table.typed!==item.typed)throw new Error("Typed values differ.");
           v=await post("/datasets/"+d.id+"/versions",{draft:u.id},tag);
         }
