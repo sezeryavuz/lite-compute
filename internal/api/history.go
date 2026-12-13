@@ -68,6 +68,9 @@ func (s *Service) history(c *call) answer {
 				return true
 			}
 			item = Map{"id": id, "method": r.Recipe["method"], "created": r.Created, "counts": r.Result.Counts, "dataset": r.Dataset, "version": r.Version}
+			if state := r.Verification["state"]; state != nil {
+				item["verification"] = state
+			}
 		} else {
 			var j Job
 			if !s.get(c, id, kind, &j) {

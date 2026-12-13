@@ -91,37 +91,8 @@ bind("#home",()=>library());
 bind("#exit",async()=>{await api("/session","DELETE");location.reload()});
 bind("#replay",()=>receive());
 bind("#settings",()=>settings());
-enter().catch(err=>{if(err.status!==401)notify(err.message)});
+window.addEventListener("DOMContentLoaded",()=>enter().catch(err=>{if(err.status!==401)notify(err.message)}));
 
-async function library(query="") {
-  show('<div class="row"><div>'+heading("Research library","Your studies")+'</div>'+button("import","Import a table",true)+'</div>'+
-    '<div class="split"><div>'+panel('<h2>Saved datasets</h2><form class="actions" id="search"><label>Search this library<input type="search" name="term" value="'+esc(query)+'"></label><button>Search</button></form><div id="catalogue">Loading…</div>')+'</div><div>'+
-    panel('<h2>Motion study</h2><p>Start with seven measurements. Fit a line, inspect a missing pair and correct one reading.</p>'+button("motion","Open Motion sample",true))+
-    panel('<h2>Group comparison</h2><p>Review units and missing values across two assay arms.</p>'+button("assay","Open Assay sample"))+
-    panel('<h2>Factorial regression</h2><p>Estimate three coefficients from 120,000 observations.</p>'+button("factor","Open Factorial sample"))+
-    '</div></div>');
-  bind("#motion",()=>motion());
-  bind("#assay",()=>workedExample("Assay"));
-  bind("#factor",()=>workedExample("Factorial"));
-  bind("#import",()=>importTable());
-  bind("#search",e=>library(e.target.elements.term.value),"submit");
-  const list=$("#catalogue");
-  const {items}=await get("/datasets?q="+encodeURIComponent(query));
-  list.textContent=items.length?"":query?"No matching datasets.":"No saved datasets yet. Start with a sample or a permitted local file.";
-  items.forEach(d=>{
-    const el=document.createElement("button");
-    el.textContent=d.title;
-    el.addEventListener("click",()=>versions(d).catch(e=>notify(e.message)));
-    list.append(el,document.createElement("p"));
-  });
-}
-async function versions(dataset){
-  const {items}=await get("/datasets/"+dataset.id+"/versions");
-  show(heading("Library",dataset.title)+panel(details("Rights and citation",dataset.rights)+
-    (items.length?items.map((v,i)=>'<p>'+button("v"+i,"Open "+v.id.slice(0,8))+" · "+v.table.rows+" rows · "+esc(v.note)+'</p>').join(""):"No frozen versions yet."))+panel('<h2>Access and removal</h2>'+button("removeReview","Review withdrawal or deletion")));
-  bind("#removeReview",()=>deletionReview(dataset));
-  items.forEach((v,i)=>bind("#v"+i,()=>prepare(dataset,v)));
-}
 const sampleRights={
   creator:"LiteCompute contributors",citation:"LiteCompute synthetic examples",retrieved:"2026-12-13",
   version:"1",persistentId:"",source:"Local",license:"CC0-1.0",basis:"Synthetic demonstration",
@@ -186,13 +157,17 @@ async function prepare(d,v,initial){
   show(heading("Version "+v.id.slice(0,8),d.title)+
     '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table))+'</div><div>'+
     panel('<h2>Analysis choices</h2>'+(motion?'<p>Exact line with a free intercept. Select times from 0 to 5 seconds, inclusive. This fit is descriptive.</p>':'')+
-      '<div id="picker"></div>'+
+      '<div id="picker"><p role="status">Checking available methods…</p></div>'+
       (recipe.design?.independent?check("designReview","I reviewed the independent sampling unit, design and binary64 conversion."):"")+
       select("missing","Missing required values",[["stop","Stop and show missing records"],["complete_pairs","Use complete pairs"],["available_cases","Use available values"],["complete_cases","Use common complete cases"]])+
       '<details id="advanced"><summary>Inspect or edit recipe</summary>'+editor("recipe","Versioned calculation",recipe)+'</details>'+
       button("preview","Preview selection",true)+'<div id="execute"></div>')+'</div></div>');
+  const missing=$("#missing"),preview=$("#preview");
+  missing.disabled=preview.disabled=true;
   await methodPicker(d,v,recipe);
-  $("#missing").value=recipe.missing||"stop";
+  if(!missing.isConnected)return;
+  missing.disabled=false;
+  missing.value=recipe.missing||"stop";
   if(!motion)$("#advanced").open=true;
   const revoke=()=>{$("#execute").replaceChildren()};
   $("#missing").onchange=revoke;$("#recipe").oninput=revoke;

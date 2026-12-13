@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+function studySample(id,title,description,action,art){
+  return '<article class="story"><svg viewBox="0 0 126 58" aria-hidden="true">'+art+'</svg>'+
+    '<h3>'+esc(title)+'</h3><p>'+esc(description)+'</p>'+button(id,action)+'</article>';
+}
+function samples(){
+  const circle=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--teal)" stroke="var(--paper)" stroke-width="1.5"/>';
+  const path=d=>'<path d="'+d+'" fill="none" stroke="var(--accent)" stroke-width="2"/>';
+  const line=path("M6 52L110 4")+[0,1,2,3,4].map(i=>circle(10+i*24,50-i*11)).join("");
+  const groups=path("M12 16H68 M44 42H108")+
+    [20,42,60].map(x=>circle(x,16)).join("")+[50,64,88,100].map(x=>circle(x,42)).join("");
+  const model='<path d="M48 3V55" stroke="currentColor" stroke-dasharray="3 3"/>'+
+    [97,62,23].map((x,i)=>path("M"+(x-11)+" "+(10+i*19)+"h22")+circle(x,10+i*19)).join("");
+  return '<details class="examples" open><summary>Explore a worked study</summary><div class="stories">'+
+    studySample("motion","Motion study","Fit five measured pairs. Correct one reading and compare the slopes.","Open Motion sample",line)+
+    studySample("assay","Group comparison","Reconcile two units, review missing values and compare independent arms.","Open Assay sample",groups)+
+    studySample("factor","Factorial regression","Inspect coefficients and residuals from 120,000 simulated observations.","Open Factorial sample",model)+
+    '</div></details>';
+}
+function pager(id,offset,more){
+  return '<div class="actions pager">'+(offset?button(id+"Back","Previous"):"")+
+    (more?button(id+"Next","Next"):"")+'</div>';
+}
+function turnPage(id,offset,n,fn){
+  if($("#"+id+"Back"))bind("#"+id+"Back",()=>fn(Math.max(0,offset-n)));
+  if($("#"+id+"Next"))bind("#"+id+"Next",()=>fn(offset+n));
+}
+const dayStamp=seconds=>new Date(seconds*1000).toISOString().slice(0,10);
+const smallID=id=>id.slice(0,8);
+const sizeLabel=v=>v.table.rows.toLocaleString("en")+" rows · "+v.table.schema.columns.length+" columns";
+function rightsSummary(rights){
+  return [["Metadata","metadata"],["Results","results"],["Row details","rows"],["Original files","originals"]]
+    .filter(([,key])=>rights[key]).map(([label])=>label).join(" · ")||"No sharing permissions";
+}
+
+async function library() {
+  show('<div class="row"><div>'+heading("Research library","Your studies")+'</div>'+button("import","Import a table",true)+'</div>'+
+    panel('<h2>Saved datasets</h2><form id="search"><div class="query">'+
+      label("Search this library",'<input type="search" name="q" maxlength="512" placeholder="Titles, authors, IDs, columns or units">')+
+      '<button>Search</button></div><details><summary>Filter local studies</summary>'+
+      '<div class="fields">'+field("creator","Creator")+field("tag","Tag")+
+      select("rights","Permissions",[["","All permissions"],["private","No sharing"],["metadata","Metadata"],["results","Results"],["rows","Row details"],["originals","Original files"],["fetch","Acquisition"]])+
+      select("format","Table format",[["","All formats"],["csv@1.0.0","Exact CSV"],["csv","CSV"],["tsv","TSV"],["json","JSON"],["jsonl","JSONL"],["parquet","Parquet"]])+
+      select("compatible","Compatible method",[["","Any method"]])+
+      select("owner","Owner",[["owner","This installation"]])+field("from","Created from","","date")+field("to","Through","","date")+
+      '</div><p>Compatibility uses the column types and units. Review the population and design before running.</p>'+
+      '<div class="actions"><button>Apply filters</button>'+button("resetFilters","Clear filters")+'</div></details></form>'+
+      '<div id="catalogue" aria-live="polite">Loading…</div>')+samples());
+  bind("#motion",()=>motion());
+  bind("#assay",()=>workedExample("Assay"));
+  bind("#factor",()=>workedExample("Factorial"));
+  bind("#import",()=>importTable());
+  bind("#search",e=>{
+    const query=new URLSearchParams();
+    const term=e.target.elements.q.value.trim();
+    if(term)query.set("q",term);
+    for(const id of ["creator","tag","rights","format","compatible","from","to","owner"]){
+      const value=$("#"+id).value.trim();
+      if(value)query.set(id==="compatible"?"method":id,value);
+    }
+    return datasetPage(query);
+  },"submit");
+  bind("#resetFilters",()=>library());
+  const control=$("#compatible");
+  const [methods]=await Promise.all([get("/methods"),datasetPage(new URLSearchParams())]);
+  if(control.isConnected){
+    for(const m of methods.items)if(m.available)control.add(new Option(m.name,m.id));
+  }
+}
+
+async function datasetPage(filters,offset=0){
+  const list=$("#catalogue");
+  const query=new URLSearchParams(filters);
+  const filtered=[...query.keys()].some(k=>k!=="owner");
+  query.set("limit","7");query.set("offset",String(offset));
+  const marker=document.createElement("p");
+  marker.textContent="Loading…";
+  list.replaceChildren(marker);
+  const {items}=await get("/datasets?"+query).catch(e=>{
+    if(marker.isConnected)marker.textContent="Unable to load saved datasets. Review the filters and try again.";
+    throw e;
+  });
+  if(!marker.isConnected)return;
+  const rows=items.slice(0,6);
+  list.innerHTML=(rows.length?rows.map((d,i)=>
+    '<article class="entry"><div><div class="actions">'+button("dataset"+i,d.title)+'<span class="tag">'+esc(smallID(d.id))+'</span></div>'+
+    (d.description?'<p>'+esc(d.description)+'</p>':"")+
+    '<p>'+esc(d.rights.creator)+' · '+esc(d.rights.source)+' · '+dayStamp(d.created)+'</p></div>'+
+    '<div><strong>'+esc(d.rights.license)+'</strong><p>'+esc(rightsSummary(d.rights))+'</p></div></article>').join(""):
+    '<p class="empty">'+(filtered?"No matching datasets. Review filters or clear them to see your library.":"No saved datasets yet. Start with a worked study or a permitted local file.")+'</p>')+
+    pager("ds",offset,items.length>6);
+  rows.forEach((d,i)=>bind("#dataset"+i,()=>versions(d)));
+  turnPage("ds",offset,6,n=>datasetPage(filters,n));
+}
+
+async function versions(dataset){
+  show('<div class="row"><div>'+heading("Study · "+smallID(dataset.id),dataset.title)+'</div>'+button("backLibrary","All studies")+'</div>'+
+    '<p>'+esc(dataset.rights.creator)+' · '+esc(dataset.rights.citation)+'</p>'+
+    '<div class="split"><div>'+panel('<h2>Immutable versions</h2><div id="versions">Loading…</div>')+
+    panel('<h2>Permissions</h2><p>'+esc(rightsSummary(dataset.rights))+' · '+esc(dataset.rights.audience)+'</p>'+
+      details("Rights and citation",dataset.rights)+button("removeReview","Review withdrawal or deletion"))+'</div>'+
+    '<div>'+panel('<h2>Run history</h2><div id="history">Loading…</div>')+
+    '<details><summary>Inspect jobs</summary><div id="attempts">Loading…</div></details></div></div>');
+  bind("#removeReview",()=>deletionReview(dataset));
+  bind("#backLibrary",()=>library());
+  await Promise.all([versionPage(dataset),runPage(dataset),jobPage(dataset)]);
+}
+async function versionPage(d,offset=0){
+  const box=$("#versions");
+  const {items}=await get("/datasets/"+d.id+"/versions?limit=5&offset="+offset);
+  if(!box.isConnected)return;
+  const rows=items.slice(0,4);
+  box.innerHTML=(rows.length?rows.map((v,i)=>'<article>'+
+    '<span class="tag">'+esc(v.table.schema.format)+'</span><h3>'+esc(v.note||"Untitled version")+'</h3>'+
+    '<p>'+sizeLabel(v)+' · '+dayStamp(v.created)+'</p>'+
+    '<p>'+v.table.schema.columns.slice(0,5).map(c=>esc(c.name)+(c.unit?' ('+esc(c.unit)+')':"")).join(" · ")+(v.table.schema.columns.length>5?" …":"")+'</p>'+
+    details("Column review and lineage",{version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,schema:v.table.schema,quality:v.table.quality})+
+    '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
+    pager("versions",offset,items.length>4);
+  rows.forEach((v,i)=>{
+    bind("#v"+i,()=>prepare(d,v));
+    bind("#filterRuns"+i,()=>runPage(d,0,v.id));
+  });
+  turnPage("versions",offset,4,n=>versionPage(d,n));
+}
+function runName(r){
+  return smallID(r.id)+" · "+r.method+" · "+smallID(r.version);
+}
+async function runPage(d,offset=0,version=""){
+  const box=$("#history");
+  const {items}=await get("/runs?dataset="+d.id+"&limit=7&offset="+offset+(version?"&version="+version:""));
+  if(!box.isConnected)return;
+  const rows=items.slice(0,6);
+  box.innerHTML=(version?'<p>Version '+esc(smallID(version))+'</p>'+button("allRuns","Show all runs"):"")+
+    (rows.length?rows.map((r,i)=>'<article><h3>'+esc(r.method)+'</h3><p>Version '+esc(smallID(r.version))+' · '+
+    r.counts.used.toLocaleString("en")+' used · '+dayStamp(r.created)+'</p>'+
+    (r.verification?'<p>Replay · '+esc(r.verification)+'</p>':"")+
+    button("run"+i,"Inspect "+smallID(r.id))+'</article>').join(""):"<p>No saved runs here yet. Select a version to begin.</p>")+
+    pager("runs",offset,items.length>6);
+  if(version)bind("#allRuns",()=>runPage(d));
+  rows.forEach((r,i)=>bind("#run"+i,async()=>{
+    const [run,v]=await Promise.all([get("/runs/"+r.id),get("/versions/"+r.version)]);
+    if(box.isConnected)await result(run,d,v);
+  }));
+  turnPage("runs",offset,6,n=>runPage(d,n,version));
+}
+async function jobPage(d,offset=0){
+  const box=$("#attempts");
+  const {items}=await get("/jobs?dataset="+d.id+"&limit=6&offset="+offset);
+  if(!box.isConnected)return;
+  box.innerHTML=table(["Job","Version","Method","Status"],items.slice(0,5).map(x=>[smallID(x.id),smallID(x.version),x.method,x.error||x.state]))+
+    pager("jobs",offset,items.length>5)+button("reloadJobs","Refresh jobs");
+  bind("#reloadJobs",()=>jobPage(d,offset));
+  turnPage("jobs",offset,5,n=>jobPage(d,n));
+}

@@ -83,6 +83,7 @@ function template(m,v) {
 async function methodPicker(d,v,recipe){
   const el=$("#picker");
   const {items}=await get("/methods?version="+v.id);
+  if(!el.isConnected)return;
   const exact=v.table.schema.format==="csv@1.0.0";
   const matching=items.filter(m=>(m.category==="C0")===exact);
   el.innerHTML=field("methodSearch","Find a method","","search")+

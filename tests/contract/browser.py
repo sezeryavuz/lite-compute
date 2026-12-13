@@ -22,6 +22,13 @@ def run(browser, root, attempt, bundle):
             if urlsplit(route.request.url).netloc != host:
                 external.append("unexpected network request")
                 return route.abort()
+            if (
+                attempt == 1
+                and urlsplit(route.request.url).path == "/api/v1/methods"
+                and "version=" in route.request.url
+            ):
+                # Expose the gap between screen display and picker population.
+                time.sleep(0.25)
             return route.continue_()
 
         context.route("**/*", only_local)
@@ -34,6 +41,7 @@ def run(browser, root, attempt, bundle):
 
         def press(name):
             el = page.get_by_role("button", name=name, exact=True)
+            expect(el).to_be_enabled(timeout=30000)
             el.focus()
             page.keyboard.press("Enter")
 
