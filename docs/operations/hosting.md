@@ -42,8 +42,8 @@ month. Recheck the exact candidate on the target kernel.
    and volume identity separately. Stop if the restore was never tested.
 2. Verify a protected, frozen ref at the exact reviewed commit. Require
    individual successful conclusions from **Source and offline package**,
-   **Scientific and browser contracts**, **Disconnected container rehearsal**
-   and **LiteCompute required** on that commit. Also verify the PR merge
+   **Scientific and browser contracts**, **Numerical reference contracts**,
+   **Disconnected container rehearsal** and **LiteCompute required** on that commit. Also verify the PR merge
    candidate if applicable. Require the expected GitHub Actions workflow
    and inspect its definition. Missing, cancelled, skipped, stale, neutral or
    failing checks block deployment. [Railway's GitHub integration](https://docs.railway.com/deployments/github-autodeploys)

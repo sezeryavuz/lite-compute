@@ -41,7 +41,21 @@ jobs:
           sh tests/maintenance/tools.sh
           python3 -B tests/science/acquire.py
       - name: Exercise synthetic studies, access control and recovery
-        run: sh tests/maintenance/studies.sh
+        run: sh tests/maintenance/studies.sh studies
+  numerics:
+    name: Numerical reference contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Acquire pinned build inputs and numerical reference tables
+        run: |
+          python3 -B packaging/install.py
+          python3 -B tests/science/acquire.py
+      - name: Check mathematical results, tails, cutoffs and refusal thresholds
+        run: sh tests/maintenance/studies.sh numerics
   container:
     name: Disconnected container rehearsal
     runs-on: ubuntu-24.04
@@ -55,7 +69,7 @@ jobs:
   required:
     name: LiteCompute required
     if: always()
-    needs: [quality, studies, container]
+    needs: [quality, studies, numerics, container]
     permissions: {}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -67,7 +81,7 @@ jobs:
           python3 -I -S - <<'PY'
           import json, os
           jobs = json.loads(os.environ["OUTCOMES"])
-          expected = {"quality", "studies", "container"}
+          expected = {"quality", "studies", "numerics", "container"}
           if set(jobs) != expected or any(jobs[name].get("result") != "success" for name in expected):
               raise SystemExit("One or more required checks did not succeed")
           PY
