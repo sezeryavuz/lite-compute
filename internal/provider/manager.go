@@ -385,7 +385,7 @@ func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Actio
 		}
 		defer hold.Release()
 		guard := Action{Op: "lookup", Record: a.Record, Search: a.Search}
-		metadata, _, f := p.send(ctx, i.generation, guard, nil)
+		metadata, _, f := p.transmit(ctx, i.generation, guard, nil, a.File.Size)
 		if f != nil {
 			return nil, nil, f
 		}
@@ -420,7 +420,14 @@ func (p *Manager) pace() int64 {
 	return p.effective().Pace
 }
 
-func (p *Manager) send(ctx context.Context, generation string, a Action, hold *catalog.Reservation) (out Map, obj *catalog.Object, fault *Fault) {
+func (p *Manager) send(ctx context.Context, generation string, a Action, hold *catalog.Reservation) (Map, *catalog.Object, *Fault) {
+	return p.transmit(ctx, generation, a, hold, 0)
+}
+
+// A file may no longer fit by the time its preview is confirmed. Check
+// the current file pools in the refresh transaction without debiting
+// them. The later transfer reserves its own attempt and byte allowance.
+func (p *Manager) transmit(ctx context.Context, generation string, a Action, hold *catalog.Reservation, preflightBytes int64) (out Map, obj *catalog.Object, fault *Fault) {
 	if a.Op == "file" && (hold == nil || a.File == nil || !hold.Covers(a.File.Size)) {
 		return nil, nil, Fail("DISK_RESERVE", "Check transfer capacity.")
 	}
@@ -459,7 +466,7 @@ func (p *Manager) send(ctx context.Context, generation string, a Action, hold *c
 		}
 
 	}
-	ev := event{ID: ID(), Provider: "zenodo", Op: a.Op, Search: a.Search}
+	ev := event{ID: ID(), Provider: "zenodo", Op: a.Op, Search: a.Search, PreflightBytes: preflightBytes}
 	if a.Op == "file" {
 		ev.Bytes = a.File.Size
 	}

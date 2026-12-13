@@ -72,6 +72,7 @@ type event struct {
 	ID, Provider, Op, Search string
 	Started                  int64
 	Bytes                    int64
+	PreflightBytes           int64 // eligibility check only, never a ledger debit
 }
 type query interface{ QueryRow(string, ...any) *sql.Row }
 
@@ -139,14 +140,19 @@ func budget(l Allowance, u usage, ev event, now int64) *Fault {
 			return Fail("SEARCH_RATE", "Wait for Zenodo search capacity.")
 		}
 	}
-	if ev.Op == "file" {
+	if ev.Op == "file" || ev.PreflightBytes > 0 {
+		size := ev.Bytes
+		if ev.Op != "file" {
+			size = ev.PreflightBytes
+		}
 		if u.Files >= l.Transfers {
 			return Fail("TRANSFER_LIMIT", "No file attempts remain.")
 		}
-		if ev.Bytes <= 0 || ev.Bytes > l.Bytes-u.Bytes {
+		if size <= 0 || size > l.Bytes-u.Bytes {
 			return Fail("BYTE_LIMIT", "Check declared length and remaining file capacity.")
 		}
-	} else {
+	}
+	if ev.Op != "file" {
 		if ev.Search != "" && u.Attempts >= l.Attempts {
 			return Fail("SEARCH_LIMIT", "Review the search attempt limit.")
 		}
