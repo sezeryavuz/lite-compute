@@ -2368,6 +2368,76 @@
         ]
       }
     },
+    "/runs/{id}/membership": {
+      "get": {
+        "operationId": "membership",
+        "summary": "Inspect all selected, used or excluded row ordinals",
+        "x-required-grants": [
+          "data:read",
+          "run:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrdinalPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Ordinals start at one in the run input. Offset counts matches. Use nextOffset while present.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "selected",
+                "used",
+                "outside",
+                "missing"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "/runs/{id}/diagnostics": {
       "get": {
         "operationId": "diagnostics",
@@ -10416,6 +10486,9 @@
           "detail": {
             "$ref": "#/components/schemas/FileObject"
           },
+          "membership": {
+            "$ref": "#/components/schemas/FileObject"
+          },
           "verification": {
             "$ref": "#/components/schemas/Verification"
           }
@@ -10677,6 +10750,56 @@
         "additionalProperties": false,
         "required": [
           "items"
+        ]
+      },
+      "OrdinalPage": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 200
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextOffset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "kind",
+          "total",
+          "count",
+          "items",
+          "offset"
         ]
       },
       "Mode": {

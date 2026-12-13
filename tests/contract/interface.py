@@ -147,6 +147,7 @@ def operations(c):
     check(v, r, 0)
     base = "/runs/" + r["id"]
     c.get(base + "/diagnostics?limit=5")
+    assert c.get(base + "/membership?kind=missing")["items"] == [6]
     c.get("/runs?dataset=" + d)
     c.get("/jobs?version=" + v["id"])
     c.post("/jobs/" + r["job"] + "/cancel")

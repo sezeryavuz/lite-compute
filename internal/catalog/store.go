@@ -223,6 +223,7 @@ type Space struct {
 	Raw          int64  `json:"raw"`
 	Material     int64  `json:"material"`
 	Detail       int64  `json:"detail"`
+	Membership   int64  `json:"membership"`
 	Versions     int    `json:"versions"`
 	Attempts     int    `json:"attempts"`
 	Saved        int64  `json:"saved"`
@@ -243,8 +244,8 @@ func (s *Store) space() Space {
  SELECT o.id,bytes,min(p.role) AS role,min(r.kind='draft') AS draft FROM objects o JOIN parts p ON object=o.id JOIN records r ON r.id=record GROUP BY o.id)
  SELECT coalesce(sum(bytes),0),coalesce(sum(bytes) FILTER(WHERE draft),0),
  coalesce(sum(bytes) FILTER(WHERE NOT draft AND role='raw'),0),coalesce(sum(bytes) FILTER(WHERE NOT draft AND role='material'),0),
- coalesce(sum(bytes) FILTER(WHERE NOT draft AND role='detail'),0),(SELECT count(*) FROM records WHERE kind='version'),(SELECT count(*) FROM records WHERE kind='job') FROM counted`).
-		Scan(&linked, &x.Drafts, &x.Raw, &x.Material, &x.Detail, &x.Versions, &x.Attempts)
+ coalesce(sum(bytes) FILTER(WHERE NOT draft AND role='detail'),0),coalesce(sum(bytes) FILTER(WHERE NOT draft AND role='membership'),0),(SELECT count(*) FROM records WHERE kind='version'),(SELECT count(*) FROM records WHERE kind='job') FROM counted`).
+		Scan(&linked, &x.Drafts, &x.Raw, &x.Material, &x.Detail, &x.Membership, &x.Versions, &x.Attempts)
 	if err != nil {
 		s.quarantine.Store(true)
 	}

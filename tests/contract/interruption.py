@@ -47,6 +47,8 @@ cases = {
     + files
     + ["run.write", "run.parent", "object.detail", "link.detail"]
     + stages("succeeded"),
+    "members": ["next." + point for point in files]
+    + ["object.membership", "link.membership", "succeeded.commit", "succeeded.visible"],
     "export": stages("export") + ["export.parent"],
     "withdraw": stages("withdrawn"),
     "delete": ["removed-records"] + stages("removed") + ["removed-files"],
@@ -97,6 +99,13 @@ def prepare(c, s, action):
     if action == "derive":
         target, body = "/versions/" + case["id"] + "/transforms", dict(steps=clean)
         preview = target + "/preview"
+    elif action == "members":
+        path = "/versions/" + s["derived"]["id"]
+        target, body = (
+            path + "/jobs",
+            dict(method="moments@1.0.0", response="level", missing="available_cases", floatReview=True),
+        )
+        preview = path + "/preview"
     elif action == "export":
         target, body = "/runs/" + s["run"]["id"] + "/exports", dict(mode="full", audience="lab")
         preview = target + "/preview"
@@ -120,7 +129,7 @@ def interrupt(binary, directory, prepared, action, point, key):
             try:
                 response, _ = c.call(*request, key=key)
                 # A background worker can reach its cut after the 202 response.
-                assert action in ("analysis", "review", "reject") and response["id"]
+                assert action in ("analysis", "members", "review", "reject") and response["id"]
             except (http.client.RemoteDisconnected, ConnectionError, http.client.IncompleteRead):
                 pass
             result = child.wait(20)
@@ -149,7 +158,7 @@ def audit(directory):
             row = json.loads(data)
             records[rid] = row
             assert row["id"] == rid
-            for name in ("raw", "material", "detail"):
+            for name in ("raw", "material", "detail", "membership"):
                 if row.get(name, {}).get("id"):
                     assert objects.pop((rid, name)) == row[name]
             if kind == "version":
@@ -171,7 +180,7 @@ def audit(directory):
 def check_staging(client, directory, point):
     folder = directory / "staging"
     files = list(folder.iterdir())
-    if point not in ("staged", "written", "synced", "closed"):
+    if point.removeprefix("next.") not in ("staged", "written", "synced", "closed"):
         assert not files
         return
     (partial,) = files
@@ -202,6 +211,16 @@ def inspect(c, s, action, point, request, key):
     v = s["motion"]
     check(v, c.get("/runs/" + s["run"]["id"]), 0)
     assert c.get("/storage")["healthy"]
+    if action == "members":
+        job = c.call(*request, key=key, expected=202)[0]
+        if point == "succeeded.visible":
+            run = c.wait(job)
+            assert run["membership"]["bytes"] == 4
+            assert c.get("/runs/" + run["id"] + "/membership?kind=missing")["items"] == [4, 9]
+        else:
+            assert not c.wait(job, "INTERRUPTED").get("run")
+        assert len(c.get("/runs")["items"]) == 1 + (point == "succeeded.visible")
+        return
     if action == "analysis":
         completed = point in ("job.visible", "running.write", "running.commit", "succeeded.visible")
         submitted = point not in ("job.write", "job.parent", "job.commit")

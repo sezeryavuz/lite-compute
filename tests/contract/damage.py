@@ -26,6 +26,12 @@ def main():
         with service(original, fresh=False) as (host, code, _):
             c = Client(host, code)
             c.export(s["run"])
+            extra = c.fit(
+                s["derived"],
+                dict(
+                    method="moments@1.0.0", response="level", missing="available_cases", floatReview=True
+                ),
+            )
             c.headers["X-Parent-Version"] = s["motion"]["id"]
             draft = c.post("/datasets/" + s["motion"]["dataset"] + "/drafts", source)
             del c.headers["X-Parent-Version"]
@@ -38,6 +44,12 @@ def main():
         raw = s["motion"]["raw"]
         job = s["run"]["job"]
         cases = [
+            ("DELETE FROM parts WHERE record=? AND role='membership'", extra["id"]),
+            (
+                "UPDATE parts SET object=? WHERE record=? AND role='membership'",
+                extra["detail"]["id"],
+                extra["id"],
+            ),
             ("DELETE FROM parts WHERE record=?", v),
             ("UPDATE parts SET object=? WHERE record=?", s["assay"]["raw"]["id"], v),
             ("UPDATE parts SET role='material' WHERE record=?", v),

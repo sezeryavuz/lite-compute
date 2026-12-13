@@ -34,6 +34,7 @@ type tableLink struct {
 }
 
 type recordLinks struct {
+	Membership Object      `json:"membership"`
 	Validation *Validation `json:"validation"`
 	Table      *tableLink  `json:"table"`
 	ID         string      `json:"id"`
@@ -52,7 +53,7 @@ func (v recordLinks) checks(id, kind, dataset string, ordinal int64, parts map[s
 	if id != v.ID || !validID(id) || !validID(dataset) || kind != "export" && v.Dataset != dataset {
 		return false
 	}
-	for name, o := range map[string]Object{"raw": v.Raw, "material": v.Material, "detail": v.Detail} {
+	for name, o := range map[string]Object{"raw": v.Raw, "material": v.Material, "detail": v.Detail, "membership": v.Membership} {
 		if o == (Object{}) {
 			continue
 		}
@@ -80,6 +81,9 @@ func (v recordLinks) checks(id, kind, dataset string, ordinal int64, parts map[s
 		return false
 	}
 	if kind != "draft" && kind != "version" && (v.Table != nil || v.Raw.ID != "") || kind != "run" && v.Detail.ID != "" {
+		return false
+	}
+	if v.Membership.ID != "" && kind != "run" {
 		return false
 	}
 	if v.Validation != nil && kind != "draft" {

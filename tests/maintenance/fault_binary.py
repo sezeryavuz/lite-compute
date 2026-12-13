@@ -13,9 +13,12 @@ from pathlib import Path
 # The overlay is local to this invocation and is never used by the installer.
 extra = r"""
 var trialTransactions sync.Map
+var trialFiles atomic.Int32
 
 func trialCut(name string) {
-    if name == os.Getenv("LC_TRIAL_BOUNDARY") {
+    if name=="staged"{trialFiles.Add(1)}
+    target:=os.Getenv("LC_TRIAL_BOUNDARY")
+    if target==name || (trialFiles.Load()==2 && target=="next."+name) {
         // SIGKILL prevents deferred rollbacks, unlinking and graceful shutdown.
         if unix.Kill(os.Getpid(), unix.SIGKILL) != nil { os.Exit(88) }
         select {}

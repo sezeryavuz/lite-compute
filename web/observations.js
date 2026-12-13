@@ -7,7 +7,7 @@ function observationControl(){
     '<div id="observationWindow"></div></details>';
 }
 
-function attachObservations(version){
+function attachObservations(version,run=null){
   const box=$("#observationWindow"),toggle=$("#inspectRecords");
   if(!box||!toggle)return;
   const path=[];
@@ -98,6 +98,11 @@ function attachObservations(version){
     }
     if(focus)$("#recordHeading").focus();
   };
+  if(run&&$("#membership"))attachMembership(run,version,ordinal=>{
+    path.length=0;
+    toggle.open=true;
+    return draw(version.id,ordinal);
+  });
   toggle.ontoggle=()=>{
     if(toggle.open&&!box.children.length)draw(version.id,1,false).catch(e=>{if(box.isConnected)notify(e.message)});
     if(!toggle.open){
@@ -106,4 +111,49 @@ function attachObservations(version){
       box.replaceChildren();
     }
   };
+}
+
+function membershipControl(r,v){
+  if(!r.membership&&v.table.schema.format!=="csv@1.0.0")
+    return '<p>Recompute to save the complete record lists for this earlier run.</p>';
+  return '<details id="membership"><summary>Inspect all population decisions</summary>'+
+    '<p>See record numbers in the input version. Select a number to inspect its values and trace the source.</p>'+
+    select("membershipKind","Record list",[["used","Used in the calculation"],["missing","Selected but incomplete"],
+      ["outside","Outside selection"],["selected","All selected"]])+
+    '<div id="memberRows"></div></details>';
+}
+
+// Inspect a single ordered list without returning row values on every page.
+function ordinalList(box,route,version,name,go){
+  let serial=0;
+  const n=20;
+  const display=async(offset=0,focus=false)=>{
+    const marker=++serial;
+    box.innerHTML='<p role="status">Loading records…</p>';
+    try{
+      const page=await get(route()+"&offset="+offset+"&limit="+n);
+      if(marker!==serial||!box.isConnected)return;
+      if(page.version!==version||page.offset!==offset)throw new Error("Reopen this saved version.");
+      const rows=page.items;
+      box.innerHTML='<h4 tabindex="-1" id="'+name+'Page">'+
+        (rows.length?(offset+1)+"–"+(offset+rows.length)+" of "+page.count+" matching records":"No matching records")+'</h4>'+
+        (rows.length?'<p>Record numbers · '+rows.join(", ")+'</p>'+
+          (go?'<div class="actions">'+select(name+"Number","Inspect record",rows.map(i=>[i,"Record "+i]))+
+            button(name+"Visit","Open record")+'</div>':""):"")+
+        pager(name,offset,!!page.nextOffset);
+      if(rows.length&&go)bind("#"+name+"Visit",()=>go(Number($("#"+name+"Number").value),page));
+      turnPage(name,offset,n,next=>display(next,true));
+      if(focus)$("#"+name+"Page").focus();
+    }catch(err){
+      if(marker===serial&&box.isConnected)box.innerHTML='<p role="alert">'+esc(err.message)+'</p>';
+    }
+  };
+  return {display,clear(){serial++;box.replaceChildren()}};
+}
+
+function attachMembership(run,version,go){
+  const toggle=$("#membership"),kind=$("#membershipKind"),box=$("#memberRows");
+  const list=ordinalList(box,()=>"/runs/"+run.id+"/membership?kind="+encodeURIComponent(kind.value),version.id,"member",go);
+  toggle.ontoggle=()=>toggle.open?list.display():list.clear();
+  kind.onchange=()=>list.display();
 }

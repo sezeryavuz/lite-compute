@@ -26,7 +26,7 @@ func (s *Service) compareGraph(p Principal, r Run, checked map[string]Object) ([
 		checked[obj.ID] = obj
 		return true
 	}
-	if !valid(r.Detail) {
+	if !valid(r.Detail) || !valid(r.Membership) {
 		return nil, "", ErrStorage
 	}
 	var ancestry []Map

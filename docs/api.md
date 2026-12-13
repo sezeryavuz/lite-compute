@@ -192,6 +192,36 @@ The same operation is available at `GET /versions/{id}/records`. It requires
 
 See the [source and membership checks](../tests/contract/ancestry.py).
 
+## Finding every contributing record
+
+In the result, open **Inspect all population decisions**. Choose a list
+and select a record number to open its values, source and missing-value
+reasons. The equivalent call is
+`GET /runs/{id}/membership?kind=missing&limit=50&offset=0`.
+It requires both `run:read` and `data:read` on the relevant sources.
+
+| Kind | Record numbers in the input version |
+| --- | --- |
+| `selected` | Passed the selection, including incomplete records |
+| `outside` | Did not pass the selection |
+| `used` | Contributed to the computation |
+| `missing` | Selected but omitted by the reviewed completeness rule, including incomplete pairs |
+
+Records are numbered from one and returned in input order. `total`
+counts input rows. `count` counts matches. Follow `nextOffset` until
+omitted. The offset skips matches. Older general runs without a saved map
+return `UNAVAILABLE`. Recompute them in a separate attempt when eligible.
+
+The exact format stores complete lists directly. General runs store two
+private bitmaps in order, selected then used. Each occupies the row count
+divided by eight and rounded up. Bit zero of byte zero represents record
+one. Unused high bits are zero. The coordinator checks the counts, subset
+relation and ordered digests before attaching the object. For pairs,
+`used` in the calculation hashes follows contrast order, while
+`exclusions.pairedSet` binds the same records in ascending order.
+The bitmaps remain in the library. The [membership test](../tests/contract/membership.py)
+regenerates both from a synthetic study and checks restart and withdrawal.
+
 ## Reading the preparation estimate
 
 A preview returns `estimate` beside the table. Inspect `steps`, `joins` and

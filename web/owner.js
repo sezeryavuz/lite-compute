@@ -36,7 +36,7 @@ async function showStorage(){
   const {usage:x,limits:l,queue:q}=s;
   const pct=100*x.saved/l.saved;
   const categories=[
-    ["Originals",x.raw],["Prepared data",x.material],["Run diagnostics",x.detail],["Catalogue",x.catalogue],
+    ["Originals",x.raw],["Prepared data",x.material],["Run diagnostics",x.detail],["Row membership",x.membership],["Catalogue",x.catalogue],
     ["Drafts",x.drafts],["Unlinked data",x.unreferenced],["Scratch",x.scratch],["Staging",x.staging],
     ["Journal",x.journal],["Cache",x.cache],["App diagnostics",x.diagnostics],
     ["Reserved for writes",x.reserved],["Reserved on disk",x.physical],["Protected reserve",l.reserve]

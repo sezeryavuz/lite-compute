@@ -257,10 +257,10 @@ async function result(r,d,v){
     panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
-      details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl()+
+      membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl()+
       details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(a));
-  attachObservations(v);
+  attachObservations(v,r);
   attachAssociation(r);
   bind("#compareRuns",()=>selectReference(r));
   bind("#reopen",()=>versions(d));

@@ -91,6 +91,9 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 		estimate = int64(v.Table.Rows)*256 + MiB
 	}
 	scratch := min(st.Limits.Scratch, estimate+v.Input().Bytes)
+	if v.Table.Schema.Format != "csv@1.0.0" {
+		estimate += int64(maskSize(v.Table.Rows)) * 2
+	}
 	if j.Reference != nil && v.Table.Schema.Format != "csv@1.0.0" {
 		g, err := q.s.lineage(p, v.ID)
 		if err != nil {
@@ -228,6 +231,9 @@ func (q *queue) execute(t *task) {
 					if e := Put(tx, r.ID, "run", j.Dataset, r, 0, j.ID); e != nil {
 						return e
 					}
+					if e := Attach(tx, r.ID, "membership", r.Membership); e != nil {
+						return e
+					}
 					if e := Attach(tx, r.ID, "detail", r.Detail); e != nil {
 						return e
 					}
@@ -278,6 +284,10 @@ func (q *queue) execute(t *task) {
 	if e != nil {
 		return
 	}
+	membership, e := saveMembership(st, dir, o.Result, v.Table.Schema.Format == "csv@1.0.0", pairedOrder(j.Recipe["method"]))
+	if e != nil || ctx.Err() != nil || !s.auth.valid(t.principal) || !s.allowed(t.principal, v.ID) {
+		return
+	}
 	h := o.Result.Hashes
 	env := g.environment(s.env, j.Reference != nil)
 	g.fingerprint(h, j.Recipe, env)
@@ -286,7 +296,7 @@ func (q *queue) execute(t *task) {
 	h["warnings"] = Digest(o.Result.Warnings)
 	h["estimates"] = Digest(o.Result.Estimates)
 	h["exclusions"] = Digest(o.Result.Exclusions)
-	r = Run{ID: ID(), Job: j.ID, Version: v.ID, Dataset: v.Dataset, Recipe: j.Recipe, Created: Now(), Environment: env, Result: *o.Result, Detail: detail}
+	r = Run{ID: ID(), Job: j.ID, Version: v.ID, Dataset: v.Dataset, Recipe: j.Recipe, Created: Now(), Environment: env, Result: *o.Result, Detail: detail, Membership: membership}
 	h["summary"] = Digest(summaryEstimates(r))
 	if j.Reference != nil {
 		var compared Map

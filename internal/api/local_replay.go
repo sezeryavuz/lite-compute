@@ -28,7 +28,7 @@ func (s *Service) localReplay(c *call) answer {
 		return problem(e)
 	}
 	v := g[len(g)-1].Version
-	if !g.validRun(r) || !s.store.Valid(r.Detail) {
+	if !g.validRun(r) || !s.store.Valid(r.Detail) || r.Membership.ID != "" && !s.store.Valid(r.Membership) {
 		return fail(422, "CORRUPT", "Stored verification evidence differs.")
 	}
 	bytes := int64(0)

@@ -103,6 +103,7 @@ type Reference struct {
 	Estimates   Map               `json:"estimates"`
 }
 type Run struct {
+	Membership   Object `json:"membership,omitzero"`
 	ID           string `json:"id"`
 	Job          string `json:"job"`
 	Version      string `json:"version"`

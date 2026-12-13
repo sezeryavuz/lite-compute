@@ -289,6 +289,8 @@ def project(q, db, source):
     used = 0
     labels = set()
     preview = q["action"] == "preview"
+    plane = (n + 7) // 8
+    members = bytearray(2 * plane) if not preview or paired else None
     tally = None
     if k == "profile":
         tally = Profile(r, cols, ids)
@@ -329,59 +331,65 @@ def project(q, db, source):
             if k == "fisher":
                 need(used <= 100000, "FISHER_LIMIT")
             used_hash.update(row[0].to_bytes(8, "big"))
+            if members is not None:
+                index = row[0] - 1
+                members[plane + index // 8] |= 1 << (index % 8)
             if not preview and not tally:
                 out.write(canonical([row[0], *(string(v) for v in row[1:])]) + b"\n")
                 need(out.tell() <= limits["scratch"] // 2, "SCRATCH")
 
-        while chunk := cur.fetchmany(1024):
-            for row in chunk:
-                oid, trace, eligible, *vals = row
-                if not eligible:
-                    if len(outside) < 64:
-                        outside.append(oid)
-                    continue
-                selected_hash.update(oid.to_bytes(8, "big"))
-                if None in vals:
-                    metadata = json.loads(trace)
-                    if type(metadata) is dict:
-                        for cell in metadata.get("missing", []):
-                            if cell["column"] in positions:
-                                reasons[positions[cell["column"]]][cell["reason"]] += 1
-                g = level_text(vals[ids.index(group)]) if group else "all"
-                if group and g is not None and g not in labels:
-                    label_bytes += len(g.encode())
-                    need(label_bytes <= 1 << 20, "LABEL_SIZE", "Use shorter group labels.")
-                    labels.add(g)
-                    need(
-                        len(labels)
-                        <= (
-                            10000
-                            if k == "profile"
-                            else 100
-                            if k in ("frequency", "chi_square")
-                            else 10
-                            if k in ("tukey", "games_howell")
-                            else 20
-                        ),
-                        "GROUP_LIMIT",
-                    )
-                counts[g]["selected"] += 1
-                if paired:
-                    pk = vals[ids.index(unitkey)]
-                    need(g in r["contrast"], "VISITS")
-                    pairs.setdefault(pk, {})[g] = [oid, *vals]
-                    continue
-                if isinstance(tally, Frequencies):
-                    tally.observe(g, vals)
-                if k != "profile" and any(v is None for v in vals):
-                    if len(missing_ids) < 64:
-                        missing_ids.append(oid)
-                    counts[g]["missing"] += 1
-                    continue
-                counts[g]["used"] += 1
-                if tally:
-                    tally.add(g, vals)
-                use([oid, *vals])
+        # Keep variable-width text and ancestry to a single decoded row.
+        for row in iter(cur.fetchone, None):
+            oid, trace, eligible, *vals = row
+            if not eligible:
+                if len(outside) < 64:
+                    outside.append(oid)
+                continue
+            selected_hash.update(oid.to_bytes(8, "big"))
+            if members is not None:
+                index = oid - 1
+                members[index // 8] |= 1 << (index % 8)
+            if None in vals:
+                metadata = json.loads(trace)
+                if type(metadata) is dict:
+                    for cell in metadata.get("missing", []):
+                        if cell["column"] in positions:
+                            reasons[positions[cell["column"]]][cell["reason"]] += 1
+            g = level_text(vals[ids.index(group)]) if group else "all"
+            if group and g is not None and g not in labels:
+                label_bytes += len(g.encode())
+                need(label_bytes <= 1 << 20, "LABEL_SIZE", "Use shorter group labels.")
+                labels.add(g)
+                need(
+                    len(labels)
+                    <= (
+                        10000
+                        if k == "profile"
+                        else 100
+                        if k in ("frequency", "chi_square")
+                        else 10
+                        if k in ("tukey", "games_howell")
+                        else 20
+                    ),
+                    "GROUP_LIMIT",
+                )
+            counts[g]["selected"] += 1
+            if paired:
+                pk = vals[ids.index(unitkey)]
+                need(g in r["contrast"], "VISITS")
+                pairs.setdefault(pk, {})[g] = [oid, *vals]
+                continue
+            if isinstance(tally, Frequencies):
+                tally.observe(g, vals)
+            if k != "profile" and any(v is None for v in vals):
+                if len(missing_ids) < 64:
+                    missing_ids.append(oid)
+                counts[g]["missing"] += 1
+                continue
+            counts[g]["used"] += 1
+            if tally:
+                tally.add(g, vals)
+            use([oid, *vals])
         for pk, visits in pairs.items():
             if len(visits) != 2 or any(None in row for row in visits.values()):
                 for g, row in visits.items():
@@ -458,7 +466,17 @@ def project(q, db, source):
         result["exclusions"]["unknownGroup"] = unknown
     if reasons:
         result["exclusions"]["reasons"] = reasons
+    if paired:
+        ascending = hashlib.sha256()
+        for j, word in enumerate(memoryview(members)[plane:]):
+            while word:
+                bit = word & -word
+                ascending.update((8 * j + bit.bit_length()).to_bytes(8, "big"))
+                word ^= bit
+        result["exclusions"]["pairedSet"] = ascending.hexdigest()
     if not preview:
+        with open("membership", "xb") as f:
+            f.write(members)
         with open("population.json", "wb") as f:
             f.write(canonical(dict(ids=ids, result=result, report=report)))
     return {"result": result}
