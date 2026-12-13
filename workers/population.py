@@ -275,7 +275,7 @@ def project(q, db, source):
     key = r["method"]
     k, version = key.split("@")
     need(
-        version == ("1.0.1" if k in MODELS else "1.0.0") and k in PARAMS,
+        version == ("1.0.1" if k in MODELS or k == "distribution" else "1.0.0") and k in PARAMS,
         "METHOD",
         "Select an installed method version.",
     )

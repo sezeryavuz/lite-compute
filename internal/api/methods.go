@@ -47,7 +47,7 @@ var catalogue = []descriptor{
 }
 
 func implementation(key string) string {
-	if key == "linear" || key == "hc3" {
+	if key == "linear" || key == "hc3" || key == "distribution" {
 		return key + "@1.0.1"
 	}
 	return key + "@1.0.0"

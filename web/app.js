@@ -242,7 +242,8 @@ async function result(r,d,v){
   }
   const title=fit?fixed(e.slope)+" "+e.slope.unit:d.title;
   const canCorrect=fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
-  const actions=button("export","Export",true)+button("verify","Replay here")+button("again","Change choices")+
+  const held=retiredMethod(r.recipe.method);
+  const actions=button("export","Export",true)+(held?"":button("verify","Replay here"))+button("again",held?"Review "+held.replacement:"Change choices")+
     (canCorrect?button("correct","Correct record 5"):"");
   const x=v.table.schema.columns.find(c=>c.id===r.recipe.x);
   const y=v.table.schema.columns.find(c=>c.id===r.recipe.y);
@@ -251,6 +252,7 @@ async function result(r,d,v){
     '<div class="row"><p>Run '+esc(smallID(r.id))+' · '+esc(d.title)+' · '+dayStamp(r.created)+'</p><div class="actions">'+
       button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
     (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>'+details("Verification report",match):"")+
+    (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
     '<div id="comparison">'+change+'</div><div class="split"><div>'+
     panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
@@ -269,9 +271,9 @@ async function result(r,d,v){
     });
   }
   previous=r;
-  bind("#again",()=>prepare(d,v,r.recipe));
+  bind("#again",()=>prepare(d,v,held?{...r.recipe,method:held.replacement,floatReview:false}:r.recipe));
   bind("#export",()=>exportsFor(r,d,v));
-  bind("#verify",async()=>{
+  if(!held)bind("#verify",async()=>{
     const path="/runs/"+r.id+"/replays";
     const {data,tag}=await api(path+"/preview","POST");
     show(heading("Verification","Replay in this library")+

@@ -28,6 +28,8 @@ An independent scientist must still reproduce and sign the evidence.
 See [profiles and denominators](population.md) for missingness, counts and independent units.
 See [ranks and trimmed means](ranks.md) for ordered outcomes, ties and exact test size limits.
 
+See the [independent reference environments](secondary.md) for HC3, trimmed means and conditional odds, and [distributions](distributions.md) for small tails.
+
 ## Grouped calculations
 
 Use **Prepare table → Summarise by group** to make a new table. Keep up

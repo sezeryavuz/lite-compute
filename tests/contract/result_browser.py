@@ -25,7 +25,7 @@ def exercise(chrome, root):
         seen = set()
 
         def check(v, k, expected, **options):
-            method = k + ("@1.0.1" if k in ("linear", "hc3") else "@1.0.0")
+            method = k + ("@1.0.1" if k in ("linear", "hc3", "distribution") else "@1.0.0")
             recipe = dict(method=method, **options)
             if k != "summary":
                 recipe["floatReview"] = True

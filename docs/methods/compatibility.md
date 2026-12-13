@@ -38,6 +38,8 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* [Distribution 1.0.1](distributions.md) preserves log tails. Contract 1.0.0
+  can report an underflow as zero. It is unavailable for new runs and replays.
 * Regression and HC3 contracts at 1.0.1 supersede the withheld 1.0.0
   solvers. See the [numerical investigation](factorial.md). Previously
   stored results remain readable.

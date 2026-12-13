@@ -9,6 +9,7 @@ import numpy as np
 from common import need, real, unit
 from scipy import stats
 from scipy.stats.contingency import odds_ratio
+from tails import log_gamma_tail, log_student_two_sided, log_survival_f, preserve
 from tallies import level_text
 from units import difference, product, quotient
 
@@ -260,9 +261,10 @@ def independent_means(a):
         confidence=0.95,
     )
     a.warnings.append("CHECK_INDEPENDENCE_NORMALITY_INFLUENCE")
-    return probability(
-        out, 2 * stats.t.sf(abs(statistic), df), math.log(2) + stats.t.logsf(abs(statistic), df)
-    )
+    logp = math.log(2) + stats.t.logsf(abs(statistic), df)
+    if not math.isfinite(logp):
+        logp = log_student_two_sided(float(statistic), float(df))
+    return probability(out, 2 * stats.t.sf(abs(statistic), df), logp)
 
 
 def ranks(a, data, out):
@@ -347,7 +349,10 @@ def categorical(a, cells, groups, levels, out):
             / np.sqrt(ex * (1 - m.sum(axis=0) / a.n) * (1 - m.sum(axis=1)[:, None] / a.n)),
             cramerV=math.sqrt(chi / (a.n * min(m.shape[0] - 1, m.shape[1] - 1))),
         )
-        return probability(out, p, stats.chi2.logsf(chi, df))
+        logp = stats.chi2.logsf(chi, df)
+        if not math.isfinite(logp):
+            logp = log_gamma_tail(df / 2, chi / 2, True)
+        return probability(out, p, logp)
     p = stats.fisher_exact(m, alternative="two-sided").pvalue
     fit = odds_ratio(m, kind="conditional")
     ci = fit.confidence_interval(confidence_level=0.95)
@@ -377,6 +382,9 @@ def omnibus(a):
         need(k >= 3 and min(ns) >= 5, "GROUP_SIZE")
         h, p = stats.kruskal(*groups, nan_policy="raise")
         a.warnings.append("DISTRIBUTION_COMPARISON")
+        logp = stats.chi2.logsf(h, k - 1)
+        if not math.isfinite(logp):
+            logp = log_gamma_tail((k - 1) / 2, h / 2, True)
         return probability(
             dict(
                 **empirical(a, labels, groups),
@@ -390,7 +398,7 @@ def omnibus(a):
                 null="same distributions",
             ),
             p,
-            stats.chi2.logsf(h, k - 1),
+            logp,
         )
     equal = a.kind in ("anova", "tukey")
     allpairs = a.kind in ("tukey", "games_howell")
@@ -448,7 +456,10 @@ def omnibus(a):
             comparisons.append(entry)
         out.update(family="All pairs", simultaneous="95%", pairs=comparisons)
     a.warnings.append("CHECK_INDEPENDENCE_NORMALITY_INFLUENCE")
-    return probability(out, p, stats.f.logsf(statistic, k - 1, df))
+    logp = stats.f.logsf(statistic, k - 1, df)
+    if not math.isfinite(logp):
+        logp = log_survival_f(float(statistic), k - 1, float(df))
+    return probability(out, p, logp)
 
 
 def adjust(a):
@@ -544,12 +555,7 @@ def distribution(a):
     )
     for i, v, z in zip(a.data["_id"], x, y):
         row = dict(record=i, input=v, value=z)
-        if op != "quantile" and z == 0:
-            log = getattr(dist, "log" + fn)(v)
-            if np.isfinite(log):
-                row.update(value=None, logValue=log)
-            elif not discrete and not (family in ("chisq", "f") and v == 0):
-                row.update(value=None, reason="Below numerical resolution")
+        preserve(row, family, fn, values, dist)
         a.point(row)
     return dict(
         distribution=family,

@@ -9183,7 +9183,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "distribution@1.0.0"
+            "const": "distribution@1.0.1"
           },
           "where": {
             "type": "array",

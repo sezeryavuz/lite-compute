@@ -7,6 +7,13 @@ const estimateNumber=v=>v==="infinite"?"∞":fmt(v);
 const rangeText=v=>v?.map(estimateNumber).join(" to ")||"unavailable";
 const probabilityText=e=>e.p!=null?fmt(e.p):e.logP!=null?"log p = "+fmt(e.logP):e.tail||e.reason||"unavailable";
 const metric=(title,value)=>'<p class="measure">'+esc(title)+'</p><div class="big">'+esc(value)+'</div>';
+function retiredMethod(id){
+  if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.1",
+    reason:"Retired calculation. A tiny probability may have been displayed as zero or without a reliable log value."};
+  if(id==="linear@1.0.0"||id==="hc3@1.0.0")return {replacement:id.split("@")[0]+"@1.0.1",
+    reason:"Retired solver. Diagnostic positions differed across systems for repeated residuals."};
+  return null;
+}
 function resultTable(headers,rows,limit=40){
   return table(headers,rows.slice(0,limit))+(rows.length>limit?
     "<p>First "+limit+" of "+rows.length+" entries. Inspect the complete estimates below.</p>":"");
@@ -197,7 +204,8 @@ function estimateView(e,recipe,rows){
     resultTable(["Hypothesis","Original p","Adjusted p"],e.ids.map((id,i)=>[id,fmt(e.raw[i]),fmt(e.adjusted[i])]));
   if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
-    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,fmt(t.input),t.reason||fmt(t.value),t.logValue==null?"—":fmt(t.logValue)]));
+    "<p>Log values use the natural logarithm. A boundary zero is exact. Below the normal binary64 range, read the log value.</p>"+
+    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,fmt(t.input),t.boundary?"0 (boundary)":t.reason||fmt(t.value),t.logValue==null?"—":fmt(t.logValue)]));
   if(k==="dot"||k==="norm")return '<h2>'+(k==="dot"?"Dot product":"Euclidean norm")+'</h2>'+metric(e.alignment||"Vector length",fmt(e.value)+" "+e.unit);
   if(e.groups)return comparisonView(e,k,recipe);
   return '<h2>Estimates</h2><pre>'+pretty(e)+'</pre>';

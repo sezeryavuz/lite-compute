@@ -28,7 +28,7 @@ def versions():
         parser=stage(read + " data_worker"),
         transform=stage(read + " data_worker expressions grouping provenance reductions transforms"),
         analysis=stage(
-            "common data_worker inference linear main population precision readers reductions statistics_worker tallies units"
+            "common data_worker inference linear main population precision readers reductions statistics_worker tails tallies units"
         ),
     )
 

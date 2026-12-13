@@ -8,6 +8,7 @@ from pathlib import Path
 from aggregate_grants import study
 from client import Client, service
 from comparisons import welch
+from domain import col, source
 from motion import raw, recipe, schema
 from transform import assay, assay_schema, clean
 
@@ -35,8 +36,21 @@ def trial(data, older, candidate):
         versions = [a, original, b]
         ar, br = c.fit(a, recipe), c.fit(b, welch)
         v, chi = study(c)
-        versions.append(v)
-        runs = [ar, br, chi]
+        old_tail = source(c, [(200,)], [col("value", "int64", unit="1")])
+        tail_run = c.fit(
+            old_tail,
+            dict(
+                method="distribution@1.0.0",
+                distribution="pois",
+                parameters={"mean": 1},
+                operation="survival",
+                response="value",
+                floatReview=True,
+            ),
+        )
+        tail_file = c.export(tail_run)
+        versions.extend([v, old_tail])
+        runs = [ar, br, chi, tail_run]
         archived = c.export(br)
         compact = c.export(chi, "recipe")
         full = c.export(chi)
@@ -45,6 +59,10 @@ def trial(data, older, candidate):
         check(c, runs, versions)
         assert c.export(br) == archived
         assert c.export(chi, "recipe") == compact and c.export(chi) == full
+        assert c.export(tail_run) == tail_file
+        c.replay(old_tail, tail_file, bad="BLOCKED")
+        response = c.post("/runs/" + tail_run["id"] + "/replays/preview", expected=422)
+        assert response["error"]["code"] == "BLOCKED"
         revised = c.replay(v, full, expected="different")["verification"]
         assert revised["first"] == "parser"
         assert set(revised["differences"]) == {"parser", "method", "environment", "summary"}
