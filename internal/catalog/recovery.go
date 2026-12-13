@@ -54,7 +54,8 @@ func (s *Store) recoverFiles() error {
 		}
 		changed := false
 		for _, entry := range list {
-			if !tempName(entry.Name()) {
+			probe := name == "scratch" && strings.HasPrefix(entry.Name(), "lc-probe-") && tempName("lc-"+strings.TrimPrefix(entry.Name(), "lc-probe-"))
+			if !tempName(entry.Name()) && !probe {
 				continue
 			}
 			path := filepath.Join(root, entry.Name())

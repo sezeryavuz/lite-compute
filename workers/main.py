@@ -29,17 +29,20 @@ def main():
     supervise(profile)
     inputs = [s for s in (source, right) if s]
     large = profile == "large"
+    scratch_bytes = int(os.environ.pop("LC_SCRATCH_BYTES"))
+    if not 0 < scratch_bytes <= {"large": 8192, "small": 512, "laptop": 1024}[profile] << 20:
+        raise RuntimeError("invalid scratch limit")
     if stage == "stats-probe":
         # Verify the stats confinement path. Inventory verification covers
         # every numerical library, which loads only for an actual analysis.
-        restrict(inputs, large)
+        restrict(inputs, large, scratch_bytes)
         watch_parent()
         return {}
     if stage == "stats":
         import statistics_worker as worker
 
         db = None
-        restrict(inputs, large)
+        restrict(inputs, large, scratch_bytes)
         watch_parent()
     else:
         import _duckdb as duckdb
@@ -47,7 +50,7 @@ def main():
         import population  # noqa: F401 - load reviewed code before confinement
         import transforms  # noqa: F401 - load reviewed code before confinement
 
-        restrict(inputs, large)
+        restrict(inputs, large, scratch_bytes)
         watch_parent()
         utc = fixed_utc()
         db = duckdb.connect(
@@ -60,9 +63,7 @@ def main():
                 "preserve_insertion_order": "true",
                 "memory_limit": "768MiB" if large else "192MiB",
                 "temp_directory": os.path.join(os.getcwd(), "spill"),
-                "max_temp_directory_size": {"large": "8GiB", "small": "512MiB", "laptop": "1GiB"}[
-                    profile
-                ],
+                "max_temp_directory_size": f"{scratch_bytes}B",
             }
         )
         db.execute("SET TimeZone='UTC'")

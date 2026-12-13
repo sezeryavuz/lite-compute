@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"time"
 
 	"github.com/sezeryavuz/lite-compute/internal/exact"
@@ -150,6 +151,16 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 	}
 	cmd.Dir = scratch
 	cmd.Env = []string{"TZ=UTC", "LANG=C", "LC_ALL=C", "GOMAXPROCS=1", "GOTRACEBACK=none", "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VECLIB_MAXIMUM_THREADS=1", "MKL_NUM_THREADS=1", "HOME=/nonexistent", "TMPDIR=" + scratch}
+	cmd.Env = append(cmd.Env, "LC_SCRATCH_BYTES="+strconv.FormatInt(q.Limits.Scratch, 10))
+	check := func() string {
+		if q.Action == "probe" || q.Action == "stats-probe" {
+			return ""
+		}
+		return workspaceFault(scratch, q.Limits)
+	}
+	if f := check(); f != "" {
+		return failure(f)
+	}
 	cmd.Stdin = bytes.NewReader(Canon(q))
 	var buf capped
 	cmd.Stdout = &buf
@@ -171,6 +182,9 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 			if ctx.Err() != nil {
 				return failure("INTERRUPTED")
 			}
+			if f := check(); f != "" {
+				return failure(f)
+			}
 			if err != nil {
 				return failure("WORKER_FAILED")
 			}
@@ -188,10 +202,14 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 			}
 			return o
 		case <-tick.C:
-			if rss(cmd.Process.Pid) > capBytes || scratch != "" && Size(scratch) > q.Limits.Scratch {
+			f := check()
+			if rss(cmd.Process.Pid) > capBytes {
+				f = "RESOURCE_LIMIT"
+			}
+			if f != "" {
 				cancel()
 				<-done
-				return failure("RESOURCE_LIMIT")
+				return failure(f)
 			}
 		}
 	}

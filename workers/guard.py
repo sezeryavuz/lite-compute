@@ -297,14 +297,14 @@ def mac(inputs, runtime, scratch):
     require(sandbox.sandbox_init(profile.encode(), 0, None) == 0)
 
 
-def restrict(inputs, large=False):
+def restrict(inputs, large, scratch_bytes):
     scratch = os.getcwd()
     runtime = os.path.realpath(sys.prefix)
     for key, n in [
         (resource.RLIMIT_CORE, 0),
         (resource.RLIMIT_CPU, 600 if large else 120),
         (resource.RLIMIT_NOFILE, 128),
-        (resource.RLIMIT_FSIZE, (8192 if large else 512) << 20),
+        (resource.RLIMIT_FSIZE, scratch_bytes),
     ]:
         resource.setrlimit(key, (n, n))
     if sys.platform == "linux":

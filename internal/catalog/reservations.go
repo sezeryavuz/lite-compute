@@ -68,17 +68,17 @@ func (s *Store) projections(x *Space) workload {
 		// Only count our own live job directories and staging files. Prior
 		// crashes and unrelated names cannot reduce a reservation.
 		if r.directory != "" {
-			activeScratch += min(r.ScratchLimit(), runner.Size(r.directory))
+			activeScratch += min(r.ScratchLimit(), runner.Allocated(r.directory))
 		}
 		if r.stage != "" {
-			x.Physical -= min(remaining, runner.Size(r.stage))
+			x.Physical -= min(remaining, runner.Allocated(r.stage))
 		}
 		jobs.include(r)
 	}
 	x.ScratchReserved = max(0, jobs.peak(s.Limits)-activeScratch)
 	x.Control = controlBytes
 	if len(s.claims) > 0 {
-		x.JournalReserved = max(0, journalBytes-x.Journal)
+		x.JournalReserved = max(0, journalBytes-runner.Allocated(filepath.Join(s.Root, "catalog.sqlite-journal")))
 	}
 	x.Physical += x.ScratchReserved + x.JournalReserved
 	return jobs

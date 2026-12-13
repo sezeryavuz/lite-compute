@@ -20,6 +20,10 @@ func TestRecoveryGraceAndCounts(t *testing.T) {
 	unrecognized := filepath.Join(s.Root, "staging", "lc-note")
 	sized(t, partial, 34, now)
 	sized(t, unrecognized, 42, now-86400)
+	probe := filepath.Join(s.Root, "scratch", "lc-probe-123")
+	extra := filepath.Join(s.Root, "scratch", "lc-probe-123-")
+	require(t, os.Mkdir(probe, 0700))
+	require(t, os.Mkdir(extra, 0700))
 	dir, e := s.Scratch()
 	require(t, e)
 	sized(t, filepath.Join(dir, "scratch"), 1, now)
@@ -32,11 +36,17 @@ func TestRecoveryGraceAndCounts(t *testing.T) {
 	defer s.Close()
 	event, e := s.LastRecovery()
 	require(t, e)
-	if event == nil || event.Staged != 1 || event.Scratch != 1 || event.Requests != 1 || event.Time < now {
+	if event == nil || event.Staged != 1 || event.Scratch != 2 || event.Requests != 1 || event.Time < now {
 		t.Fatal(event)
 	}
 	if _, e = os.Stat(dir); !errors.Is(e, os.ErrNotExist) {
 		t.Fatal("retained scratch")
+	}
+	if _, e = os.Stat(probe); !errors.Is(e, os.ErrNotExist) {
+		t.Fatal("retained probe")
+	}
+	if _, e = os.Stat(extra); e != nil {
+		t.Fatal("unrecognized scratch removed")
 	}
 	for _, pressure := range []bool{false, true} {
 		c, e := s.cleanupAt(false, "", pressure, now+graceSeconds-1)

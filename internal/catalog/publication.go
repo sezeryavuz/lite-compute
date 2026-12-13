@@ -64,7 +64,7 @@ func (r *Reservation) Publish(write func(*sql.Tx) error) error {
 		if growth > r.saved-r.spent {
 			return quota
 		}
-		journal := runner.Size(filepath.Join(s.Root, "catalog.sqlite-journal"))
+		journal := runner.Allocated(filepath.Join(s.Root, "catalog.sqlite-journal"))
 		remaining := x.Physical - x.JournalReserved + max(0, journalBytes-journal)
 		if s.Free()-s.Limits.Reserve-controlBytes < remaining {
 			return disk
