@@ -66,6 +66,10 @@ pinned in `tests/science/reference.sh` on a permitted host. Then run
 container and compare to `tests/science/reference.tsv`. Do not overwrite
 the reference. Record the exact R build and platform.
 
+For larger families, rare probabilities and the difference between
+CDF and inversion error, run the [finite degrees of freedom checks](../methods/discrepancies.md#finite-degrees-of-freedom-and-rare-contrasts).
+Record the outcome of the separate diagnostic even when it fails.
+
 ## Reproduce a disputed result
 
 For [cancelled contrasts and near-perfect associations](../methods/centering.md),

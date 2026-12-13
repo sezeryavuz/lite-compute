@@ -11,7 +11,7 @@ import math
 from collections import Counter
 from decimal import Decimal
 from fractions import Fraction
-from itertools import combinations
+from itertools import combinations, permutations
 from pathlib import Path
 from statistics import mean, variance
 
@@ -48,6 +48,49 @@ def agrees(x, expected, probability=False):
     return abs(x - expected) <= 1e-12 + 1e-10 * abs(expected)
 
 
+def t_bounds(df, squared):
+    """Rational bounds for P(T_df > sqrt(squared)) with even df."""
+    assert df > 0 and df % 2 == 0 and squared > 0
+    m = df // 2
+    z = Fraction(df) / (df + squared)
+    beta = 2 * math.prod(Fraction(2 * i, 2 * i + 1) for i in range(1, m))
+    # Expand (1-t)^(-1/2) on [0,z] in the incomplete beta integral.
+    # The next power costs z and both remaining factors decrease.
+    term = z**m / (2 * beta * m)
+    partial = Fraction(0)
+    for j in range(2000):
+        partial += term
+        term *= z * Fraction((2 * j + 1) * (m + j), (2 * j + 2) * (m + j + 1))
+        remainder = term / (1 - z)
+        if remainder < Fraction(1, 10**48):
+            return partial, partial + remainder
+    raise ArithmeticError("rational tail did not converge")
+
+
+def union_bounds(k, df, q):
+    """Bound the union of directed contrasts by one and two events."""
+    ordered = k * (k - 1)
+    # Shared maximum or minimum, opposite shared coordinate, or no shared
+    # coordinate. Reversed pairs cannot both exceed a positive threshold.
+    same = opposite = ordered * (k - 2)
+    separate = ordered * (k - 2) * (k - 3) // 2
+    assert same + opposite + separate + ordered // 2 == math.comb(ordered, 2)
+    edges = [tuple(int(i == a) - int(i == b) for i in range(k)) for a, b in permutations(range(k), 2)]
+    sums = Counter(
+        sum((x + y) ** 2 for x, y in zip(a, b, strict=True)) for a, b in combinations(edges, 2)
+    )
+    assert sums == Counter({0: ordered // 2, 2: opposite, 4: separate, 6: same})
+    low, high = t_bounds(df, Fraction(q * q, 2))
+    # If two directed edges both exceed q, their sum exceeds 2q.
+    # The three non-degenerate sums have variances 6, 2, 4.
+    overlap = sum(
+        count * t_bounds(df, Fraction(4 * q * q, var))[1]
+        for count, var in ((same, 6), (opposite, 2), (separate, 4))
+        if count
+    )
+    return ordered * low - overlap, ordered * high
+
+
 def independent(rows, builtin):
     fields = ("estimate", "df", "lower", "upper", "tail")
     points = {f"point{i}" for i in range(1, 19)}
@@ -63,6 +106,15 @@ def independent(rows, builtin):
     assert (k, df, q) == (2, 2, 3)
     assert agrees(p, 1 - q / math.sqrt(4 + q * q), True)
     assert agrees(cut, 2 * 0.95 / math.sqrt(1 - 0.95**2))
+    low, high = union_bounds(2, 2, 3)
+    assert (1 - low) ** 2 > Fraction(9, 13) > (1 - high) ** 2
+    for index in (17, 18):
+        key = "point" + str(index)
+        k, df, q, p, _ = rows[key]
+        assert k.is_integer() and q.is_integer() and df == 500
+        low, high = union_bounds(int(k), int(df), int(q))
+        assert 0 < low < Fraction(p) < high
+        print(key, "pair-event bounds", float(low), float(high))
     for indices in [[10, 11, 12], [13, 14, 15, 16]]:
         cases = [rows[f"point{i}"] for i in indices]
         assert len({(r[0], r[2]) for r in cases}) == 1
