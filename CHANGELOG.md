@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Recalculate very small [regression, Pearson and ANOVA probabilities](docs/methods/log-tests.md)
+  with the new method versions. Earlier results remain readable. Check
+  the logarithm before interpreting an extreme probability.
 * Retired `fisher@1.0.0`, `mann_whitney@1.0.0` and `signed_rank@1.0.0`.
   Check earlier [small probabilities](docs/methods/small-probabilities.md).
   The replacements compare exact Fisher weights, retain tiny log probabilities

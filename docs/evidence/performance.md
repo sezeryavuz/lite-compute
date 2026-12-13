@@ -246,3 +246,19 @@ survived. Separate recorded peaks during preparation were 338,313,216 bytes
 for service and worker RSS, 151,068,672 for scratch and 134,217,728 for
 staging. Other synthetic tests were active. The script measures elapsed
 time, leaving hands-on operator minutes unmeasured.
+
+The [repeat at 53a901e](admin-53a901e.json) used the same earlier binary
+and 1,073,741,824 bytes of synthetic uploads. Backup took 4.980 s, the
+built-in check 1.022 s and the additional independent read 0.631 s.
+Together with bookkeeping they took 6.637 s. The snapshot used
+1,097,728,000 bytes. Migration took 7.794 s. The updated service was ready
+in 16.103 s and the restored service in 7.554 s. The complete change and
+reversal took 49.395 s, including replay. The original Factorial method
+was retired. Local and imported replay of that version were refused by
+the newer service. The test deliberately selected the revised solver,
+checked the preserved result and repeated the calculation. On rollback
+the original three studies replayed with matching hashes. All eleven
+versions and the later withdrawal checked out. Sampled preparation peaks
+were 334,430,208 bytes for the service tree, 151,027,712 for scratch and
+134,217,728 for staging. This was one scripted trial on macOS arm64 under
+concurrent test load.

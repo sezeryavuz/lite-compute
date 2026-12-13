@@ -38,6 +38,9 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* [Coefficient, Pearson and ANOVA log probabilities](log-tests.md)
+  can lose precision near underflow. Regression and HC3 1.0.3 and
+  Pearson, ANOVA and Welch ANOVA 1.0.2 supersede the earlier versions.
 * [Units and interval quantities](units.md#exact-tables) need review on
   historical data. A slope with a compound predictor can have an ambiguous
   denominator in an earlier build. Exact values and source bytes survive.

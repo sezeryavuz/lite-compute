@@ -25,6 +25,10 @@ contrast has variance 5/6 and Satterthwaite df 5. The pooled alternative uses 14
 A failed reference stays visible and blocks clearance until independently resolved.
 An independent scientist must still reproduce and sign the evidence.
 
+For probability checks, use the [direct log comparisons](log-tests.md) and
+the [rank and contingency references](small-probabilities.md) including
+the explicit recalculation tests on earlier receipts.
+
 See [profiles and denominators](population.md) for missingness, counts and independent units.
 See [ranks and trimmed means](ranks.md) for ordered outcomes, ties and exact test size limits.
 

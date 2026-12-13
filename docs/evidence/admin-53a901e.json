@@ -1,0 +1,60 @@
+{
+  "candidate": "53a901e92d8e35c271064d5a66c730bd5c47a061",
+  "cpuSeconds": 74.059241,
+  "free": 37231296512,
+  "migrated": true,
+  "peak": {
+    "rss": 334430208,
+    "scratch": 151027712,
+    "spill": 262144,
+    "staging": 134217728,
+    "total": 1232171008,
+    "worker": 304103424
+  },
+  "prior": "3f9a75194dab274cab40be87811a5a6b2afa87d9",
+  "processHighWater": 304152576,
+  "restoredReplays": {
+    "A": 0.08745,
+    "B": 2.44781,
+    "C": 4.42841
+  },
+  "saved": 1097901536,
+  "seconds": {
+    "backup": 4.980411,
+    "backupAndChecks": 6.637475,
+    "independentRead": 0.630702,
+    "migration": 7.79376,
+    "prepare": 45.116496,
+    "rollbackToReady": 7.553913,
+    "updateAndRollback": 49.394896,
+    "updateToReady": 16.102511,
+    "verify": 1.022244
+  },
+  "snapshotBytes": 1097728000,
+  "sourceBytes": 1073741824,
+  "updatedReplays": {
+    "A": {
+      "changedImplementations": [],
+      "seconds": 0.18485
+    },
+    "B": {
+      "changedImplementations": [
+        "method",
+        "parser",
+        "transform"
+      ],
+      "seconds": 5.07764
+    },
+    "C": {
+      "changedImplementations": [
+        "method",
+        "parser"
+      ],
+      "reviewedReplacement": true,
+      "seconds": 13.33877
+    }
+  },
+  "verifiedBytes": 1097668064,
+  "versionChecks": 11,
+  "withdrawalPreserved": true
+}
