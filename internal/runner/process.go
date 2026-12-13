@@ -176,6 +176,7 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 			if o.Error != nil {
 				return o
 			}
+			identify(q, o.Table)
 			if q.Action == "run" && q.Schema.Format != "csv@1.0.0" {
 				q.Action = "stats"
 				return e.Run(ctx, q, "", "", scratch)

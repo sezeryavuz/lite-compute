@@ -50,7 +50,8 @@ received. For ordinary lists use `offset` from zero and `limit` from 1 to 200
 dataset or version ID. The provider page size is separate. Use a fresh random
 `Idempotency-Key` for each new mutation after pairing. A 32-character
 lowercase hexadecimal random value works. Use `application/json` for
-structured requests up to 1 MiB. Unknown request members can be rejected.
+structured requests up to 1 MiB. Send only known request members.
+See [compatibility and source versions](methods/compatibility.md).
 The server performs further checks on types, units, design and design size.
 
 1. `POST /datasets` with title and reviewed `rights`. Use the

@@ -4,7 +4,7 @@ set -eu
 . tests/maintenance/env.sh
 export LC_STRD="$PWD/build/standards"
 python3 tests/science/acquire.py
-for suite in motion interface validation differences library formats interpretation quantities transform ancestry providers domain comparisons models math_checks recovery damage consumer access replay private_replay canary; do
+for suite in motion interface validation differences library formats interpretation quantities transform ancestry providers domain comparisons models math_checks recovery damage consumer access replay stages private_replay canary; do
     python3 "tests/contract/$suite.py" "$exe"
 done
 for test in browser provider_browser owner_browser import_browser choices_browser result_browser prepare_browser; do

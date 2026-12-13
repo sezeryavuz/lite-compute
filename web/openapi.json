@@ -7168,6 +7168,10 @@
       "Method": {
         "type": "object",
         "properties": {
+          "implementation": {
+            "type": "string",
+            "minLength": 1
+          },
           "schema": {
             "type": "string",
             "pattern": "^/api/v1/openapi[.]json#/components/schemas/Recipe_[a-z_0-9]+$"
@@ -10148,6 +10152,9 @@
       "Source": {
         "type": "object",
         "properties": {
+          "implementation": {
+            "$ref": "#/components/schemas/Digest"
+          },
           "schema": {
             "$ref": "#/components/schemas/Schema"
           },

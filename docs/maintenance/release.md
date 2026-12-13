@@ -97,6 +97,15 @@ Rehearse safely with `python3 tests/contract/recovery.py "$exe"`. The first
 schema has no published predecessor. A simulated incompatible upgrade does
 not replace migration testing from a real previous release.
 
+To check the transition from the earlier development format at
+`ea834f9`, install that reviewed revision and the candidate in separate
+directories. With their absolute executable paths run
+`python3 -B tests/contract/upgrade.py "$old" "$exe"`. The test creates
+only disposable synthetic data. It checks byte-identical prior exports,
+an environment-only difference on the exact study, a changed typed
+reader, a second replay and rollback to the prior binary. Use the
+backup procedure above for real data.
+
 ## Interrupt commits locally
 
 After acquiring the check tools on a disposable checkout, run

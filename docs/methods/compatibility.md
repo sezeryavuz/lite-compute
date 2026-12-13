@@ -1,0 +1,55 @@
+# Compatibility before the first release
+
+| Layer | Identifier | How to interpret a change |
+| --- | --- | --- |
+| Build | Git revision and executable SHA-256 | Verify the build independently. Executables are specific to the platform |
+| REST | `/api/v1` | Send documented request members only. Read required fields, allow additive response fields and reject an unknown major |
+| Transfer | `litecompute@1` | Verify original byte lengths, checksums and graph before accepting data. No previous major has shipped |
+| Storage | SQLite user version 1 and migration checksum | Refuse unknown schemas and mismatched checksums. Upgrade only after a verified backup |
+| Exact computation | `csv@1.0.0`, `ols1@1.0.0`, `summary@1.0.0` | Fixed grammar, integer scale and rational conventions. Compare every exact digest |
+| Typed interpretation and preparation | `table.quality.implementation` | Content version of the parser or transformation. The source graph carries that digest with each input |
+| Method | Versioned recipe ID and `implementation` from the method catalogue | The recipe selects the statistical contract. The digest pins a specific numerical implementation |
+| Environment | `environment.json` | Compare architecture, runtime, libraries, time convention, thread settings and tolerances separately |
+
+## Verify a content version
+
+For each typed stage, hash the exact files named in the
+[stage inventory](../../internal/runner/implementation.go), using SHA-256.
+Create a compact UTF-8 JSON object mapping basenames to lowercase hex
+digests, sorted by basename. Include `runtime.lock.json`. Hash that
+serialization with SHA-256. The worker source bytes used at execution
+must match the embedded copies. Stage hashes support comparison. A
+trusted origin and independent checksums are still needed for authenticity.
+
+New typed runs record all three versions under `environment.implementations`.
+A changed reader affects `parser`. A change to preparation affects
+`transform`. A numerical implementation change affects `method` even if
+the published recipe ID stays the same. Any of those changes prevents
+an exact replay verdict. A code edit can produce this conservative result
+even if it has no effect on the estimate. The measured values and other
+comparison layers remain inspectable.
+
+Earlier development records without these fields retain their original
+digest rules. Replaying old data rebuilds from source and records
+`recomputedInputs` when the installed implementation differs. The original
+run and any prior export remain unchanged. Use a trusted archive of the
+earlier build in a separate library for a historical reproduction. Never
+load implementation code from an export.
+
+## Comparison notes
+
+* Regression and HC3 contracts at 1.0.1 supersede the withheld 1.0.0
+  solvers. See the [numerical investigation](factorial.md). Previously
+  stored results remain readable.
+* Typed interpretation now preserves reviewed missingness reasons and
+  source offsets, checks UTC at microsecond precision and refuses
+  collapsed binary64 values. Some previously accepted input needs review.
+* Preparation 1.1 records scale factors and offsets, corrects compound
+  dimensions, retains field-level missingness and blocks ambiguous
+  temperature arithmetic. Spreads and differences use interval units.
+  Recheck the meaning of affected estimates before comparing builds.
+
+The [independent test](../../tests/contract/stages.py) recomputes the stage
+versions and changes each in turn. The [two-build trial](../../tests/contract/upgrade.py)
+checks preservation of saved runs and the first changed layer across
+a specific development transition.

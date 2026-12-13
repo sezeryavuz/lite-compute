@@ -14,12 +14,13 @@ import (
 )
 
 type source struct {
-	Schema    Schema `json:"schema"`
-	Raw       string `json:"sha256"`
-	Typed     string `json:"typed"`
-	Citation  Rights `json:"rights"`
-	Transform Map    `json:"transform,omitempty"`
-	Inputs    []int  `json:"inputs,omitempty"`
+	Implementation string `json:"implementation,omitempty"`
+	Schema         Schema `json:"schema"`
+	Raw            string `json:"sha256"`
+	Typed          string `json:"typed"`
+	Citation       Rights `json:"rights"`
+	Transform      Map    `json:"transform,omitempty"`
+	Inputs         []int  `json:"inputs,omitempty"`
 }
 type plan struct {
 	Recipe  Map      `json:"recipe"`
@@ -63,7 +64,7 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 		if e != nil {
 			return m, nil, e
 		}
-		p.Sources = append(p.Sources, source{Schema: n.Table.Schema, Raw: n.Raw.SHA, Typed: n.Table.Typed, Citation: d.Rights, Transform: n.Transform, Inputs: n.parents})
+		p.Sources = append(p.Sources, source{Implementation: n.pinned(), Schema: n.Table.Schema, Raw: n.Raw.SHA, Typed: n.Table.Typed, Citation: d.Rights, Transform: n.Transform, Inputs: n.parents})
 		if mode == "full" && n.Raw.ID != "" {
 			name := sourceLabel(i, n.Table.Schema)
 			if name == "" {
@@ -224,7 +225,26 @@ func (s *Service) inspect(x Replay) answer {
 	originals := map[string]string{}
 	referenced := make([]bool, len(x.Plan.Sources))
 	g := make(graph, len(x.Plan.Sources))
+	versions, present := x.Environment["implementations"]
+	if present {
+		m, ok := versions.(Map)
+		if !ok || len(m) != 3 {
+			return corrupt
+		}
+		for _, key := range []string{"parser", "transform", "analysis"} {
+			pin, _ := m[key].(string)
+			if !isDigest(pin) {
+				return corrupt
+			}
+		}
+	}
+	if value, found := x.Environment["recomputedInputs"]; found && (value != true || !present) {
+		return corrupt
+	}
 	for i, z := range x.Plan.Sources {
+		if z.Implementation != "" && (!isDigest(z.Implementation) || z.Schema.Format == "csv@1.0.0" || !present) {
+			return corrupt
+		}
 		if !isDigest(z.Typed) || len(z.Inputs) > 2 || len(z.Inputs) == 0 && (z.Transform != nil || !isDigest(z.Raw)) || len(z.Inputs) > 0 && (z.Transform == nil || z.Raw != "") {
 			return corrupt
 		}
@@ -238,7 +258,7 @@ func (s *Service) inspect(x Replay) answer {
 		if !validRights(r) || !r.Results || !r.Metadata || r.Audience != m.Audience || m.Mode == "full" && (!r.Originals || !r.Rows) {
 			return fail(422, "BLOCKED", "The supplied rights do not permit this replay.")
 		}
-		g[i] = node{Version: Version{Table: Table{Schema: z.Schema, Typed: z.Typed}, Transform: z.Transform}, parents: z.Inputs}
+		g[i] = node{Version: Version{Table: Table{Schema: z.Schema, Typed: z.Typed, Quality: Map{"implementation": z.Implementation}}, Transform: z.Transform}, parents: z.Inputs}
 		if z.Raw != "" {
 			name := sourceLabel(i, z.Schema)
 			if name == "" {
@@ -255,7 +275,7 @@ func (s *Service) inspect(x Replay) answer {
 		return corrupt
 	}
 	fingerprints := map[string]string{}
-	g.fingerprint(fingerprints, x.Plan.Recipe)
+	g.fingerprint(fingerprints, x.Plan.Recipe, x.Environment)
 	for k, v := range fingerprints {
 		if v != ref.Hashes[k] {
 			return corrupt

@@ -271,13 +271,14 @@ func (q *queue) execute(t *task) {
 		return
 	}
 	h := o.Result.Hashes
-	g.fingerprint(h, j.Recipe)
+	env := g.environment(s.env, j.Reference != nil)
+	g.fingerprint(h, j.Recipe, env)
 	h["counts"] = Digest(o.Result.Counts)
 	h["diagnostics"] = detail.SHA
 	h["warnings"] = Digest(o.Result.Warnings)
 	h["estimates"] = Digest(o.Result.Estimates)
 	h["exclusions"] = Digest(o.Result.Exclusions)
-	r = Run{ID: ID(), Job: j.ID, Version: v.ID, Dataset: v.Dataset, Recipe: j.Recipe, Created: Now(), Environment: s.env, Result: *o.Result, Detail: detail}
+	r = Run{ID: ID(), Job: j.ID, Version: v.ID, Dataset: v.Dataset, Recipe: j.Recipe, Created: Now(), Environment: env, Result: *o.Result, Detail: detail}
 	h["summary"] = Digest(summaryEstimates(r))
 	if j.Reference != nil {
 		var compared Map

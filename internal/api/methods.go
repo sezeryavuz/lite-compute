@@ -95,6 +95,11 @@ func (s *Service) methods(c *call) answer {
 		m := Map{"id": id, "schema": "/api/v1/openapi.json#/components/schemas/Recipe_" + d.key, "name": d.title, "category": d.section, "required": params, "design": d.design,
 			"cost": d.work, "precision": precision, "assumptions": d.assumptions, "blocked": reason, "available": reason == "",
 			"missingDefault": "stop", "status": "development", "version": vid, "limits": Map{"vectorRows": s.store.Limits.V, "designRows": s.store.Limits.X, "cells": s.store.Limits.Cells}}
+		if exact {
+			m["implementation"] = id
+		} else if versions, ok := s.env["implementations"].(Map); ok {
+			m["implementation"] = versions["analysis"]
+		}
 		if c.id() == id {
 			return ok(m)
 		}

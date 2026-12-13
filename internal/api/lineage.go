@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -75,18 +76,62 @@ func columnsOf(s Schema) (shape, units, categories, nulls []any) {
 	return
 }
 
-func (g graph) fingerprint(h map[string]string, r Map) {
+func (n node) stage() string {
+	if n.Table.Schema.Format == "csv@1.0.0" {
+		return ""
+	}
+	if n.Raw.ID == "" {
+		return "transform"
+	}
+	return "parser"
+}
+
+func (n node) pinned() string {
+	pin, _ := n.Table.Quality["implementation"].(string)
+	return pin
+}
+
+// Successful rebuilds of older tables run the installed reader. Keep
+// the original version and its recorded interpretation intact.
+func (g graph) environment(base Map, replay bool) Map {
+	if replay {
+		current, _ := base["implementations"].(Map)
+		for _, n := range g {
+			if name := n.stage(); name != "" && current[name] != n.pinned() {
+				env := maps.Clone(base)
+				env["recomputedInputs"] = true
+				return env
+			}
+		}
+	}
+	return base
+}
+
+func (g graph) fingerprint(h map[string]string, r, env Map) {
+	active, _ := env["implementations"].(Map)
 	var raws, typed []string
 	var readers, shapes, units, levels, missing, steps []any
 	for _, n := range g {
 		s := n.Table.Schema
+		pin := n.pinned()
+		if env["recomputedInputs"] == true && n.stage() != "" {
+			pin, _ = active[n.stage()].(string)
+		}
 		if n.Raw.ID == "" {
-			steps = append(steps, []any{n.parents, n.Transform, Digest(s), n.Table.Typed})
+			step := []any{n.parents, n.Transform, Digest(s), n.Table.Typed}
+			if pin != "" {
+				step = append(step, pin)
+			}
+			steps = append(steps, step)
 			continue
 		}
 		shape, u, categories, nulls := columnsOf(s)
 		raws = append(raws, n.Raw.SHA)
-		readers = append(readers, s.Format)
+		if pin != "" {
+			readers = append(readers, []string{s.Format, pin})
+		} else {
+			readers = append(readers, s.Format)
+		}
 		shapes = append(shapes, []any{shape, s.FloatReview})
 		units = append(units, u)
 		levels = append(levels, categories)
@@ -118,6 +163,9 @@ func (g graph) fingerprint(h map[string]string, r Map) {
 			if v, yes := r[key]; yes {
 				fields[key] = v
 			}
+		}
+		if k == "method" && active["analysis"] != nil && g[len(g)-1].stage() != "" {
+			fields["implementation"] = active["analysis"]
 		}
 		h[k] = Digest(fields)
 	}

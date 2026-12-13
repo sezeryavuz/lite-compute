@@ -36,6 +36,9 @@ func (s *Service) compareGraph(p Principal, r Run, checked map[string]Object) ([
 			return nil, "", ErrStorage
 		}
 		n := Map{"inputs": v.parents, "raw": v.Raw.SHA, "schema": Digest(v.Table.Schema), "typed": v.Table.Typed, "rows": v.Table.Rows}
+		if v.pinned() != "" {
+			n["implementation"] = v.pinned()
+		}
 		if v.Raw.ID != "" {
 			d, err := Data(s.store.DB, v.Dataset)
 			if err != nil {
@@ -69,7 +72,7 @@ func (g graph) validRun(r Run) bool {
 		"counts": Digest(r.Result.Counts), "diagnostics": r.Detail.SHA, "estimates": Digest(r.Result.Estimates),
 		"exclusions": Digest(r.Result.Exclusions), "warnings": Digest(r.Result.Warnings), "summary": Digest(summaryEstimates(r)),
 	}
-	g.fingerprint(expected, r.Recipe)
+	g.fingerprint(expected, r.Recipe, r.Environment)
 	for k, v := range expected {
 		if r.Result.Hashes[k] != v {
 			return false
