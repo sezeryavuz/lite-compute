@@ -169,6 +169,17 @@ The first run is the reference. `first` names the earliest differing
 layer and `differences` lists the rest along with that layer. Inspect both
 recipes and schemas before interpreting changes to estimates.
 
+For an exact line, compare both `estimates.slope.value` and
+`estimates.intercept.value` as reduced fractions. The six-place display
+can conceal a real change. In Motion, raising the last used distance from
+8 to 8.000001 m moves the slope from 2/1 to 10000001/5000000 m/s.
+Changing only the distance at the mean time from 4 to 5 m keeps the slope
+and raises the intercept by 0.2 m. Editing the excluded observation at 6 s
+leaves both estimates unchanged. `owner_browser.py` checks all three
+comparisons on a narrow screen. For floating-point comparisons,
+`result_browser.py` checks a quarter-unit shift near one million, equal
+means with different variances and a column name containing markup.
+
 `sampleEdits` contains at most 64 preview spelling or value differences
 at the same position. It cannot establish whether a record was corrected.
 When typed digests differ within compatible file families, `rowChanges`

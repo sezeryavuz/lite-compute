@@ -11,6 +11,40 @@ from motion import raw, schema
 from playwright.sync_api import sync_playwright
 
 
+def estimate_changes(c, page):
+    dataset = c.dataset("Rounded mean")
+    heading = "<em>reading</em>"
+    columns = [col("id", "id"), dict(col("y", "int64", unit="m"), name=heading)]
+    spec = dict(
+        method=method_id("one"),
+        response="y",
+        null="0",
+        nullUnit="m",
+        design=independent,
+        floatReview=True,
+    )
+
+    def measurement(lo, hi):
+        # Four observations. The mean changes by exactly 1/4 or stays fixed.
+        data = f"id,{heading}\na,{lo}\nb,1000007\nc,1000008\nd,{hi}\n".encode()
+        return c.fit(c.upload(dataset, data, dict(format="csv", columns=columns)), spec)
+
+    base = measurement(1000006, 1000011)
+    for first, expected in (
+        (1000006, "Estimate changed from 1000008 to 1000008.25 m"),
+        (1000005, "Estimate stayed at 1000008 m"),
+    ):
+        second = measurement(first, 1000012)
+        comparison = c.get("/runs/" + base["id"] + "/compare?with=" + second["id"])
+        page.evaluate(
+            "diff=>{document.querySelector('main').innerHTML=explainDifference(diff)}", comparison
+        )
+        assert page.locator("main em").count() == 0
+        text = page.locator("main").inner_text()
+        assert heading + " (m)" in text and expected in text, text
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def exercise(chrome, root):
     with service(root / "library") as (host, code, _):
         page = chrome.new_page(viewport={"width": 320, "height": 800})
@@ -22,6 +56,7 @@ def exercise(chrome, root):
         )
         page.goto("http://" + host + "/")
         c = Client(host, code)
+        estimate_changes(c, page)
         seen = set()
 
         def check(v, k, expected, **options):

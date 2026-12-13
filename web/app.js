@@ -266,7 +266,7 @@ async function result(r,d,v){
     const diff=await get("/runs/"+previous.id+"/compare?with="+r.id);
     change=explainDifference(diff);
   }
-  const title=fit?fixed(e.slope)+" "+e.slope.unit:d.title;
+  const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
   const available=selectedMethods.has(r.recipe.method);
   const canCorrect=available&&fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
   const held=retiredMethod(r.recipe.method);
@@ -284,7 +284,7 @@ async function result(r,d,v){
     (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
     '<div id="comparison">'+change+'</div><div class="split"><div>'+
-    panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
+    panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(visibleTerm(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
       membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+

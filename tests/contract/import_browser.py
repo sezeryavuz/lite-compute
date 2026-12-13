@@ -138,7 +138,7 @@ def journey(browser, folder):
         press("Freeze version")
         line()
         expect(page.get_by_role("heading", name="2.2 m/s", exact=True)).to_be_visible()
-        expect(page.get_by_text("Record 5 · c2 changed from 8 to 9.")).to_be_visible()
+        expect(page.get_by_text("Record 5 · distance (m) changed from 8 to 9.")).to_be_visible()
         fit()
         press("Library")
         press("Import a table")

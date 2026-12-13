@@ -11,6 +11,46 @@ from motion import raw, recipe, schema
 from playwright.sync_api import expect, sync_playwright
 
 
+def compare_precision(c, page, press):
+    # Five observations with mean time 2 and sum of squared deviations 10.
+    # An endpoint shift e changes the slope by e/5 and intercept by -e/5.
+    # A shift at the centre changes only the intercept, by e/5.
+    dataset = c.dataset("Small changes")
+    reference = c.fit(c.upload(dataset, raw, schema), recipe)
+    page.set_viewport_size({"width": 320, "height": 750})
+
+    def difference(previous, corrected):
+        data = raw.replace(previous, corrected)
+        current = c.fit(c.upload(dataset, data, schema), recipe)
+        press("Library")
+        press("Small changes")
+        press("Inspect " + current["id"][:8])
+        press("Compare runs")
+        page.locator("#reference").select_option(reference["id"])
+        press("Compare with current")
+        detail = page.locator("#difference")
+        expect(detail.get_by_text("What changed?", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        return detail
+
+    tiny = difference(b"4,8", b"4,8.000001")
+    expect(tiny).not_to_contain_text("Slope changed from 2 to 2 m/s")
+    expect(tiny).to_contain_text("distance (m) changed from 8 to 8.000001")
+    expect(tiny).to_contain_text("Slope changed from 2/1 to 10000001/5000000 m/s")
+    expect(tiny).to_contain_text("Intercept changed from 0/1 to -1/5000000 m")
+    expect(tiny).to_contain_text("round to the same value")
+    expect(page.locator("main")).to_contain_text("Intercept -1/5000000 m")
+    centre = difference(b"2,4", b"2,5")
+    expect(centre).not_to_contain_text("Slope changed")
+    expect(centre).to_contain_text("Slope stayed at 2 m/s")
+    expect(centre).to_contain_text("Intercept changed from 0 to 0.2 m")
+    excluded = difference(b"6,30", b"6,31")
+    expect(excluded).to_contain_text("Record 7 · distance (m) changed from 30 to 31")
+    expect(excluded).to_contain_text("Slope stayed at 2 m/s")
+    expect(excluded).to_contain_text("Intercept stayed at 0 m")
+    expect(excluded).to_contain_text("The same row positions were used.")
+
+
 def run(browser, root):
     with service(root) as (host, code, _):
         c = Client(host, code)
@@ -173,6 +213,7 @@ def run(browser, root):
         expect(report.locator("i")).to_have_count(0)
         expect(report).to_contain_text("<i>synthetic</i>")
         fit()
+        compare_precision(c, page, press)
         assert not errors
         assert not any("/api/v1/providers/" in s for s in urls)
         page.close()
