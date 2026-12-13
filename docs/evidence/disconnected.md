@@ -175,3 +175,31 @@ balance. The migration verified 22,026,307 bytes in 0.294 s. The old
 service became ready in 0.709 s after restore began. Fresh browser
 replays took 0.591, 2.973 and 5.984 s. All three sets of core digests
 matched their pre-upgrade results.
+
+## Storage pressure and coordinator recovery
+
+The [service log](hosted-8a38690.jsonl) follows a format 1 library on
+`559e6dc` through the update to `8a38690` and back to its previous image
+and snapshot. The two replacements took 0.836 and 2.780 s. Migration
+verified 126,750,051 bytes in 0.873 s. The second interval included
+a 126,753,626-byte backup. Rollback took 1.784 s. Readback of the three
+saved results matched. On recomputation with the new binary the parser
+and numerical implementation digests changed for B and C. B also used
+a new preparation implementation. The earlier executable reproduced
+the three original studies on the restored data.
+
+The four process lifetimes took 56.933 s in total, using 52.679 CPU
+seconds. The duration-weighted mean cgroup memory reading was 91,088,279
+bytes. The largest cgroup peak was 234,242,048 bytes. The saturated queue
+held one active and four waiting jobs. Twenty equivalent submissions
+produced one attempt. Cancellation took 0.006 s for acknowledgement
+and 0.010 s to reach the terminal state.
+
+The [separate browser drill](browser-upgrade-8a38690.jsonl) ran the same
+two images. A, B and C took 0.837, 3.353 and 7.557 s. The browser recorded
+zero errors. After restoring the prior binary and snapshot, a fresh
+browser replayed all three with the original core digests in 0.590, 3.063
+and 6.264 s. Maximum service cgroup memory was 168,955,904 bytes and
+the separate browser and driver reached 1,113,812,992 summed RSS bytes.
+These are local single-trial observations. They exclude external transfer,
+billing, real ingress and platform restarts.

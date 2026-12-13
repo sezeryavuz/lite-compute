@@ -379,6 +379,23 @@ reference as `diagnosticDraft`. Review `POST /replays/preview` and confirm
 demonstrates this with a derived table. Review an unavailable or incomplete
 reference separately. A summary alone cannot establish equality of rows.
 
+## Connection and request capacity
+
+The listener admits at most 64 connections per configured execution slot.
+Authenticated handlers permit four ordinary requests per slot, including
+incomplete uploads and active downloads. Two additional handlers are
+reserved for status and two for operations such as cancellation,
+withdrawal and disconnect. The health probes operate independently of
+these handler limits. Keep an access-controlled gateway and its own
+timeouts in front of any exposed listener.
+
+When an HTTP handler is unavailable, expect 429 with `Retry-After` and
+`CAPACITY`. No new work has been accepted. Check the existing job first.
+Identical operation keys wait for each other before competing for handler
+capacity. Concurrent requests can still compete for execution slots and
+the job queue. A withdrawn or expired grant stops an unfinished upload
+and releases its staging allowance.
+
 ## Reconcile failures
 
 Keep the key, request bytes, confirmation headers and target together in
