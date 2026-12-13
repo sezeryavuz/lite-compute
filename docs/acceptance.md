@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Docker spill interruption | 96218f9 | failed | [Warm-up and two attempts](evidence/performance.md#spill-memory-under-linux) with `e90a908`. The second timed run stopped at the cgroup check before saving the exact peak. |
+| Docker spill charge at upload | 96218f9 | failed | `ffad9f1` harness, [separate repeat](evidence/exceeded-spill-96218f9.jsonl). Peak 1,073,979,392 bytes with the generator and client inside one cgroup. Hashes matched and no OOM kill. |
+| Memory evidence integrity | ffad9f1 | passed | `tests/performance/guards.py` rejected seven missing, inconsistent, excess and OOM cases. First failing measurement retained before the assertion. |
 | Small service allowance trials | 96218f9 | passed | `e90a908` harness, [Linux data](evidence/run-linux-96218f9.jsonl), 186 observations. C fit p95 7.615891 s, C64 7.014215 s. Worker, cgroup, disk and scratch within bounds. |
 | Laptop allowances | 96218f9 | passed | [186 native journeys](evidence/exceeded-mac-96218f9.jsonl). Every monitored memory, scratch and disk check passed. Near-limit input used at most 73.59% of its worker allowance. |
 | Laptop C latency under concurrent builds | 96218f9 | failed | [Timed observations](evidence/performance.md#measured-worker-limits), p95 6.808153 s against 6 s in C. `tests/performance/exceeded.py` requires rejection. All 30 C64 fits together passed the p95 test. |

@@ -230,6 +230,32 @@ peak sampled bytes. The original generator file outside the library is extra.
 | 2 | 219.13 | 49.172 | 0.792 | 149.6 | 394.83 | 1056833536 | 738983936 | 3893137408 | 9466322944 |
 | 3 | 204.487 | 46.133 | 0.789 | 137.226 | 384.46 | 1250181120 | 678100992 | 3893854208 | 9461190656 |
 
+## Spill memory under Linux
+
+Two local Docker trials on Linux arm64 exposed an additional constraint
+on a busy host. These used the **laptop** profile with a 192 MiB query
+buffer, two CPUs and a separate disposable 7 GiB ext4 loop volume. The
+worker, service, client and 390,000,070-byte synthetic input generator
+shared one network-disabled container, with file cache charged to its
+cgroup. This differs from the small-service tests with a separate client.
+
+At `96218f9` the warm-up and first timed observation completed.
+The second stopped at the memory assertion after all stage hashes
+matched. The original harness stopped before persisting the peak.
+An instrumented repeat with `ffad9f1` saved a peak of **1,073,979,392
+bytes**, exceeding the 1 GiB gate by 237,568 bytes during upload.
+At the sample after upload about 970 MiB was file cache. No out-of-memory
+termination was reported. The [interrupted series and repeat](exceeded-spill-96218f9.jsonl)
+are separate observations. Do not assign the measured peak to the earlier
+failure or use these four rows as a complete timing series.
+
+The [Linux cgroup v2 documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html#memory)
+describes possible short excursions past `memory.max` and earlier reclaim
+using `memory.high`. A 1 GiB container setting alone did not keep this
+workload below the measured ceiling. The resource check applies to every
+trial, including warm-up, even when the results are correct. Inspect the
+experiment with `python3 -B tests/performance/exceeded.py`.
+
 ## Service replacement
 
 See the [earlier](hosted-37d75d2.jsonl) and [revised](hosted-a365502.jsonl)
