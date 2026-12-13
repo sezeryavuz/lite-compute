@@ -86,15 +86,17 @@ function budgetFigures(p){
 }
 function usagePanel(p){
   const fields=Object.entries(p.requested).map(([k,v])=>field("pref-"+k,preferenceNames[k],v,"number")).join("");
-  return panel('<div id="budgetFigures">'+budgetFigures(p)+'</div>'+button("refreshBudget","Refresh local usage")+
+  return panel('<div id="budgetFigures">'+budgetFigures(p)+'</div>'+
+    '<p id="limitStatus" role="status" tabindex="-1"></p>'+
+    '<fieldset id="limitEdits" aria-label="Usage and limits">'+button("refreshBudget","Refresh local usage")+
     '<p id="budgetCheck" role="status"></p>'+
     '<details><summary>Change preferences</summary>'+
     '<p>Stricter limits win. Changing settings retains earlier consumption. Zero disables the corresponding allowance. The minimum interval always applies.</p>'+
     '<div class="fields">'+fields+'</div>'+
-    '<div class="actions">'+button("apply","Save limits")+button("reset","Review defaults")+'</div><div id="resetPreview"></div></details>');
+    '<div class="actions">'+button("apply","Save limits")+button("reset","Review defaults")+'</div><div id="resetPreview"></div></details></fieldset>');
 }
 
-async function settings(){
+async function settings(receipt=null){
   ownerSection("Providers",'<div id="providers">Reading local settings…</div>');
   const el=$("#providers");
   const {data:p,tag}=await api("/settings/providers");
@@ -139,30 +141,54 @@ async function settings(){
     });
     if(p.handle)bind("#remove",()=>refresh(api(zen+"/credentials/"+p.handle,"DELETE")));
   }
-  bind("#refreshBudget",async()=>{
+  const edits=$("#limitEdits"),review=$("#resetPreview"),message=$("#limitStatus");
+  const clearReview=()=>{review.replaceChildren();message.textContent=""};
+  edits.addEventListener("input",clearReview);
+  // A pending answer can replace this panel. Keep all related controls
+  // together until the same panel is ready or the owner leaves it.
+  const editing=action=>async()=>{
+    if(edits.disabled)return;
+    edits.disabled=true;
+    try{await action()}finally{edits.disabled=false}
+  };
+  const commitLimits=async(action,notice)=>{
+    clearReview();
+    const saved=await action;
+    if(el.isConnected)await settings({tag:saved.tag,notice});
+  };
+  bind("#refreshBudget",editing(async()=>{
     const q=await get("/settings/providers");
     if(!el.isConnected)return;
     // Keep a pending review available while checking local capacity.
     if(q.revision!==p.revision){await settings();return}
     $("#budgetFigures").innerHTML=budgetFigures(q);
     $("#budgetCheck").textContent=q.localRemaining.metadata+" metadata attempts, "+q.localRemaining.files+" transfers and "+humanBytes(q.localRemaining.bytes)+" remaining. "+q.usage.pending+" in flight.";
-  });
-  bind("#apply",async()=>{
+  }));
+  bind("#apply",editing(async()=>{
     const prefs={};
     for(const k of Object.keys(p.requested)){
       const v=inputText("pref-"+k);
       if(!/^[0-9]+$/.test(v)||!Number.isSafeInteger(Number(v)))throw new Error("Use a whole nonnegative number for "+preferenceNames[k]+".");
       prefs[k]=Number(v);
     }
-    await refresh(api(zen+"/limits","PUT",prefs,tag));
-  });
-  bind("#reset",async()=>{
+    await commitLimits(api(zen+"/limits","PUT",prefs,tag),"Limits saved. Previous usage still counts.");
+  }));
+  bind("#reset",editing(async()=>{
+    clearReview();
     const preview=await api(zen+"/reset","POST");
     if(!el.isConnected)return;
-    $("#resetPreview").innerHTML='<p>Resetting disconnects the provider and discards any session credential. Recorded usage and saved research stay in place.</p>'+
+    if(!tag||preview.tag!==tag)throw new Error("Settings changed. Refresh local usage before reviewing defaults.");
+    review.innerHTML='<p tabindex="-1">Resetting disconnects the provider and discards any session credential. Recorded usage and saved research stay in place.</p>'+
       details("Defaults and consequences",preview.data)+button("resetYes","Reset and disconnect");
-    bind("#resetYes",()=>refresh(post(zen+"/reset",{},preview.tag)));
-  });
+    review.querySelector("p").focus();
+    bind("#resetYes",editing(()=>commitLimits(api(zen+"/reset","POST",{},preview.tag),
+      "Defaults restored and provider disconnected. Previous usage still counts.")));
+  }));
+  if(receipt){
+    message.textContent=tag&&receipt.tag===tag?receipt.notice:
+      "Settings changed again. Review the current limits.";
+    message.focus();
+  }
   return el;
 }
 

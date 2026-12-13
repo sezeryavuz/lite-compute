@@ -27,6 +27,7 @@ def run(browser, data):
 
         def press(name):
             item = at(name)
+            expect(item).to_be_visible()
             expect(item).to_be_enabled()
             item.focus()
             page.keyboard.press("Enter")
@@ -128,6 +129,8 @@ def run(browser, data):
         page.get_by_text("Change preferences", exact=True).click()
         at("pref-metadataAttempts24h").fill("60")
         press("apply")
+        expect(at("limitStatus")).to_have_text("Limits saved. Previous usage still counts.")
+        assert c.get("/settings/providers")["requested"]["metadataAttempts24h"] == 60
         expect(at("providers")).to_contain_text("35 of 40")
         page.get_by_text("Change preferences", exact=True).click()
         press("reset")

@@ -122,6 +122,7 @@ figure svg{display:block;width:100%;height:auto;color:var(--quiet);font:14px sys
 #difference:not(:empty){border-top:1px solid var(--rule)}
 fieldset{min-width:0;max-width:100%;border:1px solid var(--rule);border-radius:18px;padding:14px 20px;margin:20px 0}
 legend{font-weight:650;max-width:100%;color:var(--teal);padding:0 8px}
+fieldset#limitEdits{margin:0;padding:0;border:0}
 fieldset textarea{min-height:4.5rem}
 fieldset .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
 .drop{border:2px dashed var(--quiet);padding:12px 18px;border-radius:18px;margin:24px 0}

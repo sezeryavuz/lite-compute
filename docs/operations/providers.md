@@ -103,8 +103,12 @@ record check. A recorded time is a chance to check again. Other windows
 or a new provider response may still block a request. Reducing a limit below
 existing usage blocks future dispatch until consumption expires. Replacing
 a credential, resetting preferences or restarting cannot clear the ledger.
-The **Reset** preview lists what changes. Confirmation disconnects the
-session and leaves saved data, accounting and quotas intact.
+After **Save limits**, wait for the local confirmation and check the
+effective values. Limits can be lower than requested. A second tab can
+supersede a saved change. Use **Refresh local usage** to load the current
+preferences after a conflict. **Review defaults** shows what would change.
+An edit discards that preview. Confirming **Reset and disconnect** keeps
+saved data and usage, restores owner preferences and ends the session.
 
 An operator can lower the ceiling using `--provider-limits FILE` and a small,
 regular JSON file. Missing fields use product defaults. Example for a
@@ -163,7 +167,8 @@ Exercise delegated access with `tests/contract/provider_access.py`. The
 test uses the isolated transport and compares two separate clients.
 `tests/contract/record_browser.py` covers record lookup, file consent,
 transfer review, upload validation, a single-page synthetic contact and
-preference reset in a narrow browser.
+preference reset in a narrow browser. `tests/contract/provider_edits.py`
+delays each local response and checks conflicting edits from another client.
 
 ## Credentials and recovery
 
