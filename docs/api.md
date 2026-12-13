@@ -141,6 +141,12 @@ in `X-Parent-Version` on upload. When supplied, this also pins the required
 For a cancellable check, include `Prefer: respond-async` in the schema PUT.
 Keep the 202 response's `validation.id` and poll its draft `Location`.
 Queued reviews share the bounded queue and disk reservations with analyses.
+Each principal gets one turn per rotation, in submission order within
+that principal. Only one worker writes a given dataset at a time. A
+waiting writer does not block another principal working on an independent
+dataset. If the next eligible request needs all slots, smaller jobs wait
+for it. A synchronous request can receive 429 when there is a queued
+request or its target is already busy.
 The service reports 0 for queued, 10 for started and 100 for a terminal
 outcome. These are stage markers. Only `succeeded` with a checked table and
 the same validation ID permits confirmation with the new ETag. A second

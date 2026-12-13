@@ -102,7 +102,7 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 		}
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
-	q.pending = append(q.pending, &task{draft: &d, principal: p, ctx: ctx, cancel: cancel, release: release})
+	q.offer(&task{draft: &d, principal: p, ctx: ctx, cancel: cancel, release: release})
 	q.start()
 	return nil
 }

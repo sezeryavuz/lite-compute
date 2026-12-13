@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +32,8 @@ type queue struct {
 	active  map[string]*task
 	slots   int
 	last    string
+	turns   []string
+	writers map[string]bool
 }
 
 func (t *task) id() string {
@@ -54,25 +55,31 @@ func (t *task) format() string {
 	return t.version.Table.Schema.Format
 }
 
-func newQueue(s *Service) *queue { return &queue{s: s, active: map[string]*task{}} }
+func newQueue(s *Service) *queue {
+	return &queue{s: s, active: map[string]*task{}, writers: map[string]bool{}}
+}
 func (q *queue) cost(format string) int {
 	if format == "csv@1.0.0" || q.s.store.Limits.Profile == "large" {
 		return 1
 	}
 	return q.s.store.Limits.Slots
 }
-func (q *queue) acquire(format string) bool {
+func (q *queue) acquire(format, dataset string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if len(q.pending) > 0 || q.slots+q.cost(format) > q.s.store.Limits.Slots {
+	if len(q.pending) > 0 || q.writers[dataset] || q.slots+q.cost(format) > q.s.store.Limits.Slots {
 		return false
+	}
+	if dataset != "" {
+		q.writers[dataset] = true
 	}
 	q.slots += q.cost(format)
 	return true
 }
-func (q *queue) release(format string) {
+func (q *queue) release(format, dataset string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	delete(q.writers, dataset)
 	q.slots -= q.cost(format)
 	q.start()
 }
@@ -135,33 +142,28 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 		}
 	}
 	ctx, cancel := context.WithCancel(q.s.ctx)
-	q.pending = append(q.pending, &task{job: j, version: v, principal: p, ctx: ctx, cancel: cancel, release: release})
+	q.offer(&task{job: j, version: v, principal: p, ctx: ctx, cancel: cancel, release: release})
 	q.start()
 	return answer{202, j}
 }
 func (q *queue) start() {
 	for len(q.pending) > 0 && q.s.ctx.Err() == nil && !q.s.store.SpaceUnsafe() {
-		i := 0
-		for j, t := range q.pending {
-			if t.principal.ID != q.last {
-				i = j
-				break
-			}
+		i := q.next()
+		if i < 0 {
+			return
 		}
 		t := q.pending[i]
 		slots := q.cost(t.format())
-		if q.slots+slots > q.s.store.Limits.Slots {
-			return
-		}
-		q.pending = slices.Delete(q.pending, i, i+1)
+		q.remove(i, true)
 		q.slots += slots
-		q.last = t.principal.ID
+		q.writers[t.dataset()] = true
 		q.active[t.id()] = t
 		q.wait.Go(func() {
 			defer func() {
 				q.mu.Lock()
 				defer q.mu.Unlock()
 				delete(q.active, t.id())
+				delete(q.writers, t.dataset())
 				t.cancel()
 				t.release()
 				q.slots -= slots
@@ -349,7 +351,7 @@ func (q *queue) cancelLocked(id string) {
 		if t.id() == id {
 			t.cancel()
 			t.release()
-			q.pending = slices.Delete(q.pending, i, i+1)
+			q.remove(i, false)
 			q.start()
 			break
 		}
@@ -476,10 +478,10 @@ func (s *Service) analysis(c *call) answer {
 		}
 		return s.submit(c, v, recipe, nil, "", "")
 	}
-	if !s.queue.acquire(v.Table.Schema.Format) {
+	if !s.queue.acquire(v.Table.Schema.Format, "") {
 		return busy()
 	}
-	defer s.queue.release(v.Table.Schema.Format)
+	defer s.queue.release(v.Table.Schema.Format, "")
 	if !s.store.Valid(v.Input()) {
 		return storage()
 	}

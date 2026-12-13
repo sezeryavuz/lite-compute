@@ -175,10 +175,10 @@ func (s *Service) draft(c *call) answer {
 	default:
 		return invalid()
 	}
-	if !s.queue.acquire(schema.Format) {
+	if !s.queue.acquire(schema.Format, u.Dataset) {
 		return busy()
 	}
-	defer s.queue.release(schema.Format)
+	defer s.queue.release(schema.Format, u.Dataset)
 	// Revoke the previous review even when the replacement fails validation.
 	before := Digest(u)
 	u.Table = nil

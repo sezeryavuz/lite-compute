@@ -46,10 +46,10 @@ func (s *Service) records(c *call) answer {
 	if off >= w.Total {
 		return page([]Observation{})
 	}
-	if !s.queue.acquire(v.Table.Schema.Format) {
+	if !s.queue.acquire(v.Table.Schema.Format, "") {
 		return busy()
 	}
-	defer s.queue.release(v.Table.Schema.Format)
+	defer s.queue.release(v.Table.Schema.Format, "")
 	if !s.store.Valid(v.Input()) {
 		return storage()
 	}

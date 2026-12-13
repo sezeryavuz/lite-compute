@@ -17,10 +17,10 @@ func (s *Service) draftInspection(c *call) answer {
 	if !c.decode(&spec) || !KnownReader(spec.Format) {
 		return invalid()
 	}
-	if !s.queue.acquire(spec.Format) {
+	if !s.queue.acquire(spec.Format, "") {
 		return busy()
 	}
-	defer s.queue.release(spec.Format)
+	defer s.queue.release(spec.Format, "")
 	if !s.store.Valid(u.Raw) {
 		return storage()
 	}

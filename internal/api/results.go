@@ -135,10 +135,10 @@ func (s *Service) compare(c *call) answer {
 	if !s.get(c, a.Version, "version", &v) || !s.get(c, b.Version, "version", &w) {
 		return hidden()
 	}
-	if !s.queue.acquire(v.Table.Schema.Format) {
+	if !s.queue.acquire(v.Table.Schema.Format, "") {
 		return busy()
 	}
-	defer s.queue.release(v.Table.Schema.Format)
+	defer s.queue.release(v.Table.Schema.Format, "")
 	checked := map[string]Object{}
 	g, source1, err := s.compareGraph(c.p, a, checked)
 	if err != nil {

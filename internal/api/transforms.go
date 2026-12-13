@@ -61,10 +61,10 @@ func (s *Service) transform(c *call) answer {
 	if f := estimate.propose(s.store.Limits, v.Table, r.Table, x.Steps, size); f != nil {
 		return problem(f)
 	}
-	if !s.queue.acquire("parquet") {
+	if !s.queue.acquire("parquet", v.Dataset) {
 		return busy()
 	}
-	defer s.queue.release("parquet")
+	defer s.queue.release("parquet", v.Dataset)
 	if !s.store.Valid(v.Input()) {
 		return storage()
 	}
