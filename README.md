@@ -7,7 +7,7 @@
 
 **LiteCompute** keeps local dataset versions and shows which measurements, decisions and methods produced a result you can replay offline.
 
-**Development build for a single owner.** Use the [tested platform matrix](docs/acceptance.md) before installing. The build targets Apple silicon and Linux arm64 or amd64. The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns, with lower analysis limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion. Independent scientific, security and distribution reviews remain open.
+**Development build for a single owner.** Use the [current checks and platform limits](docs/status.md) before installing. The build targets Apple silicon and Linux arm64 or amd64. The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns, with lower analysis limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion. Independent scientific, security and distribution reviews remain open.
 
 ## Run your first study
 

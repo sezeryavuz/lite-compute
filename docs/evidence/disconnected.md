@@ -203,3 +203,48 @@ and 6.264 s. Maximum service cgroup memory was 168,955,904 bytes and
 the separate browser and driver reached 1,113,812,992 summed RSS bytes.
 These are local single-trial observations. They exclude external transfer,
 billing, real ingress and platform restarts.
+
+## Catalogue and snapshot changes
+
+The [two-build service trial](hosted-ebdd9ac.jsonl) started on `559e6dc`,
+opened the library on `ebdd9ac` and restored the old build and its data.
+Before the upgrade, the first replacement took 0.728 s. The second took
+2.753 s including a 126,753,626-byte backup. Migration checked 126,750,051
+bytes in 0.777 s. The stored results remained identical. Replay with the
+updated build reproduced the numerical results and identified the changed
+parser and method implementations for B and C and the transformation for B.
+Rollback took 1.825 s. The four service lifetimes totalled 55.363 s,
+51.073 CPU seconds and 90,973,722 bytes of duration-weighted mean cgroup
+memory. Peak memory reached 243,191,808 bytes.
+
+In the [two-build browser trial](browser-upgrade-ebdd9ac.jsonl) a fresh
+browser on the restored service reproduced all three original digests
+in 0.613, 3.121 and 6.284 s, with no errors or provider use. Peak service
+memory was 165,535,744 bytes. The browser and driver ran outside the
+service cgroup and their summed RSS reached 1,128,316,928 bytes.
+
+The [single-build REST trial](hosted-current-ebdd9ac.jsonl) used `ebdd9ac`
+throughout. The empty library held 102,400 bytes. Readiness took 0.573 s.
+A, B and C took 0.048, 2.306 and 4.823 s including persistence. The C fit
+took 3.924 s. All three core digests matched the earlier studies. Capacity
+tests covered the 125,000-row, 128-column and one-million-cell boundaries.
+Twenty equivalent requests returned one job. One active job and four queued
+jobs filled the service. Cancellation was acknowledged in 0.005 s and
+stopped execution in 0.008 s. Restart revalidated all four waiting jobs.
+
+The two replacements took 0.672 and 1.605 s. A 126,956,366-byte backup
+took 0.517 s. Recovery took 1.643 s before the fresh A, B and C replays.
+Saved data after recovery and replay held 146,886,847 bytes. Separate
+scratch, staging and journal peaks reached 27,131,904, 11,272,192 and
+53,248 bytes. Over 41.064 s across the four service lifetimes, the CPU
+used 37.556 seconds. Mean cgroup memory was 94,869,937 bytes, peak
+241,086,464 bytes, with a maximum sampled process tree RSS of 231,104,512
+bytes.
+
+In the [browser trial on ebdd9ac](browser-current-ebdd9ac.jsonl),
+A, B and C took 0.723, 3.172 and 5.738 s. A fresh browser replayed
+the restored data in 0.592, 2.885 and 6.312 s, retaining all three core
+digests. No browser errors or provider usage were recorded. Service peak
+memory was 169,111,552 bytes, while the separate browser and driver reached
+1,085,452,288 bytes of summed RSS. All measurements in this section are
+single trials on a disconnected guest.

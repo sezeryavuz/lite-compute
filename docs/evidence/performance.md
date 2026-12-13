@@ -225,3 +225,13 @@ affected the comparison. The data, settings and result hashes matched.
 The second replay matched the first computation on the new build. The old
 binary restored the format 1 snapshot, honored the later withdrawal and
 reproduced A, B and C. No hosted storage or external network was used.
+
+The [repeat at ebdd9ac](admin-ebdd9ac.json) used the same prior binary after
+changes to catalogue verification and snapshot staging. Backup with both
+checks took 5.795 s, migration 5.135 s, update to readiness 15.534 s and
+recovery to readiness 6.086 s. The 54.153 s for both transitions includes
+A–C replays under both binaries. The eleven identities and the withdrawal
+survived. Separate recorded peaks during preparation were 338,313,216 bytes
+for service and worker RSS, 151,068,672 for scratch and 134,217,728 for
+staging. Other synthetic tests were active. The script measures elapsed
+time, leaving hands-on operator minutes unmeasured.
