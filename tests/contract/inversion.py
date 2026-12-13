@@ -70,7 +70,9 @@ def verify_probabilities(c):
                 failures.append((key, "forward request"))
                 continue
             for (p, q), row in zip(selected, rows, strict=True):
-                assert row["input"] == q
+                # A JSON number can use integer syntax even when a field
+                # is binary64. Compare the two binary64 encodings exactly.
+                assert float(row["input"]).hex() == q.hex()
                 value = row["value"]
                 want = min(p, 1 - p)
                 if (

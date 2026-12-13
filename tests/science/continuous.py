@@ -108,7 +108,31 @@ def inside():
     yield "Chi", "chisq", dict(df=2), [2 * p for p in x]
 
 
+def wide():
+    """Ten magnitudes for which the beta identity avoids a squared double."""
+    with localcontext() as ctx:
+        ctx.prec = 70
+        for twice in (1, 2, 4, 9, 32):
+            df = D(twice) / 2
+            a = df / 2
+            half = D(".5")
+            constant = log_gamma(a + half, 64) - log_gamma(a, 64) - (df * PI).ln() / 2
+            for val, logp, logd in zip(
+                REF["wideMagnitude"],
+                REF["wideTail" + str(twice)],
+                REF["wideDensity" + str(twice)],
+                strict=True,
+            ):
+                x = D.from_float(val)
+                lower = beta(df / (df + x * x), a, half, 64) / 2
+                density = constant - (a + half) * (1 + x * x / df).ln()
+                assert abs(logp - float(lower.ln())) < 1e-8, (twice, val, logp)
+                assert abs(logd - float(density)) < 1e-8, (twice, val, logd)
+    print("50 Student tails and 50 log densities verified beyond the finite-square boundary")
+
+
 def check():
+    wide()
     assert len(P) == 22 and sorted(set(P)) == P and min(P) == 2**-1000 and max(P) == 1 - 2**-53
     assert all(0 < p < 1 for p in P)
     assert REF["tinyP"] == [2.0**-n for n in (1074, 1050, 1023, 1022)]

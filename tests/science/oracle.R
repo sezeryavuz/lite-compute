@@ -366,3 +366,12 @@ emit("betaT",sign(extreme-0.5)*sqrt(4.5*(1-u)/u))
 tiny.p <- c(2^-1074, 2^-1050, 2^-1023, 2^-1022)
 emit("tinyP",tiny.p)
 emit("tinyNormal",qnorm(tiny.p))
+
+# Powers of two on both sides of the largest possible squared input.
+# All sampled observations are finite, including those with no finite square.
+magnitude <- 2^c(100,300,500,511,512,513,550,700,900,1000)
+emit("wideMagnitude", magnitude)
+for (df in c(0.5,1,2,4.5,16)) {
+  emit(paste0("wideTail",2*df),pt(-magnitude,df,log.p=TRUE))
+  emit(paste0("wideDensity",2*df),dt(magnitude,df,log=TRUE))
+}
