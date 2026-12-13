@@ -5,6 +5,7 @@ set -eu
 ruff check --no-cache workers packaging tests examples
 ruff format --no-cache --check workers packaging tests examples
 for file in web/*.js; do node --check "$file"; done
+node tests/maintenance/upload.cjs
 make check
 go test ./internal/exact -run '^$' -fuzz '^FuzzParser$' -fuzztime=5s -parallel=2
 python3 tests/maintenance/events.py

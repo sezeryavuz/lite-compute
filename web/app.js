@@ -58,7 +58,12 @@ async function api(path,method="GET",body,etag) {
   }
   if(etag) headers["If-Match"]=etag;
   if(path.includes("/credentials"))headers["Submission-Id"]=crypto.randomUUID();
-  if(body instanceof Uint8Array) headers["X-Content-SHA256"]=await hash(body);
+  if(body instanceof Blob){
+    headers["X-Content-SHA256"]=body.size<8*1024*1024?await hash(await body.arrayBuffer()):
+      await fileDigest(body,(n,size)=>{$("#status").textContent="Checking bytes · "+Math.floor(100*n/size)+"%"});
+    body=body.slice(0,body.size,"application/octet-stream");
+    $("#status").textContent="Uploading to this library…";
+  }else if(body instanceof Uint8Array)headers["X-Content-SHA256"]=await hash(body);
   else if(body!==undefined){headers["Content-Type"]="application/json";body=JSON.stringify(body)}
   const response=await fetch("/api/v1"+path,{method,body,headers,cache:"no-store",redirect:"error"});
   const data=await response.json().catch(()=>({}));
