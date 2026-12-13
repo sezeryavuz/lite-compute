@@ -123,3 +123,18 @@ emit("shiftLinear",c(coef(fit)[2],deviance(fit),summary(fit)$r.squared,
 
 shiftGroups <- lm(s~g)
 emit("shiftWithin",c(var(a),var(b),summary(shiftGroups)$r.squared,residuals(shiftGroups)))
+
+# One three-measurement matrix with a common mask and tied ranks.
+i <- 1:51
+tab <- data.frame(x=i%%9,y=(52-i)%%7,z=i*(1+i%%2))
+tab$x[5] <- tab$y[6] <- tab$z[7] <- NA_integer_
+v <- na.omit(tab)
+for (method in c("covariance","pearson","spearman")) {
+  m <- if (method=="covariance") cov(v) else cor(v,method=method)
+  emit(paste0("matrix",method),m[lower.tri(m)])
+}
+emit("matrixRanks",as.vector(t(sapply(v,rank,ties.method="average"))))
+# A family with equal p-values, a boundary at one and input out of order.
+mixed <- c(.3,.06,.06,.01,.002,1)
+emit("mixedHolm",p.adjust(mixed,method="holm"))
+emit("mixedBH",p.adjust(mixed,method="BH"))
