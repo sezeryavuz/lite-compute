@@ -1,0 +1,93 @@
+# Offline browser and service recovery
+
+These observations used the [isolated Linux arm64 setup](performance.md).
+The old service was `a365502865d3f4b7e1730a3c41b4c2b7fbaa3604`. The update
+was `8d5f2e7c14511f16e61c77394124d78c1f4d82cf`. Their local image manifest
+digests appear in the first row of the [REST series](hosted-8d5f2e7.jsonl).
+The updated image had 92,903,867 bytes of compressed OCI layers by manifest
+and an exported Docker archive of 92,918,784 bytes. Docker reported a
+381,364,057 byte image size. The empty mounted library held 98,304 bytes.
+
+## Service measurements
+
+The authenticated REST client shared a network namespace containing only
+loopback. Initial readiness took 0.607 s. The test exercised 125,000 and
+125,001 design rows, one million cells and 128 input columns. A saturated
+queue had one running and four waiting. Twenty identical submissions
+returned one job. Cancellation took 0.007 s to acknowledge and 0.009 s to
+stop. An interruption while busy produced a failed attempt without a result
+and four queued tasks were revalidated. The first restart took 0.653 s.
+
+After backup the second replacement used the updated service. The 2.035 s
+interval included the 126,753,198 byte backup and rejection of a wrong
+library identity. The script verified all three saved run hashes on the new
+build. After a withdrawal and deliberately incompatible schema change the
+old service refused startup. Recovery with restored data and current
+controls took 1.701 s after service stop. The withdrawal still applied.
+Fresh motion, assay and factorial replays took 0.055, 2.139 and 4.747 s.
+The four measured service lifetimes covered 40.785 s and 36.898 CPU-seconds.
+Time-weighted cgroup memory averaged 93,515,095 bytes and peaked at
+239,054,848. The raw records separate scratch, staging, journal, objects
+and catalogue. Snapshot storage is additional.
+
+## Browser runs
+
+A disposable local TLS gateway pinned a new temporary public key for each
+browser process. It forwarded requests only to the service through loopback.
+Chromium and ChromeDriver 158.0.8127.107 came from signature-checked Alpine
+packages in the VM. Both ran as an unprivileged user. No browsers or client
+libraries were added to the runtime. Browser timings include control
+interaction, rendering, server validation and the saved fit. Replay includes
+the file chooser, local integrity checks, fresh import and a fresh fit.
+The scope excludes human reading time. The browser and gateway ran outside
+the service cgroup.
+
+| Trial | Initial A / B / C (s) | After restore A / B / C (s) | Service peak (bytes) | Driver and browser peak summed RSS (bytes) |
+| --- | --- | --- | ---: | ---: |
+| [Old, update, old](browser-rollback-a365502.jsonl) | 0.792 / 3.057 / 5.056 | 0.514 / 2.816 / 5.639 | 166,297,600 | 1,115,533,312 |
+| [Updated build throughout](browser-8d5f2e7.jsonl) | 0.821 / 3.168 / 5.284 | 0.592 / 2.950 / 5.755 | 220,344,320 | 1,102,565,376 |
+
+Each browser used a fresh profile after restore. Every replay returned an
+exact match with the original core digest and population. The provider ledger
+showed zero metadata requests and transfers. Browser RSS includes duplicate
+shared pages. The separate browser machine's physical memory was not measured.
+In the second trial the service used 16.725 CPU-seconds in 26.153 s. Average
+memory was 79,376,378 bytes. The gateway counted 21,757,606 response body
+bytes through export and 421,443 on return. These are local payloads, excluding
+headers, retransmission and TLS overhead. Paid network use was zero.
+
+The first driver setup could not start with a long temporary socket path.
+The next two sessions stopped on a virtual graphics process failure, reproduced
+on a separate empty form. Shortening the path and disabling GPU rendering
+allowed the unprivileged browser to run with its sandbox. A fourth trial
+timed out on an intentionally collapsed settings control. The harness now
+waits for the visible provider heading. The table shows the two subsequent
+successful trials. Neither establishes a timing distribution.
+
+## Repeat in a disposable VM
+
+Use the harness at `e3eefa0`, a dedicated Linux VM with Docker, cgroup v2,
+`nsenter`, Python 3.12+, OpenSSL and matching Chromium and ChromeDriver.
+Acquire and verify these separately before testing. Use a fresh private
+disk as described in [resource trials](performance.md). The browser
+command needs a dedicated throwaway VM with no private data, an unused
+UID and GID 65533, and VM administrator access to enter the disconnected
+test namespace. It binds the local test gateway and drops privileges before
+reading any study input. Never use an operator workstation as that VM.
+Build both images from clean child archives at the named revisions.
+Use an explicit tag for each. Run in the harness checkout inside the VM.
+
+```sh
+export LC_DISPOSABLE_STORAGE=/study/lite-compute-dev
+export LC_PRIOR_IMAGE=lite-compute-dev:reference
+LC_HOSTED_FULL=1 python3 -B tests/performance/hosted.py lite-compute-dev:arm64
+LC_ISOLATED_VM=1 python3 -B tests/performance/browser_host.py lite-compute-dev:arm64
+unset LC_PRIOR_IMAGE
+LC_ISOLATED_VM=1 python3 -B tests/performance/browser_host.py lite-compute-dev:arm64
+```
+
+Inspect the emitted JSON locally for errors or unexpected fields before
+archiving. These files use sorted keys and omit unset replay states on
+initial runs. Preserve the original errors, hardware details and any
+skipped assertions in the handoff. No provider or platform acceptance
+traffic was involved.

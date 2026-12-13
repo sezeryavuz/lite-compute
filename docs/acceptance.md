@@ -29,6 +29,8 @@ remain under review. Unmeasured targets stay open.
 | HP5 capacity | dc5764a | passed for tested cases | `go test -race ./internal/catalog` and `recovery.py`. Thresholds, expiry, stale previews, policy preservation, ledger protection and migration rollback |
 | Owner controls | b7d0265 | passed | `owner_browser.py` on macOS. Preview kept the catalogue identical. Receipt access was temporary, stale deletion refused and withdrawal enforced |
 | HP6 local simulation | a365502 | passed | [Disconnected single trial](evidence/hosted-a365502.jsonl), one slot, overloaded queue, cancellation, two replacements, incompatible migration and three restored replays |
+| HP6 disconnected browser | 8d5f2e7 | passed | [Full browser and REST trials](evidence/disconnected.md) including rollback to a365502, exact A–C replays, zero reported provider requests, separate browser RSS and measured cgroups |
+| Catalogue filters | 69d8d1f | passed | `library.py` checks permissions, post-access pagination, schema compatibility and exclusion of row values from search |
 | Initial performance | f301b41 | passed | [Cold starts and timing distributions](evidence/performance.md) on development hardware. Predates full source rebuild |
 | Full rebuild performance | a365502 | passed | [372 observations](evidence/performance.md) across macOS arm64 and a disconnected arm64 Linux guest. Recorded warm-ups, all measured p95 limits and cgroup peaks |
 | Reference hardware | a365502 | untested | Remaining 8 GiB base M1, 8 GiB Intel laptop and four-core x86-64 larger workstation trials |
