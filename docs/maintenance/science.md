@@ -30,8 +30,10 @@ reports a known discrepancy and exits with a failure.
 python3 tests/science/independent.py
 python3 tests/science/legacy.py | cmp - testdata/legacy.json
 python3 tests/science/range_reference.py | cmp - tests/science/range.json
+python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-unequal.json
 LC_STRD=build/standards python3 tests/contract/models.py "$exe"
 python3 tests/contract/comparisons.py "$exe"
+python3 tests/contract/width.py "$exe"
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 "build/$target/python/bin/python3" -IB tests/science/posthoc.py
 ```

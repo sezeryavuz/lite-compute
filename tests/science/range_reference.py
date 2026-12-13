@@ -9,6 +9,7 @@ Only one smooth integral remains, including for fractional denominator df.
 """
 
 # SPDX-License-Identifier: Apache-2.0
+import argparse
 import json
 from decimal import Decimal as D
 from decimal import localcontext
@@ -66,7 +67,7 @@ def quadrature(order):
         yield weight, 1 / (2 * cosine((x + 1) * pi / 12) ** 2)
 
 
-def compute(order):
+def compute(order, columns):
     nodes = list(quadrature(order))
     assert abs(sum(w for w, c in nodes) - 1) < D("1e-54")
 
@@ -87,16 +88,20 @@ def compute(order):
                 return (low + high) / 2
         raise ArithmeticError("critical value convergence")
 
-    columns = [[1, 2, 3, 4, 5, 6], [4, 5, 6, 7, 8, 9], [10, 11, 12, 13, 14, 16]]
+    sizes = [D(len(col)) for col in columns]
+    residual_df = sum(sizes) - 3
     means = [D(sum(v)) / len(v) for v in columns]
     variance = [sum((x - m) ** 2 for x in v) / (len(v) - 1) for m, v in zip(means, columns)]
+    pooled = sum((n - 1) * s for n, s in zip(sizes, variance, strict=True)) / residual_df
     pairs = {}
     for i, j in combinations(range(3), 2):
         diff = means[j] - means[i]
-        a, b = variance[i] / 6, variance[j] / 6
+        nx, ny = sizes[i], sizes[j]
+        a, b = variance[i] / nx, variance[j] / ny
+        df_welch = (a + b) ** 2 / (a * a / (nx - 1) + b * b / (ny - 1))
         for method, df, scale in (
-            ("pooled", D(15), (sum(variance) / 18).sqrt()),
-            ("welch", 5 * (a + b) ** 2 / (a * a + b * b), ((a + b) / 2).sqrt()),
+            ("pooled", residual_df, (pooled * (1 / nx + 1 / ny) / 2).sqrt()),
+            ("welch", df_welch, ((a + b) / 2).sqrt()),
         ):
             half = critical(df) * scale
             pairs[method + str(j + 1) + "-" + str(i + 1)] = dict(
@@ -109,11 +114,14 @@ def compute(order):
     return pairs
 
 
-def reference():
+def reference(unequal=False):
+    columns = [[1, 2, 3, 4, 5, 6], [4, 5, 6, 7, 8, 9], [10, 11, 12, 13, 14, 16]]
+    if unequal:
+        columns = [[2, 3, 3, 4, 5, 7], [4, 5, 7, 8, 9, 10, 11, 14], [-2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10]]
     with localcontext() as ctx:
         ctx.prec = 64
-        a = compute(32)
-        b = compute(64)
+        a = compute(32, columns)
+        b = compute(64, columns)
         for pair, result in b.items():
             for key, value in result.items():
                 assert abs(value - a[pair][key]) < AGREEMENT
@@ -121,4 +129,6 @@ def reference():
 
 
 if __name__ == "__main__":
-    print(json.dumps(reference(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--unequal", action="store_true")
+    print(json.dumps(reference(parser.parse_args().unequal), indent=2))

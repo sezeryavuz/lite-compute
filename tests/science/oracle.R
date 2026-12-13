@@ -138,3 +138,33 @@ emit("matrixRanks",as.vector(t(sapply(v,rank,ties.method="average"))))
 mixed <- c(.3,.06,.06,.01,.002,1)
 emit("mixedHolm",p.adjust(mixed,method="holm"))
 emit("mixedBH",p.adjust(mixed,method="BH"))
+
+# Unequal group sizes. Preserve construction order, including the null
+# contrast between the first and last groups.
+arms <- list(A=c(2,3,3,4,5,7), B=c(4,5,7,8,9,10,11,14), C=c(-2,0,1,2,3,4,5,6,7,8,10))
+n <- lengths(arms)
+g <- factor(rep(names(arms),n),levels=names(arms))
+v <- unlist(arms,use.names=FALSE)
+m <- vapply(arms,mean,0)
+stopifnot(identical(as.numeric(m),c(4,8.5,4)))
+kramer <- TukeyHSD(aov(v~g),ordered=FALSE,conf.level=.95)$g
+stopifnot(identical(rownames(kramer),c("B-A","C-A","C-B")))
+emit("kramer",as.vector(kramer))
+terms <- vapply(arms,var,0)/n
+games <- t(combn(3,2,function(ij) {
+  difference <- diff(m[ij])
+  d <- terms[ij]
+  df <- sum(d)^2/sum(d^2/(n[ij]-1))
+  scale <- sqrt(sum(d)/2)
+  radius <- qtukey(.95,3,df)*scale
+  c(difference,difference-radius,difference+radius,
+    ptukey(abs(difference)/scale,3,df,lower.tail=FALSE),df)
+}))
+emit("gamesUnequal",as.vector(games))
+
+# With only two groups the simultaneous family is a single contrast.
+for (eq in c(TRUE,FALSE)) {
+  pair <- t.test(arms$B,arms$A,var.equal=eq)
+  emit(if (eq) "twoCommon" else "twoWelch",
+       c(-diff(pair$estimate),pair$conf.int,pair$p.value,pair$parameter))
+}
