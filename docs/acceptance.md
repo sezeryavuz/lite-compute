@@ -12,19 +12,29 @@ remain under review. Unmeasured targets stay open.
 | Descriptions and mathematics | 5521fd1 | passed | `domain.py` and `math_checks.py` with frozen references, including NumAcc4, six distribution families and four operations each |
 | Inference | 5521fd1 | passed | `comparisons.py` and `models.py` with R 4.6.2 vectors, all 120,000 factorial rows, last-row edit, rescaling, HC3, Norris, Longley and AtmWtAg |
 | Post-hoc inference | 5521fd1 | failed | [Nine differences](methods/discrepancies.md). Both procedures are unavailable. Tests for the holds passed |
-| Larger-than-buffer operations | ece519e | untested for release | One exploratory laptop run with the later spill harness. Source 390,000,070 bytes, 76.49 s validation, 0.50 s grouping, 54.99 s sorting, 308,483,539 peak scratch bytes, 1,147,072 spill bytes. No remaining scratch entries |
+| Origin byte checks | a71848c | passed | `replay.py` with both materializations temporarily unavailable. Full source rebuild, duplicate, length and graph rejection |
+| Floating replay | 7508f4c | passed | `go test -race ./internal/verification`, `replay.py` with bounded changes, missing diagnostics and last-row counterexample |
+| Regression 1.0.0 cross-system transfer | 7508f4c | failed | [Disagreement](methods/factorial.md) in normal quantile positions and solver checks. Both original regression implementations withdrawn |
+| Regression 1.0.1 | a365502 | passed | [Independent 120,000-row reference](../tests/science/factorial_diagnostics.py), models, rank controls, HC3 and certified tests on macOS. [Linux transfer](evidence/exchange.md) with fixed bounds. Independent human review pending |
+| Larger-than-buffer operations | f301b41 | passed | [30 laptop and three larger drills](evidence/performance.md), independent full hashes, early dense rejection and scratch checks on macOS arm64 |
 | Client disclosure | 4ef14fa | passed | `consumer.py` runs a standalone reader, checks scoped summaries, twenty retries, expired access and incompatible or unavailable endpoints |
+| Scoped clients | 37d75d2 | passed | `access.py` checked grants, cross-library reads, token separation, expiry, withdrawal, Welch and exact replay |
 | HP1 credential isolation | a30fe82 | untested in full | Simulated owner scoping and form clearing passed. Full cross-surface canary review pending |
 | HP2 lifecycle | a30fe82 | blocked | Simulated rotation, disconnect and restart passed. No verified separate key store, so persistent credentials are unavailable |
 | HP3 accounting | a30fe82 | passed for simulation | `go test -race ./internal/provider`, shared metadata and file windows, two 64 MiB streams, failed reads and tighter limits |
 | HP4 reconciliation | 4ef14fa | untested in full | Race, cooldown and restart checks passed. Repeated requests reuse target IDs or return a reconciliation response |
 | HP5 capacity | dc5764a | passed for tested cases | `go test -race ./internal/catalog` and `recovery.py`. Thresholds, expiry, stale previews, policy preservation, ledger protection and migration rollback |
-| HP6 local simulation | ba38ad6 | passed for one REST trial | [Container measurements](evidence/hosted-arm64.json) with harness be0986e. No egress, queue rejection, cancellation, two replacements, failed schema check and three matching restores |
-| Hosted performance | ba38ad6 | untested in full | Controlled repetitions, wide tables, browser footprint and an administration drill require separate evidence |
+| HP6 local simulation | a365502 | passed | [Disconnected single trial](evidence/hosted-a365502.jsonl), one slot, overloaded queue, cancellation, two replacements, incompatible migration and three restored replays |
+| Initial performance | f301b41 | passed | [Cold starts and timing distributions](evidence/performance.md) on development hardware. Predates full source rebuild |
+| Reference hardware | a365502 | untested | Remaining 8 GiB base M1, 8 GiB Intel laptop and four-core x86-64 larger workstation trials |
+| Administration at 1 GiB | a365502 | untested | Separate backup, verification, version transition and reversion required |
 | Native sandbox | f668efc | passed on tested hosts | Startup probes and `go test ./internal/runner` on macOS arm64, Linux arm64 probe in Docker. Native Linux amd64 still outstanding |
-| Docker cross-build | df7ea50 | passed | Linux amd64 image assembled on an arm64 host. Execution is a separate gate |
-| Clean acquisition | 95821d0 | passed | Standalone macOS arm64 clone, `python3 -B packaging/install.py` |
+| Docker cross-build | 37d75d2 | passed | Linux amd64 image assembled on an arm64 host. Execution is a separate gate |
+| Clean acquisition | a7c2f18 | passed | Standalone macOS arm64 clone including acquisition, quality, performance references, offline package, scientific and browser contracts |
 | Offline archives | df7ea50 | passed | Two standalone macOS arm64 builds with identical archive, SBOM and provenance bytes. Archive 57,117,121 bytes, installed 173,554,345. Both unpacked copies passed the probe and motion replay |
+| Attribution | e798c45 | passed | Local macOS package and license set checks. Archive 57,123,697 bytes, installed 173,593,504. Complete inventory review still required |
+| Maintainer exercises | 3c5edf1 | passed | Five local runbook checks, including malformed input, numerical discrepancy, unsafe provider and issue handling |
+| Hosted CI | a365502 | untested | Definitions and local event simulations exist. Remote branch checks and ruleset activation require independent evidence |
 | Independent science review | ba38ad6 | blocked | Discrepancies and signatures outstanding |
 | Security and rights review | ba38ad6 | blocked | Independent reviewers and confidential reporting configuration required |
 | Release | ba38ad6 | blocked | No approval, tag, signature, publication or live validation |

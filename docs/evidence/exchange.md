@@ -1,0 +1,43 @@
+# Replaying synthetic exports across systems
+
+Both trials moved full exports from macOS arm64 into a fresh Linux arm64
+library. The Linux client and service ran inside a disconnected network
+namespace in a separate virtual machine. Both machines used one numerical
+thread and the same dependency versions. The operating systems, BLAS
+providers and executable hashes differed. Each import checked the manifest
+and the exact source bytes. The full reference diagnostic stream travelled
+with the export. The checksum comparison assumes the test operator controls
+the source and transfer. It does not establish authorship.
+
+| Build | Image manifest SHA-256 | Motion | Assay | Factorial |
+| --- | --- | --- | --- | --- |
+| [7508f4c](exchange-7508f4c.json) | `f56085fbaab9560218b5eee657b832ee5811c0d44d9b3df4f834f602d6d6a8bc` | Exact | Within tolerance | Failed |
+| [a365502](exchange-a365502.json) | `8c969fef4aff675b0136772142ee216f4fa8dc9c8d3646e1a278740eea367a7e` | Exact | Within tolerance | Within tolerance |
+
+The first harness was committed at `e05c499`. The second ran at `a365502`.
+Both result sets include individual differences, up to 64 examples per
+section, plus totals over the complete data. See the [solver comparison
+and review boundary](../methods/factorial.md). The second result leaves
+the first unresolved for independent review. Other architectures require
+separate tests.
+
+## Reproduce
+
+Build the same revision on each host. On the source host, use a new path.
+
+```sh
+python3 -B tests/performance/exchange.py build/darwin-arm64/litecompute write build/lite-compute-dev-exchange-example
+```
+
+Transfer just that synthetic directory through an independently verified
+offline channel. Keep it read-only and readable by the container user
+(UID 65532) on the destination. On a Linux Docker host use the tagged
+development image built from the matching revision.
+
+```sh
+python3 -B tests/performance/exchange.py lite-compute-dev:arm64 read build/lite-compute-dev-exchange-example
+```
+
+The script exits unsuccessfully for unknown, incomplete or out-of-tolerance
+results. Keep all failed observations and both environment files locally.
+Do not upload any data from private studies.

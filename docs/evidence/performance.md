@@ -1,0 +1,141 @@
+# Resource trials
+
+These are local synthetic observations. The macOS host used an Apple M1 Pro
+with ten CPU cores, 16 GiB of RAM and internal SSD, macOS 26.0.1, low power
+mode off. The Linux arm64 guest used three virtual CPUs and 4 GiB. Docker
+ran the service with no network, one CPU, 1 GiB total memory, 72 tasks
+and a read-only image. Its private ext4 data disk started with roughly
+3 GiB available. A separate local client shared the loopback namespace
+and had its own process and memory accounting. The Apple host ran native
+workers with their network sandbox on. No external data source was enabled.
+Whole-service outbound isolation was enforced only in the guest.
+
+The filesystems and executable pages could be warm. Each observation used
+a new library. Other test loads ran concurrently. The native tests were
+not under a cgroup. Neither machine represents the remaining release
+hardware tests for an 8 GiB i5-8250U Ubuntu 24.04 laptop, an 8 GiB base
+M1 or a four-core 16 GiB x86-64 workstation. Free bytes for the Mac appear
+in the raw observations. Do not infer time or memory guarantees for
+other machines from these trials.
+
+## Recompute
+
+Run from the repository root with Python 3.12 or newer. A missing observation,
+inconsistent digest or excessive measurement fails the check. A cold series
+has 20 launches. Timed groups have one recorded warm-up and 30 new libraries.
+The summary excludes warm-ups from timing and includes them in resource maxima.
+P95 uses sorted position ⌈0.95 n⌉. The three individual large drills are
+reported separately.
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/cold-*.jsonl docs/evidence/run-*.jsonl docs/evidence/spill-*.jsonl
+```
+
+For fresh observations, run the following commands after building and setting
+`exe` as in the [development guide](../maintenance/implementation.md).
+Use an isolated Docker host with cgroup v2. The container commands expect
+a local test image. Restrict usable space on the disposable test disk and
+create an empty file named `synthetic-only` inside an otherwise empty directory
+named `lite-compute-dev`. Set `LC_DISPOSABLE_STORAGE` to that directory to
+sample allocated blocks. Without it each trial uses a new Docker volume.
+
+```sh
+python3 -B tests/performance/workloads.py "$exe"
+python3 -B tests/performance/workloads.py lite-compute-dev:local
+python3 -B tests/performance/cold.py lite-compute-dev:local
+LC_HOSTED_FULL=1 python3 -B tests/performance/hosted.py lite-compute-dev:local
+python3 -B tests/performance/spill.py "$exe"
+LC_LARGE_DRILL=1 python3 -B tests/performance/spill.py "$exe"
+```
+
+Run the last command only with adequate free space for the 5.2 GB raw
+fixture, its temporary files, the large-profile reserve and the saved data.
+The test writes only to its own temporary library. For replicated spill
+measurements run the laptop command 31 times including warm-up and the
+large command three times. The per-run JSONL contains the source fields,
+six stage events and the final resource record. The archived line joins
+the source and resource fields, wraps the events in `events` and adds
+`revision`, `trial` and `warmup`.
+
+## Cold starts
+
+* [ba38ad6](cold-ba38ad6.jsonl) with harness `be0986e`. Median 1.890 s,
+  p95 2.050 s, maximum 2.303 s. After 300 s idle, RSS 25,149,440 bytes,
+  CPU 0.048% of one core.
+* [f301b41](cold-f301b41.jsonl) with the same harness. Median 0.538 s,
+  p95 0.555 s, maximum 0.758 s. Idle RSS 31,182,848 bytes, CPU 0.043%.
+  Both idle probes required the coordinator to be the only process.
+
+## Baseline timings
+
+The [Linux](run-linux-f301b41.jsonl) and [macOS](run-mac-f301b41.jsonl)
+runs used service `f301b41f1f4ad2143fdd5fef9c0ff40bbffa3f5a` with harness
+`313e7fd`. The Mac executable SHA-256 was
+`113c77d776a74085d2078cbbb8b305a302c26833f4f53d786c01f8aa701e0919`.
+The Linux image manifest SHA-256 was
+`3391292438c6c84e3f37d5cfd572c23709af499b82a1d0d91f6c9d26e89bf1b7`.
+These timings precede the [solver correction](../methods/factorial.md)
+and full rebuilding of materialized inputs during replay. Keep them as
+the development baseline only. All 372 observations finished, including
+12 warm-ups. Each result matched the original build's reference assertions
+and same-host core digest.
+
+"Answer" includes upload, freeze, any transformations, preview and persisted
+result. Fit includes preview. The round trip includes export and replay.
+Times show median / p95 seconds. CPU is cumulative seconds for the 30 timed
+runs, including startup. Resource columns are maximum MiB. RSS sums can
+double-count shared pages. A zero scratch sample can miss short operations.
+Linux steady bytes are logical and native steady bytes use allocated blocks.
+Use the raw files for CPU and memory details, freeze times and individual maxima.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Cgroup | Added steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.060 / 0.125 | 0.029 / 0.047 | 0.042 / 0.070 | 16.58 | 94.78 | 45.19 | 0.02 | 0.00 |
+| small | B | 2.456 / 2.999 | 1.940 / 2.396 | 1.844 / 2.150 | 145.09 | 136.15 | 96.16 | 0.02 | 0.01 |
+| small | legacy | 1.303 / 1.562 | 0.978 / 1.091 | 0.709 / 0.849 | 73.48 | 167.46 | 189.43 | 18.52 | 8.15 |
+| small | near-limit | 2.044 / 2.266 | 1.455 / 1.653 | 0.977 / 1.147 | 105.7 | 257.52 | 264.34 | 24.23 | 8.15 |
+| small | C | 4.862 / 5.345 | 3.872 / 4.301 | 3.600 / 4.228 | 268.8 | 180.90 | 186.15 | 46.42 | 25.64 |
+| small | C64 | 6.504 / 7.849 | 3.879 / 4.413 | 3.631 / 4.262 | 325.52 | 181.18 | 199.83 | 60.34 | 33.25 |
+| laptop | A | 0.119 / 0.152 | 0.067 / 0.081 | 0.060 / 0.074 | 17.42 | 50.72 | — | 0.03 | 0.00 |
+| laptop | B | 2.704 / 3.486 | 2.064 / 2.877 | 1.892 / 2.525 | 154.16 | 154.83 | — | 0.08 | 0.01 |
+| laptop | legacy | 1.286 / 1.497 | 0.959 / 1.053 | 0.681 / 1.143 | 71.19 | 222.48 | — | 18.57 | 9.12 |
+| laptop | near-limit | 2.008 / 2.655 | 1.422 / 1.624 | 0.933 / 1.084 | 100.93 | 262.88 | — | 24.29 | 8.25 |
+| laptop | C | 4.651 / 6.670 | 3.712 / 4.248 | 3.457 / 4.459 | 252.19 | 194.72 | — | 46.31 | 26.47 |
+| laptop | C64 | 6.172 / 8.020 | 3.632 / 4.243 | 3.391 / 4.165 | 299.91 | 194.55 | — | 60.24 | 34.02 |
+
+## Out-of-core operations
+
+At `f301b41`, every import, filter, 100-key group and sort agreed with
+the [independent hashes](../../tests/science/spill_reference.py).
+The dense fit failed before allocation. Every scratch check passed.
+The profile buffer was 192 MiB for the laptop and 768 MiB for large.
+The pressure tests exercised local storage. Replay of these full spill
+outputs was not part of this experiment.
+
+The [laptop trials](spill-mac-f301b41.jsonl) used 390,000,070 source bytes,
+1.5 million rows and 20 columns. Median / p95 seconds were 17.296 / 18.357
+for validation, 4.262 / 4.471 for filtering, 0.242 / 0.262 for grouping and
+11.892 / 12.710 for sorting. CPU total 1,041.24 s. Peak sampled RSS was
+537,968,640 bytes, scratch 320,163,840 bytes, observed spill 1,900,544
+bytes and total allocated library 726,962,176 bytes.
+
+Each [large trial](spill-large-mac-f301b41.jsonl) used 5,200,000,150 bytes,
+10 million rows and 40 columns. Time is in seconds. Storage and RSS are
+peak sampled bytes. The original generator file outside the library is extra.
+
+| Trial | Validate | Filter | Group | Sort | CPU | RSS | Spill | Scratch | Library |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 204.227 | 45.716 | 0.771 | 146.948 | 381.77 | 1099890688 | 729382912 | 3893497856 | 9474043904 |
+| 2 | 219.13 | 49.172 | 0.792 | 149.6 | 394.83 | 1056833536 | 738983936 | 3893137408 | 9466322944 |
+| 3 | 204.487 | 46.133 | 0.789 | 137.226 | 384.46 | 1250181120 | 678100992 | 3893854208 | 9461190656 |
+
+## Service replacement
+
+See the [earlier](hosted-37d75d2.jsonl) and [revised](hosted-a365502.jsonl)
+single-host rehearsals. The latter measured two replacements in 0.868 s
+and 1.601 s and recovery after a deliberately incompatible schema in 1.797 s.
+It exercised four queued requests, one active slot, 20 duplicates,
+cancellation at 0.009 s and termination at 0.013 s. The cgroup peaked at
+239,894,528 bytes. The saved backup was 126,753,198 bytes.
+The three restored studies reproduced on the same image. This smaller
+snapshot does not measure a 1 GiB recovery or a version transition.
