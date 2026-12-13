@@ -1,6 +1,7 @@
 """Exercise the only accepted source for the numerical worker's limit files."""
 
 # SPDX-License-Identifier: Apache-2.0
+import inspect
 import os
 import sys
 import tempfile
@@ -9,6 +10,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workers"))
 from guard import process_limits, restrict
 
+# Check the confinement call on every platform, including jobs where
+# entering Linux isolation is not possible.
+parameters = ([], False, 512 << 20)
+inspect.signature(restrict).bind(*parameters)
 for path in ["", "build.slice/worker-13.scope", "ci/a:b", "jobs/7"]:
     paths = process_limits(f"0::/{path}\n".encode())
     assert paths == tuple(str(Path("/sys/fs/cgroup") / path / file) for file in ("cpu.max", "memory.max"))
@@ -48,7 +53,7 @@ if sys.argv[1:] == ["--worker"]:
                     folder / item for item in ("cpu.stat", "cgroup.procs") if (folder / item).is_file()
                 ]
                 assert forbidden
-                restrict([])
+                restrict(*parameters)
                 for path in existing:
                     assert path.read_bytes()
                 for path in [folder, *forbidden]:
