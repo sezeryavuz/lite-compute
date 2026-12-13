@@ -126,7 +126,7 @@ func budget(l Allowance, u usage, ev event, now int64) *Fault {
 	if u.Cooldown > now {
 		return Fail("COOLDOWN", "Wait for the provider cooldown.")
 	}
-	if f := u.Feedback; f.Until > now && (f.Known && f.Remaining == 0 || f.PerMinute > 0 && (u.Minute >= f.PerMinute || u.GlobalStart > 0 && (now-u.GlobalStart)*int64(f.PerMinute) < 60000)) {
+	if u.observedLimit(now) {
 		return Fail("UPSTREAM_LIMIT", "Observed shared-IP capacity is lower. Wait for its next window.")
 	}
 	if u.Latest != 0 && now-u.Latest < l.Pace {
@@ -209,14 +209,17 @@ func zeroBalance(h http.Header) bool {
 
 func cooldown(h http.Header, now int64, strikes int, jitter int64) int64 {
 	fallback := now + (60000 << min(max(0, strikes), 10)) + jitter
-	next := latestReset(h, now)
+	next, badReset := latestReset(h, now)
+	if badReset {
+		next = max(next, fallback)
+	}
 	values := h.Values("Retry-After")
 	if len(values) == 0 {
 		return max(next, fallback)
 	}
 	for _, v := range values {
-		if n, err := strconv.ParseUint(v, 10, 50); err == nil {
-			next = max(next, now+int64(n)*1000)
+		if stamp, ok := headerTime(v, now); ok {
+			next = max(next, stamp)
 		} else if date, err := http.ParseTime(v); err == nil && date.UnixMilli() > now {
 			next = max(next, date.UnixMilli())
 		} else {
@@ -228,13 +231,24 @@ func cooldown(h http.Header, now int64, strikes int, jitter int64) int64 {
 
 func (p *Manager) finish(ev event, n int64, state string, h http.Header, status int) error {
 	return p.st.Tx(func(tx *sql.Tx) error {
-		if e := observe(tx, ev.Provider, h, p.now().UnixMilli()); e != nil {
+		now := max(ev.Started, p.now().UnixMilli())
+		if e := observe(tx, ev.Provider, h, now); e != nil {
 			return e
 		}
-		if status == 429 || zeroBalance(h) {
+		exhausted := status == http.StatusTooManyRequests || zeroBalance(h)
+		if exhausted || len(h.Values("Retry-After")) > 0 {
 			var strikes int
-			_ = tx.QueryRow("SELECT strikes FROM cooldown WHERE bucket='*'").Scan(&strikes)
-			until := cooldown(h, p.now().UnixMilli(), strikes, time.Now().UnixNano()%5000)
+			if e := tx.QueryRow("SELECT strikes FROM cooldown WHERE bucket='*'").Scan(&strikes); e != nil && e != sql.ErrNoRows {
+				return e
+			}
+			until := cooldown(h, now, strikes, time.Now().UnixNano()%5000)
+			if exhausted {
+				f, e := observed(tx, ev.Provider, now)
+				if e != nil {
+					return e
+				}
+				until = max(until, f.Until)
+			}
 			if _, e := tx.Exec(`INSERT INTO cooldown VALUES('*',?,1) ON CONFLICT(bucket)
    DO UPDATE SET until_ms=max(until_ms,excluded.until_ms), strikes=strikes+1`, until); e != nil {
 				return e

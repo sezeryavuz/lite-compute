@@ -121,13 +121,22 @@ partial file consumes its received bytes. An unresolved reservation after
 interruption keeps its full debit for a new rolling day from recovery. If
 the recorded time is later, the service requires the clock to catch up.
 Pacing starts at dispatch, including when a database wait delays a request.
-Repeated response headers use the smallest allowance and latest reset. A
-provider pause can outlive the job.
-There are no automatic retries. A 429 applies the later of a valid
-Retry-After or reset signal, with at least 60 s of conservative backoff
-and jitter when Retry-After is missing or invalid. A lower observed
-remaining balance can reduce headroom across restarts. An installation
-cannot observe other users behind the same outbound IP.
+Repeated headers and overlapping responses use the smallest allowance
+through the latest reset. If a response increases the limit or reports
+only a later reset during an active window, we cannot tell which shared
+bucket changed. LiteCompute keeps the stricter restriction until that
+reset. A balance with unavailable timing holds for at least one hour
+and one second.
+
+There are no automatic retries. A 429 or reported zero balance pauses
+the installation through the later of the Retry-After delay and the
+known limit reset. A Retry-After header on another status, including
+503, can also pause work. Missing or invalid timing on a 429 starts at
+60 seconds plus jitter. Further incidents increase that backoff
+up to 1,024 minutes plus jitter. Values beyond year 9999 keep the
+connection blocked through that year. Disconnect and investigate such
+an unusual response. A pause can outlive the job and a restart. An
+installation cannot observe other users behind the same outbound IP.
 
 Review remaining capacity, earliest local releases and blocking reasons
 before sending. File eligibility also depends on capacity for the fresh

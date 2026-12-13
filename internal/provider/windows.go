@@ -27,7 +27,8 @@ func observed(q query, provider string, now int64) (feedback, error) {
 	if e == sql.ErrNoRows {
 		return f, nil
 	}
-	if e != nil || Decode(data, &f) != nil || f.Remaining < 0 || f.PerMinute < 0 || f.Until < 0 {
+	if e != nil || !DecodeOptions(data, &f, 4) || f.Remaining < 0 || f.PerMinute < 0 || f.Until <= 0 ||
+		f.Remaining >= 1<<31 || f.PerMinute >= 1<<31 || !f.Known && (f.Remaining != 0 || f.PerMinute == 0) {
 		return f, fmt.Errorf("invalid window")
 	}
 	if f.Until <= now {
@@ -59,46 +60,79 @@ func lowerHint(h http.Header, name string) (int, bool) {
 	return low, true
 }
 
-func latestReset(h http.Header, now int64) int64 {
-	var next int64
+// Preserve very long valid delays even if they cannot be represented by
+// a native duration or by a JSON integer. Saturate at the last millisecond
+// with a four-digit year and keep validating every byte of the field.
+const lastReset int64 = 253402300799999
+
+func headerTime(field string, base int64) (int64, bool) {
+	if field == "" {
+		return 0, false
+	}
+	var seconds int64
+	for i := range len(field) {
+		if field[i] < '0' || field[i] > '9' {
+			return 0, false
+		}
+		seconds = min(lastReset/1000+1, seconds*10+int64(field[i]-'0'))
+	}
+	return min(lastReset, base+seconds*1000), true
+}
+
+func latestReset(h http.Header, now int64) (next int64, invalid bool) {
 	for _, v := range h.Values("X-RateLimit-Reset") {
-		if n, err := strconv.ParseUint(v, 10, 50); err == nil && int64(n) > now/1000 {
-			next = max(next, int64(n)*1000)
+		if stamp, ok := headerTime(v, 0); ok && stamp > now {
+			next = max(next, stamp)
+		} else {
+			invalid = true
 		}
 	}
-	return next
+	return next, invalid
 }
 
 func observe(tx *sql.Tx, provider string, h http.Header, now int64) error {
 	remaining, hasBalance := lowerHint(h, "X-RateLimit-Remaining")
 	limit, hasLimit := lowerHint(h, "X-RateLimit-Limit")
-	if !hasBalance && !hasLimit {
+	reset, badReset := latestReset(h, now)
+	if !hasBalance && !hasLimit && reset == 0 && !badReset {
 		return nil
 	}
 	f, e := observed(tx, provider, now)
-	if e != nil {
+	if e != nil || !hasBalance && !hasLimit && f.Until == 0 {
 		return e
 	}
-	reset := latestReset(h, now)
-	if reset == 0 {
-		reset = now + hour + 1000
+	if reset == 0 || badReset {
+		reset = max(reset, now+hour+1000)
 	}
-	if hasBalance && (!f.Known || remaining <= f.Remaining) {
+	// Headers don't identify which overlapping bucket they describe. Even
+	// a higher allowance or a reset alone can extend the binding window.
+	f.Until = max(f.Until, reset)
+	if hasBalance && (!f.Known || remaining < f.Remaining) {
 		f.Remaining = remaining
 		f.Known = true
-		f.Until = max(f.Until, reset)
 	}
 	if hasLimit && limit == 0 {
 		f.Known = true
 		f.Remaining = 0
-	} else if hasLimit && (f.PerMinute == 0 || limit <= f.PerMinute) {
+	} else if hasLimit && (f.PerMinute == 0 || limit < f.PerMinute) {
 		f.PerMinute = limit
-		f.Until = max(f.Until, reset)
-	}
-	if f.Known && f.Remaining == 0 {
-		f.Until = max(f.Until, reset)
 	}
 	return storeFeedback(tx, provider, f)
+}
+
+// The caller has a positive rate. Compute ceiling division without
+// multiplying a possibly old start interval by an arbitrary header.
+func (f feedback) spacing() int64 { return 1 + 59999/int64(f.PerMinute) }
+
+func (u usage) observedLimit(now int64) bool {
+	f := u.Feedback
+	if f.Until <= now {
+		return false
+	}
+	if f.Known && f.Remaining == 0 {
+		return true
+	}
+	return f.PerMinute > 0 && (u.Minute >= f.PerMinute || u.GlobalStart > 0 && now-u.GlobalStart < f.spacing())
 }
 
 func (p *Manager) unreserve(ev event, now int64) error {
@@ -134,7 +168,7 @@ func (u usage) eligibleTime(l Allowance, op string, now int64) int64 {
 		next = max(next, u.Feedback.Until)
 	}
 	if u.Feedback.PerMinute > 0 {
-		next = max(next, min(u.Feedback.Until, u.GlobalStart+(59999+int64(u.Feedback.PerMinute))/int64(u.Feedback.PerMinute)))
+		next = max(next, min(u.Feedback.Until, u.GlobalStart+u.Feedback.spacing()))
 		if u.Minute >= u.Feedback.PerMinute {
 			next = max(next, min(u.Feedback.Until, u.MinuteNext))
 		}
