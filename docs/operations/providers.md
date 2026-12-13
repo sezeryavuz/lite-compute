@@ -61,6 +61,11 @@ file keys and honors stricter record and metadata flags. Any loss of access
 at the required metadata refresh stops the transfer.
 
 The coordinator reserves reader capacity and scratch before the refresh.
+A preview does not reserve a download. Another client may use the last file
+attempt or spend the remaining bytes while the owner is reading the preview.
+The refresh transaction rechecks both file limits before it charges metadata.
+If capacity has gone away, the request stops without a new provider call.
+The file request checks the limits again and reserves its own allowance.
 It hashes the quarantined stream with SHA-256 and checks the advertised
 checksum. A provider MD5 serves only as a transfer compatibility check.
 After a prefix check, a sandboxed reader inspects the header and a sample
@@ -69,6 +74,33 @@ inspection discards the file and retains its usage. Disconnecting or
 replacing the session also stops an inspection in progress. Review the
 schema and validate every row before freezing a version. No provider URL
 goes to a worker. Remote metadata and file caching are off.
+
+### Destination checks
+
+The [outbound client](../../internal/provider/client.go) rejects a whole
+DNS answer if any address is ineligible. It connects to the first approved
+literal address, requires the peer to match it on port 443 and checks TLS
+against the fixed service name. The address check rejects scoped literals
+before mapping IPv4. It limits native IPv6 to the
+[allocated unicast space](https://www.iana.org/assignments/ipv6-address-space/ipv6-address-space.xhtml)
+with additional special-use exclusions. Check
+[IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry.xhtml)
+and [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry.xhtml)
+registries at review time. The exclusion list also covers the
+[Azure host platform address](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16).
+Keep the route off if the host's routing, name resolution or egress policy
+could redirect a permitted address to a private service.
+
+Verify both checks without DNS or public traffic. The API test uses an
+owner and a client sharing the synthetic guest connection. It spends the
+last transfer or all but one byte of the second file before confirming
+the second selection. Check that the refusal, its retry and the stale
+confirmation all leave the ledger unchanged.
+
+```sh
+go test -race -count=1 ./internal/provider
+python3 tests/contract/provider_late.py "$exe"
+```
 
 ## Free-use controls
 
