@@ -17,6 +17,16 @@ func digestOK(s string) bool { return len(s) == 64 && strings.Trim(s, "012345678
 
 // Treat all child data as untrusted, even when the executable is verified.
 func validOutput(q Request, o Output) bool {
+	if q.Action == "compare-diagnostics" {
+		r := o.Comparison
+		n, nOK := r["changed"].(float64)
+		f, fOK := r["failed"].(float64)
+		sample, sOK := r["sample"].([]any)
+		return len(r) == 3 && o.Table == nil && o.Result == nil && o.Error == nil && nOK && fOK && n >= f && f >= 0 && n == math.Trunc(n) && f == math.Trunc(f) && sOK && len(sample) == min(64, int(n))
+	}
+	if o.Comparison != nil {
+		return false
+	}
 	if o.Error != nil {
 		if o.Result != nil || o.Table != nil || !code.MatchString(o.Error.Code) || len(o.Error.Message) > 512 ||
 			len(o.Error.Records) > 64 || len(o.Error.Column) > 256 {

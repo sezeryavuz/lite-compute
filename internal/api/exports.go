@@ -73,6 +73,10 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 			parts[name] = payload{obj: n.Raw}
 		}
 	}
+	if mode == "full" && r.Detail.Bytes > 0 && g[len(g)-1].Table.Schema.Format != "csv@1.0.0" {
+		m.Parts = append(m.Parts, part{"diagnostics.jsonl", r.Detail.SHA, r.Detail.Bytes})
+		parts["diagnostics.jsonl"] = payload{obj: r.Detail}
+	}
 	add("recipe.json", p)
 	estimates := r.Result.Estimates
 	if mode == "recipe" {
@@ -163,12 +167,13 @@ func (s *Service) download(c *call) answer {
 }
 
 type Replay struct {
-	Manifest    manifest  `json:"manifest"`
-	Checksums   string    `json:"checksums"`
-	Version     string    `json:"version"`
-	Plan        plan      `json:"plan"`
-	Reference   Reference `json:"reference"`
-	Environment Map       `json:"environment"`
+	DiagnosticDraft string    `json:"diagnosticDraft,omitempty"`
+	Manifest        manifest  `json:"manifest"`
+	Checksums       string    `json:"checksums"`
+	Version         string    `json:"version"`
+	Plan            plan      `json:"plan"`
+	Reference       Reference `json:"reference"`
+	Environment     Map       `json:"environment"`
 }
 
 func sourceLabel(i int, s Schema) string {
@@ -194,7 +199,7 @@ func (s *Service) inspect(x Replay) answer {
 	}
 	corrupt := fail(422, "CORRUPT", "Verify all checksums against a trusted copy.")
 	ref := x.Reference
-	if len(x.Plan.Sources) > 64 || len(m.Parts) > 67 || x.Checksums != string(checks(m)) || Digest(x.Environment) != ref.Environment || m.Audience == "" || ref.Summary != (m.Mode == "recipe") {
+	if len(x.Plan.Sources) > 64 || len(m.Parts) > 68 || x.Checksums != string(checks(m)) || Digest(x.Environment) != ref.Environment || m.Audience == "" || ref.Summary != (m.Mode == "recipe") {
 		return corrupt
 	}
 	if len(ref.Hashes) != len(layers)-1 {
@@ -255,6 +260,9 @@ func (s *Service) inspect(x Replay) answer {
 		if v != ref.Hashes[k] {
 			return corrupt
 		}
+	}
+	if m.Mode == "full" && ref.Hashes["diagnostics"] != Sum(nil) && g[len(g)-1].Table.Schema.Format != "csv@1.0.0" {
+		originals["diagnostics.jsonl"] = ref.Hashes["diagnostics"]
 	}
 	var size int64
 	for _, p := range m.Parts {
@@ -318,6 +326,15 @@ func (s *Service) replay(c *call) answer {
 		}
 	}
 	v := g[len(g)-1].Version
+	if x.DiagnosticDraft != "" {
+		var u Draft
+		if !c.p.has("data:write") || x.Manifest.Mode != "full" || !s.get(c, x.DiagnosticDraft, "draft", &u) || u.Dataset != v.Dataset {
+			return incomplete
+		}
+		if u.Raw.Bytes != lengths["diagnostics.jsonl"] || u.Raw.SHA != x.Reference.Hashes["diagnostics"] || !s.store.Valid(u.Raw) {
+			return fail(422, "CORRUPT", "Verify the diagnostic reference.")
+		}
+	}
 	tag := s.ticket(c, x)
 	if strings.HasSuffix(c.r.URL.Path, "/preview") {
 		c.tag(tag)
@@ -326,5 +343,5 @@ func (s *Service) replay(c *call) answer {
 	if !c.match(tag) {
 		return stale()
 	}
-	return s.submit(c, v, x.Plan.Recipe, &x.Reference)
+	return s.submit(c, v, x.Plan.Recipe, &x.Reference, x.DiagnosticDraft)
 }

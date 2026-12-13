@@ -257,7 +257,7 @@ async function result(r,d,v){
   const actions=button("export","Export",true)+button("verify","Replay here")+button("again","Change choices")+
     (fit&&d.title==="Motion"&&!v.parent?button("correct","Correct record 5"):"");
   show('<div class="row"><div>'+heading(r.recipe.method+" · "+v.id.slice(0,8),title)+'</div><div class="actions">'+actions+'</div></div>'+
-    (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"")+
+    (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>'+details("Verification report",match):"")+
     change+'<div class="split"><div>'+
     panel((fit?'<h2>Distance by time</h2>'+linePlot(r)+'<p>Intercept '+fmt(e.intercept.value)+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
@@ -277,7 +277,7 @@ async function result(r,d,v){
 async function exportsFor(r,d,v){
   show(heading("Sharing review","What travels?")+
     panel('<p>Audience · '+esc(d.rights.audience)+'</p>'+
-    table(["Mode","Includes","Replay"],[["Receipt","Approved summaries","No"],["Recipe","Recipe, hashes, environment","Bring matching inputs"],["Full","All original rows, even excluded ones","From supplied files"]])+
+    table(["Mode","Includes","Replay"],[["Receipt","Approved summaries","No"],["Recipe","Recipe, hashes, environment","Bring matching inputs"],["Full","All original rows, even excluded ones, and available diagnostic records","From supplied files"]])+
     '<p>Original files may contain spreadsheet formulas. Open only in a safe viewer. Verify checksums through a trusted channel.</p>'+
     select("mode","Export mode",[["receipt","Receipt"],["recipe","Recipe"],["full","Full"]])+button("examine","Review files")+
     '<div id="package"></div>')+button("back","Back to run"));
@@ -315,6 +315,13 @@ const readPart=(files,label)=>JSON.parse(decoder.decode(files.get(label+".json")
 async function recompute(files,d,v){
   const req={version:v.id,manifest:readPart(files,"manifest"),checksums:decoder.decode(files.get("checksums.sha256")),
     plan:readPart(files,"recipe"),reference:readPart(files,"result"),environment:readPart(files,"environment")};
+  if(files.has("diagnostics.jsonl")){
+    const review=await post("/replays/inspect",req);
+    if(review.environmentChanged){
+      const draft=await post("/datasets/"+d.id+"/drafts",files.get("diagnostics.jsonl"));
+      req.diagnosticDraft=draft.id;
+    }
+  }
   const {tag}=await api("/replays/preview","POST",req);
   await wait(await post("/replays",req,tag),d,v);
 }
@@ -341,8 +348,8 @@ function receive(){
     while(pos<all.length){
       const end=all.indexOf(10,pos);
       if(end<pos||end-pos>100)throw new Error("Invalid header.");
-      const match=/^(manifest\.json|recipe\.json|result\.json|environment\.json|checksums\.sha256|source-\d\d\.(?:csv|tsv|json|jsonl|parquet)) ([0-9]{1,9})$/.exec(decoder.decode(all.subarray(pos,end)));
-      if(!match||files.size>=69||files.has(match[1])||match[2].startsWith("0")||end+1+Number(match[2])>all.length)throw new Error("Corrupt bundle.");
+      const match=/^(manifest\.json|recipe\.json|result\.json|environment\.json|diagnostics\.jsonl|checksums\.sha256|source-\d\d\.(?:csv|tsv|json|jsonl|parquet)) ([0-9]{1,9})$/.exec(decoder.decode(all.subarray(pos,end)));
+      if(!match||files.size>=70||files.has(match[1])||match[2].startsWith("0")||end+1+Number(match[2])>all.length)throw new Error("Corrupt bundle.");
       pos=end+1+Number(match[2]);files.set(match[1],all.subarray(end+1,pos));
     }
     for(const name of ["manifest","recipe","result","environment"]){
@@ -352,7 +359,7 @@ function receive(){
       if(canonicalJSON(value)!==decoder.decode(b)||b[0]!==123)throw new Error("Use canonical JSON metadata.");
     }
     const m=readPart(files,"manifest");
-    if(!Array.isArray(m.parts)||m.parts.length>67||!files.has("checksums.sha256"))throw new Error("Invalid manifest.");
+    if(!Array.isArray(m.parts)||m.parts.length>68||!files.has("checksums.sha256"))throw new Error("Invalid manifest.");
     if(m.mode!=="full"||m.format!=="litecompute@1")throw new Error("A full compatible bundle is required.");
     let sums=await hash(files.get("manifest.json"))+"  manifest.json\n";
     const seen=new Set(["manifest.json","checksums.sha256"]);
@@ -373,7 +380,7 @@ function receive(){
         if(!files.has(label)||await hash(files.get(label))!==item.sha256)throw new Error("Original source missing or corrupt.");
       }
     }
-    $("#transfer").innerHTML=details("Source rights and recipe",plan)+check("permit","I reviewed the rights and approve local retention, processing and replay.")+button("recompute","Import and replay",true);
+    $("#transfer").innerHTML=details("Source rights and recipe",plan)+check("permit","I reviewed the rights and approve local retention, processing and replay, including reference diagnostics when the environment differs.")+button("recompute","Import and replay",true);
     bind("#recompute",async()=>{
       if(!$("#permit").checked)throw new Error("Confirm rights first.");
       const rebuilt=[];

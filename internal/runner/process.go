@@ -16,6 +16,7 @@ import (
 
 	"github.com/sezeryavuz/lite-compute/internal/exact"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/verification"
 	"golang.org/x/sys/unix"
 )
 
@@ -42,6 +43,17 @@ func ExactChild() int {
 		_, e = os.Stdout.Write([]byte("{}"))
 		if e != nil {
 			return 73
+		}
+		return 0
+	}
+	if q.Action == "compare-diagnostics" {
+		r, e := verification.Rows(os.NewFile(3, "reference"), os.NewFile(4, "observed"), q.Limits.Rows)
+		if e != nil {
+			return 74
+		}
+		_, e = os.Stdout.Write(Canon(Output{Comparison: Map{"changed": r.Changed, "failed": r.Failed, "sample": r.Sample}}))
+		if e != nil {
+			return 75
 		}
 		return 0
 	}
@@ -85,7 +97,7 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 	defer cancel()
 	var cmd *exec.Cmd
 	capBytes := int64(320 * MiB)
-	if q.Schema.Format == "csv@1.0.0" {
+	if q.Schema.Format == "csv@1.0.0" || q.Action == "compare-diagnostics" {
 		cmd = exec.CommandContext(ctx, e.Binary, "exact-child")
 		if q.Action != "probe" {
 			in, err := os.Open(source)
@@ -93,7 +105,12 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 				return failure("SOURCE_UNAVAILABLE")
 			}
 			defer in.Close()
-			out, err := os.OpenFile(filepath.Join(scratch, "detail"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+			var out *os.File
+			if q.Action == "compare-diagnostics" {
+				out, err = os.Open(right)
+			} else {
+				out, err = os.OpenFile(filepath.Join(scratch, "detail"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+			}
 			if err != nil {
 				return failure("SCRATCH")
 			}

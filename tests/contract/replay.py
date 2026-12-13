@@ -85,6 +85,42 @@ def original():
         )
 
 
+def diagnostic_comparison(c, v, bundle):
+    files, _ = bundle
+    label = "diagnostics.jsonl"
+    for delta, expected in [(1e-13, "within tolerance"), (1e-5, "different")]:
+        rows = [json.loads(row) for row in files[label].splitlines()]
+        rows[-1]["normalQuantile"] += delta
+        content = b"".join(encode(row) + b"\n" for row in rows)
+        changed = rewrite(bundle, "result.json", lambda z: z["hashes"].update(diagnostics=sha(content)))
+        updated, sums = rewrite(
+            changed,
+            "manifest.json",
+            lambda m: next(part for part in m["parts"] if part["label"] == label).update(
+                bytes=len(content), sha256=sha(content)
+            ),
+        )
+        req = dict(
+            manifest=json.loads(updated["manifest.json"]),
+            plan=json.loads(updated["recipe.json"]),
+            environment=json.loads(updated["environment.json"]),
+            reference=json.loads(updated["result.json"]),
+            version=v["id"],
+            checksums=sums,
+        )
+        for with_rows in [False, True]:
+            if with_rows:
+                req["diagnosticDraft"] = c.post("/datasets/" + v["dataset"] + "/drafts", content)["id"]
+            _, header = c.call("POST", "/replays/preview", req)
+            job = c.post("/replays", req, match=header["ETag"])
+            result = c.wait(job)["verification"]
+            assert result["state"] == (expected if with_rows else "different"), result
+            if with_rows:
+                assert result["diagnostics"]["changed"] == 1
+                assert result["diagnostics"]["sample"][0]["path"] == "diagnostics/6/normalQuantile"
+    print("Isolated all-row comparison and mandatory evidence for nonidentical diagnostics passed")
+
+
 def derived():
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-repeat-") as temp:
         data = Path(temp) / "library"
@@ -110,6 +146,7 @@ def derived():
             finally:
                 for obj, parked in moved:
                     parked.rename(obj)
+            diagnostic_comparison(c, v, bundle)
             assert not any((data / "scratch").iterdir())
             assert c.get("/storage")["usage"]["reserved"] == 0
             print("No-cache replay from original bytes and transformation passed")

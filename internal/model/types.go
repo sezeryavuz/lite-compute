@@ -108,9 +108,10 @@ type Result struct {
 	Diagnostics []Map             `json:"diagnostics"`
 }
 type Output struct {
-	Error  *Fault  `json:"error,omitempty"`
-	Table  *Table  `json:"table,omitempty"`
-	Result *Result `json:"result,omitempty"`
+	Comparison Map     `json:"comparison,omitempty"`
+	Error      *Fault  `json:"error,omitempty"`
+	Table      *Table  `json:"table,omitempty"`
+	Result     *Result `json:"result,omitempty"`
 }
 type Limits struct {
 	Profile    string `json:"profile"`

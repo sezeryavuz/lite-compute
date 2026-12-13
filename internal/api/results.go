@@ -9,6 +9,7 @@ import (
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/verification"
 )
 
 func (s *Service) run(c *call) answer {
@@ -72,18 +73,56 @@ func changes(a, b map[string]string, env bool) []string {
 	}
 	return result
 }
-func verify(ref Reference, r Run) Map {
+func verify(ref Reference, r Run, diagnostics Map) Map {
 	changed := changes(ref.Hashes, r.Result.Hashes, ref.Environment != Digest(r.Environment))
-	state := "exact match"
-	first := ""
-	if len(changed) > 0 {
-		first = changed[0]
-		if !slices.Equal(changed, []string{"environment"}) {
-			state = "different"
+	report := Map{"state": "exact match", "first": "", "differences": changed, "cache": false, "environmentChanged": ref.Environment != Digest(r.Environment)}
+	if len(changed) == 0 {
+		return report
+	}
+	report["first"] = changed[0]
+	if slices.Equal(changed, []string{"environment"}) {
+		return report
+	}
+	report["state"] = "different"
+	for _, k := range changed {
+		switch k {
+		case "environment", "core", "estimates", "summary", "diagnostics":
+		default:
+			return report
 		}
 	}
-	return Map{"state": state, "first": first, "differences": changed, "cache": false}
+	method := r.Recipe["method"]
+	if ref.Summary || method == "ols1@1.0.0" || method == "summary@1.0.0" {
+		return report
+	}
+	// A digest alone can establish exact equality, never numerical closeness.
+	var comparison verification.Report
+	comparison.Compare("estimates", ref.Estimates, r.Result.Estimates)
+	report["estimates"] = comparison
+	if diagnostics != nil {
+		report["diagnostics"] = diagnostics
+	}
+	if comparison.Failed != 0 || slices.Contains(changed, "core") != (comparison.Changed > 0) || slices.Contains(changed, "estimates") != (comparison.Changed > 0) {
+		return report
+	}
+	if slices.Contains(changed, "diagnostics") {
+		if diagnostics == nil {
+			report["reason"] = "Supply full reference diagnostics for a numerical comparison."
+			return report
+		}
+		if diagnostics["failed"] != float64(0) || diagnostics["changed"] == float64(0) {
+			return report
+		}
+	} else if comparison.Changed == 0 {
+		return report
+	}
+	if slices.Contains(r.Result.Warnings, "SCALED_CONDITION") {
+		return report
+	}
+	report["state"] = "within tolerance"
+	return report
 }
+
 func (s *Service) compare(c *call) answer {
 	var a, b Run
 	if !s.get(c, c.id(), "run", &a) || !s.get(c, c.r.URL.Query().Get("with"), "run", &b) {
