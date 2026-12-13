@@ -3,8 +3,9 @@ import json
 import os
 from copy import deepcopy
 from decimal import Inexact, localcontext
+from itertools import groupby
 
-from common import Reject, digest, fields, need, unit
+from common import MIB, Reject, digest, fields, need, unit
 from data_worker import materialize, sql_cols
 from expressions import compile_tree, tree
 from grouping import aggregate
@@ -351,24 +352,6 @@ def operation(db, source, right, q, step, cols, names, audit):
         val = names[step["value"]]
         levels = step["levels"]
         need(keys and 0 < len(levels) <= 128 and len(set(levels)) == len(levels), "PIVOT_LIMIT")
-        need(
-            not db.execute(
-                "SELECT 1 FROM "
-                + base
-                + " GROUP BY "
-                + ",".join(keys + [var])
-                + " HAVING count(*)>1 LIMIT 1",
-                [source],
-            ).fetchone(),
-            "DUPLICATE_PIVOT",
-        )
-        found = [
-            r[0]
-            for r in db.execute(
-                "SELECT DISTINCT " + var + " FROM " + base + " LIMIT 129", [source]
-            ).fetchall()
-        ]
-        need(set(found) == set(levels), "PIVOT_LEVELS")
         new = {k: cols[k] for k in step["keys"]}
         for k in levels:
             need(k not in new)
@@ -380,43 +363,52 @@ def operation(db, source, right, q, step, cols, names, audit):
             and cols[step["variable"]]["type"] in ("category", "ordered", "text", "id"),
             "PIVOT_LEVELS",
         )
-        projections = keys + ["first(" + val + ") FILTER (" + var + "=?)" for _ in levels]
+        # A filtered aggregate for every label allocates a large matrix
+        # of states even for one group. Assign each group its earliest
+        # ordinal and assemble a single row at a time in the chosen order.
         sql = (
-            "SELECT "
-            + ",".join(
-                projections
-                + [
-                    "list(struct_pack(oid := ordinal, trace := ancestry, label := "
-                    + var
-                    + ") ORDER BY ordinal)"
-                ]
-            )
+            "SELECT min(ordinal) OVER (PARTITION BY "
+            + ",".join(keys)
+            + ") AS first_id,"
+            + ",".join([*keys, "ordinal", "ancestry", var, val])
             + " FROM "
             + base
-            + " GROUP BY "
-            + ",".join(keys)
-            + " ORDER BY min(ordinal)"
+            + " ORDER BY first_id,ordinal"
         )
-        cur = db.execute(sql, [*levels, source])
-
+        cur = db.execute(sql, [source])
         keymeta = annotations(cols, new, {k: k for k in step["keys"]})
         transfers = {k: annotations(cols, new, {step["value"]: k}) for k in levels}
 
         def pivoted():
-            for r in read(cur):
-                items = [(i["oid"], json.loads(i["trace"]), i["label"]) for i in r[-1]]
-                origin = combine([ancestor(i, meta, carried) for i, meta, _ in items])
-                origin = keymeta(origin, items[0][1])
-                present = set()
-                for _, meta, level in items:
-                    origin = transfers[level](origin, meta)
-                    present.add(level)
+            seen = set()
+            for _, group in groupby(read(cur), key=lambda r: r[0]):
+                cells = {}
+                trace = {}
+                origin = {}
+                weight = 0
+                for r in group:
+                    ordinal, lineage, label, value = r[-4:]
+                    need(label in transfers, "PIVOT_LEVELS")
+                    need(label not in cells, "DUPLICATE_PIVOT")
+                    if isinstance(value, str):
+                        weight += len(value.encode("utf-8"))
+                        need(weight <= 8 * MIB, "RECORD_SIZE")
+                    prior = json.loads(lineage)
+                    if not cells:
+                        identity = r[1:-4]
+                        trace = keymeta({}, prior)
+                    origin = combine([origin, ancestor(ordinal, prior, carried)])
+                    trace = transfers[label](trace, prior)
+                    cells[label] = value
+                    seen.add(label)
                 for i, level in enumerate(levels, len(keys) + 1):
-                    if level not in present:
-                        origin.setdefault("missing", []).append(
+                    if level not in cells:
+                        trace.setdefault("missing", []).append(
                             dict(column=i, kind="absent", reason="structural")
                         )
-                yield r[:-1], origin
+                origin.update(trace)
+                yield [*identity, *(cells.get(k) for k in levels)], origin
+            need(len(seen) == len(levels), "PIVOT_LEVELS")
 
         return pivoted(), list(new.values()), len(levels)
     else:
