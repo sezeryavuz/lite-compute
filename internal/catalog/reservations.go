@@ -192,7 +192,7 @@ func (r *Reservation) Save(input io.Reader, limit int64) (Object, error) {
 }
 func (r *Reservation) SaveFile(path string, limit int64) (Object, error) {
 	info, e := os.Lstat(path)
-	if e != nil || !info.Mode().IsRegular() || !filepath.IsLocal(relative(r.directory, path)) {
+	if e != nil || !singleFile(info) || !filepath.IsLocal(relative(r.directory, path)) {
 		return Object{}, ErrStorage
 	}
 	f, e := os.Open(path)

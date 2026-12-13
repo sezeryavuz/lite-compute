@@ -60,10 +60,8 @@ func open(root, profile string, init, restoring, inspect bool, library string) (
 	}
 	s = &Store{Root: real}
 	file := func(name string) string { return filepath.Join(real, name) }
-	for _, name := range []string{"lock", "catalog.sqlite", "catalog.sqlite-journal", "objects", "scratch", "staging", "cache", "diagnostics"} {
-		if f, e := os.Lstat(file(name)); e == nil && f.Mode()&os.ModeSymlink != 0 {
-			return nil, ErrStorage
-		}
+	if !privatePaths(real) {
+		return nil, ErrStorage
 	}
 	if _, e := os.Lstat(file("RESTORING")); !restoring && !errors.Is(e, os.ErrNotExist) {
 		return nil, errors.New("incomplete restore")
@@ -316,7 +314,7 @@ func (s *Store) Valid(o Object) bool {
 func (s *Store) valid(o Object) bool {
 	p := s.Path(o)
 	st, e := os.Lstat(p)
-	if e != nil || !st.Mode().IsRegular() || st.Size() != o.Bytes {
+	if e != nil || !singleFile(st) || st.Size() != o.Bytes {
 		return false
 	}
 	f, e := os.Open(p)

@@ -48,6 +48,12 @@ index or changed table definition stops startup before cleanup. Preserve
 the directory and compare it with a verified backup. Do not edit schema
 history or try to fix a mismatch with SQL from the affected database.
 
+Keep the live lock, catalogue, journal and research files in the private
+library. A second hard link to one of these files makes its ownership
+ambiguous. The service also rejects linked state directories and unexpected
+WAL or shared-memory files. Preserve unexpected entries for recovery.
+To move a library use a verified backup and restore into a new location.
+
 ### What happens if the coordinator dies
 
 The process that serves the browser creates each worker. Linux workers
