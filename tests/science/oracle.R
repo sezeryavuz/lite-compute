@@ -318,3 +318,51 @@ for (power in c(10,15,20,24,25,26)) {
        log(2)+pt(-stat,6,log.p=TRUE),
        tanh(score+c(-1,1)*qnorm(.975)/sqrt(5))))
 }
+
+# Invert binary64 tails directly. For p below 2^-53, forming 1-p
+# would round to 1. The complementary grid stops at the last interior
+# probability and retains the exactly represented median.
+small <- 2^(-c(1000,950,700,500,350,200,100,64,54,53,52,40,20,10,3))
+extreme <- c(small, 0.5, 1-rev(small[small >= 2^-53]))
+emit("invertGrid",extreme)
+emit("invertNorm",qnorm(extreme))
+emit("invertCauchy",qt(extreme,1))
+emit("invertStudent",qt(extreme,2))
+emit("invertChi",qchisq(extreme,2))
+emit("invertF",qf(extreme,2,2))
+emit("invertRatio",qf(extreme,12,2))
+emit("invertReverse",qf(extreme,2,12))
+emit("invertFinite",qf(extreme,7.5,13.5))
+emit("invertShape",qchisq(extreme,5.5))
+emit("invertT",qt(extreme,4.5))
+
+# Keep the qf result alongside a lower- or upper-tail beta inverse.
+# For the four fixed shapes, verify the exact arithmetic sequence
+# causing cancellation in the R 4.6.2 F quantile on tiny lower tails.
+for (key in c("F","Ratio","Reverse","Finite")) {
+  shape <- switch(key,F=c(2,2),Ratio=c(12,2),Reverse=c(2,12),Finite=c(7.5,13.5))
+  a <- shape[1]/2
+  b <- shape[2]/2
+  orig <- (1/qbeta(extreme,b,a,lower.tail=FALSE)-1)*(b/a)
+  stopifnot(identical(qf(extreme,2*a,2*b),orig))
+  q <- vapply(extreme, function(p) {
+    if (p <= 0.5) {
+      u <- qbeta(p,a,b)
+      return(u/(1-u)*(b/a))
+    }
+    v <- qbeta(1-p,b,a)
+    (1-v)/v*(b/a)
+  }, numeric(1))
+  emit(paste0("beta",key), q)
+}
+
+# The inverse of I_x(df/2, 1/2) at twice the smaller tail
+# determines the magnitude of the Student cutoff. Retain qt above.
+u <- qbeta(2*pmin(extreme,1-extreme),4.5/2,0.5)
+emit("betaT",sign(extreme-0.5)*sqrt(4.5*(1-u)/u))
+
+# Smallest positive subnormal, two further subnormals and the
+# smallest normal value.
+tiny.p <- c(2^-1074, 2^-1050, 2^-1023, 2^-1022)
+emit("tinyP",tiny.p)
+emit("tinyNormal",qnorm(tiny.p))
