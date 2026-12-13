@@ -120,54 +120,92 @@ func compatibility(d descriptor, schema Schema) string {
 	if (d.section == "C0") != (schema.Format == "csv@1.0.0") {
 		return "Use the matching table representation"
 	}
-	numbers, available, factors, ordered := 0, 0, 0, 0
-	for _, c := range schema.Columns {
+	if d.key == "profile" || d.key == "frequency" {
+		return ""
+	}
+	type role func(Column) bool
+	usable := func(c Column) bool {
 		if c.Unit == "mixed" {
-			continue
+			return false
 		}
-		available++
-		if c.Type == "ordered" {
-			ordered++
+		for _, reason := range c.NullReasons {
+			if reason == "left_censored" || reason == "right_censored" {
+				return false
+			}
 		}
-		if slices.Contains([]string{"int64", "decimal", "float64"}, c.Type) {
-			numbers++
-		}
-		if slices.Contains([]string{"category", "ordered"}, c.Type) {
-			factors++
-		}
+		return true
 	}
+	number := func(c Column) bool {
+		return usable(c) && slices.Contains([]string{"int64", "decimal", "float64"}, c.Type)
+	}
+	ordinal := func(c Column) bool { return number(c) || usable(c) && c.Type == "ordered" }
+	key := func(c Column) bool { return usable(c) && c.Type != "bool" }
+	predictor := func(c Column) bool {
+		return (number(c) && c.ID != "Intercept") || usable(c) && slices.Contains([]string{"ordered", "category"}, c.Type) && len(c.Levels) >= 2 && len(c.Levels) <= 32
+	}
+	multiplicative := func(c Column) bool { return number(c) && c.Unit != "K" && c.Unit != "°C" }
+	probability := func(c Column) bool { return number(c) && c.Unit == "1" }
+	roles := []role{number}
+	reason := "Convert mixed units or choose an uncensored numeric column"
 	switch d.key {
-	case "profile", "frequency", "wilson":
-		return ""
+	case "wilson":
+		roles = []role{usable}
+		reason = "Choose a binary outcome"
 	case "chi_square", "fisher":
-		if available < 2 {
-			return "Choose two columns after unit review"
-		}
-		return ""
+		roles = []role{usable, usable}
+		reason = "Choose separate response and group columns after unit review"
 	case "spearman":
-		if numbers+ordered < 2 {
-			return "Choose two numeric or ordered measures"
-		}
-		return ""
+		roles = []role{ordinal, ordinal}
+		reason = "Choose two numeric or ordered measures"
 	case "mann_whitney", "kruskal":
-		if numbers+ordered == 0 || available < 2 {
-			return "Choose a numeric or ordered response and a separate group"
-		}
-		return ""
+		roles = []role{ordinal, usable}
+		reason = "Choose a numeric or ordered response and a separate group"
 	case "ols1", "covariance", "pearson":
-		if numbers < 2 {
-			return "Choose two numeric columns with reviewed units"
-		}
+		roles = []role{number, number}
+		reason = "Choose two numeric columns with reviewed units"
 	case "linear", "hc3":
-		if numbers+factors < 2 {
-			return "Add a distinct numeric or categorical predictor"
+		roles = []role{number, predictor}
+		reason = "Add a distinct numeric or categorical predictor to the numeric response"
+	case "holm", "bh":
+		roles = []role{probability}
+		reason = "Choose a dimensionless column of unadjusted probabilities"
+	case "dot", "norm":
+		roles = []role{multiplicative}
+		reason = "Choose a number in a multiplicative unit"
+	default:
+		if strings.Contains(d.parameters, "group") {
+			roles = append(roles, usable)
+			reason = "Choose a numeric measurement and a distinct group or visit label"
 		}
 	}
-	if numbers == 0 {
-		return "Convert mixed units or choose a numeric column"
+
+	// Assign up to three distinct columns to roles. If a column could be a
+	// measurement or a unit key, try rematching it before rejecting the table.
+	if d.design != "descriptive" {
+		roles = append(roles, key)
 	}
-	if strings.Contains(d.parameters, "group") && available < 2 {
-		return "Choose a separate group or visit column"
+	matches := make([]int, len(schema.Columns))
+	var assign func(int, []bool) bool
+	assign = func(index int, seen []bool) bool {
+		for i, c := range schema.Columns {
+			if seen[i] || !roles[index](c) {
+				continue
+			}
+			seen[i] = true
+			if matches[i] == 0 || assign(matches[i]-1, seen) {
+				matches[i] = index + 1
+				return true
+			}
+		}
+		return false
+	}
+	for i := range roles {
+		if !assign(i, make([]bool, len(matches))) {
+			if i == len(roles)-1 && d.design != "descriptive" {
+				return "Identify a separate sampling key for independent units"
+			}
+			return reason
+		}
 	}
 	return ""
 }

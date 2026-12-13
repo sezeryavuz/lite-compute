@@ -7197,6 +7197,62 @@
       "Method": {
         "type": "object",
         "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eligibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "units": {
+            "type": "string",
+            "minLength": 1
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "designs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "descriptive",
+                "independent",
+                "paired"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 3,
+            "minItems": 1
+          },
+          "samplingUnit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "missingChoice": {
+            "enum": [
+              "include_missing",
+              "stop",
+              "available_cases",
+              "complete_pairs",
+              "complete_cases"
+            ]
+          },
           "implementation": {
             "type": "string",
             "minLength": 1
@@ -7250,15 +7306,20 @@
             "const": "stop"
           },
           "status": {
-            "type": "string",
-            "minLength": 1
+            "enum": [
+              "development",
+              "withheld"
+            ]
           },
           "version": {
             "type": "string"
           },
           "limits": {
             "type": "object",
-            "additionalProperties": true
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         },
         "additionalProperties": true,
@@ -7276,7 +7337,15 @@
           "missingDefault",
           "status",
           "limits",
-          "schema"
+          "schema",
+          "question",
+          "eligibility",
+          "references",
+          "units",
+          "warnings",
+          "designs",
+          "samplingUnit",
+          "missingChoice"
         ]
       },
       "Recipe_summary": {

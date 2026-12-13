@@ -69,9 +69,14 @@ func (s *Service) available(key string) string {
 	return ""
 }
 func (s *Service) methods(c *call) answer {
-	var methods []Map
+	methods := make([]Map, 0, len(catalogue))
+	query := c.r.URL.Query()
+	if len(query["q"]) > 1 || len(query["version"]) > 1 || len(query.Get("q")) > 512 {
+		return invalid()
+	}
+	q := strings.ToLower(strings.TrimSpace(query.Get("q")))
 	var v Version
-	vid := c.r.URL.Query().Get("version")
+	vid := query.Get("version")
 	if vid != "" && (!c.p.has("data:read") || !s.get(c, vid, "version", &v)) {
 		return hidden()
 	}
@@ -94,7 +99,13 @@ func (s *Service) methods(c *call) answer {
 		}
 		m := Map{"id": id, "schema": "/api/v1/openapi.json#/components/schemas/Recipe_" + d.key, "name": d.title, "category": d.section, "required": params, "design": d.design,
 			"cost": d.work, "precision": precision, "assumptions": d.assumptions, "blocked": reason, "available": reason == "",
-			"missingDefault": "stop", "status": "development", "version": vid, "limits": Map{"vectorRows": s.store.Limits.V, "designRows": s.store.Limits.X, "cells": s.store.Limits.Cells}}
+			"missingDefault": "stop", "status": "development", "version": vid}
+		for field, value := range d.guidance(s.store.Limits) {
+			m[field] = value
+		}
+		if d.key == "tukey" || d.key == "games_howell" {
+			m["status"] = "withheld"
+		}
 		if exact {
 			m["implementation"] = id
 		} else if versions, ok := s.env["implementations"].(Map); ok {
@@ -103,7 +114,9 @@ func (s *Service) methods(c *call) answer {
 		if c.id() == id {
 			return ok(m)
 		}
-		if q := strings.ToLower(c.r.URL.Query().Get("q")); q == "" || strings.Contains(strings.ToLower(d.title+" "+id+" "+d.section), q) {
+		g := methodGuide[d.key]
+		index := strings.Join([]string{d.title, id, d.section, d.design, d.assumptions, g.question, g.units, g.eligibility}, " ")
+		if q == "" || strings.Contains(strings.ToLower(index), q) {
 			methods = append(methods, m)
 		}
 	}

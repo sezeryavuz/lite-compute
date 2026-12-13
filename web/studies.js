@@ -103,7 +103,7 @@ async function methodPicker(d,v,recipe,invalidate){
   }
   function filter(id){
     const query=$("#methodSearch").value.trim().toLowerCase();
-    const found=matching.filter(m=>(m.name+" "+m.category+" "+m.id+" "+m.design+" "+m.assumptions).toLowerCase().includes(query));
+    const found=matching.filter(m=>[m.name,m.id,m.category,m.design,m.assumptions,m.question,m.units,m.eligibility].join(" ").toLowerCase().includes(query));
     selectMethod.replaceChildren(...found.map(m=>new Option(m.name+(m.blocked?" · unavailable":""),m.id)));
     if(found.some(m=>m.id===id))selectMethod.value=id;
     update(selectMethod.value);

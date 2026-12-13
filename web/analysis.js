@@ -312,14 +312,29 @@ function analysisChoices(m,v,r,invalidate){
 function describeWork(m){
   const cost={S:"Bounded scan",K:"Finite categories",V:"Vector projection",X:"Design matrix"};
   const what=m.cost.split("/").map(c=>cost[c]||c).join(" · ");
-  const limits=m.limits;
-  const bound=m.cost==="X"?" Up to "+limits.designRows+" rows, 32 columns with intercept and "+limits.cells+" cells.":
-    m.cost.includes("V")?" Up to "+limits.vectorRows+" rows and "+limits.cells+" numeric cells.":"";
-  return '<p><b>'+esc(m.design)+'</b> · '+esc(m.precision)+'</p><p>'+esc(m.assumptions)+'</p>'+
-    '<p class="cost">'+esc(what+bound)+'</p>'+
+  const limits=m.limits,items=[];
+  const names={rows:"Source records",vectorRows:"Vector rows",designRows:"Design rows",designColumns:"Columns including intercept",
+    cells:"Numeric cells",rowsUsed:"Eligible records",variables:"Variables",groups:"Groups",categories:"One-way categories",
+    patterns:"Displayed patterns",tableRows:"Cross-table rows",tableColumns:"Cross-table columns",
+    hypotheses:"Hypotheses",evaluations:"Evaluations",quantiles:"Quantile probabilities",deadlineSeconds:"Time limit (s)"};
+  for(const [key,title] of Object.entries(names)){
+    if(!limits[key]||key==="designRows"&&m.cost!=="X"||key==="vectorRows"&&!m.cost.includes("V")||
+      key==="cells"&&m.cost!=="X"&&!m.cost.includes("V"))continue;
+    items.push([title,limits[key].toLocaleString("en-US")]);
+  }
+  const policy={available_cases:"Only use available values after review.",complete_pairs:"Review incomplete pairs together.",
+    complete_cases:"Use one common complete-case mask after review.",include_missing:"Keep missing observations in the profile.",
+    stop:"Every probability must resolve."};
+  return '<h3>'+esc(m.question)+'</h3>'+
+    '<p><b>'+esc(m.design)+'</b> · '+esc(m.precision)+'</p><p>'+esc(m.assumptions)+'</p>'+
+    (m.blocked?'<p class="notice">'+esc(m.blocked)+'</p>':"")+
+    '<p>'+esc(m.eligibility)+'</p><p class="cost">'+esc(what)+'</p>'+
+    '<details><summary>Sampling, units and exclusions</summary><p>'+esc(m.samplingUnit)+'</p><p>'+esc(m.units)+'</p>'+
+    '<p>'+esc(policy[m.missingChoice])+'</p></details>'+
     '<details><summary>Method version and inputs</summary><p>'+esc(m.id)+'</p><p>'+esc(m.required.join(", "))+'</p>'+
-    '<p>Review selection and missing values before the run. The preview reports the population and resource limits.</p></details>'+
-    (m.blocked?'<p class="notice">'+esc(m.blocked)+'</p>':"");
+    table(["Admission limit","Maximum"],items)+
+    '<p>Preview checks the selected population. Some checks, including numerical rank, require a fit.</p>'+
+    '<h4>Reference tests in the source tree</h4><ul>'+m.references.map(file=>"<li><code>"+esc(file)+"</code></li>").join("")+"</ul></details>";
 }
 
 function reviewSelection(r,v,policy,pop,estimate){

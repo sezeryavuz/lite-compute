@@ -8,6 +8,34 @@ availability and rights before reading a result. Refuse unknown protocols or
 methods. The [workflow test](../tests/contract/interface.py) exercises every
 operation against an isolated service. Its provider traffic is synthetic.
 
+## Find an eligible method
+
+`GET /api/v1/methods?q=half%20credit` finds the Mann–Whitney
+procedure by its tie convention. Search also covers the question,
+assumptions, eligibility, dimensions, version and title. Supply the local
+`version` parameter to check the table representation and assign distinct
+columns to the requested roles. This needs a data grant on the version.
+Access checks apply to its ancestors too.
+
+Every item gives a stable method ID, recipe schema, current availability,
+blocked reason, question, eligible designs, sampling unit, input fields,
+units, precision, cost, limits, possible warning codes and paths to
+reference tests. The latter are relative to the source checkout at the
+reported build revision. Withheld entries stay visible for diagnosis.
+The client should preserve the selected ID and surface its blocked reason.
+
+* `missingDefault` is the default request value. `missingChoice`
+  describes the permitted alternative or fixed behavior. For a profile,
+  `include_missing` means that all selected observations contribute.
+  Keep `missing` set to `stop` for that method.
+* `S` covers scans or spillable operations, `V` bounded vector work,
+  `K` finite categories and families, and `X` a full design matrix.
+  Apply the relevant profile limits together with each method's limits.
+* Schema compatibility cannot establish independence, completeness,
+  full rank or the success of a numerical solve. Review
+  [sampling design](methods/design.md), preview the exact selection and
+  check the saved diagnostics before interpreting any estimate.
+
 ## Authorize the smallest useful client
 
 Use the exact loopback address printed by the local service. Do not follow

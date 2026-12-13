@@ -113,6 +113,18 @@ def operations(c):
         assert link == "/api/v1/openapi.json"
         rule = resolve({"$ref": "#" + fragment})
         assert rule["properties"]["method"]["const"] == method["id"]
+        assert set(rule["required"]) - {"method", "floatReview"} == set(method["required"])
+        assert method["design"] in method["designs"]
+        assert method["question"].endswith("?") and method["samplingUnit"]
+        assert method["limits"]["deadlineSeconds"] > 0
+        for filename in method["references"]:
+            assert filename.startswith("tests/") and ".." not in filename
+            assert (Path(__file__).resolve().parents[2] / filename).is_file()
+        if method["status"] == "withheld":
+            assert not method["available"] and method["blocked"]
+    assert c.get("/methods?q=unlisted_method")["items"] == []
+    assert [m["id"] for m in c.get("/methods?q=half%20credit")["items"]] == ["mann_whitney@1.0.0"]
+    assert c.get("/methods/pearson@1.0.0")["designs"] == ["descriptive", "independent"]
     c.get("/datasets?limit=1&offset=0")
     d = c.dataset("Local study")
     u = c.post("/datasets/" + d + "/drafts", raw)
