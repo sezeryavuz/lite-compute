@@ -250,3 +250,14 @@ emit("edgeK",c(r$statistic,2,pchisq(r$statistic,2,lower.tail=FALSE,log.p=TRUE)))
 edgeT("edgeSmallMean",334e12*sqrt(23),22)
 edgeT("edgeSmallTwo",683e12*sqrt(11/2),22)
 edgeT("edgeSmallTrim",837e12*sqrt(12*11/36),22)
+
+# Quantiles away from jumps. The binary neighbours of discrete jumps
+# are checked separately against exact sums and decimal series.
+p <- c(2^-32,0.001,0.05,0.25,0.5,0.75,0.975,0.999,1-2^-32)
+emit("probGrid",p)
+emit("qNormal",qnorm(p,mean=-3,sd=2))
+emit("qStudent",qt(p,df=2))
+emit("qChi",qchisq(p,df=2))
+emit("qRatio",qf(p,df1=2,df2=2))
+emit("qBinomial",qbinom(p,19,0.25))
+emit("qPoisson",qpois(p,2.5))
