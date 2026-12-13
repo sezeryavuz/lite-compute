@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from copy import deepcopy
 
-from report import MIB, summarize
+from report import MIB, check_charge, summarize
 
 
 def fixture():
@@ -39,7 +39,41 @@ def require(records, field, value, expected):
     assert expected in summarize("B", altered)["exceeded"]
 
 
+def charges():
+    row = dict(charges={}, peak=dict(cgroupPeak=2**30))
+    for name in ("source", "upload", "validate", "designLimit", "filter", "group", "sort", "finish"):
+        row["charges"][name] = dict(
+            limit=2**30,
+            current=128 * MIB,
+            peak=2**30,
+            events=dict(oom=0, oom_kill=0),
+            memory=dict(anon=80 * MIB, file=47 * MIB, file_dirty=0, file_writeback=0, kernel=MIB),
+        )
+    check_charge(row)
+    for fault in ("absent", "maximum", "peak", "oom", "oom_kill", "regression", "accounting"):
+        copy = deepcopy(row)
+        charge = copy["charges"]["sort"]
+        if fault == "absent":
+            del copy["charges"]["validate"]
+        elif fault == "maximum":
+            charge["limit"] += 1
+        elif fault == "peak":
+            charge["peak"] += 1
+        elif fault == "accounting":
+            copy["peak"]["cgroupPeak"] -= 1
+        elif fault == "regression":
+            charge["peak"] -= 1
+        else:
+            charge["events"][fault] = 1
+        try:
+            check_charge(copy)
+        except AssertionError:
+            continue
+        raise AssertionError("Invalid cgroup measurement accepted")
+
+
 def run():
+    charges()
     records = fixture()
     baseline = summarize("B", records)
     assert baseline["exceeded"] == []

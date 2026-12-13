@@ -152,7 +152,26 @@ def admission(name, profile, records, failures):
     )
 
 
+def check_charge(row):
+    """Check stage samples as well as the fresh cgroup's lifetime peak."""
+    stages = ["source", "upload", "validate", "designLimit", "filter", "group", "sort", "finish"]
+    assert set(row["charges"]) == set(stages)
+    peak = 0
+    for name in stages:
+        sample = row["charges"][name]
+        assert sample["limit"] == 2**30 and 0 < sample["current"] <= sample["peak"]
+        assert peak <= sample["peak"] <= sample["limit"]
+        assert sample["events"]["oom"] == sample["events"]["oom_kill"] == 0
+        for key in ("anon", "file", "file_dirty", "file_writeback", "kernel"):
+            assert sample["memory"][key] >= 0
+        peak = sample["peak"]
+    assert peak == row["peak"]["cgroupPeak"]
+
+
 def spill(records):
+    if any("charges" in row for row in records):
+        for row in records:
+            check_charge(row)
     combined = []
     for row in records:
         stages = {item["stage"]: item for item in row["events"]}

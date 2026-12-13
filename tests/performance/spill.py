@@ -58,19 +58,51 @@ def generate(path):
     return h.hexdigest(), sums
 
 
+def charged():
+    """Read only this fresh test container's cgroup, including file cache."""
+    group = Path("/sys/fs/cgroup")
+
+    def scalar(name):
+        return int((group / ("memory." + name)).read_text())
+
+    def values(name, keys):
+        rows = (group / ("memory." + name)).read_text().splitlines()
+        items = dict(row.split() for row in rows)
+        return {key: int(items[key]) for key in keys.split()}
+
+    return dict(
+        limit=scalar("max"),
+        current=scalar("current"),
+        peak=scalar("peak"),
+        events=values("events", "high max oom oom_kill"),
+        memory=values("stat", "anon file file_dirty file_writeback kernel"),
+    )
+
+
 def run():
+    container = os.getenv("LC_SPILL_CGROUP") == "1"
+    charges = {}
+
+    def record(stage):
+        if container:
+            charges[stage] = charged()
+
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-spill-") as tmp:
         free = shutil.disk_usage(tmp).free
         assert free >= (33 if large else 5) * 2**30
         file = Path(tmp) / "stream.csv"
         root = Path(tmp) / "library"
+        if container:
+            assert not large and charged()["limit"] == 2**30
         digest, sums = generate(file)
+        record("source")
         emit(profile=profile, raw=digest, sourceBytes=file.stat().st_size, free=free)
         cpu = usage()[0]
         elapsed = {}
 
         def check(start, stage, table):
             elapsed[stage] = time.monotonic() - start
+            record(stage)
             actual = {k: table[k] for k in expected[stage]}
             emit(stage=stage, seconds=elapsed[stage], **actual)
             assert actual == expected[stage], stage
@@ -99,6 +131,7 @@ def run():
                 conn.close()
                 elapsed["upload"] = time.monotonic() - begin
                 emit(stage="upload", seconds=elapsed["upload"])
+                record("upload")
                 file.unlink()
                 begin = time.monotonic()
                 schema = dict(
@@ -122,6 +155,7 @@ def run():
                 denial = c.post(base + "/preview", recipe, expected=422)
                 assert denial["error"]["code"] == "DESIGN_LIMIT"
                 emit(stage="designLimit", code=denial["error"]["code"], seconds=time.monotonic() - t)
+                record("designLimit")
                 for step in [
                     dict(
                         op="filter",
@@ -149,19 +183,14 @@ def run():
             steady = allocated(root)["total"]
             assert not any((root / "staging").iterdir())
         used, high = usage()
-        if os.getenv("LC_SPILL_CGROUP") == "1":
-            # A single run in a new private cgroup includes the test client
-            # and file cache as well as the coordinator and worker.
-            assert not large
-            group = Path("/sys/fs/cgroup")
-            assert int((group / "memory.max").read_text()) == 2**30
-            events = dict(row.split() for row in (group / "memory.events").read_text().splitlines())
-            assert int(events["oom_kill"]) == 0 and int(events["oom"]) == 0
-            peak = int((group / "memory.peak").read_text())
-            obs.peak["cgroupPeak"] = peak
-            assert 0 < peak <= 2**30
+        # Store the observations before checking the ceiling. A failed
+        # trial must retain its high-water measurement for inspection.
+        record("finish")
+        if container:
+            obs.peak["cgroupPeak"] = charges["finish"]["peak"]
         emit(
             peak=obs.peak,
+            **(dict(charges=charges) if container else {}),
             steady=steady,
             processHighWater=high,
             cpuSeconds=used - cpu,
@@ -170,6 +199,10 @@ def run():
             withinTarget=max(elapsed.values()) <= (540 if large else 110),
         )
         assert obs.peak["worker"] > 0 and obs.peak["spill"] > 0
+        for name, value in charges.items():
+            assert value["limit"] == 2**30
+            assert value["events"]["oom"] == value["events"]["oom_kill"] == 0, name
+            assert 0 < value["peak"] <= 2**30, (name, value["peak"])
 
 
 if __name__ == "__main__":
