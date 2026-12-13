@@ -248,3 +248,28 @@ digests. No browser errors or provider usage were recorded. Service peak
 memory was 169,111,552 bytes, while the separate browser and driver reached
 1,085,452,288 bytes of summed RSS. All measurements in this section are
 single trials on a disconnected guest.
+
+## Full design and vector boundaries
+
+The [REST drill on `27ba249`](hosted-current-27ba249.jsonl) added
+[analytic width checks](../methods/design.md#check-a-full-width-design)
+inside the small host. Both the 32-term model and the 16-variable
+correlation matrix passed. Expanding either limit by one column failed
+before the fit. A norm over 150,000 rows and a covariance matrix with
+one million input cells passed. One extra row stopped each job.
+
+The service peaked at 237,789,184 bytes with a mean of 100,293,069 bytes
+over 64.404 seconds, using 59.802 CPU seconds. The three studies took
+0.053, 2.372 and 4.816 s. C fit in 3.924 s. A full queue acknowledged
+cancellation in 0.006 s and stopped within 0.010 s. Replacements took
+0.885 and 2.034 s. The backup held 140,394,630 bytes. Recovery took
+2.148 s. The [browser drill](browser-current-27ba249.jsonl) reached a
+service peak of 168,075,264 bytes. Browser and driver summed RSS reached
+1,080,557,568 bytes. The three browser replays all matched after restore.
+
+The [upgrade from `559e6dc`](hosted-27ba249.jsonl) checked 131,440,747 bytes
+during migration and restored the earlier image and data in 1.817 s.
+The largest service peak was 238,661,632 bytes. In the separate
+[browser drill](browser-upgrade-27ba249.jsonl) the three original core
+digests matched after recovery with no browser errors. Both drills
+are single observations, separate from the repeated workload series.

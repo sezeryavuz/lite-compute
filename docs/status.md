@@ -27,10 +27,12 @@ history to verify the revision references and count outcomes.
 | Trimmed and rank contrasts | 960241c | passed | `math_checks`, `comparisons`, `ordinal` and `secondary`. Yuen, U, signed rank and Kruskal–Wallis. |
 | Contingency tables | 960241c | passed | `secondary` and `comparisons`. Pearson departures and conditional odds with bounds. |
 | One-way tests | 960241c | passed | `comparisons`, `models` and `translation`. Welch and classical F, AtmWtAg. |
-| Tukey and Kramer | ebdd9ac | failed | Six interval limits and two probabilities missed the R tolerance. [Withheld](methods/discrepancies.md). |
-| Games–Howell | ebdd9ac | failed | One adjusted probability missed the R tolerance. [Withheld](methods/discrepancies.md). |
+| Tukey and Kramer | 27ba249 | failed | Twelve interval limits and two probabilities missed the R tolerance across both cases. [Withheld](methods/discrepancies.md). |
+| Games–Howell | 27ba249 | failed | Six interval limits and two probabilities missed the R tolerance. [Withheld](methods/discrepancies.md). |
 | Least squares | 960241c | passed | `models`, `thresholds`. All 120,000 rows, final row change, Norris and Longley. |
 | HC3 intervals | 960241c | passed | `secondary` and `thresholds`. Two designs, leverage rejection and [independent references](methods/secondary.md). |
+| Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
+| Independent interval diagnostics | 27ba249 | passed | `range_check.py`. 48 values, mirrored contrasts, two-group t identities. The R holds remain in effect. |
 | Multiplicity | 960241c | passed | `families`. Planned family, Holm, Benjamini–Hochberg, marginal intervals. |
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
 | Distribution operations | 960241c | passed | `math_checks` and `tails`. Six families and four operations, including underflow. |
@@ -51,7 +53,7 @@ history to verify the revision references and count outcomes.
 | HP3 installation accounting | 960241c | passed | `go test -race ./internal/provider`. Metadata, transfers, bytes, lower limits and zero-cost paths. |
 | HP4 provider contention | 960241c | passed | Provider tests and `provider_access`. Races, delays, partial reads, repeated attempts, uncertain debits. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
-| HP6 small service | ebdd9ac | passed | [Disconnected Docker rehearsal](evidence/disconnected.md#catalogue-and-snapshot-changes). Two replacements, rollback and complete A–C replays on each path. |
+| HP6 small service | 27ba249 | passed | [Disconnected Docker rehearsal](evidence/disconnected.md#full-design-and-vector-boundaries). A–C, overload, both replacements and post-rollback replay. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
