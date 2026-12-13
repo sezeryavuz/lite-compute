@@ -1,0 +1,54 @@
+# R 4.6.2. Inputs are deliberately independent of the application parser.
+stopifnot(getRversion() == "4.6.2")
+options(digits=17)
+emit <- function(key, x) cat(key, "\t", paste(sprintf("%.17g", x), collapse=" "), "\n", sep="")
+a <- c(10,11,12)
+b <- c(12,12,13,15)
+for (kind in c("welch","student","paired","one")) {
+  z <- switch(kind, welch=t.test(b,a), student=t.test(b,a,var.equal=TRUE),
+              paired=t.test(1:3, rep(0,3), paired=TRUE), one=t.test(a,mu=10))
+  emit(kind,c(z$statistic,z$parameter,z$stderr,z$p.value,z$conf.int))
+}
+tab <- matrix(c(1,9,11,3),2,byrow=TRUE)
+emit("fisher",fisher.test(tab)$p.value)
+emit("wilson",prop.test(3,8,correct=FALSE)$conf.int)
+emit("holm",p.adjust(c(.01,.03,.04),"holm"))
+emit("bh",p.adjust(c(.01,.03,.04),"BH"))
+x <- c(1,2,3,4,5,6)
+y <- c(5,4,4,6,8,9)
+emit("summary",c(mean(y),var(y),sd(y),quantile(y),mad(y,constant=1)))
+emit("association",c(cov(x,y),cor(x,y),cor(x,y,method="spearman"),cor.test(x,y)$conf.int))
+emit("u",wilcox.test(1:3,4:6,exact=TRUE)$p.value)
+emit("signed",wilcox.test(1:3,exact=TRUE)$p.value)
+m <- lm(y ~ x)
+q <- qr.Q(m$qr)
+r <- qr.R(m$qr)
+meat <- crossprod(q * (residuals(m)/(1-hatvalues(m))))
+emit("hc3",sqrt(diag(solve(r) %*% meat %*% t(solve(r)))))
+g <- factor(rep(c("A","B","C"),each=6))
+v <- c(1:6,4:9,10,11,12,13,14,16)
+for (eq in c(TRUE,FALSE)) {
+  z <- oneway.test(v ~ g,var.equal=eq)
+  emit(if (eq) "anova" else "welch_anova", c(z$statistic,z$parameter,z$p.value))
+}
+emit("tukey",as.vector(TukeyHSD(aov(v~g))$g))
+se <- sqrt((var(v[1:6])+var(v[13:18]))/6)
+df <- 5*(var(v[1:6])+var(v[13:18]))^2/(var(v[1:6])^2+var(v[13:18])^2)
+emit("games",ptukey(sqrt(2)*abs(mean(v[1:6])-mean(v[13:18]))/se,3,df,lower.tail=FALSE))
+emit("kruskal",kruskal.test(v,g)$statistic)
+emit("chi",chisq.test(matrix(c(11,22,33,14),2),correct=FALSE)$statistic)
+for (family in c("norm","t","chisq","f","binom","pois")) {
+  args <- switch(family,norm=list(1,2),t=list(5),chisq=list(3),f=list(3,5),binom=list(10,.2),pois=list(2))
+  calc <- function(prefix,value,...) do.call(paste0(prefix,family),c(list(value),args,list(...)))
+  emit(family,c(calc("d",2),calc("p",2),calc("p",2,lower.tail=FALSE),calc("q",.75)))
+}
+n <- 120000L
+idx <- 0:(n-1)
+x <- (-1)^(1+idx%/%4)
+z <- (-1)^(1+idx%/%2)
+y <- 10+2*x-3*z+(-1)^(idx+1)
+for (delta in c(0,8)) {
+  y[n] <- y[n]+delta
+  m <- lm(y~x+z,na.action=na.fail)
+  emit(paste0("factorial",delta),c(coef(m),summary(m)$coefficients[,2],summary(m)$r.squared))
+}
