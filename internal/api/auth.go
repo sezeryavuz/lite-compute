@@ -14,13 +14,14 @@ import (
 )
 
 type Principal struct {
-	ID       string   `json:"id"`
-	Owner    bool     `json:"owner"`
-	Grants   []string `json:"grants"`
-	Datasets []string `json:"datasets"`
-	Expires  int64    `json:"expires"`
-	Recent   int64    `json:"-"`
-	CSRF     string   `json:"-"`
+	ID            string   `json:"id"`
+	Owner         bool     `json:"owner"`
+	Grants        []string `json:"grants"`
+	Datasets      []string `json:"datasets"`
+	Expires       int64    `json:"expires"`
+	Recent        int64    `json:"-"`
+	CSRF          string   `json:"-"`
+	ProviderEpoch string   `json:"-"`
 }
 
 func (p Principal) has(want string) bool { return p.Owner || slices.Contains(p.Grants, want) }
@@ -83,8 +84,17 @@ func (a *Access) authorize(r *http.Request) (Principal, bool) {
 	if !ok || p.Expires <= Now() || browser != p.Owner {
 		return Principal{}, false
 	}
-	if browser && (r.Method != "GET" || r.Header.Get("X-Confirmation") != "") && (p.CSRF == "" || r.Header.Get("X-CSRF-Token") != p.CSRF || r.Header.Get("Origin") == "") {
-		return Principal{}, false
+	if browser && (r.Method != "GET" || r.Header.Get("X-Confirmation") != "") {
+		if p.CSRF == "" || len(r.Header.Values("X-CSRF-Token")) != 1 || r.Header.Get("X-CSRF-Token") != p.CSRF {
+			return Principal{}, false
+		}
+		// Same-origin browser GETs normally omit Origin. Only a confirmed
+		// record GET can use browser-protected Fetch Metadata instead.
+		// The outer handler checks Host and every supplied Origin.
+		if r.Header.Get("Origin") == "" && (r.Method != "GET" || !strings.HasPrefix(r.URL.Path, "/api/v1/providers/zenodo/records/") ||
+			len(r.Header.Values("Sec-Fetch-Site")) != 1 || r.Header.Get("Sec-Fetch-Site") != "same-origin" || r.Header.Get("Sec-Fetch-Mode") != "cors") {
+			return Principal{}, false
+		}
 	}
 	return p, true
 }
@@ -177,7 +187,7 @@ func (s *Service) clients(c *call) answer {
 		return ok(Map{"revoked": true})
 	}
 	var p Principal
-	if !c.decode(&p) || p.Owner || p.ID != "" || p.Expires <= Now() || p.Expires > Now()+3600 || len(p.Datasets) > 50 || len(p.Grants) == 0 || len(p.Grants) > 10 {
+	if !c.decode(&p) || p.Owner || p.ID != "" || p.Expires <= Now() || p.Expires > Now()+3600 || len(p.Datasets) > 50 || len(p.Grants) == 0 || len(p.Grants) > 12 {
 		return invalid()
 	}
 	if p.has("data:write") && !p.has("data:read") || p.has("dataset:create") && !p.has("data:write") || p.has("run:cancel") && !p.has("run:read") {
@@ -193,9 +203,19 @@ func (s *Service) clients(c *call) answer {
 		}
 	}
 	for _, g := range p.Grants {
-		if !slices.Contains([]string{"catalog:read", "methods:read", "data:read", "data:write", "dataset:create", "run:create", "run:read", "run:cancel", "export:result", "export:data"}, g) {
+		if !slices.Contains([]string{"catalog:read", "methods:read", "data:read", "data:write", "dataset:create", "run:create", "run:read", "run:cancel", "export:result", "export:data", "provider:discover", "provider:fetch"}, g) {
 			return denied()
 		}
+	}
+	if p.has("provider:fetch") && (!p.has("provider:discover") || !p.has("data:write") || len(p.Datasets) == 0 && !p.has("dataset:create")) {
+		return denied()
+	}
+	if p.has("provider:discover") {
+		p.ProviderEpoch = s.providers.Delegation(c.p.ID)
+		if p.ProviderEpoch == "" {
+			return denied()
+		}
+		p.Expires = min(p.Expires, c.p.Expires)
 	}
 	p.ID = ID()
 	return created(Map{"client": p, "token": s.auth.issue(p)})

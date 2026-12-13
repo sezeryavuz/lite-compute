@@ -44,11 +44,6 @@ type session struct {
 	ctx        context.Context
 	cancel     context.CancelFunc
 }
-type intent struct {
-	action     Action
-	generation string
-	expires    time.Time
-}
 type Manager struct {
 	profile             profile
 	st                  *catalog.Store
@@ -59,7 +54,8 @@ type Manager struct {
 	enabled             bool
 	current             session
 	previews            map[string]intent
-	searches            map[string]string
+	searches            map[string]searchState
+	records             map[recordKey]recordReview
 	operator, requested Allowance
 	last                string
 	lastAt              int64
@@ -69,7 +65,7 @@ type Manager struct {
 }
 
 func New(st *catalog.Store, enable, simulate bool, ceilings ...Allowance) (*Manager, error) {
-	p := &Manager{st: st, now: time.Now, enabled: enable || simulate, simulated: simulate, operator: Defaults, requested: Defaults, previews: map[string]intent{}, searches: map[string]string{}}
+	p := &Manager{st: st, now: time.Now, enabled: enable || simulate, simulated: simulate, operator: Defaults, requested: Defaults, previews: map[string]intent{}, searches: map[string]searchState{}, records: map[recordKey]recordReview{}}
 	if enable && simulate {
 		return nil, catalog.ErrConflict
 	}
@@ -122,6 +118,9 @@ func (p *Manager) clear() {
 	p.fileGeneration = ""
 	clear(p.previews)
 	clear(p.searches)
+	clear(p.records)
+	p.last = ""
+	p.lastAt = 0
 }
 func (p *Manager) Disconnect(id string) {
 	p.mu.Lock()
@@ -251,16 +250,17 @@ func (p *Manager) Status(id string) Map {
 	return data
 }
 func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
+	return p.Review(id, "", a)
+}
+
+func (p *Manager) Review(id, epoch string, a Action) (Map, *Fault) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire()
-	if p.current.id != id || id == "" {
+	if !p.permits(id, epoch, a.Op) {
 		return nil, Fail("DISCONNECTED", "Enable the connection for this session first.")
 	}
 	l := p.effective()
-	if a.Op == "search" && a.Page == 1 && a.Search != "" {
-		return nil, Fail("SEARCH", "Begin with a new search.")
-	}
 	destination, err := endpoint(a, l)
 	if err != nil {
 		return nil, err
@@ -271,14 +271,12 @@ func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
 	if len(p.current.key) > 0 && a.Op != "test" {
 		return nil, Fail("PROFILE", "The synthetic credential can authorize only a simulated test. Disconnect before using keyless operations.")
 	}
-	if a.Op == "search" && a.Page > 1 && p.searches[a.Search] != Sum([]byte(a.Term)) {
-		return nil, Fail("SEARCH", "Supply the original query and search ID.")
-	}
-	if a.Search != "" && p.searches[a.Search] == "" {
-		return nil, Fail("SEARCH", "Restart this search.")
+	search, f := p.link(id, a)
+	if f != nil {
+		return nil, f
 	}
 	now := p.now()
-	used, e := count(p.st.DB, "zenodo", a.Search, now.UnixMilli())
+	used, e := count(p.st.DB, "zenodo", search, now.UnixMilli())
 	if e != nil {
 		return nil, Fail("LEDGER", "Accounting unavailable.")
 	}
@@ -294,7 +292,7 @@ func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
 		return nil, Fail("CAPACITY", "Allow unused confirmations to expire.")
 	}
 	token := ID()
-	p.previews[token] = intent{a, p.current.generation, now.Add(2 * time.Minute)}
+	p.previews[token] = intent{id, p.current.generation, Digest(a), search, now.Add(2 * time.Minute)}
 	auth := "anonymous"
 	if len(p.current.key) > 0 {
 		auth = "synthetic session token"
@@ -303,26 +301,38 @@ func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
 	if p.simulated {
 		remote = "local fixture"
 	}
-	return Map{"confirmation": token, "action": a, "destination": remote, "path": destination.RequestURI(), "access": auth,
-		"capacity": dimensions(l, p.requested, p.operator, used), "earliestMs": used.eligibleTime(l, a.Op, now.UnixMilli()), "metadataAttempts": 1, "fileTransfers": map[bool]int{true: 1, false: 0}[a.Op == "file"], "deadlineSeconds": p.st.Limits.Deadline, "expires": now.Add(2 * time.Minute).Unix()}, nil
+	view := Map{"confirmation": token, "action": a, "destination": remote, "path": destination.RequestURI(), "access": auth,
+		"capacity": dimensions(l, p.requested, p.operator, used), "earliestMs": used.eligibleTime(l, a.Op, now.UnixMilli()), "metadataAttempts": 1, "fileTransfers": map[bool]int{true: 1, false: 0}[a.Op == "file"], "deadlineSeconds": p.st.Limits.Deadline, "expires": now.Add(2 * time.Minute).Unix()}
+	if epoch != "" {
+		delete(view, "capacity")
+	}
+	if search != "" {
+		view["searchRemaining"] = max(0, l.Attempts-used.Attempts)
+	}
+	return view, nil
 }
 
 func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *catalog.Object, *Fault) {
+	return p.Dispatch(ctx, id, "", token, a)
+}
+
+func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Action) (Map, *catalog.Object, *Fault) {
 	p.mu.Lock()
 	p.expire()
 	i, ok := p.previews[token]
-	delete(p.previews, token)
-	if !ok || !i.expires.After(p.now()) || p.current.id != id || p.current.generation != i.generation || Digest(a) != Digest(i.action) {
+	if !ok || id != i.actor || !p.permits(id, epoch, a.Op) || p.current.generation != i.generation {
 		p.mu.Unlock()
 		return nil, nil, Fail("CONFIRMATION", "Review the exact operation again.")
 	}
+	delete(p.previews, token)
+	search, f := p.link(id, a)
+	if f != nil || search != i.search || !i.expires.After(p.now()) || Digest(a) != i.digest {
+		p.mu.Unlock()
+		return nil, nil, Fail("CONFIRMATION", "Review the exact operation again.")
+	}
+	a.Search = search
 	if a.Op == "search" && a.Page == 1 {
-		if len(p.searches) >= 100 {
-			p.mu.Unlock()
-			return nil, nil, Fail("CAPACITY", "Too many open searches.")
-		}
 		a.Search = ID()
-		p.searches[a.Search] = Sum([]byte(a.Term))
 	}
 	deadline := time.Duration(p.st.Limits.Deadline) * time.Second
 	ctx, cancel := context.WithTimeout(ctx, min(deadline, time.Unix(p.current.expiry, 0).Sub(p.now())))
@@ -359,7 +369,17 @@ func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *cat
 			return nil, nil, Fail("RIGHTS", "Source no longer accessible.")
 		}
 	}
-	return p.send(ctx, i.generation, a, hold)
+	out, obj, problem := p.send(ctx, i.generation, a, hold)
+	if problem == nil && (a.Op == "search" || a.Op == "lookup") {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.expire()
+		if p.current.generation != i.generation || ctx.Err() != nil {
+			return nil, nil, Fail("INTERRUPTED", "Check current session and permissions.")
+		}
+		p.recordReview(id, a, out)
+	}
+	return out, obj, problem
 }
 func (p *Manager) pace() int64 {
 	p.mu.Lock()
@@ -449,8 +469,10 @@ func (p *Manager) send(ctx context.Context, generation string, a Action, hold *c
 		if fault != nil {
 			state = fault.Code
 		}
-		p.last = state
-		p.lastAt = p.now().Unix()
+		if generation == p.current.generation {
+			p.last = state
+			p.lastAt = p.now().Unix()
+		}
 		if p.finish(ev, size, state, header, status) != nil {
 			if obj != nil {
 				os.Remove(p.st.Path(*obj))

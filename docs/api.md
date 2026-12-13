@@ -46,8 +46,10 @@ query strings. The browser pairs with the owner code. Browser changes need
 the session cookie, exact origin and `X-CSRF-Token`. A new start invalidates
 the old session and all client tokens.
 
-In **Settings → Clients**, select only the intended datasets, grants and
-duration. Keep the one-time token in memory. Send `Authorization: Bearer …`
+**Settings → Clients** offers a temporary result reader. The owner API
+also accepts explicit grant lists at `POST /clients` within five minutes
+of owner sign-in. Scope each client to the intended datasets and duration.
+Keep the one-time token in memory. Send `Authorization: Bearer …`
 in a header. End the grant in the same panel. Timeouts are at most one hour.
 A client can see only objects within its scope. Current restrictions on
 every contributing source apply each time it reads, computes or exports.
@@ -58,11 +60,15 @@ every contributing source apply each time it reads, computes or exports.
 | Check two permitted receipts | Also `methods:read` and `export:result` | Method details, approved summaries for the named audience |
 | Run on existing input | `data:read`, `methods:read`, `run:create`, `run:read` | Rows, designs, authorized diagnostics and resulting calculations |
 | Import and freeze | `dataset:create`, `data:write`, `data:read` | Includes access to data added by the client |
+| Search public records | `provider:discover` | Reviewed terms and record IDs, anonymous connection only |
+| Retrieve one permitted file | `provider:discover`, `provider:fetch`, `data:read`, `data:write` | Includes reading and writing the named destination datasets |
 | Full transfer | `run:read`, `data:read`, `export:result`, `export:data` | Every original byte including unused measurements, plus available diagnostics |
 
 Add `catalog:read` for dataset searches or `run:cancel` with `run:read` for
-cancellation. Provider access, grant administration and deletion stay with
-the owner. The [disposable example](../examples/receipt_client.py) accepts a
+cancellation. Provider settings, keys, connection tests, grant administration
+and deletion stay with the owner. [Provider access](operations/providers.md#client-access)
+needs a separate, already enabled anonymous connection. A new connection
+requires new provider grants. The [disposable example](../examples/receipt_client.py) accepts a
 single request on standard input. [consumer.py](../tests/contract/consumer.py)
 issues a restricted token, starts the example in a private directory and
 checks matching, denied, unavailable and incompatible responses without

@@ -2,11 +2,11 @@
 package api
 
 import (
-	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	"os"
 	"strconv"
 	"strings"
 
+	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 	"github.com/sezeryavuz/lite-compute/internal/provider"
 )
@@ -22,10 +22,10 @@ func (s *Service) providerRoutes() {
 	s.route("DELETE "+prefix+"/credentials/{id}", "owner", s.settings)
 	s.route("POST "+prefix+"/tests/preview", "owner", s.remote)
 	s.route("POST "+prefix+"/tests", "owner", s.remote)
-	s.route("POST /providers/zenodo/previews", "owner", s.remote)
-	s.route("POST /providers/zenodo/searches", "owner", s.remote)
-	s.route("GET /providers/zenodo/records/{id}", "owner", s.remote)
-	s.route("POST /datasets/{id}/fetches", "owner", s.remote)
+	s.route("POST /providers/zenodo/previews", "provider:discover", s.remote)
+	s.route("POST /providers/zenodo/searches", "provider:discover", s.remote)
+	s.route("GET /providers/zenodo/records/{id}", "provider:discover", s.remote)
+	s.route("POST /datasets/{id}/fetches", "provider:fetch", s.remote)
 }
 func (s *Service) settings(c *call) answer {
 	path := c.r.URL.Path
@@ -105,7 +105,7 @@ func (s *Service) remote(c *call) answer {
 		Confirmation string `json:"confirmation"`
 	}
 	if c.r.Method == "GET" {
-		if c.r.Header.Get("X-Confirmation") == "" {
+		if len(c.r.Header.Values("X-Confirmation")) != 1 || len(c.r.Header.Values("X-Search-ID")) > 1 || c.r.Header.Get("X-Confirmation") == "" {
 			return hidden()
 		}
 		x.Action = provider.Action{Op: "lookup", Record: c.id(), Search: c.r.Header.Get("X-Search-ID")}
@@ -127,14 +127,52 @@ func (s *Service) remote(c *call) answer {
 			return invalid()
 		}
 	}
+	if x.Op == "test" && !c.p.Owner {
+		return denied()
+	}
+	var dataset string
+	if x.Op == "file" {
+		if !c.p.has("provider:fetch") || !c.p.has("data:write") {
+			return denied()
+		}
+		dataset = x.Dataset
+		if dataset == "" || !c.p.sees(dataset) {
+			return hidden()
+		}
+		d, e := catalog.Data(s.store.DB, dataset)
+		if e != nil || !c.p.permitted(d) {
+			return hidden()
+		}
+		if !d.Rights.Fetch || d.Rights.Source != "Zenodo" || d.Rights.Version != x.DOI {
+			return denied()
+		}
+	}
+	ctx, done := s.watchInput(c, dataset)
+	defer done()
+	if ctx.Err() != nil {
+		return hidden()
+	}
 	if strings.HasSuffix(path, "/preview") || strings.HasSuffix(path, "/previews") {
-		data, f := p.Preview(c.p.ID, x.Action)
+		data, f := p.Review(c.p.ID, c.p.ProviderEpoch, x.Action)
 		if f != nil {
 			return problem(f)
 		}
 		return ok(data)
 	}
-	data, obj, f := p.Do(c.r.Context(), c.p.ID, x.Confirmation, x.Action)
+	budget := func() Map {
+		state := p.Status(c.p.ID)
+		if !c.p.Owner {
+			return provider.ClientBudget(state)
+		}
+		return state
+	}
+	data, obj, f := p.Dispatch(ctx, c.p.ID, c.p.ProviderEpoch, x.Confirmation, x.Action)
+	if ctx.Err() != nil || !s.auth.valid(c.p) {
+		if obj != nil {
+			os.Remove(s.store.Path(*obj))
+		}
+		return hidden()
+	}
 	if f != nil {
 		switch f.Code {
 		case "METADATA_LIMIT", "SEARCH_LIMIT", "TRANSFER_LIMIT", "PACING", "GLOBAL_RATE", "SEARCH_RATE", "COOLDOWN", "BYTE_LIMIT", "IN_FLIGHT", "UPSTREAM_LIMIT":
@@ -143,7 +181,7 @@ func (s *Service) remote(c *call) answer {
 				seconds := max(1, (next-state["nowMs"].(int64)+999)/1000)
 				c.w.Header().Set("Retry-After", strconv.FormatInt(seconds, 10))
 			}
-			return answer{429, Map{"error": f, "budget": state}}
+			return answer{429, Map{"error": f, "budget": budget()}}
 		case "CONFIRMATION":
 			return stale()
 		case "RIGHTS", "DISCONNECTED":
@@ -163,8 +201,9 @@ func (s *Service) remote(c *call) answer {
 			return problem(err)
 		}
 		defer hold.Release()
+		c.r = c.r.WithContext(ctx)
 		return s.attachUpload(c, hold, d, *obj, data, 202, "")
 	}
-	data["budget"] = p.Status(c.p.ID)
+	data["budget"] = budget()
 	return ok(data)
 }

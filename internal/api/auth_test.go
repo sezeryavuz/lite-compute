@@ -83,3 +83,37 @@ func TestConcurrentScopeExtension(t *testing.T) {
 		t.Fatal("revoked bearer")
 	}
 }
+
+func TestConfirmedBrowserLookupOrigin(t *testing.T) {
+	a, code := NewAccess("")
+	owner, token, _ := a.exchange(code)
+	r := httptest.NewRequest("GET", "http://localhost/api/v1/providers/zenodo/records/1", nil)
+	r.AddCookie(&http.Cookie{Name: "lc_session", Value: token})
+	r.Header.Set("X-Confirmation", ID())
+	r.Header.Set("X-CSRF-Token", owner.CSRF)
+	check := func(want bool) {
+		t.Helper()
+		if _, ok := a.authorize(r); ok != want {
+			t.Fatal("unexpected confirmed lookup permission")
+		}
+	}
+	check(false)
+	r.Header.Set("Sec-Fetch-Mode", "cors")
+	for _, value := range []string{"cross-site", "same-site", "none", ""} {
+		r.Header.Set("Sec-Fetch-Site", value)
+		check(false)
+	}
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	check(true)
+	r.Header.Set("Sec-Fetch-Mode", "navigate")
+	check(false)
+	r.Header.Set("Sec-Fetch-Mode", "cors")
+	r.Method = "POST"
+	check(false)
+	r.Method = "GET"
+	r.URL.Path = "/api/v1/session"
+	check(false)
+	r.URL.Path = "/api/v1/providers/zenodo/records/1"
+	r.Header.Del("X-CSRF-Token")
+	check(false)
+}

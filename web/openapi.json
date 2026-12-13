@@ -328,7 +328,7 @@
             "$ref": "#/components/responses/Error413"
           }
         },
-        "description": "Requires an owner pairing within five minutes. Scope every dataset. Creating a dataset requires write and read grants. Cancelling needs run read access.",
+        "description": "Requires an owner pairing within five minutes. Provider grants require the owner’s active anonymous connection and expire with that generation. Scope every dataset. Creating a dataset requires write and read grants. Cancelling needs run read access.",
         "security": [
           {
             "session": []
@@ -4819,7 +4819,7 @@
         "operationId": "reviewRequest",
         "summary": "Prepare a public search, record or file confirmation offline",
         "x-required-grants": [
-          "owner"
+          "provider:discover"
         ],
         "responses": {
           "200": {
@@ -4880,11 +4880,7 @@
             "$ref": "#/components/responses/Error413"
           }
         },
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "description": "Clients need the active guest connection on which they were issued. File review additionally requires provider:fetch, data:read and data:write. Only an owner may preview tests.",
         "parameters": [
           {
             "$ref": "#/components/parameters/CSRF"
@@ -4911,7 +4907,7 @@
         "operationId": "search",
         "summary": "Confirm a single page of projected metadata",
         "x-required-grants": [
-          "owner"
+          "provider:discover"
         ],
         "responses": {
           "200": {
@@ -4972,11 +4968,6 @@
             "$ref": "#/components/responses/Error413"
           }
         },
-        "security": [
-          {
-            "session": []
-          }
-        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/CSRF"
@@ -5003,7 +4994,7 @@
         "operationId": "lookupRecord",
         "summary": "Retrieve a particular public record with explicit confirmation",
         "x-required-grants": [
-          "owner"
+          "provider:discover"
         ],
         "responses": {
           "200": {
@@ -5065,11 +5056,6 @@
           }
         },
         "description": "Without a confirmation only local evidence is eligible. Cache is off, so expect 404. Send an operation key for a confirmed read.",
-        "security": [
-          {
-            "session": []
-          }
-        ],
         "parameters": [
           {
             "name": "id",
@@ -5107,7 +5093,10 @@
         "operationId": "fetch",
         "summary": "Revalidate rights and metadata, then transfer a pinned file",
         "x-required-grants": [
-          "owner"
+          "provider:fetch",
+          "provider:discover",
+          "data:write",
+          "data:read"
         ],
         "responses": {
           "202": {
@@ -5176,11 +5165,6 @@
           }
         },
         "description": "Attach only to the reviewed destination with matching fetch rights. Use the returned draft location for local inspection.",
-        "security": [
-          {
-            "session": []
-          }
-        ],
         "parameters": [
           {
             "name": "id",
@@ -5504,7 +5488,7 @@
             "$ref": "#/components/schemas/Fault"
           },
           "budget": {
-            "$ref": "#/components/schemas/Status"
+            "$ref": "#/components/schemas/Budget"
           },
           "previousStatus": {
             "type": "integer",
@@ -5612,7 +5596,9 @@
           "run:read",
           "run:cancel",
           "export:result",
-          "export:data"
+          "export:data",
+          "provider:discover",
+          "provider:fetch"
         ]
       },
       "NewClient": {
@@ -5623,7 +5609,7 @@
             "items": {
               "$ref": "#/components/schemas/Grant"
             },
-            "maxItems": 10,
+            "maxItems": 12,
             "minItems": 1
           },
           "datasets": {
@@ -5660,7 +5646,7 @@
             "items": {
               "$ref": "#/components/schemas/Grant"
             },
-            "maxItems": 10,
+            "maxItems": 12,
             "minItems": 1
           },
           "datasets": {
@@ -11732,6 +11718,54 @@
           "revision"
         ]
       },
+      "ClientBudget": {
+        "type": "object",
+        "properties": {
+          "localRemaining": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "providerRemaining": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "const": "unknown"
+              }
+            ]
+          },
+          "currency": {
+            "const": "USD"
+          },
+          "payable": {
+            "const": 0
+          },
+          "earliestMs": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "localRemaining",
+          "providerRemaining",
+          "currency",
+          "payable",
+          "earliestMs"
+        ]
+      },
+      "Budget": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ClientBudget"
+          },
+          {
+            "$ref": "#/components/schemas/Status"
+          }
+        ]
+      },
       "Reset": {
         "oneOf": [
           {
@@ -12095,7 +12129,7 @@
             "minimum": 0
           },
           "budget": {
-            "$ref": "#/components/schemas/Status"
+            "$ref": "#/components/schemas/Budget"
           }
         },
         "additionalProperties": true,
@@ -12113,7 +12147,7 @@
             "$ref": "#/components/schemas/Record"
           },
           "budget": {
-            "$ref": "#/components/schemas/Status"
+            "$ref": "#/components/schemas/Budget"
           }
         },
         "additionalProperties": false,
@@ -12174,7 +12208,7 @@
             "const": false
           },
           "budget": {
-            "$ref": "#/components/schemas/Status"
+            "$ref": "#/components/schemas/Budget"
           }
         },
         "additionalProperties": true,

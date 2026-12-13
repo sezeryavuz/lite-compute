@@ -234,7 +234,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		h.Set("Strict-Transport-Security", "max-age=31536000")
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && origin != s.origin {
+	if values := r.Header.Values("Origin"); len(values) > 1 || len(values) == 1 && values[0] != s.origin {
 		w.WriteHeader(403)
 		return
 	}
@@ -288,6 +288,11 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			send(w, denied())
 			return
 		}
+		delegated := !p.Owner && strings.HasPrefix(grant, "provider:")
+		if delegated && !s.providers.Linked(p.ProviderEpoch) {
+			send(w, denied())
+			return
+		}
 		credential := strings.Contains(path, "/credentials")
 		if credential && (!s.providers.AcceptsCredential() || Now()-p.Recent > 300) {
 			// Reject before reading the body or acknowledging Expect: 100-continue.
@@ -323,7 +328,7 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		// A concurrent creation may have added the new dataset to this
 		// principal while this request waited for its operation key.
 		refreshed, valid := s.auth.authorize(r)
-		if !valid || refreshed.ID != p.ID {
+		if !valid || refreshed.ID != p.ID || delegated && !s.providers.Linked(refreshed.ProviderEpoch) {
 			send(w, denied())
 			return
 		}

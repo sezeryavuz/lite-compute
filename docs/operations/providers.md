@@ -101,6 +101,44 @@ A longer interval or smaller allowance wins. Unknown fields, negative
 values, nulls or duplicate keys are refused. The file has no credential
 field. Owner preferences use the same names.
 
+## Client access
+
+A recently signed-in owner can issue short-lived, explicit grants through
+`POST /api/v1/clients` after enabling the anonymous connection. A scoped
+token has no settings, credential, connection or reachability-test authority.
+It cannot use a synthetic token. Disconnect, reset, reconnect or credential
+replacement invalidates provider access even if the separate dataset grants
+have time left. Revoke the whole client in **Settings → Clients** to stop all
+its access. The owner can inspect common usage. A client receives only
+remaining capacity, known release times and fee information.
+
+* With `provider:discover`, preview a public search or lookup through
+  `POST /api/v1/providers/zenodo/previews`. Confirm one exact page through
+  `/api/v1/providers/zenodo/searches`. The next page needs its predecessor's
+  search ID, identical terms and page size. A confirmed record GET needs
+  `X-Confirmation` and a fresh operation key. Pass `X-Search-ID` for a
+  selected search result. The service remembers the originating search
+  even if that header is omitted.
+* A client also needs `provider:fetch`, `data:read` and `data:write` to
+  preview and confirm a transfer. Choose an explicitly permitted dataset
+  with matching file rights. The session binds the record, version, file
+  declaration and metadata digest to the client that reviewed them.
+  `POST /api/v1/datasets/{id}/fetches` consumes the separate confirmation.
+  The preflight and any resulting file debit use the installation ledger.
+  Nothing is fetched when issuing the token.
+* Same-origin browser GETs can omit
+  [Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin).
+  Only the confirmed record GET accepts an absent Origin with both
+  [Sec-Fetch-Site](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site)
+  set to `same-origin` and
+  [Sec-Fetch-Mode](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Mode)
+  set to `cors`. It still requires the session cookie, allowed host,
+  CSRF token, confirmation and operation key. Any supplied Origin must
+  match the installation.
+
+Exercise delegated access with `tests/contract/provider_access.py`. The
+test uses the isolated transport and compares two separate clients.
+
 ## Credentials and recovery
 
 Only `--simulate-providers` displays a synthetic bearer-token field.
