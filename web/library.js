@@ -117,11 +117,12 @@ async function versionPage(d,offset=0){
     '<p>'+sizeLabel(v)+' · '+dayStamp(v.created)+'</p>'+
     '<p>'+v.table.schema.columns.slice(0,5).map(c=>esc(c.name)+(c.unit?' ('+esc(c.unit)+')':"")).join(" · ")+(v.table.schema.columns.length>5?" …":"")+'</p>'+
     details("Column review and lineage",{version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,schema:v.table.schema,quality:v.table.quality})+
-    '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
+    '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+(v.raw.id?button("replace"+i,"New version"):"")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
     pager("versions",offset,items.length>4);
   rows.forEach((v,i)=>{
     bind("#v"+i,()=>prepare(d,v));
     bind("#filterRuns"+i,()=>runPage(d,0,v.id));
+    if(v.raw.id)bind("#replace"+i,()=>importTable(d,v));
   });
   turnPage("versions",offset,4,n=>versionPage(d,n));
 }

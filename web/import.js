@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+const readerNames=[["csv","CSV"],["tsv","TSV"],["json","JSON array"],["jsonl","JSON Lines"],["parquet","Parquet"],["csv@1.0.0","Exact CSV · decimal millionths"]];
+const types=[["text","Text"],["id","Identifier"],["bool","Boolean"],["int64","Signed integer"],["decimal","Exact decimal"],["float64","Binary64"],["category","Category"],["ordered","Ordered category"],["date","Date"],["timestamp","UTC timestamp"]];
+function inputText(id){
+  return $("#"+id).value.trim();
+}
+function provenance(rights={}){
+  return '<h2>Source and rights</h2><p>Document the permission you have for this particular version. Leave every uncertain sharing permission off.</p>'+
+    '<div class="fields">'+field("creator","Creator",rights.creator)+field("source","Source",rights.source??"Local")+
+      field("citation","Citation",rights.citation)+field("persistentId","Persistent identifier, if any",rights.persistentId)+
+      field("edition","Source version",rights.version)+field("retrieved","Retrieved on",rights.retrieved??dayStamp(Date.now()/1000),"date")+
+      field("license","License or terms",rights.license)+field("basis","Processing basis",rights.basis)+
+      field("audience","Permitted audience",rights.audience??"Owner")+
+      field("expires","Permission ends, local time","","datetime-local")+'</div>'+
+    check("process","I may process these observations.")+check("retain","I may retain the original and derived data locally.")+
+    '<h3>Additional sharing permissions</h3>'+
+    '<div class="fields">'+check("shareMetadata","Source metadata")+check("shareResults","Result summaries")+
+      check("shareRows","Row details and diagnostics")+check("shareOriginals","All original records")+'</div>'+
+    check("confirm","I reviewed this edition and confirm the permissions above.");
+}
+function readRights(){
+  const rights={creator:inputText("creator"),citation:inputText("citation"),version:inputText("edition"),source:inputText("source"),
+    license:inputText("license"),retrieved:inputText("retrieved"),basis:inputText("basis"),audience:inputText("audience")};
+  if(!Object.values(rights).every(Boolean))throw new Error("Complete the source, citation, date, version, license, processing basis and audience.");
+  if(!["process","retain","confirm"].every(id=>$("#"+id).checked))throw new Error("Review processing and retention rights before you upload.");
+  const end=inputText("expires");
+  const expires=end?Math.floor(new Date(end).getTime()/1000):0;
+  if(end&&(!Number.isSafeInteger(expires)||expires<=Date.now()/1000))throw new Error("Check when this permission expires.");
+  return {...rights,expires,process:true,retain:true,confirmed:true,persistentId:inputText("persistentId"),
+    metadata:$("#shareMetadata").checked,results:$("#shareResults").checked,rows:$("#shareRows").checked,originals:$("#shareOriginals").checked,fetch:false};
+}
+
+function importTable(d=null,parent=null){
+  const replacement=Boolean(d&&parent);
+  show(heading(replacement?"New version · "+smallID(parent.id):"Local import",d?.title||"Review a source")+
+    '<div class="split sourcePage"><div>'+panel('<h2>Choose a local table</h2>'+
+      (replacement?'<p>The original remains available. To change the citation or permissions, import a separate dataset.</p>':
+        field("title","Study title")+field("description","Description, optional")+field("tags","Tags separated by commas, optional"))+
+      '<div class="drop" id="drop">'+label("Select or drop one file",'<input type="file" id="file" accept=".csv,.tsv,.json,.jsonl,.parquet">')+
+        '<p id="fileStatus">No file selected.</p></div>'+select("reader","Reader",readerNames)+
+      '<p id="readerHelp"></p>')+
+      panel('<h2>Before you continue</h2><p>Use a permitted, non-sensitive source. Only the bytes and chosen settings go to your own service. This screen does not contact data providers.</p>'+
+        '<p id="availableSpace">Checking available storage…</p>')+'</div>'+
+      panel((replacement?'<h2>Confirm the original rights</h2>'+details("Existing permission record",d.rights)+
+        check("confirm","These permissions and this source edition still apply."):provenance())+
+        button("review","Create and inspect draft",true))+'</div>');
+  const control=$("#reader"),fileInput=$("#file"),drop=$("#drop"),info=$("#availableSpace");
+  const status=get("/storage").then(s=>{
+    if(info.isConnected)info.textContent=humanBytes(s.limits.source)+" per source · "+humanBytes(s.usage.available)+" currently available. Drafts expire after "+s.limits.draftHours+" h.";
+    return s;
+  }).catch(()=>{if(info.isConnected)info.textContent="Space unavailable. Reopen to refresh.";return null});
+  let chosen;
+  const help=()=>{
+    $("#readerHelp").textContent=control.value==="csv@1.0.0"?
+      "Use UTF-8, up to 16 numeric columns, 50,000 observations, 8 MiB and no more than six decimal places. An empty field means missing.":
+      "Use UTF-8 text with unique headers or a flat JSON or Parquet table. Review the delimiter, quoted fields, missing tokens and all units before freezing.";
+  };
+  control.value=parent?.table.schema.format||"csv";
+  control.onchange=help;
+  help();
+  const choose=files=>{
+    chosen=files.length===1?files[0]:null;
+    $("#fileStatus").textContent=chosen?chosen.name+" · "+humanBytes(chosen.size):"Choose exactly one file.";
+    if(!chosen)return;
+    const ext=chosen.name.split(".").pop().toLowerCase();
+    if(readerNames.some(([k])=>k===ext)&&!(ext==="csv"&&control.value==="csv@1.0.0"))control.value=ext;
+    help();
+  };
+  fileInput.onchange=()=>choose(fileInput.files);
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
+  drop.ondragleave=()=>drop.classList.remove("over");
+  drop.ondrop=e=>{
+    e.preventDefault();drop.classList.remove("over");fileInput.value="";choose(e.dataTransfer.files);
+  };
+  bind("#review",async()=>{
+    const file=chosen,format=control.value;
+    if(!file||!file.size)throw new Error("Choose one non-empty file.");
+    const rights=d?d.rights:readRights();
+    if(!$("#confirm").checked)throw new Error("Confirm the current permissions.");
+    const title=d?.title||inputText("title");
+    if(!title)throw new Error("Name the study.");
+    const description=d?.description||$("#description")?.value||"";
+    const tags=d?.tags||inputText("tags").split(",").map(s=>s.trim()).filter(Boolean);
+    const capacity=await status;
+    if(!capacity)throw new Error("Review available capacity before uploading.");
+    const limit=Math.min(capacity.usage.available,capacity.limits.source,format==="csv@1.0.0"?8388608:Infinity);
+    if(file.size>limit)throw new Error("The file exceeds the current source or available storage limit.");
+    if(!fileInput.isConnected)return;
+    const dataset=d||await post("/datasets",{title,description,tags,rights});
+    const draft=await post("/datasets/"+dataset.id+"/drafts",file);
+    if(fileInput.isConnected)await inspectDraft(dataset,draft,format,parent);
+  });
+}
+
+async function inspectDraft(d,draft,format,parent=null){
+  show(heading("Private draft",d.title)+panel('<h2>Inspecting the source…</h2>'+
+    '<p>Only a sample is read for suggestions. Full validation follows your review.</p>'+
+    details("Verified upload",draft.raw)+'<div id="retryInspection"></div>'));
+  const target=$("#retryInspection");
+  try{
+    const result=await post("/drafts/"+draft.id+"/inspect",{format});
+    if(target.isConnected)schemaReview(d,draft,result.inspection,parent);
+  }catch(e){
+    if(target.isConnected){
+      target.innerHTML=select("otherReader","Review format",readerNames)+button("inspectAgain","Inspect with this reader");
+      $("#otherReader").value=format;
+      bind("#inspectAgain",()=>inspectDraft(d,draft,inputText("otherReader"),parent));
+    }
+    throw e;
+  }
+}
+
+function tokenList(text){
+  return text.split(/\r?\n/).filter(line=>line.length);
+}
+function columnsReview(p,exact){
+  const absent=new Set((p.quality.absent||[]).map(([row,col])=>row+"."+col));
+  const visible=p.proposal.columns.slice(0,24);
+  return table(["Record",...visible.map(c=>c.name)],
+    p.sample.map((row,i)=>[i+1,...row.slice(0,visible.length).map((cell,j)=>{
+      if(absent.has((i+1)+"."+(j+1)))return "⟨absent⟩";
+      if(cell===null)return "⟨null⟩";
+      if(cell==="")return exact?"⟨missing⟩":"⟨empty⟩";
+      return cell;
+    })]))+
+    (visible.length<p.proposal.columns.length?"<p>Showing the first 24 columns. Review other examples by column below.</p>":"")+
+    (p.quality.clipped?"<p class=\"notice\">Some field previews are shortened. Full values are checked during validation.</p>":"");
+}
+
+function schemaReview(d,draft,peek,parent,restore){
+  const {format,columns}=peek.proposal;
+  const exact=format==="csv@1.0.0",json=["json","jsonl"].includes(format);
+  const old=parent?.table.schema;
+  const reuse=old&&old.format===format&&old.columns.length===columns.length&&columns.every((c,i)=>c.name===old.columns[i].name);
+  const schema=structuredClone(restore||(reuse?old:peek.proposal));
+  const fields=schema.columns.map(c=>({...c,blank:c.nulls?.includes("")||false,
+    tokens:(c.nulls||[]).filter(Boolean).join("\n"),options:(c.levels||[]).join("\n")}));
+  show(heading("Unvalidated draft · "+format,d.title)+
+    panel('<h2>Review the first '+peek.sample.length+' records</h2>'+columnsReview(peek,exact)+
+      '<p>Original · '+humanBytes(draft.raw.bytes)+' · '+fields.length+' columns. Angle brackets identify absent, null or empty cells.</p>'+
+      details("Source SHA-256 and parser observations",{sha256:draft.raw.sha256,...peek.quality}))+
+    panel('<h2>Column decisions</h2><p>'+(reuse?"Matching columns start with the previous version’s interpretation.":"Suggested types use this sample only.")+
+      ' Confirm each numeric unit, including 1 for dimensionless quantities. Use an identifier to preserve codes with leading zeros.</p>'+
+      '<div id="columnChoices"></div>')+
+    panel('<h2>Validate every record</h2>'+
+      (json?check("absent","Treat absent keys as missing. Keep absent, null and empty counts distinct.",schema.missingKeys):"")+
+      (exact?"<p>Values use millionths. Empty fields are always missing.</p>":
+        check("allowFloat","I have reviewed any conversion to binary64 and accept its rounding.",schema.floatReview))+
+      '<details><summary>Advanced schema</summary><p>Use this only to replace the form choices with a complete schema. The server validates it against all observations.</p>'+
+      button("asJson","Copy form to editor")+editor("advancedSchema","Schema JSON",schema)+check("useJson","Use this JSON instead of the form")+'</details>'+
+      check("acceptSchema","I checked column types, precision, missing values, units and category order.")+
+      '<div class="actions">'+button("fullCheck","Validate all rows",true)+button("cancelDraft","Leave draft")+'</div>'));
+  const page=offset=>{
+    const box=$("#columnChoices");
+    const n=8;
+    box.innerHTML=fields.slice(offset,offset+n).map((f,j)=>{
+      const i=offset+j, prefix="col"+i+"-";
+      const examples=peek.sample.slice(0,3).map(row=>JSON.stringify(row[i])).join(" · ");
+      const tokens=peek.quality.possibleTokens?.[i]||[];
+      return '<fieldset><legend>'+esc(i+1+" · "+f.name)+'</legend><p class="examplesText">'+esc(examples)+'</p>'+
+        (tokens.length?'<p>Review possible missing tokens · <code>'+esc(tokens.map(k=>JSON.stringify(k)).join(", "))+'</code></p>':"")+
+        '<div class="fields">'+(exact?'<p>Exact decimal · '+esc(f.id)+'</p>':
+        field(prefix+"id","Stable ID",f.id)+select(prefix+"type","Type",types))+
+        '<div id="'+prefix+'numeric">'+field(prefix+"unit","Unit",f.unit||"")+'</div>'+
+        (exact?"":'<div id="'+prefix+'decimal">'+field(prefix+"scale","Fractional places",f.scale||0,"number")+'</div>')+
+        '</div><div id="'+prefix+'category">'+label("Levels in order, one per line",'<textarea id="'+prefix+'options">'+esc(f.options)+'</textarea>')+
+        field(prefix+"reference","Reference level",f.reference||"")+'</div>'+
+        (exact?"":check(prefix+"blank","Empty text is missing",f.blank))+
+        '<details '+(tokens.some(Boolean)||f.tokens?"open":"")+'><summary>Additional missing tokens</summary>'+
+          label(exact?"One token":"One literal token per line",'<textarea id="'+prefix+'tokens" spellcheck="false">'+esc(f.tokens)+'</textarea>')+'</details></fieldset>';
+    }).join("")+pager("columns",offset,offset+n<fields.length);
+    fields.slice(offset,offset+n).forEach((f,j)=>{
+      const p="#col"+(offset+j)+"-";
+      const render=()=>{
+        $(p+"numeric").hidden=!["int64","decimal","float64"].includes(f.type);
+        if(!exact)$(p+"decimal").hidden=f.type!=="decimal";
+        $(p+"category").hidden=!["category","ordered"].includes(f.type);
+      };
+      if(!exact)$(p+"type").value=f.type;
+      for(const key of ["id","type","unit","scale","options","reference","blank","tokens"]){
+        const el=$(p+key);
+        if(!el)continue;
+        el.oninput=()=>{
+          f[key]=el.type==="checkbox"?el.checked:el.value;
+          $("#acceptSchema").checked=false;
+          render();
+        };
+      }
+      render();
+    });
+    turnPage("columns",offset,n,k=>{page(k);box.querySelector("input,select")?.focus()});
+  };
+  page(0);
+  const proposal=()=>{
+    const spec={format,columns:fields.map((f,i)=>{
+      const c={id:f.id,name:f.name,type:f.type};
+      if(["int64","decimal","float64"].includes(f.type)){
+        c.unit=(f.unit||"").trim();
+        if(!c.unit)throw new Error("Supply the unit for column "+(i+1)+" ("+c.name+").");
+      }
+      if(!exact){
+        if(f.type==="decimal")c.scale=Number(f.scale??0);
+        if(f.type==="date")c.format="YYYY-MM-DD";
+        if(f.type==="timestamp")c.format="RFC3339";
+        if(["category","ordered"].includes(f.type)){c.levels=tokenList(f.options);c.reference=f.reference||""}
+      }
+      const tokens=tokenList(f.tokens);
+      if(!exact&&f.blank)tokens.unshift("");
+      if(tokens.length)c.nulls=tokens;
+      return c;
+    })};
+    if($("#absent")?.checked)spec.missingKeys=true;
+    if($("#allowFloat")?.checked)spec.floatReview=true;
+    return spec;
+  };
+  bind("#asJson",()=>{$("#advancedSchema").value=JSON.stringify(proposal(),null,2);$("#useJson").checked=false});
+  for(const key of ["#absent","#allowFloat","#advancedSchema","#useJson"]){
+    if($(key))$(key).oninput=()=>{$("#acceptSchema").checked=false};
+  }
+  bind("#cancelDraft",()=>versions(d));
+  bind("#fullCheck",async()=>{
+    if(!$("#acceptSchema").checked)throw new Error("Confirm the schema review before validation.");
+    const spec=$("#useJson").checked?JSON.parse($("#advancedSchema").value):proposal();
+    if(spec.format!==format)throw new Error("Inspect this reader separately before changing formats.");
+    const {data:u,tag}=await api("/drafts/"+draft.id+"/schema","PUT",spec);
+    if($("#fullCheck"))freezeReview(d,u,spec,tag,peek,parent);
+  });
+}
+
+function freezeReview(d,draft,spec,tag,peek,parent){
+  const t=draft.table, quality=t.quality;
+  const rows=t.schema.columns.map((c,i)=>{
+    const m=quality.missing?.[i]??{};
+    const notes=typeof m==="number"?m+" missing":Object.entries(m).map(([key,count])=>key+" "+count).join(", ");
+    return [c.id,c.name,c.type==="decimal"&&spec.format!=="csv@1.0.0"?"decimal ("+(c.scale||0)+")":c.type,c.unit||"—",notes||"—"];
+  });
+  show(heading("Validated draft",d.title)+
+    panel('<h2>'+t.rows.toLocaleString("en")+' observations</h2>'+
+      (t.sample.length?sample(t):"<p>The first record exceeds the display limit. Review the source before freezing.</p>")+
+      table(["ID","Name","Type","Unit","Quality counts"],rows)+
+      details("All checks and hashes",{source:draft.raw.sha256,typed:t.typed,schema:t.schema,quality}))+
+    panel('<h2>Save this interpretation?</h2><p>Changes to the file or its interpretation require a linked version and another validation.</p>'+
+      field("note","Version note",parent?"Reviewed replacement":"First reviewed version")+
+      '<div class="actions">'+button("freeze","Freeze version",true)+button("editColumns","Edit interpretation")+'</div>'));
+  bind("#editColumns",()=>schemaReview(d,draft,peek,parent,spec));
+  bind("#freeze",async()=>{
+    const note=inputText("note");
+    if(!note)throw new Error("Name the version before freezing.");
+    const v=await post("/datasets/"+d.id+"/versions",{draft:draft.id,note,parent:parent?.id||""},tag);
+    await prepare(d,v);
+  });
+}

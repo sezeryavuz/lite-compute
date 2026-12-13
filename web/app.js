@@ -115,20 +115,6 @@ async function motion(correction=false){
      details("Rights and source",sampleRights)+button("review","Confirm rights and validate",true))+'</div>');
   bind("#review",()=>ingest("Motion",raw,motionSchema,sampleRights,correction?activeDataset:null,correction?activeVersion:null));
 }
-function importTable(){
-  show(heading("Local import","Review a source")+
-    panel('<div class="fields">'+field("title","Study title")+label("Source file",'<input type="file" id="file">')+'</div>'+
-    '<p>Use permitted, non-sensitive tables. Keep identifiers as text. Supply a column ID, name, type and unit for each measure.</p>'+
-    editor("rights","Rights and citation",{...sampleRights,creator:"",citation:"",version:"",license:"",basis:"",retrieved:new Date().toISOString().slice(0,10),metadata:false,results:false,rows:false,originals:false,confirmed:false})+
-    editor("schema","Reviewed schema",motionSchema)+check("confirm","I have reviewed the processing, retention and sharing rights.")+
-    button("review","Validate source",true)));
-  bind("#review",async()=>{
-    const file=$("#file").files[0];
-    if(!file||!$("#confirm").checked)throw new Error("Select a permitted source and confirm rights.");
-    const rights=JSON.parse($("#rights").value); rights.confirmed=true;
-    await ingest($("#title").value,new Uint8Array(await file.arrayBuffer()),JSON.parse($("#schema").value),rights);
-  });
-}
 function sample(t,status){
   return table(["Record",...t.schema.columns.map(c=>c.name+(c.unit?" ("+c.unit+")":"")),...(status?["Decision"]:[])],
     t.sample.map((r,i)=>[i+1,...r,...(status?[status(i+1)]:[])]),i=>status&&status(i+1)!=="Used");
@@ -148,8 +134,8 @@ async function validateDraft(d,draft,schema,parent=null){
     button("freeze","Freeze version",true))+'</div>');
   bind("#freeze",async()=>{
     const v=await post("/datasets/"+d.id+"/versions",{draft:u.id,parent:parent?.id||"",note:parent?"Record 5 corrected":"Original observations"},tag);
-    if(d.title==="Assay"&&v.table.schema.columns[2]?.unit==="mixed")return transformView(d,v,assaySteps);
-    await prepare(d,v);
+    if(d.title==="Assay")return transformView(d,v,assaySteps,assayRecipe);
+    await prepare(d,v,d.title==="Motion"?motionRecipe:factorRecipe);
   });
 }
 function counts(c){
@@ -157,7 +143,7 @@ function counts(c){
 }
 async function prepare(d,v,initial){
   activeDataset=d;activeVersion=v;
-  const motion=v.table.schema.format==="csv@1.0.0"&&v.table.schema.columns[0].name==="time";
+  const motion=initial===motionRecipe;
   const recipe=initial||initialRecipe(d,v);
   show(heading("Version "+v.id.slice(0,8),d.title)+
     '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table))+'</div><div>'+
@@ -502,10 +488,7 @@ async function previewRemote(action,dataset){
       response.results.forEach((v,i)=>v.files.forEach((f,j)=>bind("#hit-"+i+"-"+j,()=>reviewFile(v,f,response.searchId))));
       if(response.nextPage)bind("#next",()=>previewRemote({...action,page:response.nextPage,searchId:response.searchId}));
     }else{
-      const d=dataset;
-      show(heading("Integrity verified","Review schema")+panel(details("Pinned source",response.origin)+
-        editor("wireSchema","Schema",{format:action.file.key.split(".").pop(),columns:[column("key","key","id"),column("reading","reading","int64","1")]})+button("parse","Validate table",true)));
-      bind("#parse",()=>validateDraft(d,response,JSON.parse($("#wireSchema").value)));
+      await inspectDraft(dataset,response,action.file.key.split(".").pop().toLowerCase());
     }
     $("#hits")?.scrollIntoView();
   });

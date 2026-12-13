@@ -119,3 +119,13 @@ figure svg{display:block;width:100%;height:auto;color:var(--quiet);font:14px sys
 #diagnose summary{font-size:1.05rem}
 #comparison .panel .panel{box-shadow:none;padding:10px 0}
 #difference:not(:empty){border-top:1px solid var(--rule)}
+fieldset{min-width:0;max-width:100%;border:1px solid var(--rule);border-radius:18px;padding:14px 20px;margin:20px 0}
+legend{font-weight:650;max-width:100%;color:var(--teal);padding:0 8px}
+fieldset textarea{min-height:4.5rem}
+fieldset .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+.drop{border:2px dashed var(--quiet);padding:12px 18px;border-radius:18px;margin:24px 0}
+.drop.over{background:var(--tint);border-color:var(--teal)}
+input[type=file]::file-selector-button{background:var(--paper);color:var(--teal);border:1px solid var(--rule);padding:8px;border-radius:12px;margin-right:8px}
+.examplesText{font: .9rem ui-monospace,monospace;white-space:pre-wrap}
+.sourcePage{grid-template-columns: minmax(0,1fr) minmax(0,1.3fr)}
+@media(max-width:767px){.sourcePage{grid-template-columns:100%}fieldset{padding:12px}}

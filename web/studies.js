@@ -35,7 +35,7 @@ async function workedExample(kind){
   bind("#review",()=>ingest(kind,bytes,schema,sampleRights));
 }
 
-function transformView(d,v,steps){
+function transformView(d,v,steps,after){
   show(heading("Derived version","Prepare observations")+
     '<div class="split"><div>'+panel('<h2>Before · '+v.table.rows+' rows</h2>'+sample(v.table))+'</div>'+
     panel('<h2>Review steps</h2><p>Changes create a new version. The original remains available.</p>'+
@@ -50,17 +50,14 @@ function transformView(d,v,steps){
       table(["Step","Before","After","Changed records (first 64)"],t.quality.history.map(h=>[h.op,h.before,h.after,h.changed.join(", ")]))+
       sample(t)+details("Lineage and quality",t.quality)+button("derive","Freeze prepared version",true));
     $("#derive").focus();
-    bind("#derive",async()=>prepare(d,await post(path,req,tag)));
+    bind("#derive",async()=>prepare(d,await post(path,req,tag),after));
   });
   for(const key of ["#right","#steps"])$(key).oninput=()=>$("#changes").replaceChildren();
 }
 function initialRecipe(d,v) {
   const cols=v.table.schema.columns;
   if(v.table.schema.format==="csv@1.0.0")
-    return cols.length===2&&cols[0].name==="time"&&cols[1].name==="distance"?motionRecipe:
-      {method:"summary@1.0.0",y:cols[0].id,missing:"stop"};
-  if(d.title==="Assay"&&cols[2]?.unit==="mg/L")return assayRecipe;
-  if(d.title==="Factorial"&&cols[3]?.unit==="mV")return factorRecipe;
+    return {method:"summary@1.0.0",y:cols[0].id,missing:"stop"};
   return {method:"profile@1.0.0",columns:cols.map(c=>c.id),design:{kind:"unknown"},missing:"stop"};
 }
 function template(m,v) {
