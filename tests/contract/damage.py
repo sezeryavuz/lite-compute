@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Damaged SQLite links must block opening before cleanup can reclaim any bytes."""
+
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from contextlib import closing
+from pathlib import Path
+
+from client import Client, service
+from interruption import audit, seed
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="lite-compute-dev-damage-") as temp:
+        folder = Path(temp)
+        original = folder / "original"
+        s = seed(original)
+        audit(original)
+        with service(original, fresh=False) as (host, code, _):
+            c = Client(host, code)
+            c.export(s["run"])
+            assert c.get("/storage")["healthy"]
+        with service(original, fresh=False) as (host, code, _):
+            assert Client(host, code).get("/versions/" + s["derived"]["id"]) == s["derived"]
+        v = s["motion"]["id"]
+        raw = s["motion"]["raw"]
+        job = s["run"]["job"]
+        cases = [
+            ("DELETE FROM parts WHERE record=?", v),
+            ("UPDATE parts SET object=? WHERE record=?", s["assay"]["raw"]["id"], v),
+            ("UPDATE parts SET role='material' WHERE record=?", v),
+            (
+                "UPDATE records SET doc=CAST(json_set(CAST(doc AS TEXT),'$.id','bad') AS BLOB) WHERE id=?",
+                v,
+            ),
+            ("DELETE FROM parents WHERE child=?", s["derived"]["id"]),
+            ("UPDATE parents SET parent=? WHERE child=?", s["derived"]["id"], s["derived"]["id"]),
+            ("DELETE FROM parents WHERE child=?", job),
+            (
+                "UPDATE records SET doc=CAST(json_set(CAST(doc AS TEXT),'$.run','bad') AS BLOB) WHERE id=?",
+                job,
+            ),
+            (
+                "UPDATE records SET doc=CAST(json_set(CAST(doc AS TEXT),'$.state','failed') AS BLOB) WHERE id=?",
+                job,
+            ),
+            (
+                "UPDATE records SET doc=CAST(json_set(CAST(doc AS TEXT),'$.result.hashes.diagnostics','bad') AS BLOB) WHERE id=?",
+                s["run"]["id"],
+            ),
+            ("DELETE FROM parents WHERE child IN (SELECT id FROM records WHERE kind='export')",),
+            ("UPDATE datasets SET expires=1 WHERE id=?", s["motion"]["dataset"]),
+            ("INSERT INTO events VALUES('example','revoked',0,?)", s["motion"]["dataset"]),
+            ("INSERT INTO events VALUES('example','deleted',0,?)", s["motion"]["dataset"]),
+            (
+                "UPDATE records SET doc=CAST(json_remove(CAST(doc AS TEXT),'$.table') AS BLOB) WHERE id=?",
+                v,
+            ),
+            (
+                "UPDATE records SET doc=CAST(json_set(CAST(doc AS TEXT),'$.table.schema.format','csv') AS BLOB) WHERE id=?",
+                v,
+            ),
+            (
+                "UPDATE records SET doc=CAST(json_remove(CAST(doc AS TEXT),'$.table') AS BLOB) WHERE id=?",
+                s["draft"]["id"],
+            ),
+        ]
+        for case, (sql, *values) in enumerate(cases):
+            path = shutil.copytree(original, folder / str(case))
+            with closing(sqlite3.connect(path / "catalog.sqlite")) as db:
+                assert db.execute(sql, values).rowcount == 1
+                db.commit()
+                # Every mutation here still satisfies SQLite's page and foreign key checks.
+                assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+                assert not db.execute("PRAGMA foreign_key_check").fetchall()
+            data = path / "objects" / raw["id"]
+            os.utime(data, (1, 1))
+            expected = set((path / "objects").iterdir())
+            result = subprocess.run(
+                [sys.argv[1], "serve", "--data", str(path), "--port", "0"],
+                env={"PATH": "/usr/bin:/bin", "HOME": temp},
+                timeout=10,
+                capture_output=True,
+            )
+            assert (
+                result.returncode == 1 and not result.stdout and b"cannot open library" in result.stderr
+            ), case
+            assert data.is_file() and set((path / "objects").iterdir()) == expected
+        print(len(cases), "damaged reference graphs blocked before cleanup")
+
+
+if __name__ == "__main__":
+    main()

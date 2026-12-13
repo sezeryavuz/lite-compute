@@ -47,7 +47,7 @@ func saveFixture(t *testing.T, s *Store, body string) (string, string, Object) {
 		if _, e := tx.Exec("INSERT INTO datasets VALUES(?,?,?,0,0)", d, Canon(Dataset{ID: d, Title: "Synthetic"}), Now()); e != nil {
 			return e
 		}
-		if e := Put(tx, v, "version", d, Version{ID: v, Dataset: d, Raw: o}, 0); e != nil {
+		if e := Put(tx, v, "version", d, Version{ID: v, Dataset: d, Raw: o, Table: Table{Rows: 1, Typed: Sum([]byte(body)), Schema: Schema{Format: "csv@1.0.0"}}}, 0); e != nil {
 			return e
 		}
 		return Attach(tx, v, "raw", o)

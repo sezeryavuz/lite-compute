@@ -188,10 +188,18 @@ func (s *Store) Tx(f func(*sql.Tx) error) error {
 	}
 	return tx.Commit()
 }
-func (s *Store) Verify() error {
+func (s *Store) Verify() (err error) {
+	defer func() {
+		if err != nil {
+			s.quarantine.Store(true)
+		}
+	}()
 	var ok string
 	if s.DB.QueryRow("PRAGMA quick_check").Scan(&ok) != nil || ok != "ok" || s.DB.QueryRow("PRAGMA foreign_key_check").Scan(&ok) != sql.ErrNoRows {
 		return ErrStorage
+	}
+	if e := s.verifyLinks(); e != nil {
+		return e
 	}
 	rows, e := s.DB.Query("SELECT id,sha,bytes FROM objects WHERE EXISTS(SELECT 1 FROM parts WHERE object=objects.id)")
 	if e != nil {
@@ -309,7 +317,7 @@ func (s *Store) Scratch() (string, error) {
 	return os.MkdirTemp(filepath.Join(s.Root, "scratch"), "lc-")
 }
 func (s *Store) Path(o Object) string {
-	if len(o.ID) != 26 || filepath.Base(o.ID) != o.ID {
+	if !validID(o.ID) {
 		return ""
 	}
 	return filepath.Join(s.Root, "objects", o.ID)
