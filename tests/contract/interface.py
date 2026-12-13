@@ -129,6 +129,7 @@ def operations(c):
     v = c.post("/datasets/" + d + "/versions", dict(draft=u["id"]), match=h["ETag"])
     c.get("/datasets/" + d + "/versions")
     c.get("/versions/" + v["id"])
+    c.get("/versions/" + v["id"] + "/records?limit=2&offset=1")
     r = c.fit(v, recipe)
     check(v, r, 0)
     base = "/runs/" + r["id"]
@@ -160,6 +161,7 @@ def operations(c):
     reader.get(base, expected=401)
     second = c.upload(c.dataset("Independent specimens"), assay, assay_schema())
     table = c.transform(second, clean)
+    c.get("/versions/" + table["id"] + "/records")
     assert c.fit(table, welch)["result"]["estimates"]["df"] > 4.99
     c.get("/storage")
     state, h = c.call("POST", "/storage/cleanup/preview")

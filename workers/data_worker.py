@@ -11,6 +11,7 @@ from collections import Counter
 from decimal import Decimal
 
 import inspection
+import provenance
 from common import MIB, Reject, canonical, digest, exact_bits, need
 from readers import MISSING, convert, records, schema_check
 
@@ -177,6 +178,9 @@ def materialize(q, db, rows, schema, quality, derived=False):
                 column=c["id"],
             )
     typed_hash = digest({"types": [c["type"] for c in cols], "chunks": chunks, "rows": total})
+    if derived and "history" in quality:
+        quality["history"][-1]["typed"] = typed_hash
+        quality["lineage"] = "version-ordinals@1"
     return {"table": dict(rows=total, schema=schema, sample=sample, quality=quality, typed=typed_hash)}
 
 
@@ -186,6 +190,8 @@ def execute(q, db, source, right):
         if q["action"] == "inspect":
             return inspection.inspect(q, db, source)
         schema_check(schema, q["limits"])
+        if q["action"] == "records":
+            return provenance.page(q, db, source, string)
         if q["action"] == "validate":
             quality = {}
             rows = records(db, source, schema, quality, q["limits"])

@@ -168,7 +168,7 @@ function stepReview(data){
     table(["Step","Before","After","Changed","Changed records (first 64)"],audit.map(h=>[
       h.op,h.before,h.after,h.changedCount??"See lineage",(h.changed||[]).join(", ")]))+
     audit.filter(h=>h.op==="join").map(h=>'<p>Unmatched left rows · '+h.unmatched+
-      ' · Null keys on left · '+h.leftNullKeys+' · Null keys on right · '+h.rightNullKeys+'</p>').join("")+
+      ' · Unmatched lookup rows · '+h.rightUnmatched+' · Null keys on left · '+h.leftNullKeys+' · Null keys on right · '+h.rightNullKeys+'</p>').join("")+
     sample(t)+details("Lineage and quality",t.quality)+details("Output schema",t.schema)+
     '<div class="actions">'+button("derive","Freeze prepared version",true)+button("extend","Keep steps and add another")+'</div>');
 }

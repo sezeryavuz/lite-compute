@@ -69,3 +69,31 @@ func TestWorkerIntegrity(t *testing.T) {
 		t.Fatal("path escape")
 	}
 }
+
+func TestObservationReply(t *testing.T) {
+	q := Request{Action: "records", Limits: Profiles["small"], Schema: Schema{Columns: []Column{{Type: "int64"}}}, Window: &Window{Total: 3, Limit: 1, Inputs: []int{2, 4}, Linked: true}}
+	row := Observation{Values: []any{"100"}, Ordinal: 1, Left: []int{1, 2}, Right: []int{3}}
+	valid := func(r Observation) bool { return validOutput(q, Output{Records: &Records{Items: []Observation{r}}}) }
+	if !valid(row) {
+		t.Fatal("rejected valid row")
+	}
+	for i, edit := range []func(*Observation){
+		func(r *Observation) { r.Left = []int{3} },
+		func(r *Observation) { r.Left = []int{1, 1} },
+		func(r *Observation) { r.Right = []int{0} },
+		func(r *Observation) { r.Ordinal = 2 },
+		func(r *Observation) { r.Values = []any{1.0} },
+		func(r *Observation) { r.Values = []any{"100.0"} },
+		func(r *Observation) { r.Values = []any{"9223372036854775808"} },
+		func(r *Observation) { r.Clipped = []int{2} },
+		func(r *Observation) { r.Clipped = []int{1} },
+		func(r *Observation) { r.Span = []int{1, 2} },
+		func(r *Observation) { r.Groups = []Membership{{Step: 0}} },
+	} {
+		test := row
+		edit(&test)
+		if valid(test) {
+			t.Fatalf("bad reply %d", i)
+		}
+	}
+}

@@ -18,6 +18,12 @@ func digestOK(s string) bool { return len(s) == 64 && strings.Trim(s, "012345678
 
 // Treat all child data as untrusted, even when the executable is verified.
 func validOutput(q Request, o Output) bool {
+	if o.Records != nil {
+		return q.Action == "records" && validRecords(q, o)
+	}
+	if q.Action == "records" && o.Error == nil {
+		return false
+	}
 	if o.Inspection != nil {
 		p := o.Inspection
 		if q.Action != "inspect" || o.Error != nil || o.Result != nil || o.Table != nil || o.Comparison != nil || p.Proposal.Format != q.Schema.Format || len(p.Sample) < 1 || len(p.Sample) > 12 || p.Proposal.FloatReview || p.Proposal.MissingKeys {

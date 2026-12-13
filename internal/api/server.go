@@ -169,6 +169,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("POST /drafts/{id}/validation/cancel", "data:write", s.cancelValidation)
 	s.route("POST /datasets/{id}/versions", "data:write", s.versions)
 	s.route("GET /versions/{id}", "data:read", s.version)
+	s.route("GET /versions/{id}/records", "data:read", s.records)
 	s.route("POST /versions/{id}/preview", "data:read", s.analysis)
 	s.route("POST /versions/{id}/jobs", "run:create", s.analysis)
 	s.route("GET /jobs/{id}", "run:read", s.job)
@@ -245,7 +246,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			send(w, ok(Map{"status": "ready"}))
 		}
 		return
-	case "/", "/app.css", "/app.js", "/studies.js", "/library.js", "/explain.js", "/digest.js", "/import.js", "/analysis.js", "/results.js", "/prepare.js", "/owner.js", "/examples/motion.csv", "/examples/assay.csv":
+	case "/", "/app.css", "/app.js", "/studies.js", "/library.js", "/explain.js", "/digest.js", "/import.js", "/analysis.js", "/results.js", "/prepare.js", "/observations.js", "/owner.js", "/examples/motion.csv", "/examples/assay.csv":
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = "index.html"
@@ -255,7 +256,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(404)
 			return
 		}
-		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "studies.js": "text/javascript", "library.js": "text/javascript", "explain.js": "text/javascript", "digest.js": "text/javascript", "import.js": "text/javascript", "analysis.js": "text/javascript", "results.js": "text/javascript", "prepare.js": "text/javascript", "owner.js": "text/javascript", "app.css": "text/css"}[name]
+		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "studies.js": "text/javascript", "library.js": "text/javascript", "explain.js": "text/javascript", "digest.js": "text/javascript", "import.js": "text/javascript", "analysis.js": "text/javascript", "results.js": "text/javascript", "prepare.js": "text/javascript", "observations.js": "text/javascript", "owner.js": "text/javascript", "app.css": "text/css"}[name]
 		if kind == "" {
 			kind = "text/plain"
 		}

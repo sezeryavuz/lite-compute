@@ -128,6 +128,22 @@ def journey(browser, root):
         expect(el("changes")).to_contain_text("0.06")
         press("derive")
         expect(el("population")).to_contain_text("Signed difference (m)")
+        page.get_by_text("Explore records and sources", exact=True).click()
+        expect(el("recordHeading")).to_contain_text("1–3 of 3")
+        expect(el("observationWindow")).to_contain_text("Lookup 2")
+        select("traceChoice", "3")
+        select("followTarget", "1")
+        press("followLink")
+        expect(el("recordHeading")).to_contain_text(other["id"][:8] + " · 2–2 of 2")
+        expect(el("observationWindow")).to_contain_text("Line 3")
+        expect(el("observationWindow")).to_contain_text("beta")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        press("backRecord")
+        expect(el("recordHeading")).to_contain_text("1–3 of 3")
+        el("recordNumber").fill("3")
+        press("recordGo")
+        expect(el("recordHeading")).to_contain_text("3–3 of 3")
+        page.get_by_text("Explore records and sources", exact=True).click()
         assert len(commits) == 1
         body = commits[0]
         assert body["right"] == other["id"]

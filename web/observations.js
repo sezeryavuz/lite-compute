@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+function observationControl(){
+  return '<details id="inspectRecords"><summary>Explore records and sources</summary>'+
+    '<p>Jump to a record in this version. For prepared tables, follow a link to inspect its input records.</p>'+
+    '<div id="observationWindow"></div></details>';
+}
+
+function attachObservations(version){
+  const box=$("#observationWindow"),toggle=$("#inspectRecords");
+  if(!box||!toggle)return;
+  const path=[];
+  let request=0;
+  const count=8;
+  const draw=async(id,start=1,focus=true)=>{
+    if(!Number.isSafeInteger(start)||start<1)throw new Error("Choose a positive record number.");
+    const ticket=++request;
+    box.innerHTML='<p role="status">Reading this version…</p>';
+    let v,page;
+    try{
+      v=id===version.id?version:await get("/versions/"+id);
+      if(start>v.table.rows)throw new Error("This version ends at record "+v.table.rows+".");
+      page=await get("/versions/"+id+"/records?offset="+(start-1)+"&limit="+count);
+      if(!box.isConnected||request!==ticket)return;
+      if(page.version!==v.id||!page.items?.length)throw new Error("No current records. Reopen the version.");
+    }catch(err){
+      if(!box.isConnected||request!==ticket)return;
+      box.innerHTML='<p class="notice">'+esc(err.message)+'</p>'+button("reloadRecords","Return to first record");
+      bind("#reloadRecords",()=>{path.length=0;return draw(version.id)});
+      return;
+    }
+    const rows=page.items;
+    const inputs=page.inputs||[];
+    const span=r=>{
+      if(r.span){
+        const lines=["csv","tsv","csv@1.0.0","jsonl"].includes(v.table.schema.format);
+        return (lines?"Line ":"Item ")+r.span[0]+(r.span[1]===r.span[0]?"":"–"+r.span[1]);
+      }
+      if(page.lineage==="unavailable")return "Earlier mapping unavailable";
+      const labels=[];
+      if(r.left)labels.push("Input "+r.left.slice(0,5).join(", ")+(r.left.length>5?" …":""));
+      if(r.right)labels.push("Lookup "+r.right.slice(0,5).join(", ")+(r.right.length>5?" …":""));
+      if(r.groups)labels.push(r.groups.reduce((s,g)=>s+g.count,0)+" group members");
+      return labels.join(" · ");
+    };
+    box.innerHTML='<h3 id="recordHeading" tabindex="-1">Version '+esc(smallID(id))+' · '+start+'–'+
+      rows.at(-1).ordinal+' of '+page.total+'</h3>'+
+      (path.length?button("backRecord","Back to prepared records"):"")+
+      (v.note?'<p>'+esc(v.note)+'</p>':"")+
+      '<div class="actions">'+field("recordNumber","First record",start,"number")+button("recordGo","Show records")+'</div>'+
+      table(["Record","Source",...v.table.schema.columns.map(c=>c.name+(c.unit?" ("+c.unit+")":""))],
+        rows.map(r=>[r.ordinal,span(r),...r.values.map((value,i)=>r.clipped?.includes(i+1)?value+"…":value===""?"⟨empty text⟩":value)]))+
+      (rows.some(r=>r.clipped?.length)?'<p class="notice">Some fields are shortened to 256 characters. Check the original before interpreting these values.</p>':"")+
+      '<div class="actions">'+(start>1?button("earlierRecords","Previous records"):"")+
+        (page.nextOffset?button("laterRecords","Next records"):"")+'</div>'+
+      (inputs.length?'<h3>How records were prepared</h3>'+
+        table(["Step","Action","Before","After","Rule"],(v.table.quality.history||[]).map((a,i)=>[i+1,a.op,a.before,a.after,a.unitRule||"See recipe"]))+
+        details("Inputs, recipe and audit",{version:id,inputs,recipe:v.transform,history:v.table.quality.history})+
+        (page.lineage==="unavailable"?'<p>Saved before row links were available. Review the input versions and rebuild separately.</p>':
+          select("traceChoice","Trace record",rows.map(r=>[r.ordinal,"Record "+r.ordinal]))+
+          '<div id="traceLinks"></div>'):"")+
+      details("Record locations and clipping",{version:id,records:rows.map(({values,...info})=>info)});
+    const position=$("#recordNumber");
+    position.min="1";
+    position.max=String(page.total);
+    bind("#recordGo",()=>{
+      if(!position.checkValidity()||!position.value)throw new Error("Choose a whole record number from 1 to "+page.total+".");
+      return draw(id,Number(position.value));
+    });
+    if(start>1)bind("#earlierRecords",()=>draw(id,Math.max(1,start-count)));
+    if(page.nextOffset)bind("#laterRecords",()=>draw(id,page.nextOffset+1));
+    if(path.length)bind("#backRecord",()=>draw(...path.pop()));
+    const trace=()=>{
+      const r=rows.find(row=>row.ordinal===Number($("#traceChoice").value));
+      const targets=[];
+      for(const [side,indices] of [r.left,r.right].entries()){
+        if(!indices)continue;
+        for(const ordinal of indices)targets.push([inputs[side],ordinal,side?"Lookup":"Input"]);
+      }
+      $("#traceLinks").innerHTML=(r.groups?'<p>Each digest covers ordered record numbers at the indicated step. Rebuild that step to check membership.</p>'+
+        details("Group membership digests",r.groups):"")+
+        (targets.length?select("followTarget","Source record",targets.map(([versionId,n,role],i)=>
+          [i,role+" "+smallID(versionId)+" · record "+n]))+button("followLink","Open source record"):"");
+      if(targets.length)bind("#followLink",()=>{
+        const [datasetVersion,n]=targets[Number($("#followTarget").value)];
+        path.push([id,start]);
+        return draw(datasetVersion,n);
+      });
+    };
+    if($("#traceChoice")){
+      $("#traceChoice").onchange=trace;
+      trace();
+    }
+    if(focus)$("#recordHeading").focus();
+  };
+  toggle.ontoggle=()=>{
+    if(toggle.open&&!box.children.length)draw(version.id,1,false).catch(e=>{if(box.isConnected)notify(e.message)});
+    if(!toggle.open){
+      request++;
+      path.length=0;
+      box.replaceChildren();
+    }
+  };
+}

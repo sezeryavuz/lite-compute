@@ -125,6 +125,40 @@ client authority cannot carry over. Review a failed draft and submit a new
 interpretation deliberately. See the [retry and cancellation
 test](../tests/contract/validation.py).
 
+## Trace observations
+
+Open **Explore records and sources** on the analysis or result page.
+Jump to an ordinal, choose an input or lookup record and select **Open
+source record**. Return to the prepared version without editing a recipe.
+The same operation is available at `GET /versions/{id}/records`. It requires
+`data:read` and current permission for each ancestor.
+
+* Use `offset` and `limit` as above. Follow `nextOffset` until omitted.
+  The data worker caps one page at 2 MiB before returning the envelope.
+  Values are in schema order. Integers and decimals are strings. A null
+  cell is distinct from empty text. The one-based `clipped` positions mark
+  text shortened to the first 256 characters for display.
+* An ordinal identifies an observation within this version. `span` gives
+  inclusive source lines for delimited text and JSON Lines. It gives item
+  positions for a JSON array or Parquet table. A matching ordinal in a
+  different version alone cannot establish the identity of a specimen.
+* In prepared tables, `left` and `right` are sorted, distinct ordinals into
+  the first and second pinned input versions. Follow their links in turn.
+  A missing lookup contributes no right ordinal. A reshape may combine
+  several rows. For a grouped value, inspect `groups` and the recorded
+  step. Rebuild all preceding steps in order. Select the group by its exact
+  keys and hash its increasing input ordinals, each as a base-10 integer
+  followed by a single LF, including the last. Confirm the count, first
+  ordinal and membership SHA-256. Treat these digests as private.
+* Earlier preparations can have `lineage` set to `unavailable`. Rebuild as
+  a separate version if a full mapping is needed. A new preparation records
+  the submitting role, opaque client ID when applicable, pinned inputs,
+  step order, unit rule, row counts and typed digest for each step. The
+  first 64 affected ordinals are examples. Reapply the recorded filter to
+  reconstruct the complete excluded set.
+
+See the [source and membership checks](../tests/contract/ancestry.py).
+
 ## Verify locally or transfer
 
 To recompute without exporting, send `{}` to

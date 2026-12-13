@@ -97,6 +97,7 @@ type Table struct {
 	Quality Map     `json:"quality"`
 }
 type Request struct {
+	Window *Window `json:"window,omitempty"`
 	Action string  `json:"action"`
 	Schema Schema  `json:"schema"`
 	Right  *Schema `json:"right,omitempty"`
@@ -122,6 +123,7 @@ type Inspection struct {
 	Quality  Map     `json:"quality"`
 }
 type Output struct {
+	Records    *Records    `json:"records,omitempty"`
 	Inspection *Inspection `json:"inspection,omitempty"`
 	Comparison Map         `json:"comparison,omitempty"`
 	Error      *Fault      `json:"error,omitempty"`

@@ -1492,6 +1492,62 @@
         }
       }
     },
+    "/versions/{id}/records": {
+      "get": {
+        "operationId": "records",
+        "summary": "Read a bounded page of typed observations and authorized ancestry",
+        "x-required-grants": [
+          "data:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Use the returned nextOffset if present. Ordinals and clipped field positions are one-based. Text over 256 characters is shortened. Left and right ordinals refer to the corresponding inputs. Groups contain hashes of membership in ordered intermediate tables. Exact decimals and int64 values are strings.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      }
+    },
     "/versions/{id}": {
       "get": {
         "operationId": "version",
@@ -6083,6 +6139,156 @@
         },
         "additionalProperties": false,
         "required": [
+          "items"
+        ]
+      },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "keyDigest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "membership": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "step",
+          "first",
+          "count",
+          "keyDigest",
+          "membership"
+        ]
+      },
+      "Observation": {
+        "type": "object",
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "maxItems": 1024,
+            "minItems": 1
+          },
+          "span": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 2,
+            "minItems": 2
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 8192
+          },
+          "right": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 8192
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Membership"
+            },
+            "maxItems": 128
+          },
+          "clipped": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            },
+            "maxItems": 1024
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ordinal",
+          "values"
+        ]
+      },
+      "RecordPage": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "maxItems": 2
+          },
+          "lineage": {
+            "enum": [
+              "source",
+              "version-ordinals@1",
+              "unavailable"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "maxItems": 200
+          },
+          "nextOffset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "total",
+          "offset",
+          "inputs",
+          "lineage",
           "items"
         ]
       },

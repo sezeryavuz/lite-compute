@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import json
 import os
 from copy import deepcopy
 from decimal import Inexact, localcontext
@@ -6,6 +7,7 @@ from decimal import Inexact, localcontext
 from common import Reject, digest, fields, need, unit
 from data_worker import materialize, sql_cols, string
 from expressions import compile_tree, convert_unit
+from provenance import combine, members
 from readers import NUMBERS, schema_check
 
 
@@ -29,7 +31,20 @@ def apply(q, db, source, right):
         cols = {c["id"]: c for c in schema["columns"]}
         names = dict(zip(cols, sql_cols(cols)))
         n = db.execute("SELECT count(*) FROM read_parquet(?)", [source]).fetchone()[0]
-        audit = {"op": step["op"], "before": n, "version": "1.0.0", "author": "owner", "changed": []}
+        audit = {
+            "step": idx + 1,
+            "op": step["op"],
+            "before": n,
+            "version": "1.0.1",
+            "changed": [],
+            "unitRule": "Retain declared units",
+            "inputSchema": digest(schema),
+        }
+        for key in ("descending", "floatReview"):
+            if key in step:
+                need(type(step[key]) is bool, "STEP_OPTION")
+        if "scale" in step:
+            need(type(step["scale"]) is int and 0 <= step["scale"] <= 38, "PRECISION")
         rows, new, cost = operation(db, source, right, q, step, cols, names, audit)
         work += cost * n
         need(work <= 10**9, "EVALUATION_LIMIT")
@@ -39,6 +54,7 @@ def apply(q, db, source, right):
             floatReview=bool(step.get("floatReview") or schema.get("floatReview")),
         )
         schema_check(schema, q["limits"])
+        audit["outputSchema"] = digest(schema)
         if idx == len(steps) - 1:
             return rows, schema, {"history": history + [audit], "evaluations": work}
         table = materialize(q, db, rows, schema, {}, True)["table"]
@@ -56,7 +72,13 @@ def operation(db, source, right, q, step, cols, names, audit):
     new = deepcopy(cols)
     params = [source]
     base = "read_parquet(?)"
-    select = "ordinal," + ",".join(names.values())
+    carried = audit["step"] > 1
+    select = "ordinal," + ",".join(names.values()) + (",ancestry" if carried else "")
+    end = -1 if carried else None
+
+    def link(row):
+        return json.loads(row[-1]) if carried else [row[0]]
+
     sql = "SELECT " + select + " FROM " + base + " ORDER BY ordinal"
     cost = 1
     edit = None
@@ -69,6 +91,7 @@ def operation(db, source, right, q, step, cols, names, audit):
         fields(step, ["op", "keys"], ["descending"])
         keys = ids(step["keys"])
         need(keys)
+        audit["order"] = "Listed keys, missing last, then input ordinal"
         direction = " DESC NULLS LAST" if step.get("descending") else " ASC NULLS LAST"
         sql = (
             "SELECT "
@@ -109,6 +132,8 @@ def operation(db, source, right, q, step, cols, names, audit):
             previous = unit(c)
             need(c["type"] in NUMBERS and ("unitColumn" in step) == (previous == "mixed"), "UNIT")
             c.update(type="decimal", unit=step["to"], scale=step["scale"])
+            audit["unitRule"] = previous + " to " + step["to"]
+            audit["unitColumn"] = step.get("unitColumn", "")
 
             def edit(r):
                 before = r[step["unitColumn"]] if "unitColumn" in step else previous
@@ -125,6 +150,7 @@ def operation(db, source, right, q, step, cols, names, audit):
             key = step["id"]
             need(key not in cols)
             new[key] = dict(id=key, name=step["name"], type=t, unit=u, scale=step.get("scale", 0))
+            audit["unitRule"] = "Expression result in " + (u or t)
         else:
             need(t == "bool")
     elif op == "join":
@@ -175,6 +201,13 @@ def operation(db, source, right, q, step, cols, names, audit):
         audit["unmatched"] = db.execute(
             "SELECT count(*)" + join + " WHERE r.ordinal IS NULL", params
         ).fetchone()[0]
+        audit["rightUnmatched"] = db.execute(
+            "SELECT count(*)"
+            + join.replace(" l LEFT JOIN ", " l RIGHT JOIN ")
+            + " WHERE l.ordinal IS NULL",
+            params,
+        ).fetchone()[0]
+        audit["unitRule"] = "Identical key types, scales and units"
         fields_sql = ["l." + v for v in names.values()]
         for k, c in other.items():
             if k in keys.values():
@@ -183,12 +216,25 @@ def operation(db, source, right, q, step, cols, names, audit):
             need(target not in new)
             new[target] = dict(c, id=target, name=step["prefix"] + c["name"])
             fields_sql.append("r." + rnames[k])
-        sql = "SELECT l.ordinal,r.ordinal," + ",".join(fields_sql) + join
+        sql = (
+            "SELECT l.ordinal,r.ordinal,"
+            + ",".join(fields_sql)
+            + (",l.ancestry" if carried else "")
+            + join
+        )
         if step["how"] == "inner":
             sql += " WHERE r.ordinal IS NOT NULL"
         sql += " ORDER BY l.ordinal"
         cur = db.execute(sql, params)
-        return ((r[2:], list(r[:2])) for r in read(cur)), list(new.values()), len(fields_sql)
+
+        def joined():
+            for row in read(cur):
+                origin = link(row)
+                if row[1] is not None:
+                    origin = combine([origin, {"right": [row[1]]}])
+                yield row[2:end], origin
+
+        return joined(), list(new.values()), len(fields_sql)
     elif op == "group":
         fields(step, ["op", "keys", "aggregates"], ["floatReview", "missing"])
         keys = ids(step["keys"])
@@ -232,16 +278,28 @@ def operation(db, source, right, q, step, cols, names, audit):
         if keys:
             sql += " GROUP BY " + ",".join(keys)
         sql += " ORDER BY min(ordinal)"
-        audit["membership"] = "Rebuild groups using the ordered input and exact keys."
+        audit["membership"] = (
+            "SHA-256 of ordered step-input ordinals, one base-10 integer and LF per member"
+        )
+        audit["unitRule"] = (
+            "Count is dimensionless. Variance squares the input unit. Review location and scale separately."
+        )
+        hashes = members(db, source, keys)
         cur = db.execute(sql, [source])
         return (
             (
                 (
                     r[:-2],
                     {
-                        "first": r[-2],
-                        "count": r[-1],
-                        "keyDigest": digest([string(x) for x in r[: len(keys)]]),
+                        "groups": [
+                            {
+                                "step": audit["step"],
+                                "first": r[-2],
+                                "count": r[-1],
+                                "keyDigest": digest([string(x) for x in r[: len(keys)]]),
+                                "membership": hashes[r[: len(keys)]].hexdigest(),
+                            }
+                        ]
                     },
                 )
                 for r in read(cur)
@@ -273,9 +331,9 @@ def operation(db, source, right, q, step, cols, names, audit):
 
         def unpivot():
             for row in read(db.execute(sql, params)):
-                r = dict(zip(cols, row[1:]))
+                r = dict(zip(cols, row[1:end], strict=True))
                 for k in stack:
-                    yield [*(r[j] for j in keep), k, r[k]], [row[0], k]
+                    yield [*(r[j] for j in keep), k, r[k]], link(row)
 
         return unpivot(), list(new.values()), len(stack)
     elif op == "wide":
@@ -310,7 +368,10 @@ def operation(db, source, right, q, step, cols, names, audit):
         projections = keys + ["first(" + val + ") FILTER (" + var + "=?)" for _ in levels]
         sql = (
             "SELECT "
-            + ",".join(projections + ["list(ordinal ORDER BY ordinal)"])
+            + ",".join(
+                projections
+                + [("list(ancestry ORDER BY ordinal)" if carried else "list(ordinal ORDER BY ordinal)")]
+            )
             + " FROM "
             + base
             + " GROUP BY "
@@ -318,19 +379,24 @@ def operation(db, source, right, q, step, cols, names, audit):
             + " ORDER BY min(ordinal)"
         )
         cur = db.execute(sql, [*levels, source])
-        return ((r[:-1], r[-1]) for r in read(cur)), list(new.values()), len(levels)
+
+        def pivoted():
+            for r in read(cur):
+                yield r[:-1], combine([json.loads(v) for v in r[-1]]) if carried else r[-1]
+
+        return pivoted(), list(new.values()), len(levels)
     else:
         raise Reject("TRANSFORM", "Use a supported typed operation.")
 
     def mapped():
         if op == "sort":
             for row in read(db.execute(sql, params)):
-                yield row[1:], [row[0]]
+                yield row[1:end], link(row)
             audit["changedCount"] = 0
             return
         changed = 0
         for row in read(db.execute(sql, params)):
-            r = dict(zip(old, row[1:]))
+            r = dict(zip(old, row[1:end], strict=True))
             if edit:
                 try:
                     with localcontext() as ctx:
@@ -355,7 +421,9 @@ def operation(db, source, right, q, step, cols, names, audit):
                         "Check dimensions, range, conversion and zero denominators.",
                         records=[row[0]],
                     ) from exc
-            yield [r[k] for k in new], [row[0]]
+            yield [r[k] for k in new], link(row)
         audit["changedCount"] = changed
+        if op == "filter":
+            audit.update(excludedCount=changed, excluded=audit["changed"])
 
     return mapped(), list(new.values()), cost

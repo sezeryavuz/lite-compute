@@ -108,6 +108,37 @@ func (s *Service) transform(c *call) answer {
 				return hidden()
 			}
 		}
+		if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
+			return hidden()
+		}
+		// The worker has no access to identities. Attribute the reviewed step
+		// here without passing a token or a session to the execution process.
+		audit, found := o.Table.Quality["history"].([]any)
+		if !found || len(audit) != len(x.Steps) {
+			return storage()
+		}
+		author := "owner"
+		if !c.p.Owner {
+			author = "client:" + c.p.ID
+		}
+		before := float64(v.Table.Rows)
+		for i, entry := range audit {
+			item, ok := entry.(Map)
+			if !ok || item["op"] != x.Steps[i]["op"] || item["before"] != before || item["step"] != float64(i+1) {
+				return storage()
+			}
+			n, ok := item["after"].(float64)
+			digest, has := item["typed"].(string)
+			if !ok || !has || !isDigest(digest) || n < 1 || n != float64(int(n)) || n > float64(s.store.Limits.Rows) {
+				return storage()
+			}
+			if i == len(audit)-1 && (digest != o.Table.Typed || n != float64(o.Table.Rows)) {
+				return storage()
+			}
+			before = n
+			item["author"] = author
+			item["inputs"] = inputs
+		}
 		preview := Map{"inputs": inputs, "recipe": q.Recipe, "before": v.Table.Rows, "table": o.Table, "note": x.Note}
 		tag := s.ticket(c, preview)
 		if strings.HasSuffix(c.r.URL.Path, "/preview") {
@@ -128,7 +159,7 @@ func (s *Service) transform(c *call) answer {
 		}
 		w := Version{ID: ID(), Dataset: v.Dataset, Inputs: inputs, Transform: q.Recipe, Table: *o.Table, Material: obj, Note: x.Note, Created: Now()}
 		if e = s.store.Tx(func(tx *sql.Tx) error {
-			if !s.auth.valid(c.p) {
+			if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
 				return ErrInvisible
 			}
 			if err := s.freeze(tx, w); err != nil {
