@@ -6,6 +6,16 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Insufficient space at first boot | 559e6dc | passed | Disconnected Linux arm64 trial refused to initialize the small profile with 3,034,516 KiB available. The launch harness expected success and stopped |
+| Guest test inputs | 559e6dc | failed | An older test archive omitted new R reference rows during the first eligible Linux run. No result admitted for the missing cases |
+| Large common datum | 559e6dc | passed | `translation.py` on macOS arm64. Both input orders, 12 calculations plus grouped IQR and MAD matched the [fixed comparisons](methods/translation.md). New implementation IDs require separate review |
+| Earlier comparison and spread calculations | 5312ce4 | failed | The expanded test detected incorrect ANOVA residuals, variances, eta squared and grouped IQR and MAD. The F statistic and its probability matched |
+| Baseline and cancellation challenge | b2c617d | failed | 11 of 12 cases missed the original threshold or refused an eligible input in each order. [Selected values and full references](methods/translation.md) |
+| Method search | 0aac784 | passed | Static role matching, schema-specific blocks, operator limits, source test references, 61 REST operations and browser searches for the tie rule |
+| Sampling design review | 790be79 | passed | `design_rules.py` and `choices_browser.py` exercised missing or duplicate keys, dependence flags, ordered comparisons, complete families, parameter types and explicit confirmation |
+| Condition and leverage cutoffs | 604c3b4 | passed | Analytic design families in `conditioning.py`, public preview and fits in `thresholds.py`. `solver_fault.py` refused three solver failures, coefficient disagreement and lack of orthogonality |
+| Tail correction on Ubuntu | 42e8d59 | passed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49136105970) and [draft request](https://github.com/sezeryavuz/lite-compute/actions/runs/49136110038) each passed four jobs. Zero retained artifacts |
+| Tail correction from a remote checkout | 42e8d59 | passed | macOS arm64 clean clone, quickstart and reopen, external receipt client, replay, quality and studies suites. Archive 57,329,065 bytes |
 | Distribution 1.0.1 | 4e209b4 | passed | `tails.py` compared 14 log tails or densities to frozen R targets, verified five genuine boundary zeros and refused 1.0.0. Historical discrepancy retained below |
 | Restricted aggregate projection | 4e209b4 | passed | `aggregate_grants.py` checked Cramér's V by absolute phi, withheld category names, cells and diagnostics, refused broader scopes and replayed both reproducible modes |
 | Withdrawn distribution tails | 0f787bf | failed | `tails.py` against 1.0.0 produced zero for two nonzero discrete tails and missing logs for two continuous cases. [Reproduction](methods/distributions.md) |
