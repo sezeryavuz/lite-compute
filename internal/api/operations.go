@@ -163,17 +163,41 @@ func (s *Service) prior(c *call, status int, target string) answer {
 	return ok(Map{"previousStatus": status, "replayed": true})
 }
 
-func (s *Service) beginOperation(c *call, intent, submission string) error {
-	return s.store.Tx(func(tx *sql.Tx) error {
-		if _, e := tx.Exec("INSERT INTO operations VALUES(?,?,0,'',?)", c.operation, intent, Now()+7*86400); e != nil {
+func (s *Service) beginOperation(c *call, path, intent, submission string) error {
+	now := Now()
+	write := func(tx *sql.Tx) error {
+		// Only replace expired matching entries. Sweeping all expired keys
+		// belongs to maintenance, not a user's retry or a capacity refusal.
+		if _, e := tx.Exec("DELETE FROM operations WHERE key=? AND expires<=?", c.operation, now); e != nil {
+			return e
+		}
+		// Reserve the terminal target's space even for a crash or rejection.
+		// Pending markers hold no request data and cannot be read as results.
+		if _, e := tx.Exec("INSERT INTO operations VALUES(?,?,0,?,?)", c.operation, intent, strings.Repeat(" ", 128), now+7*86400); e != nil {
 			return e
 		}
 		if submission != "" {
 			// Even a new key cannot resubmit a high-entropy credential submission ID.
-			if _, e := tx.Exec("INSERT INTO operations VALUES(?,?,200,'status:',?)", Sum([]byte("submission/"+submission)), intent, Now()+7*86400); e != nil {
+			key := Sum([]byte("submission/" + submission))
+			if _, e := tx.Exec("DELETE FROM operations WHERE key=? AND expires<=?", key, now); e != nil {
+				return e
+			}
+			if _, e := tx.Exec("INSERT INTO operations VALUES(?,?,200,'status:',?)", key, intent, now+7*86400); e != nil {
 				return catalog.ErrConflict
 			}
 		}
 		return nil
-	})
+	}
+	switch {
+	case c.r.Method == "DELETE", path == "/storage/cleanup", strings.HasSuffix(path, "/cancel"), strings.HasSuffix(path, "/revoke"), strings.HasSuffix(path, "/disconnect"):
+		return s.store.Control(true, write)
+	case path == "/runs/{id}/exports", path == "/runs/{id}/exports/preview":
+		return s.store.Control(false, write)
+	}
+	hold, e := s.store.ReserveUpload(65536)
+	if e != nil {
+		return e
+	}
+	defer hold.Release()
+	return hold.Publish(write)
 }

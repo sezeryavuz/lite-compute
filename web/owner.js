@@ -40,14 +40,14 @@ async function showStorage(){
     ["Drafts",x.drafts],["Unlinked data",x.unreferenced],["Scratch",x.scratch],["Staging",x.staging],
     ["Journal",x.journal],["Cache",x.cache],["App diagnostics",x.diagnostics],
     ["Reserved for writes",x.reserved],["Remaining worker space",x.scratchReserved],["Remaining journal space",x.journalReserved],
-    ["Total reserved on disk",x.physical],["Control space",x.control],["Protected reserve",l.reserve]
+    ["Total reserved on disk",x.physical],["Control space on disk",x.control],["Control allowance in quota",x.savedControl],["Protected reserve",l.reserve]
   ];
   el.innerHTML='<div class="split"><div>'+panel(
     '<span class="kicker">'+esc(l.profile)+' profile</span><h2 class="big">'+humanBytes(x.saved)+'</h2>'+
     '<p>Saved of '+humanBytes(l.saved)+' · '+pct.toFixed(2)+'%</p>'+
     '<meter aria-label="Saved capacity" min="0" max="100" low="80" high="95" optimum="40" value="'+Math.min(pct,100)+'"></meter>'+
     (x.warning?'<p class="notice">'+esc(x.warning)+' · Check free space and review permitted exports before removing data.</p>':"")+
-    '<p>'+humanBytes(x.available)+' available for saved data. '+humanBytes(x.diskAvailable)+' usable on disk after reservations.</p>'+
+    '<p>'+humanBytes(Math.max(0,x.available))+' available for saved data. '+humanBytes(Math.max(0,x.diskAvailable))+' usable on disk after reservations.</p>'+
     '<p>At 80% we warn you. At 95% we reclaim eligible temporary data before writes. Saved versions and results require a separate deletion decision.</p>'+
     '<div class="actions">'+button("cleanup","Preview cleanup",true)+button("refreshSpace","Refresh")+'</div><div id="sweep"></div>')+
     panel('<h2>Recovery</h2><p>Last backup · '+utcTime(s.backup)+'<br>Last restore · '+utcTime(s.restore)+'</p>'+

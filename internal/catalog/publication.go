@@ -94,3 +94,58 @@ func (r *Reservation) Clear() {
 	}
 	r.directory = ""
 }
+
+func controlFloor(quota int64) int64 {
+	// Eight MiB for all standard profiles. Scale down in complete pages
+	// for an operator who chooses a smaller quota.
+	return min(controlBytes, quota/128) / 4096 * 4096
+}
+
+// Control serializes small control records, including export manifests.
+// No worker, raw content, provider call or payload staging is allowed here.
+// A first tier is available to exports even when ordinary writes are closed.
+// Keep the final eighth for stopping work and withdrawing or removing data.
+func (s *Store) Control(critical bool, write func(*sql.Tx) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	x := s.space()
+	if s.SpaceUnsafe() {
+		return ErrStorage
+	}
+	const limit = 256 * 1024
+	saved := x.Available + x.SavedControl
+	disk := x.Admission + x.Control
+	if !critical {
+		saved -= controlFloor(s.Limits.Saved) / 8
+		disk -= controlBytes / 8
+	}
+	quota := Fail("SAVED_LIMIT", "Control allowance exhausted. Review saved data and active exports.")
+	full := Fail("DISK_RESERVE", "Control space is low. Free disk before retrying.")
+	if !critical && saved < 0 {
+		return quota
+	}
+	// Leave room for the rollback journal and page splits.
+	if disk < 2*limit {
+		return full
+	}
+	return s.Tx(func(tx *sql.Tx) error {
+		before, e := catalogueBytes(tx)
+		if e != nil {
+			return e
+		}
+		if e = write(tx); e != nil {
+			return e
+		}
+		after, e := catalogueBytes(tx)
+		if e != nil {
+			return e
+		}
+		if after-before > limit || after-before > max(0, saved-max(0, before-x.Catalogue)) {
+			return quota
+		}
+		if s.Free() < s.Limits.Reserve+x.Physical+limit {
+			return full
+		}
+		return nil
+	})
+}

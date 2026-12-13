@@ -233,6 +233,7 @@ type Space struct {
 	Saved           int64  `json:"saved"`
 	Reserved        int64  `json:"reserved"`
 	Control         int64  `json:"control"`
+	SavedControl    int64  `json:"savedControl"`
 	ScratchReserved int64  `json:"scratchReserved"`
 	JournalReserved int64  `json:"journalReserved"`
 	Physical        int64  `json:"physical"`
@@ -261,6 +262,10 @@ func (s *Store) space() Space {
 	x.Saved = x.Objects + x.Catalogue
 	s.projections(&x)
 	x.Available = s.Limits.Saved - x.Saved - x.Drafts - x.Disconnected - x.Reserved
+	// Protect a small number of pages inside the recorded quota for
+	// cancellation, deliberate removal and zero-staging exports.
+	x.SavedControl = min(max(0, x.Available), controlFloor(s.Limits.Saved))
+	x.Available -= x.SavedControl
 	x.Admission = x.Free - x.Physical - s.Limits.Reserve - x.Control
 	switch {
 	case s.quarantine.Load():

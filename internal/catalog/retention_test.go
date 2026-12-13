@@ -137,6 +137,10 @@ func TestLimitsAndReserve(t *testing.T) {
 		t.Fatal("overrun")
 	}
 	s.Limits.Saved = s.Space().Saved + MiB
+	s.Limits.Saved += controlFloor(s.Limits.Saved)
+	if s.Space().Available != MiB {
+		t.Fatal("control margin is not separate")
+	}
 	available := s.Space().Admission
 	if _, e := s.Reserve(0, available); e == nil {
 		t.Fatal("journal not protected")

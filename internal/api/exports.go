@@ -112,7 +112,7 @@ func (s *Service) export(c *call) answer {
 		return stale()
 	}
 	ex := export{ID: ID(), Run: r.ID, Manifest: m}
-	e = s.store.Tx(func(tx *sql.Tx) error {
+	e = s.store.Control(false, func(tx *sql.Tx) error {
 		if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
 			return ErrInvisible
 		}

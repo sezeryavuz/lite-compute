@@ -382,12 +382,7 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		var old, target string
 		var status int
 		db := s.store.DB
-		_, err := db.Exec("DELETE FROM operations WHERE expires<=?", Now())
-		if err != nil {
-			send(w, storage())
-			return
-		}
-		err = db.QueryRow("SELECT intent,status,target FROM operations WHERE key=?", k).Scan(&old, &status, &target)
+		err := db.QueryRow("SELECT intent,status,target FROM operations WHERE key=? AND expires>?", k, Now()).Scan(&old, &status, &target)
 		if err == nil {
 			if old != intent {
 				send(w, fail(409, "CONFLICT", "Use a new operation key after reviewing changes."))
@@ -401,17 +396,17 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			return
 		}
 		c.operation = k
-		if e := s.beginOperation(c, intent, submission); e != nil {
+		if e := s.beginOperation(c, path, intent, submission); e != nil {
 			if errors.Is(e, catalog.ErrConflict) {
 				send(w, fail(409, "SUBMISSION_USED", "Enter a new submission ID for a distinct change."))
 			} else {
-				send(w, storage())
+				send(w, problem(e))
 			}
 			return
 		}
 		a := fn(c)
 		target = targetOf(a)
-		if _, err = db.Exec("UPDATE operations SET status=?,target=? WHERE key=?", a.status, target, k); err != nil {
+		if _, err = db.Exec("UPDATE operations SET status=?,target=? WHERE key=? AND status=0", a.status, target, k); err != nil {
 			send(w, storage())
 			return
 		}

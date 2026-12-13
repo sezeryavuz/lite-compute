@@ -4,6 +4,7 @@ package provider
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -151,16 +152,22 @@ func budget(l Allowance, u usage, ev event, now int64) *Fault {
 }
 func (p *Manager) reserve(ev event, l Allowance, now int64) *Fault {
 	var blocked *Fault
-	e := p.st.Tx(func(tx *sql.Tx) error {
+	hold, e := p.st.ReserveUpload(65536)
+	if e != nil {
+		var capacity *Fault
+		if errors.As(e, &capacity) {
+			return capacity
+		}
+		return Fail("LEDGER", "Accounting unavailable. No request was sent.")
+	}
+	defer hold.Release()
+	e = hold.Publish(func(tx *sql.Tx) error {
 		u, e := count(tx, ev.Provider, ev.Search, now)
 		if e != nil {
 			return e
 		}
 		if blocked = budget(l, u, ev, now); blocked != nil {
 			return nil
-		}
-		if p.st.Free() < p.st.Limits.Reserve+8*MiB {
-			return fmt.Errorf("disk reserve")
 		}
 		if f := u.Feedback; f.Known {
 			f.Remaining--

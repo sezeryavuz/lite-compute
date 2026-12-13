@@ -127,3 +127,44 @@ func TestLateAdmission(t *testing.T) {
 		t.Fatal("late publish")
 	}
 }
+
+func TestProtectedControl(t *testing.T) {
+	s := openTest(t)
+	allowance := controlFloor(s.Limits.Saved)
+	if allowance != controlBytes {
+		t.Fatal("incorrect emergency margin", allowance)
+	}
+	const fill = 64 * 1024
+	write := func(n int) func(*sql.Tx) error {
+		return func(tx *sql.Tx) error {
+			_, e := tx.Exec("INSERT INTO events VALUES(?,?,?,CAST(zeroblob(?) AS TEXT))", ID(), "control", Now(), n)
+			return e
+		}
+	}
+	r, e := s.ReserveUpload(s.Space().Available)
+	require(t, e)
+	defer r.Release()
+	if _, e = s.ReserveUpload(1); e == nil {
+		t.Fatal("normal writer used control allowance")
+	}
+	// Reject a large write even with otherwise empty control space.
+	if e = s.Control(true, write(MiB)); e == nil {
+		t.Fatal("oversized control record")
+	}
+	count := 0
+	for ; count < 200; count++ {
+		if e = s.Control(false, write(fill)); e != nil {
+			break
+		}
+	}
+	var cap *Fault
+	if count == 0 || count == 200 || !errors.As(e, &cap) || cap.Code != "SAVED_LIMIT" {
+		t.Fatal(count, e)
+	}
+	require(t, s.Control(true, write(fill)))
+	if x := s.Space(); x.SavedControl <= 0 || x.SavedControl >= allowance/8+2*fill || x.Available != 0 || x.Reserved+x.Saved+x.SavedControl != s.Limits.Saved {
+		t.Fatal(x)
+	}
+	r.Release()
+	require(t, s.Control(false, write(fill)))
+}
