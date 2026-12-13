@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -184,6 +183,47 @@ func externalSpace(root string, n, reserve int64) bool {
 	return n >= 0 && unix.Statfs(root, &fs) == nil && int64(fs.Bavail)*int64(fs.Bsize)-reserve-8*MiB >= n
 }
 
+// Keep the first copy inside private scratch. Only the filtered catalogue
+// leaves the library. Two named destinations avoid a hidden temporary
+// database for an in-place VACUUM. A crash leaves at most a disposable
+// worker directory that is recognized by the next checked startup.
+func (s *Store) filteredCopy(dst string) (err error) {
+	work, e := s.Scratch()
+	if e != nil {
+		return ErrStorage
+	}
+	defer func() {
+		if os.RemoveAll(work) != nil || syncDir(filepath.Dir(work)) != nil {
+			err = ErrStorage
+		}
+	}()
+	stage := filepath.Join(work, "catalog.sqlite")
+	if _, e = s.DB.Exec("VACUUM INTO ?", stage); e != nil {
+		return ErrStorage
+	}
+	db, e := catalogueConnection(stage)
+	if e != nil {
+		return ErrStorage
+	}
+	defer db.Close()
+	if !verifiedLayout(db, s.schema) {
+		return ErrStorage
+	}
+	for _, stmt := range []string{"DELETE FROM records WHERE kind IN ('draft','export')", "DELETE FROM objects WHERE NOT EXISTS(SELECT 1 FROM parts WHERE object=objects.id)"} {
+		if _, e = db.Exec(stmt); e != nil {
+			return ErrStorage
+		}
+	}
+	current := s.Space()
+	if current.Admission < current.Catalogue+8*MiB || !externalSpace(filepath.Dir(dst), current.Objects+current.Catalogue, s.Limits.Reserve) {
+		return ErrStorage
+	}
+	if _, e = db.Exec("VACUUM INTO ?", dst); e != nil {
+		return ErrStorage
+	}
+	return db.Close()
+}
+
 func (s *Store) Backup(dst, build string, methods []string) (string, error) {
 	if !s.Drained() || s.Verify() != nil {
 		return "", ErrStorage
@@ -209,20 +249,16 @@ func (s *Store) Backup(dst, build string, methods []string) (string, error) {
 		return "", ErrStorage
 	}
 	file := filepath.Join(dst, "catalog.sqlite")
-	if _, e = s.DB.Exec("VACUUM INTO ?", file); e != nil {
+	if e = s.filteredCopy(file); e != nil {
 		return "", e
 	}
-	u := url.URL{Scheme: "file", Path: file}
-	db, e := sql.Open("sqlite", u.String()+"?_pragma=foreign_keys(1)&_pragma=secure_delete(ON)&_pragma=synchronous(FULL)")
+	db, e := catalogueConnection(file)
 	if e != nil {
 		return "", e
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(1)
-	for _, stmt := range []string{"DELETE FROM records WHERE kind IN ('draft','export')", "DELETE FROM objects WHERE NOT EXISTS(SELECT 1 FROM parts WHERE object=objects.id)", "VACUUM"} {
-		if _, e = db.Exec(stmt); e != nil {
-			return "", e
-		}
+	if !verifiedLayout(db, s.schema) {
+		return "", ErrStorage
 	}
 	rows, e := db.Query("SELECT id,sha,bytes FROM objects ORDER BY id")
 	if e != nil {

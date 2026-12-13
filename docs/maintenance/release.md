@@ -67,6 +67,29 @@ before considering any external rollout.
 4. Read old receipts and replay permitted synthetic checks. Verify withdrawals,
    storage, ledger and provider disconnection. Reopen only after verification.
 
+### Catalogue staging and interruptions
+
+The service and snapshot connections check their [SQLite settings](https://www.sqlite.org/pragma.html)
+before reading saved rows. Foreign key enforcement, full synchronization,
+rollback journal deletion, secure deletion and in-memory temporary tables
+are required. The busy timeout is two seconds. Trusted schema is off.
+SQLite's [temporary file rules](https://www.sqlite.org/tempfiles.html)
+distinguish temporary tables from rollback journals.
+
+The backup operation drains work, checks capacity, makes the initial
+catalogue copy under private scratch, filters out drafts and export
+records, then checks capacity again before writing the compacted copy
+to the new destination. Only referenced scientific objects are copied.
+Treat every partial destination as private. Keep a failed backup separate
+and choose a fresh path for a retry. The source library reclaims its
+abandoned scratch only after the next integrity check.
+
+If `RESTORING` exists in a target directory, preserve the partial state.
+Leave the marker in place and start again in a fresh empty destination.
+Recheck the independent controls, withdrawals and result hashes even if
+the process stopped after removing the marker. See the [forced-stop
+tests](../../tests/contract/snapshot_cuts.py).
+
 ## Migrate a format 1 library
 
 Format 2 records private row membership alongside version and run objects.
@@ -154,8 +177,9 @@ python3 -B tests/contract/damage.py "$exe"
 The first script uses a Go build overlay for a temporary executable and
 kills just its coordinator with SIGKILL at named writes and either side
 of commit. No crash controls are present in the installed executable.
-Every trial begins with a separate copy of a closed synthetic library.
-The stock build reopens it. An independent reader checks SQLite pages,
+Each write trial begins with a separate copy of a closed synthetic library.
+Backup interruptions use fresh destinations and check the same source
+between attempts. The stock build reopens the library. An independent reader checks SQLite pages,
 foreign keys, linked payloads, hashes, successful job and run pointers,
 scratch reclamation and a one-hour hold for uncommitted staging files.
 The test backdates only its disposable partial file for the cleanup check.

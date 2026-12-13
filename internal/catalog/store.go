@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -101,12 +100,10 @@ func open(root, profile string, init, restoring, inspect bool, library string) (
 	} else if err != nil || init {
 		return nil, errors.New("use an existing library without --init")
 	}
-	u := url.URL{Scheme: "file", Path: dbPath}
-	s.DB, err = sql.Open("sqlite", u.String()+"?_pragma=foreign_keys(1)&_pragma=synchronous(FULL)&_pragma=journal_mode(DELETE)&_pragma=busy_timeout(2000)&_pragma=trusted_schema(OFF)&_txlock=immediate")
+	s.DB, err = catalogueConnection(dbPath)
 	if err != nil {
 		return nil, err
 	}
-	s.DB.SetMaxOpenConns(1)
 	if fresh {
 		if err = s.Tx(func(tx *sql.Tx) error {
 			if library == "" {
@@ -188,7 +185,7 @@ func (s *Store) Verify() (err error) {
 		}
 	}()
 	var ok string
-	if s.DB.QueryRow("PRAGMA quick_check").Scan(&ok) != nil || ok != "ok" || s.DB.QueryRow("PRAGMA foreign_key_check").Scan(&ok) != sql.ErrNoRows {
+	if !connectionPolicy(s.DB) || s.DB.QueryRow("PRAGMA quick_check").Scan(&ok) != nil || ok != "ok" || s.DB.QueryRow("PRAGMA foreign_key_check").Scan(&ok) != sql.ErrNoRows {
 		return ErrStorage
 	}
 	if e := s.verifyLinks(); e != nil {

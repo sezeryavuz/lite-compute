@@ -133,6 +133,38 @@ def replacements():
             ),
         ),
     )
+    snapshot = base / "snapshot.go"
+    yield (
+        snapshot,
+        transform(
+            snapshot.read_text(),
+            (
+                "db, e := catalogueConnection(stage)",
+                'trialCut("backup.private"); db, e := catalogueConnection(stage)',
+            ),
+            ("current := s.Space()", 'trialCut("backup.filtered"); current := s.Space()'),
+            ("return db.Close()", 'trialCut("backup.catalogue"); return db.Close()'),
+            (
+                'if e = syncDir(filepath.Join(dst, "objects"))',
+                'trialCut("backup.objects"); if e = syncDir(filepath.Join(dst, "objects"))',
+            ),
+            ("digest := Sum(b)", 'trialCut("backup.index"); digest := Sum(b)'),
+            (
+                'for _, sub := range []string{"objects"',
+                'trialCut("restore.marker"); for _, sub := range []string{"objects"',
+            ),
+            (
+                'if e = copyVerified(filepath.Join(from, "objects"',
+                'trialCut("restore.catalogue"); if e = copyVerified(filepath.Join(from, "objects"',
+            ),
+            (
+                's, e := open(root, "", false, true, false, "")',
+                'trialCut("restore.objects"); s, e := open(root, "", false, true, false, "")',
+            ),
+            ("if e = os.Remove(marker)", 'trialCut("restore.verified"); if e = os.Remove(marker)'),
+            ("return syncDir(root)", 'trialCut("restore.unmarked"); return syncDir(root)'),
+        ),
+    )
     upgrade = base / "upgrade.go"
     yield (
         upgrade,
@@ -206,6 +238,10 @@ if __name__ == "__main__":
     with build(executable) as alternate:
         subprocess.run(
             [sys.executable, "-B", "tests/contract/migration.py", str(executable), str(alternate)],
+            check=True,
+        )
+        subprocess.run(
+            [sys.executable, "-B", "tests/contract/snapshot_cuts.py", str(executable), str(alternate)],
             check=True,
         )
         subprocess.run(
