@@ -54,10 +54,21 @@ The service builds each path locally, checks resolution and the connected
 address and rejects redirects and supplied URLs. It limits metadata to
 1 MiB and applies a 30 s inactivity timeout plus the profile deadline.
 File downloads require identity encoding and the exact advertised length.
-They are staged privately. A provider MD5 verifies transfer compatibility
-only. LiteCompute also hashes the entire original with SHA-256. Review the
-schema and freeze the resulting draft before analysis. No provider URL is
-passed to a worker. No remote metadata or file cache is enabled.
+A conflicting media type, duplicate header for the media type or partial
+response blocks import. An open record can contain inaccessible files.
+The projection excludes hidden or restricted attachments, rejects duplicate
+file keys and honors stricter record and metadata flags. Any loss of access
+at the required metadata refresh stops the transfer.
+
+The coordinator reserves reader capacity and scratch before the refresh.
+It hashes the quarantined stream with SHA-256 and checks the advertised
+checksum. A provider MD5 serves only as a transfer compatibility check.
+After a prefix check, a sandboxed reader inspects the header and a sample
+of up to 12 observations before a draft can enter the library. A failed
+inspection discards the file and retains its usage. Disconnecting or
+replacing the session also stops an inspection in progress. Review the
+schema and validate every row before freezing a version. No provider URL
+goes to a worker. Remote metadata and file caching are off.
 
 ## Free-use controls
 
@@ -172,7 +183,16 @@ from a backup. Restore leaves every connection off and applies a conservative
 outbound pause. Review [the recovery procedure](../maintenance/release.md)
 before reconnecting.
 
-Exercise only the isolated fixture with `python3 tests/contract/providers.py
-"$exe"`, `python3 tests/contract/provider_browser.py "$exe"` and
-`go test -race ./internal/provider`. The first two tests create their own
-library and pass the simulation flag themselves.
+The simulation's first record has a string identifier with leading zeros.
+Record 2 has a valid advertised checksum and duplicate CSV headers.
+The rejection test verifies one debit across a retry and no draft or file
+after restart. These commands exercise only isolated fixtures. The Python
+tests start their own temporary library in simulation mode.
+
+```sh
+go test -race ./internal/provider
+for suite in providers provider_access provider_quarantine provider_browser record_browser
+do
+  python3 "tests/contract/$suite.py" "$exe"
+done
+```

@@ -159,6 +159,31 @@ func (s *Service) remote(c *call) answer {
 		}
 		return ok(data)
 	}
+	var transfer *provider.Transfer
+	var claim *catalog.Reservation
+	if dataset != "" {
+		format := x.File.Format()
+		if !KnownReader(format) {
+			return invalid()
+		}
+		transfer = p.BeginTransfer(ctx, c.p.ID, c.p.ProviderEpoch)
+		if transfer == nil {
+			return denied()
+		}
+		defer transfer.Close()
+		ctx = transfer.Context()
+		// Admit the reader before charging the preflight or the download.
+		if !s.queue.acquire(format, dataset) {
+			return busy()
+		}
+		defer s.queue.release(format, dataset)
+		var err error
+		claim, err = s.store.ReserveWorker(65536, format)
+		if err != nil {
+			return problem(err)
+		}
+		defer claim.Release()
+	}
 	budget := func() Map {
 		state := p.Status(c.p.ID)
 		if !c.p.Owner {
@@ -190,20 +215,58 @@ func (s *Service) remote(c *call) answer {
 		return problem(f)
 	}
 	if obj != nil {
-		d, e := catalog.Data(s.store.DB, c.id())
-		if e != nil {
-			os.Remove(s.store.Path(*obj))
-			return hidden()
-		}
-		hold, err := s.store.ReserveUpload(65536)
-		if err != nil {
-			os.Remove(s.store.Path(*obj))
-			return problem(err)
-		}
-		defer hold.Release()
-		c.r = c.r.WithContext(ctx)
-		return s.attachUpload(c, hold, d, *obj, data, 202, "")
+		return s.checkedTransfer(c, transfer, claim, *obj, x.File.Format(), data)
 	}
 	data["budget"] = budget()
 	return ok(data)
+}
+
+// Check the declared reader before attaching the quarantined payload.
+// This is a bounded inspection. Import still requires a reviewed schema
+// and validation of every record.
+func (s *Service) checkedTransfer(c *call, t *provider.Transfer, claim *catalog.Reservation, raw catalog.Object, format string, origin Map) answer {
+	attached := false
+	defer func() {
+		if !attached {
+			os.Remove(s.store.Path(raw))
+		}
+	}()
+	if t == nil || claim == nil || !KnownReader(format) {
+		return invalid()
+	}
+	d, e := catalog.Data(s.store.DB, c.id())
+	if e != nil || !c.p.permitted(d) {
+		return hidden()
+	}
+	if !s.store.Valid(raw) {
+		return storage()
+	}
+	req := Request{Action: "inspect", Schema: Schema{Format: format}}
+	a := s.work(t.Context(), claim, req, s.store.Path(raw), "", func(out Output, _ string) answer {
+		if out.Inspection == nil || out.Inspection.Proposal.Format != format {
+			return invalid()
+		}
+		return ok(nil)
+	})
+	if a.status != 200 {
+		if t.Context().Err() != nil || !s.auth.valid(c.p) {
+			return hidden()
+		}
+		if a.status >= 500 || a.status == 429 {
+			return a
+		}
+		t.Reject()
+		return fail(422, "FILE_FORMAT", "The declared reader could not inspect this file. Review the source version.")
+	}
+	c.r = c.r.WithContext(t.Context())
+	var result answer
+	if !t.Publish(func() bool {
+		// attachUpload handles even an ambiguous catalogue commit.
+		attached = true
+		result = s.attachUpload(c, claim, d, raw, origin, 202, "")
+		return result.status == 202
+	}) {
+		return hidden()
+	}
+	return result
 }

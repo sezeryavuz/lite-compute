@@ -25,6 +25,7 @@ function providerMessage(code){
     UNAVAILABLE:"Check connectivity before considering a new request.",
     RESPONSE:"The response was unexpected. Review provider compatibility.",
     INTEGRITY:"Check the advertised file type and checksum at the source.",
+    FILE_FORMAT:"The reader could not inspect this file. Review the source and its declared format.",
     LENGTH:"Verify the current file size and version.",
     RIGHTS:"Review processing, storage and acquisition rights.",
     INTERRUPTED:"Check usage and drafts before deciding whether to retry."

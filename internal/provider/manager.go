@@ -522,7 +522,7 @@ func (p *Manager) send(ctx context.Context, generation string, a Action, hold *c
 	if status == 429 {
 		return nil, nil, Fail("COOLDOWN", "The provider paused requests.")
 	}
-	if status != 200 || resp.Uncompressed || len(resp.TransferEncoding) > 0 && a.Op == "file" || header.Get("Content-Encoding") != "" && !strings.EqualFold(header.Get("Content-Encoding"), "identity") {
+	if status != 200 || resp.Uncompressed || !compatibleMedia(header, a.File) || len(resp.TransferEncoding) > 0 && a.Op == "file" || header.Get("Content-Encoding") != "" && !strings.EqualFold(header.Get("Content-Encoding"), "identity") {
 		return nil, nil, Fail("RESPONSE", "Unexpected status or encoding. No redirect was followed.")
 	}
 	if a.Op == "file" {

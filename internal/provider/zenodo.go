@@ -6,6 +6,7 @@ import (
 	"crypto/md5" // Zenodo compatibility only. Every stored file also receives SHA-256.
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"hash"
 	"io"
@@ -98,11 +99,14 @@ func endpoint(a Action, l Allowance) (*url.URL, *Fault) {
 }
 
 type wireRecord struct {
-	ID        int64  `json:"id"`
-	DOI       string `json:"doi"`
-	Status    string `json:"status"`
-	Submitted bool   `json:"submitted"`
+	visibility
+	Right     jsontext.Value `json:"access_right"`
+	ID        int64          `json:"id"`
+	DOI       string         `json:"doi"`
+	Status    string         `json:"status"`
+	Submitted bool           `json:"submitted"`
 	Metadata  struct {
+		visibility
 		Access  string `json:"access_right"`
 		Title   string `json:"title"`
 		DOI     string `json:"doi"`
@@ -110,7 +114,7 @@ type wireRecord struct {
 			ID string `json:"id"`
 		} `json:"license"`
 	} `json:"metadata"`
-	Files []File `json:"files"`
+	Files []attachment `json:"files"`
 }
 
 func (w wireRecord) safe() (Record, bool) {
@@ -118,7 +122,7 @@ func (w wireRecord) safe() (Record, bool) {
 	if w.DOI == "" {
 		w.DOI = m.DOI
 	}
-	if w.ID <= 0 || !w.Submitted || w.Status != "published" || m.Access != "open" || !doi.MatchString(w.DOI) ||
+	if !w.visible() || !m.visible() || !publicWord(w.Right) || strings.TrimSpace(m.Title) == "" || w.ID <= 0 || !number.MatchString(strconv.FormatInt(w.ID, 10)) || !w.Submitted || w.Status != "published" || m.Access != "open" || !doi.MatchString(w.DOI) ||
 		m.DOI != "" && m.DOI != w.DOI || len(m.Title) > 512 || strings.Contains(m.Title, "@") ||
 		strings.IndexFunc(m.Title, unicode.IsControl) >= 0 || !filename.MatchString(m.License.ID) {
 		return Record{}, false
@@ -126,14 +130,13 @@ func (w wireRecord) safe() (Record, bool) {
 	r := Record{ID: strconv.FormatInt(w.ID, 10), Title: m.Title, License: m.License.ID, DOI: w.DOI}
 	seen := map[string]bool{}
 	for _, f := range w.Files {
-		if !f.valid() {
-			continue
-		}
 		if seen[f.Key] {
 			return Record{}, false
 		}
 		seen[f.Key] = true
-		r.Files = append(r.Files, f)
+		if f.eligible() {
+			r.Files = append(r.Files, f.File)
+		}
 	}
 	if len(r.Files) == 0 || len(r.Files) > 100 {
 		return Record{}, false
@@ -208,7 +211,23 @@ func matches(path, key string) bool {
 	if strings.HasSuffix(key, ".parquet") {
 		return bytes.HasPrefix(b, []byte("PAR1"))
 	}
+	if len(b) == 4096 {
+		// The prefix may end in the middle of a valid scalar. Drop only
+		// that partial character and let the worker check the actual file.
+		start := len(b) - 1
+		for start > len(b)-4 && !utf8.RuneStart(b[start]) {
+			start--
+		}
+		if !utf8.FullRune(b[start:]) {
+			b = b[:start]
+		}
+	}
 	b = bytes.TrimSpace(bytes.TrimPrefix(b, []byte{0xef, 0xbb, 0xbf}))
+	for _, magic := range [][]byte{[]byte("PAR1"), []byte("PK\x03\x04"), []byte("BZh"), {0x1f, 0x8b}, {0xfd, 0x37, 0x7a}} {
+		if bytes.HasPrefix(b, magic) {
+			return false
+		}
+	}
 	if len(b) == 0 || bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b) || b[0] == '<' {
 		return false
 	}
@@ -217,10 +236,15 @@ func matches(path, key string) bool {
 		return b[0] == '['
 	case ".jsonl":
 		return b[0] == '{'
-	case ".csv":
-		return bytes.Contains(b, []byte(","))
-	case ".tsv":
-		return bytes.Contains(b, []byte("\t"))
+	case ".csv", ".tsv":
+		if b[0] == '{' || b[0] == '[' {
+			return false
+		}
+		separator := byte(',')
+		if filepath.Ext(key) == ".tsv" {
+			separator = '\t'
+		}
+		return bytes.IndexByte(b, separator) >= 0
 	}
 	return false
 }
@@ -233,14 +257,20 @@ const ExampleDOI = "10.0000/example.1"
 const sample = "key,reading\n001,8\n002,9\n"
 
 func (fixture) RoundTrip(r *http.Request) (*http.Response, error) {
-	file := File{Key: "example.csv", Size: int64(len(sample)), Checksum: "sha256:" + Sum([]byte(sample))}
-	rec := Map{"id": 1, "doi": ExampleDOI, "submitted": true, "status": "published", "metadata": Map{"title": "Synthetic measurements", "access_right": "open", "license": Map{"id": "CC0-1.0"}}, "files": []File{file}}
+	id, doi, body := 1, ExampleDOI, sample
+	if r.URL.Path == "/api/records/2" || strings.HasPrefix(r.URL.Path, "/api/records/2/") {
+		// A complete file whose advertised hash is correct, but whose
+		// duplicate headers are ambiguous to the isolated CSV reader.
+		id, doi, body = 2, "10.0000/example.2", "first,first\n1,2\n"
+	}
+	file := File{Key: "example.csv", Size: int64(len(body)), Checksum: "sha256:" + Sum([]byte(body))}
+	rec := Map{"id": id, "doi": doi, "submitted": true, "status": "published", "metadata": Map{"title": "Synthetic measurements", "access_right": "open", "license": Map{"id": "CC0-1.0"}}, "files": []File{file}}
 	b := Canon(rec)
 	switch {
 	case r.URL.Path == "/api/records":
 		b = Canon(Map{"hits": Map{"hits": []Map{rec}}, "links": Map{"next": "ignored"}})
 	case strings.HasSuffix(r.URL.Path, "/content"):
-		b = []byte(sample)
+		b = []byte(body)
 	}
 	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(b)), ContentLength: int64(len(b))}, nil
 }

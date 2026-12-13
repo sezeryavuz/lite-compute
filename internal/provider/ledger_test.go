@@ -181,7 +181,7 @@ func TestDestinationAndVisibility(t *testing.T) {
 			t.Error(a)
 		}
 	}
-	rec := wireRecord{ID: 1, DOI: ExampleDOI, Status: "published", Submitted: true, Files: []File{{Key: "table.csv", Size: 1, Checksum: "sha256:" + Sum(nil)}}}
+	rec := wireRecord{ID: 1, DOI: ExampleDOI, Status: "published", Submitted: true, Files: []attachment{{File: File{Key: "table.csv", Size: 1, Checksum: "sha256:" + Sum(nil)}}}}
 	rec.Metadata.License.ID = "CC0"
 	rec.Metadata.Title = "Synthetic"
 	rec.Metadata.Access = "restricted"
