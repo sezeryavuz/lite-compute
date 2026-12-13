@@ -119,7 +119,7 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 		return problem(e)
 	}
 	if !recovering {
-		e = st.Tx(func(tx *sql.Tx) error {
+		e = claim.Publish(func(tx *sql.Tx) error {
 			if !q.s.auth.valid(p) {
 				return ErrInvisible
 			}
@@ -211,7 +211,7 @@ func (q *queue) execute(t *task) {
 	failure := Fail("INTERRUPTED", "Execution interrupted. Review before starting a new attempt.")
 	defer func() {
 		_ = recover()
-		err := st.Tx(func(tx *sql.Tx) error {
+		record := func(tx *sql.Tx) error {
 			var current Job
 			if e := Get(tx, j.ID, "job", &current); e != nil {
 				return e
@@ -245,7 +245,19 @@ func (q *queue) execute(t *task) {
 			}
 			j.Progress = 100
 			return Update(tx, j.ID, j)
-		})
+		}
+		var err error
+		if failure == nil {
+			err = t.claim.Publish(record)
+			var capacity *Fault
+			if errors.As(err, &capacity) {
+				failure = capacity
+				j.Run = ""
+				err = st.Tx(record)
+			}
+		} else {
+			err = st.Tx(record)
+		}
 		q.checkTransition(err)
 	}()
 	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || j.Reference == nil && !st.Valid(v.Input()) {
@@ -256,7 +268,7 @@ func (q *queue) execute(t *task) {
 		failure = Fail("DISK_RESERVE", "Review the free disk before retrying.")
 		return
 	}
-	defer os.RemoveAll(dir)
+	defer t.claim.Clear()
 	ctx, cancel := context.WithTimeout(t.ctx, time.Duration(st.Limits.Deadline)*time.Second)
 	defer cancel()
 	g, e := s.lineage(t.principal, v.ID)
@@ -288,6 +300,13 @@ func (q *queue) execute(t *task) {
 	}
 	detail, e := t.claim.SaveFile(filepath.Join(dir, "detail"), t.detailLimit)
 	if e != nil {
+		var cap *Fault
+		if errors.As(e, &cap) {
+			failure = cap
+			if cap.Code == "SOURCE_SIZE" {
+				failure = Fail("OUTPUT_LIMIT", "Diagnostic output exceeded the profile limit.")
+			}
+		}
 		return
 	}
 	membership, e := saveMembership(t.claim, dir, o.Result, v.Table.Schema.Format == "csv@1.0.0", pairedOrder(j.Recipe["method"]))

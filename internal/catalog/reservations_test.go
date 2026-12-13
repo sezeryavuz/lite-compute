@@ -3,6 +3,8 @@ package catalog
 
 import (
 	"bytes"
+	"database/sql"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -78,5 +80,50 @@ func TestWorkAccounting(t *testing.T) {
 	}
 	if _, e = first.Scratch(); e == nil {
 		t.Fatal("reused reservation")
+	}
+}
+
+func TestLateAdmission(t *testing.T) {
+	s := openTest(t)
+	r, e := s.ReserveUpload(MiB)
+	require(t, e)
+	defer r.Release()
+	id := ID()
+	update := func(bytes int) func(*sql.Tx) error {
+		return func(tx *sql.Tx) error {
+			_, e := tx.Exec("INSERT INTO events VALUES(?,?,?,CAST(zeroblob(?) AS TEXT))", id, "test", Now(), bytes)
+			return e
+		}
+	}
+	expect := func(err error, code string) {
+		t.Helper()
+		var fault *Fault
+		if !errors.As(err, &fault) || fault.Code != code {
+			t.Fatalf("want %s, got %v", code, err)
+		}
+		var count int
+		if s.DB.QueryRow("SELECT count(*) FROM events WHERE id=?", id).Scan(&count) != nil || count != 0 {
+			t.Fatal("partial record")
+		}
+	}
+	expect(r.Publish(update(2*MiB)), "SAVED_LIMIT")
+	reserve := s.Limits.Reserve
+	expect(r.Publish(func(tx *sql.Tx) error {
+		if e := update(10)(tx); e != nil {
+			return e
+		}
+		s.Limits.Reserve = s.Free() + MiB
+		return nil
+	}), "DISK_RESERVE")
+	s.Limits.Reserve = reserve
+	before := s.Space()
+	require(t, r.Publish(update(MiB/4)))
+	after := s.Space()
+	if after.Catalogue <= before.Catalogue || after.Available != before.Available {
+		t.Fatal("allocated pages double counted", before, after)
+	}
+	r.Release()
+	if r.Publish(update(0)) == nil {
+		t.Fatal("late publish")
 	}
 }

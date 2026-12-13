@@ -77,7 +77,7 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 		return e
 	}
 	if operation != "" {
-		e = st.Tx(func(tx *sql.Tx) error {
+		e = hold.Publish(func(tx *sql.Tx) error {
 			var current Draft
 			if !s.auth.valid(p) || Get(tx, d.ID, "draft", &current) != nil {
 				return ErrInvisible
@@ -130,7 +130,7 @@ func (q *queue) validate(t *task) {
 	a := fail(503, "INTERRUPTED", "Validation interrupted. Review the draft before trying again.")
 	defer func() {
 		_ = recover()
-		err := s.store.Tx(func(tx *sql.Tx) error {
+		record := func(tx *sql.Tx) error {
 			current, e := currentValidation(tx, d)
 			if e != nil {
 				return e
@@ -164,7 +164,18 @@ func (q *queue) validate(t *task) {
 				v.State = "succeeded"
 			}
 			return Update(tx, current.ID, current)
-		})
+		}
+		var err error
+		if a.status == 200 {
+			err = t.claim.Publish(record)
+			var capacity *Fault
+			if errors.As(err, &capacity) {
+				a = problem(capacity)
+				err = s.store.Tx(record)
+			}
+		} else {
+			err = s.store.Tx(record)
+		}
 		q.checkTransition(err)
 	}()
 	e := s.store.Tx(func(tx *sql.Tx) error {

@@ -72,6 +72,13 @@ func TestConcurrentScopeExtension(t *testing.T) {
 	if count.Load() != 50 || len(a.roster("")[0].Datasets) != 50 {
 		t.Fatal("invalid number of datasets")
 	}
+	previous := a.roster("")[0]
+	removed := previous.Datasets[0]
+	a.undoExtend(p, removed)
+	a.undoExtend(p, removed)
+	if len(previous.Datasets) != 50 || !previous.sees(removed) || a.roster("")[0].sees(removed) || len(a.roster("")[0].Datasets) != 49 || !a.extend(p, ID()) {
+		t.Fatal("rollback of a late quota failure")
+	}
 	if len(a.roster(p.ID)) != 0 || a.extend(p, ID()) {
 		t.Fatal("revoked bearer")
 	}

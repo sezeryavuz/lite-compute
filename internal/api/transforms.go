@@ -145,7 +145,7 @@ func (s *Service) transform(c *call) answer {
 			}
 		}
 		w := Version{Membership: membership, ID: ID(), Dataset: v.Dataset, Inputs: inputs, Transform: q.Recipe, Table: *o.Table, Material: obj, Note: x.Note, Created: Now()}
-		if e = s.store.Tx(func(tx *sql.Tx) error {
+		if e = hold.Publish(func(tx *sql.Tx) error {
 			if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
 				return ErrInvisible
 			}

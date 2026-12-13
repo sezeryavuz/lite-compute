@@ -123,6 +123,23 @@ func (a *Access) extend(p Principal, id string) bool {
 	return false
 }
 
+// A late quota or commit failure must not consume the grant's dataset limit.
+func (a *Access) undoExtend(p Principal, id string) {
+	if p.Owner {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for key, current := range a.sessions {
+		if current.ID == p.ID {
+			if i := slices.Index(current.Datasets, id); i >= 0 {
+				current.Datasets = slices.Delete(slices.Clone(current.Datasets), i, i+1)
+				a.sessions[key] = current
+			}
+		}
+	}
+}
+
 func (a *Access) roster(remove string) []Principal {
 	a.mu.Lock()
 	defer a.mu.Unlock()

@@ -14,7 +14,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -439,7 +438,7 @@ func (s *Service) work(ctx context.Context, claim *catalog.Reservation, q Reques
 	if e != nil {
 		return problem(e)
 	}
-	defer os.RemoveAll(dir)
+	defer claim.Clear()
 	q.Limits = s.store.Limits
 	q.Limits.Scratch = claim.ScratchLimit()
 	o := s.engine.Run(ctx, q, input, right, dir)

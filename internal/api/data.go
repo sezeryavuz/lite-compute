@@ -26,17 +26,17 @@ func (s *Service) datasets(c *call) answer {
 		if !validRights(d.Rights) {
 			return fail(422, "RIGHTS", "Confirm current rights, provenance, processing and retention.")
 		}
-		release, e := s.store.Reserve(65536, 0)
+		hold, e := s.store.ReserveUpload(65536)
 		if e != nil {
 			return problem(e)
 		}
-		defer release()
+		defer hold.Release()
 		d.ID = ID()
 		d.Created = Now()
 		if !c.p.permitted(d) {
 			return denied()
 		}
-		e = s.store.Tx(func(tx *sql.Tx) error {
+		e = hold.Publish(func(tx *sql.Tx) error {
 			if _, e := tx.Exec("INSERT INTO datasets(id,doc,created,expires) VALUES(?,?,?,?)", d.ID, Canon(d), d.Created, d.Rights.Expires); e != nil {
 				return e
 			}
@@ -49,6 +49,7 @@ func (s *Service) datasets(c *call) answer {
 			return nil
 		})
 		if e != nil {
+			s.auth.undoExtend(c.p, d.ID)
 			return problem(e)
 		}
 		return created(d)
@@ -120,11 +121,11 @@ func (s *Service) upload(c *call) answer {
 		os.Remove(s.store.Path(raw))
 		return fail(422, "CHECKSUM", "Source digest or length differs.")
 	}
-	return s.newDraft(c, d, raw, nil, 201, parent)
+	return s.newDraft(c, hold, d, raw, nil, 201, parent)
 }
-func (s *Service) newDraft(c *call, d Dataset, raw Object, origin Map, status int, parent string) answer {
+func (s *Service) newDraft(c *call, hold *Reservation, d Dataset, raw Object, origin Map, status int, parent string) answer {
 	u := Draft{Parent: parent, ID: ID(), Dataset: d.ID, Raw: raw, Origin: origin}
-	e := s.store.Tx(func(tx *sql.Tx) error {
+	e := hold.Publish(func(tx *sql.Tx) error {
 		if !s.auth.valid(c.p) {
 			return ErrInvisible
 		}
@@ -179,13 +180,19 @@ func (s *Service) draft(c *call) answer {
 		return busy()
 	}
 	defer s.queue.release(schema.Format, u.Dataset)
+	projected := s.validationBytes(u, schema)
+	hold, e := s.store.ReserveWorker(projected+reviewMetadata, schema.Format)
+	if e != nil {
+		return problem(e)
+	}
+	defer hold.Release()
 	// Revoke the previous review even when the replacement fails validation.
 	before := Digest(u)
 	u.Table = nil
 	u.Material = Object{}
 	u.Validation = nil
 	save := func() error {
-		return s.store.Tx(func(tx *sql.Tx) error {
+		return hold.Publish(func(tx *sql.Tx) error {
 			if _, e := Data(tx, u.Dataset); e != nil {
 				return e
 			}
@@ -212,12 +219,6 @@ func (s *Service) draft(c *call) answer {
 		return problem(e)
 	}
 	before = Digest(u)
-	projected := s.validationBytes(u, schema)
-	hold, e := s.store.ReserveWorker(projected+reviewMetadata, schema.Format)
-	if e != nil {
-		return problem(e)
-	}
-	defer hold.Release()
 	ctx, done := s.watch(c, u.ID)
 	defer done()
 	if ctx.Err() != nil {
@@ -287,13 +288,13 @@ func (s *Service) versions(c *call) answer {
 	if !c.decode(&x) || len(x.Note) > 4096 {
 		return invalid()
 	}
-	release, e := s.store.Reserve(MiB, 0)
+	hold, e := s.store.ReserveUpload(reviewMetadata)
 	if e != nil {
 		return problem(e)
 	}
-	defer release()
+	defer hold.Release()
 	var v Version
-	e = s.store.Tx(func(tx *sql.Tx) error {
+	e = hold.Publish(func(tx *sql.Tx) error {
 		if !s.auth.valid(c.p) {
 			return ErrInvisible
 		}
