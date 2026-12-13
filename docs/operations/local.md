@@ -1,0 +1,108 @@
+# Local installation and recovery
+
+## Choose the boundary
+
+Use a private, encrypted local filesystem, a trusted host and a single owner.
+The host administrator can read files and processes. The local application
+uses authenticated loopback HTTP. Do not expose this port through a tunnel
+or port forward. Keep regulated data out of an unreviewed installation.
+Never paste a pairing code into a public report.
+
+The source build targets macOS arm64 and Linux amd64 or arm64. The
+[development register](../acceptance.md) separates native runs, guest
+tests, cross-builds and missing checks. macOS requires the system sandbox
+and Linux requires the supported kernel confinement mechanisms. On Linux
+use a compatible glibc system. Building a binary alone does not establish
+support. Each worker has to pass the runtime checks. If `probe` fails, stop
+on that host and check the platform and [containment tests](../../internal/runner).
+There is no unconfined execution mode.
+
+## Build from a clean checkout
+
+Use Git, Python 3.12 or 3.13, a C toolchain, make, curl, tar, a POSIX shell
+and trusted CA certificates. Start as an ordinary user at a reviewed commit.
+Review [the build inputs](../../packaging) and [third-party requirements](../../THIRD_PARTY.md).
+The build acquires pinned Go, modules, CPython and numerical wheels using
+public network access. It verifies archives and the runtime tree. It
+does not require an account, administrator install or a running database.
+
+```sh
+python3 -B packaging/install.py
+./litecompute probe
+python3 -B tests/science/independent.py
+python3 -B tests/contract/motion.py ./litecompute
+```
+
+The last three commands work disconnected after the build. The test creates
+two temporary libraries on free loopback ports. It checks the original and
+corrected measurements, refusal paths, both exports and fresh replay.
+`probe` exits successfully without printing any credentials. The checkout
+launcher only selects an existing binary in `build/`.
+
+## Start and reopen
+
+```sh
+./litecompute serve --init --data data
+```
+
+The initial command requires a new private library. Use `--port 0` for an
+available port, or the default 8761. Visit the displayed loopback URL,
+enter the one-time code in the form and leave the terminal running.
+The code expires after five minutes. For another session, stop with
+Control-C and restart with the same directory and **without** `--init`.
+
+```sh
+./litecompute serve --data data
+```
+
+Only initialize a different profile with a new library. The default is
+`laptop`. `--profile small` is useful for local resource tests. The
+stored profile stays in force across restarts. The larger profile requires
+a separate host review. Leave provider switches off for offline use.
+
+## Assemble and unpack a local archive
+
+There is no official signed release. To rehearse with your own unsigned
+candidate, build from a clean commit, record the provenance and keep its
+checksums independently. The build environment below uses the locally
+installed toolchain. Review the release [decision gates](../maintenance/release.md)
+before distributing anything.
+
+```sh
+. tests/maintenance/env.sh
+make bundle
+sh tests/maintenance/package.sh
+candidate="$PWD/dist/$(git rev-parse HEAD)/$target"
+(cd "$candidate" && shasum -a 256 -c SHA256SUMS)
+unpacked=$(mktemp -d)
+tar -xzf "$candidate/litecompute-$target.tar.gz" -C "$unpacked"
+"$unpacked/litecompute/litecompute" probe
+python3 -B tests/contract/motion.py "$unpacked/litecompute/litecompute"
+```
+
+A checksum beside the archive detects corruption. Trust in the checksum
+requires a separate channel. For an independently approved build, verify
+the expected signatures, digest, target and member list before extracting
+into a new directory. Keep the binary, worker files, runtime and notices
+together. The unpacked `litecompute` takes the same `serve` arguments.
+
+## Keep the research separate
+
+Inspect **Settings → Storage** for usage, retention and a cleanup preview.
+Cancel unnecessary jobs before a large preparation. When capacity is low,
+review temporary candidates or move to an appropriately sized private
+volume. Do not delete objects or edit the catalogue manually. A withdrawn
+source denies access to dependent versions and runs. An irreversible deletion
+requires a fresh dependency preview and confirmation.
+
+Stop the service and use [backup, verification and rollback](../maintenance/release.md)
+before upgrading, migrating or moving the library. An off-device backup
+should be encrypted and tracked independently, including current suppression
+and accounting controls. Restore to a new location and compare authorized
+runs. A stale snapshot alone cannot safely establish current permissions.
+
+To remove the application, stop it, verify the backup and remove only your
+unpacked application directory or disposable source build. Keep the library,
+controls, reviewed exports and backups according to their own retention
+obligations. Deleting a checkout containing `data/` also deletes the library.
+No system service, global environment or scheduled task needs removal.

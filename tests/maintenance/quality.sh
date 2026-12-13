@@ -7,6 +7,8 @@ ruff format --no-cache --check workers packaging tests examples
 for file in web/*.js; do node --check "$file"; done
 node tests/maintenance/upload.cjs
 make check
+./litecompute probe
+python3 -B tests/contract/motion.py ./litecompute
 go test ./internal/exact -run '^$' -fuzz '^FuzzParser$' -fuzztime=5s -parallel=2
 python3 tests/maintenance/events.py
 python3 tests/performance/report.py docs/evidence/cold-*.jsonl docs/evidence/run-*.jsonl docs/evidence/spill-*.jsonl >/dev/null
