@@ -223,25 +223,37 @@ async function result(r,d,v){
   const a=r.result, e=a.estimates, fit=r.recipe.method==="ols1@1.0.0";
   const match=r.verification;
   let change="";
-  if(previous&&previous.version===v.parent&&previous.dataset===d.id&&fit){
+  if(previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
     const diff=await get("/runs/"+previous.id+"/compare?with="+r.id);
-    change=panel('<span class="kicker">First difference · '+esc(diff.first)+'</span><h2>What changed?</h2>'+
-      diff.sampleEdits.map(p=>'<p>Record '+p.record+' · '+esc(p.column)+' changed from <b>'+esc(p.before)+'</b> to <b>'+esc(p.after)+'</b>.</p>').join("")+
-      '<p>Slope changed from '+fmt(diff.before.slope.value)+' to '+fmt(e.slope.value)+' '+esc(e.slope.unit)+'. '+(diff.differences.includes("used")?"The used rows changed.":"The same rows were used.")+'</p>'+
-      details("Compare all layers",diff));
+    change=explainDifference(diff);
   }
-  const title=fit?fmt(e.slope.value)+" "+e.slope.unit:d.title;
+  const title=fit?fixed(e.slope)+" "+e.slope.unit:d.title;
+  const canCorrect=fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
   const actions=button("export","Export",true)+button("verify","Replay here")+button("again","Change choices")+
-    (fit&&d.title==="Motion"&&!v.parent?button("correct","Correct record 5"):"");
+    (canCorrect?button("correct","Correct record 5"):"");
+  const x=v.table.schema.columns.find(c=>c.id===r.recipe.x);
+  const y=v.table.schema.columns.find(c=>c.id===r.recipe.y);
+  const fitHeading=fit?esc(y.name)+" by "+esc(x.name):"";
   show('<div class="row"><div>'+heading(r.recipe.method+" · "+v.id.slice(0,8),title)+'</div><div class="actions">'+actions+'</div></div>'+
+    '<div class="row"><p>Run '+esc(smallID(r.id))+' · '+esc(d.title)+' · '+dayStamp(r.created)+'</p><div class="actions">'+
+      button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
     (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>'+details("Verification report",match):"")+
-    change+'<div class="split"><div>'+
-    panel((fit?'<h2>Distance by time</h2>'+linePlot(r)+'<p>Intercept '+fmt(e.intercept.value)+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e))+
+    '<div id="comparison">'+change+'</div><div class="split"><div>'+
+    panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
-    panel('<h2>Analysis population</h2>'+counts(a.counts)+
-      (a.exclusions.missing?.length?'<p>Missing required values at record '+esc(a.exclusions.missing.join(", "))+'.</p>':"")+
-      '<p>'+esc(a.warnings.join(" · "))+'</p>'+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+
-      details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>');
+    panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
+      details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+
+      details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
+      diagnosis(a));
+  bind("#compareRuns",()=>selectReference(r));
+  bind("#reopen",()=>versions(d));
+  if($("#diagnose")){
+    bind("#readPage",()=>{
+      const pos=Number($("#position").value);
+      if(!Number.isInteger(pos)||pos<1||pos>Math.max(a.counts.total,1000))throw new Error("Use a positive diagnostic position within the study.");
+      return diagnosticPage(r,pos-1);
+    });
+  }
   previous=r;
   bind("#again",()=>prepare(d,v,r.recipe));
   bind("#export",()=>exportsFor(r,d,v));

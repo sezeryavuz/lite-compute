@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+const reasons={
+  sourceIdentity:"Source identifiers or record editions changed.",
+  raw:"The original files differ.",parser:"The reader changed.",schema:"Column identities or representations changed.",
+  units:"Measurement units changed.",categories:"Category order or reference levels changed.",
+  nulls:"Missing-value conventions changed.",sourceValues:"Source values or their order changed.",
+  transform:"Preparation steps, their inputs or their outputs changed.",typed:"Prepared values or row order changed.",
+  mapping:"Different variables were assigned to calculation roles.",predicate:"The selection rule changed.",
+  missing:"The missing-value policy changed.",selected:"Different source positions were selected.",
+  used:"Different positions contributed to the result.",counts:"The population counts changed.",
+  exclusions:"Exclusions or their reasons changed.",design:"The study design changed.",contrast:"The comparison or null changed.",
+  formula:"The predictor specification changed.",method:"The method or its implementation changed.",
+  uncertainty:"The uncertainty or testing convention changed.",recipe:"The recorded recipe changed.",
+  environment:"The numerical environment changed.",core:"The primary result changed.",estimates:"The estimates changed.",
+  summary:"The shareable result changed.",diagnostics:"The diagnostic records changed.",warnings:"The warnings changed."
+};
+const fixed=value=>value?.display?value.display.replace(/\.?0+$/,"")||"0":fmt(value?.value);
+const written=x=>x==null?"missing":String(x);
+function explainDifference(diff){
+  const {before,after,differences:layers,first}=diff;
+  const has=key=>layers.includes(key);
+  const edits=diff.rowChanges?.edits||[];
+  const incompatible=["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method","uncertainty"].some(has)||
+    before.unit!==after.unit || before.slope?.unit!==after.slope?.unit;
+  const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
+  const changes=edits.length?edits:bytesOnly?diff.sampleEdits:[];
+  const record=changes[0];
+  const population=diff.counts.map((c,i)=>[i?"Current":"Reference",diff.methods[i],smallID(diff.versions[i]),c.total,c.selected,c.used]);
+  let evidence=first?'<p>'+esc(reasons[first])+'</p>':'<p>All compared layers match.</p>';
+  if(bytesOnly)evidence+='<p>The ordered typed values match despite different source bytes.</p>';
+  if(record&&record.column!=="ordinal"&&!bytesOnly){
+    evidence+='<p class="edit">Record '+esc(record.record??record.otherRecord)+' · '+esc(record.column)+
+      ' changed from <b>'+esc(written(record.before))+'</b> to <b>'+esc(written(record.after))+'</b>.</p>';
+  }
+  if(has("units")){
+    const rows=diff.schemas[0].columns.flatMap(a=>{
+      const b=diff.schemas[1].columns.find(c=>c.id===a.id);
+      return b&&a.unit!==b.unit?[[a.name,a.unit,b.unit]]:[];
+    });
+    if(rows.length)evidence+=table(["Measure","Reference unit","Current unit"],rows);
+  }
+  if(has("predicate")||has("missing")){
+    evidence+=details("Selection and missing-value changes",diff.recipes.map(r=>({where:r.where||[],missing:r.missing||"stop"})));
+  }
+  if(incompatible){
+    evidence+='<p class="notice">The measurement or analysis definition changed. Review the two estimates separately before comparing their magnitudes.</p>';
+  }else if(before.slope&&after.slope&&has("core")){
+    evidence+='<p>Slope changed from '+esc(fixed(before.slope))+' to '+esc(fixed(after.slope))+' '+esc(after.slope.unit)+'. '+
+      (has("used")?"The used positions changed.":"The same row positions were used.")+'</p>';
+  }else if(has("estimates")&&before.estimate!=null&&after.estimate!=null){
+    evidence+='<p>Estimate · '+fmt(before.estimate)+' to '+fmt(after.estimate)+' '+esc(after.unit)+'</p>';
+  }
+  if(layers.length){
+    if(has("used")||has("method")||has("mapping")||has("design")){
+      evidence+=table(["Run","Method","Version","Present","Selected","Used"],population);
+    }
+    if(has("exclusions"))evidence+=details("Exclusion decisions",diff.exclusions);
+    if(changes.length)evidence+='<details><summary>'+ (bytesOnly?"Preview spelling differences":"Changed positions")+'</summary>'+
+      table(["Reference row","Current row","Column","Reference","Current"],changes.map(r=>[r.record,r.otherRecord===undefined?r.record:r.otherRecord,r.column,r.before,r.after]))+
+      (diff.rowChanges?.truncated?"<p>Only the first 64 edits are shown.</p>":"")+'</details>';
+    evidence+='<p>'+esc(diff.basis)+'</p>';
+    if((["raw","units","mapping","method","predicate","missing","design","formula","contrast"].filter(has).length>1)||edits.length>1){
+      evidence+='<p class="notice">Several decisions or values changed. Rerun with one change at a time to check its contribution.</p>';
+    }
+  }
+  return panel('<span class="kicker">First difference · '+esc(first||"none")+'</span><h2>What changed?</h2>'+
+    evidence+(layers.length?'<details><summary>'+layers.length+' differing layers</summary><ol>'+
+        layers.map(k=>'<li>'+esc(reasons[k]||k)+'</li>').join("")+'</ol></details>':"")+
+    details("Compare all layers",diff));
+}
+async function selectReference(r,offset=0){
+  const box=$("#comparison");
+  const {items}=await get("/runs?dataset="+r.dataset+"&offset="+offset+"&limit=11");
+  if(!box.isConnected)return;
+  const rows=items.slice(0,10).filter(x=>x.id!==r.id);
+  box.innerHTML=panel('<h2>Choose a reference</h2><p>Current run · '+esc(runName(r))+'</p>'+
+    (rows.length?select("reference","Reference run",rows.map(x=>[x.id,runName(x)+" · "+dayStamp(x.created)]))+
+      button("checkDifference","Compare with current",true):"<p>No other saved runs on this page.</p>")+
+    pager("ref",offset,items.length>10)+'<div id="difference"></div>');
+  turnPage("ref",offset,10,n=>selectReference(r,n));
+  if(!rows.length)return;
+  const reference=$("#reference"),target=$("#difference");
+  reference.onchange=()=>target.replaceChildren();
+  bind("#checkDifference",async()=>{
+    const id=reference.value;
+    const diff=await get("/runs/"+id+"/compare?with="+r.id);
+    if(!target.isConnected||reference.value!==id)return;
+    target.innerHTML=explainDifference(diff);
+    target.scrollIntoView({block:"nearest"});
+  });
+  reference.focus();
+}
+
+const warnings={
+  MISSING_PAIR:"At least one selected pair was incomplete.",MISSING_VALUE:"A required value was absent.",
+  MISSING_VALUES:"The chosen rule omitted missing values.",SMALL_N:"At least one sample has fewer than ten observations.",
+  PERFECT_FIT:"Every used point lies on the fitted line. This does not establish predictive accuracy.",
+  CONSTANT_RESPONSE_R2_UNDEFINED:"The response is constant, so R² is undefined.",
+  INTERCEPT_EXTRAPOLATION:"Zero falls outside the observed predictor range.",
+  NARROW_RANGE:"The predictor range is very narrow.",ROUNDED_TO_ZERO:"One nonzero estimate rounds to zero at six decimal places.",
+  BINARY64:"Analysis uses binary64 approximations.",OBSERVED_ROWS_ONLY:"Results describe the observed rows only.",
+  EXPLORATORY:"The analysis is exploratory.",SCALED_CONDITION:"The scaled design is poorly conditioned. Check sensitivity.",
+  INFLUENTIAL:"Review flagged observations before interpreting this fit."
+};
+function populationNotes(a){
+  const x=a.exclusions,missing=x.missing||[],outside=x.outside||[];
+  function message(records,total,label){
+    if(!total)return "";
+    const shown=records.slice(0,12);
+    return '<p>'+esc(label)+' · '+total+' '+(total===1?"record":"records")+
+      (shown.length?' ('+esc(shown.join(", "))+(shown.length<total?" …":"")+')':"")+'</p>';
+  }
+  return message(outside,a.counts.total-a.counts.selected,"Outside selection")+
+    message(missing,a.counts.selected-a.counts.used,"Missing or incomplete")+
+    (a.warnings.length?'<ul class="notes">'+a.warnings.map(w=>'<li>'+esc(warnings[w]||w.replaceAll("_"," ").toLowerCase())+'</li>').join("")+'</ul>':"");
+}
+function diagnosticChart(rows,xKey,yKey,title){
+  const pairs=rows.filter(p=>p[xKey]!=null&&p[yKey]!=null).map(p=>[numeric(p[xKey]),numeric(p[yKey]),p.influential]);
+  if(!pairs.length)return "";
+  const xs=pairs.map(p=>p[0]),ys=pairs.map(p=>p[1]);
+  const loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys,0),hiY=Math.max(...ys,0);
+  const x=n=>loX===hiX?180:35+(n-loX)/(hiX-loX)*289;
+  const y=n=>loY===hiY?66:116-(n-loY)/(hiY-loY)*100;
+  return '<figure class="diagnostic"><h3>'+esc(title)+'</h3><svg viewBox="0 0 360 148" role="img" aria-label="'+esc(title)+'">'+
+    '<path d="M26 12V121H334M26 '+y(0)+'H334" fill="none" stroke="currentColor" stroke-opacity=".55"/>'+
+    pairs.map(p=>'<circle cx="'+x(p[0])+'" cy="'+y(p[1])+'" r="'+(p[2]?5:3.5)+'" fill="'+(p[2]?"var(--accent)":"var(--teal)")+'"/>').join("")+
+    '<text x="26" y="142" fill="currentColor">'+esc(fmt(loX))+'</text><text x="334" text-anchor="end" y="142" fill="currentColor">'+esc(fmt(hiX))+'</text></svg>'+
+    '<figcaption>Vertical range '+esc(fmt(loY))+' to '+esc(fmt(hiY))+'.</figcaption></figure>';
+}
+function diagnosis(result){
+  const rows=result.diagnostics;
+  if(!rows?.length)return "";
+  return '<details id="diagnose"><summary>Inspect diagnostic rows</summary>'+
+    '<p>Use the position in the diagnostic file to jump to a page. Each record number locates the original observation in this version.</p>'+
+    field("position","Start at diagnostic position",1,"number")+button("readPage","Show rows")+
+    '<div id="diagnosticRows"></div></details>';
+}
+async function diagnosticPage(run,offset){
+  const target=$("#diagnosticRows");
+  const {items}=await get("/runs/"+run.id+"/diagnostics?limit=41&offset="+offset);
+  if(!target.isConnected)return;
+  const rows=items.slice(0,40);
+  const keys=Array.from(new Set(rows.flatMap(Object.keys)));
+  const chart=keys.includes("residual")?
+    diagnosticChart(rows,"fitted","residual","Residual by fitted value")+
+    diagnosticChart(rows,"record","residual","Residual by record")+
+    diagnosticChart(rows,"normalQuantile","residual","Residual by normal quantile")+
+    diagnosticChart(rows,"leverage","cook","Cook’s distance by leverage"):"";
+  target.innerHTML='<p>Showing '+rows.length+' diagnostic rows from position '+(offset+1)+'.</p>'+
+    (chart?'<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p><div class="fields">'+chart+'</div>':"")+
+    (rows.length?table(keys,rows.map(p=>keys.map(k=>p[k]!=null&&typeof p[k]==="object"?JSON.stringify(p[k]):p[k]))):"")+
+    pager("details",offset,items.length>40);
+  $("#position").value=offset+1;
+  turnPage("details",offset,40,n=>diagnosticPage(run,n));
+}
