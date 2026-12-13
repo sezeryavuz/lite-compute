@@ -66,6 +66,33 @@ def tail(t, df, robust):
     return math.exp(logp), logp
 
 
+def stationarity(x, residual):
+    return np.array([math.fsum(col * residual) for col in x.T])
+
+
+def refine(x, y, r, beta):
+    """Two fixed QR corrections using compensated residuals and projections.
+
+    The projection of a residual onto Q can be recovered from R' u = X' e.
+    Then R delta = u. Do not form X'X or its inverse.
+    """
+    for _ in range(2):
+        value = y.copy()
+        compensation = np.zeros(len(y))
+        for col, coef in zip(x.T, beta, strict=True):
+            term = col * (-coef)
+            total = value + term
+            compensation += np.where(
+                np.abs(value) >= np.abs(term), (value - total) + term, (term - total) + value
+            )
+            value = total
+        score = stationarity(x, value + compensation)
+        projected = linalg.solve_triangular(r, score, trans="T")
+        beta = beta + linalg.solve_triangular(r, projected)
+        need(np.isfinite(beta).all(), "NONFINITE")
+    return beta
+
+
 def fit(a):
     raw, names, units = design(a)
     n, p = raw.shape
@@ -99,13 +126,18 @@ def fit(a):
         "SOLVER_DISAGREEMENT",
         "QR and SVD disagree beyond the scale-aware tolerance.",
     )
+    if cond <= eps ** (-0.25):
+        b = refine(x, y - baseline, r, b)
+        qr = refine(x, y - baseline, r, qr)
+        disagreement = linalg.norm(qr - b, ord=np.inf)
+        need(disagreement <= bound, "SOLVER_DISAGREEMENT", "Corrected fits disagree.")
     b[0] += baseline
     back = np.diag(1 / scale)
     back[0, 1:] = -center[1:] / scale[1:]
     beta = back @ b
     fitted = x @ b
     residual = y - fitted
-    orthogonality = linalg.norm(x.T @ residual, ord=np.inf)
+    orthogonality = linalg.norm(stationarity(x, residual), ord=np.inf)
     need(orthogonality <= 128 * cutoff * max(1.0, s[0] * linalg.norm(y)), "ORTHOGONALITY")
     sse = float(residual @ residual)
     tss = float((y - baseline) @ (y - baseline))

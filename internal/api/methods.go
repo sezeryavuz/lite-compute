@@ -46,11 +46,17 @@ var catalogue = []descriptor{
 	{"distribution", "M1", "Distribution probabilities and cutoffs", "response distribution operation parameters", "descriptive", "V", "Normal, Student t, chi-square, F, binomial or Poisson. Review support and tails."},
 }
 
+func implementation(key string) string {
+	if key == "linear" || key == "hc3" {
+		return key + "@1.0.1"
+	}
+	return key + "@1.0.0"
+}
 func (s *Service) available(key string) string {
 	if key == "tukey" || key == "games_howell" {
 		return "Independent numerical comparison unresolved"
 	}
-	if slices.Contains(s.disabled, key+"@1.0.0") {
+	if slices.Contains(s.disabled, implementation(key)) {
 		return "Disabled by operator"
 	}
 	if key != "ols1" && key != "summary" {
@@ -70,7 +76,7 @@ func (s *Service) methods(c *call) answer {
 		return hidden()
 	}
 	for _, d := range catalogue {
-		id := d.key + "@1.0.0"
+		id := implementation(d.key)
 		exact := d.section == "C0"
 		reason := s.available(d.key)
 		if reason == "" && vid != "" && exact != (v.Table.Schema.Format == "csv@1.0.0") {
@@ -108,7 +114,7 @@ func (s *Service) methods(c *call) answer {
 }
 func (s *Service) installed(recipe Map) bool {
 	for _, d := range catalogue {
-		if recipe["method"] == d.key+"@1.0.0" {
+		if recipe["method"] == implementation(d.key) {
 			return s.available(d.key) == ""
 		}
 	}
@@ -120,7 +126,7 @@ func (s *Service) installed(recipe Map) bool {
 func MethodInventory() []string {
 	var ids []string
 	for _, d := range catalogue {
-		ids = append(ids, d.key+"@1.0.0")
+		ids = append(ids, implementation(d.key))
 	}
 	return ids
 }

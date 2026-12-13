@@ -44,13 +44,15 @@ def source(c, rows, cols, title="Synthetic data", grant=rights):
 
 
 def fit(c, v, k, **args):
-    return c.fit(v, dict(method=k + "@1.0.0", floatReview=True, **args))["result"]["estimates"]
+    return c.fit(
+        v, dict(method=k + ("@1.0.1" if k in ("linear", "hc3") else "@1.0.0"), floatReview=True, **args)
+    )["result"]["estimates"]
 
 
 def preview_error(c, v, k, code, **args):
     err = c.post(
         "/versions/" + v["id"] + "/preview",
-        dict(method=k + "@1.0.0", floatReview=True, **args),
+        dict(method=k + ("@1.0.1" if k in ("linear", "hc3") else "@1.0.0"), floatReview=True, **args),
         expected=422,
     )
     assert err["error"]["code"] == code, err
