@@ -74,6 +74,9 @@ type Job struct {
 	Reference      *Reference `json:"reference,omitempty"`
 }
 type Reference struct {
+	Summary     bool              `json:"summary,omitzero"`
+	Counts      Counts            `json:"counts"`
+	Warnings    []string          `json:"warnings"`
 	Hashes      map[string]string `json:"hashes"`
 	Environment string            `json:"environment"`
 	Estimates   Map               `json:"estimates"`

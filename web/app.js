@@ -318,6 +318,16 @@ async function recompute(files,d,v){
   const {tag}=await api("/replays/preview","POST",req);
   await wait(await post("/replays",req,tag),d,v);
 }
+// Sort object names by UTF-16 code units, exactly as the manifest serializer.
+// Comparing with the original UTF-8 rejects duplicate keys and lossy numbers.
+function canonicalJSON(value,depth=0) {
+  if(depth>16)throw new Error("Nested metadata exceeds the limit.");
+  if(Array.isArray(value))return "["+value.map(x=>canonicalJSON(x,depth+1)).join(",")+"]";
+  if(value!==null&&typeof value==="object")return "{"+Object.keys(value).sort()
+    .map(k=>JSON.stringify(k)+":"+canonicalJSON(value[k],depth+1)).join(",")+"}";
+  if(typeof value==="number"&&!Number.isFinite(value))throw new Error("Invalid numeric metadata.");
+  return JSON.stringify(value);
+}
 function receive(){
   show(heading("Offline verification","Replay a study")+
     panel('<p>Choose a full length-prefixed bundle. Check its origin independently before confirming local rights.</p>'+
@@ -332,13 +342,23 @@ function receive(){
       const end=all.indexOf(10,pos);
       if(end<pos||end-pos>100)throw new Error("Invalid header.");
       const match=/^(manifest\.json|recipe\.json|result\.json|environment\.json|checksums\.sha256|source-\d\d\.(?:csv|tsv|json|jsonl|parquet)) ([0-9]{1,9})$/.exec(decoder.decode(all.subarray(pos,end)));
-      if(!match||files.has(match[1])||end+1+Number(match[2])>all.length)throw new Error("Corrupt bundle.");
+      if(!match||files.size>=69||files.has(match[1])||match[2].startsWith("0")||end+1+Number(match[2])>all.length)throw new Error("Corrupt bundle.");
       pos=end+1+Number(match[2]);files.set(match[1],all.subarray(end+1,pos));
     }
+    for(const name of ["manifest","recipe","result","environment"]){
+      const b=files.get(name+".json");
+      if(!b||b.length>1048576)throw new Error("Missing or oversized metadata.");
+      const value=readPart(files,name);
+      if(canonicalJSON(value)!==decoder.decode(b)||b[0]!==123)throw new Error("Use canonical JSON metadata.");
+    }
     const m=readPart(files,"manifest");
+    if(!Array.isArray(m.parts)||m.parts.length>67||!files.has("checksums.sha256"))throw new Error("Invalid manifest.");
     if(m.mode!=="full"||m.format!=="litecompute@1")throw new Error("A full compatible bundle is required.");
     let sums=await hash(files.get("manifest.json"))+"  manifest.json\n";
+    const seen=new Set(["manifest.json","checksums.sha256"]);
     for(const p of m.parts){
+      if(seen.has(p.label))throw new Error("Duplicate part.");
+      seen.add(p.label);
       const b=files.get(p.label);
       if(!b||b.length!==p.bytes||await hash(b)!==p.sha256)throw new Error("Corrupt or missing part.");
       sums+=p.sha256+"  "+p.label+"\n";
@@ -346,7 +366,13 @@ function receive(){
     if(sums!==decoder.decode(files.get("checksums.sha256"))||files.size!==m.parts.length+2)throw new Error("Digest mismatch.");
     const plan=readPart(files,"recipe");
     if(plan.sources.length>64||!plan.sources.length)throw new Error("Check the source graph.");
-    const source=plan.sources[0];
+    await post("/replays/inspect",{manifest:m,plan,checksums:sums,reference:readPart(files,"result"),environment:readPart(files,"environment")});
+    for(const [i,item] of plan.sources.entries()){
+      if(!item.transform){
+        const label="source-"+String(i+1).padStart(2,"0")+"."+item.schema.format.split("@")[0];
+        if(!files.has(label)||await hash(files.get(label))!==item.sha256)throw new Error("Original source missing or corrupt.");
+      }
+    }
     $("#transfer").innerHTML=details("Source rights and recipe",plan)+check("permit","I reviewed the rights and approve local retention, processing and replay.")+button("recompute","Import and replay",true);
     bind("#recompute",async()=>{
       if(!$("#permit").checked)throw new Error("Confirm rights first.");
@@ -371,6 +397,7 @@ function receive(){
           if(data.table.typed!==item.typed)throw new Error("Typed values differ.");
           v=await post("/datasets/"+d.id+"/versions",{draft:u.id},tag);
         }
+        if(v.table.typed!==item.typed)throw new Error("Rebuilt values differ.");
         rebuilt.push({d,v});
       }
       const last=rebuilt.at(-1);

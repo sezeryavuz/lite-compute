@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -65,7 +66,11 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 	if v.Table.Schema.Format == "csv@1.0.0" {
 		estimate = int64(v.Table.Rows)*256 + MiB
 	}
-	release, e := st.Reserve(estimate, min(st.Limits.Scratch, estimate+v.Input().Bytes))
+	scratch := min(st.Limits.Scratch, estimate+v.Input().Bytes)
+	if j.Reference != nil && v.Table.Schema.Format != "csv@1.0.0" {
+		scratch = st.Limits.Scratch
+	}
+	release, e := st.Reserve(estimate, scratch)
 	if e != nil {
 		return problem(e)
 	}
@@ -181,7 +186,7 @@ func (q *queue) execute(t *task) {
 			return Update(tx, j.ID, j)
 		})
 	}()
-	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || !st.Valid(v.Input()) {
+	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || j.Reference == nil && !st.Valid(v.Input()) {
 		return
 	}
 	dir, e := st.Scratch()
@@ -189,7 +194,27 @@ func (q *queue) execute(t *task) {
 		return
 	}
 	defer os.RemoveAll(dir)
-	o := s.engine.Run(t.ctx, Request{Action: "run", Schema: v.Table.Schema, Recipe: j.Recipe, Limits: st.Limits}, st.Path(v.Input()), "", dir)
+	ctx, cancel := context.WithTimeout(t.ctx, time.Duration(st.Limits.Deadline)*time.Second)
+	defer cancel()
+	g, e := s.lineage(t.principal, v.ID)
+	if e != nil {
+		return
+	}
+	limits := st.Limits
+	input := st.Path(v.Input())
+	if j.Reference != nil {
+		var err *Fault
+		input, err = s.rebuild(ctx, t.principal, g, dir, &limits)
+		if err != nil {
+			failure = err
+			return
+		}
+		dir = filepath.Join(dir, "analysis")
+		if os.Mkdir(dir, 0700) != nil {
+			return
+		}
+	}
+	o := s.engine.Run(ctx, Request{Action: "run", Schema: v.Table.Schema, Recipe: j.Recipe, Limits: limits}, input, "", dir)
 	if o.Error != nil {
 		failure = o.Error
 		return
@@ -202,17 +227,14 @@ func (q *queue) execute(t *task) {
 		return
 	}
 	h := o.Result.Hashes
-	h["raw"] = v.Raw.SHA
-	h["schema"] = Digest(v.Table.Schema)
-	h["typed"] = v.Table.Typed
-	h["transform"] = Digest(v.Transform)
-	h["recipe"] = Digest(j.Recipe)
-	h["method"] = Digest(j.Recipe["method"])
+	g.fingerprint(h, j.Recipe)
+	h["counts"] = Digest(o.Result.Counts)
 	h["diagnostics"] = detail.SHA
 	h["warnings"] = Digest(o.Result.Warnings)
 	h["estimates"] = Digest(o.Result.Estimates)
 	h["exclusions"] = Digest(o.Result.Exclusions)
 	r = Run{ID: ID(), Job: j.ID, Version: v.ID, Dataset: v.Dataset, Recipe: j.Recipe, Created: Now(), Environment: s.env, Result: *o.Result, Detail: detail}
+	h["summary"] = Digest(summaryEstimates(r))
 	if j.Reference != nil {
 		r.Verification = verify(*j.Reference, r)
 	}

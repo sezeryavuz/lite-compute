@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
@@ -53,54 +54,31 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 		return m, parts, nil
 	}
 	p := plan{Recipe: r.Recipe}
-	indices := map[string]int{}
-	var walk func(string) (int, error)
-	walk = func(id string) (int, error) {
-		if i, ok := indices[id]; ok {
-			return i, nil
-		}
-		var v Version
-		if !s.get(c, id, "version", &v) {
-			return 0, ErrInvisible
-		}
-		d, e := Data(s.store.DB, v.Dataset)
-		if e != nil {
-			return 0, e
-		}
-		x := source{Schema: v.Table.Schema, Raw: v.Raw.SHA, Typed: v.Table.Typed, Citation: d.Rights, Transform: v.Transform}
-		for _, parent := range v.Inputs {
-			i, e := walk(parent)
-			if e != nil {
-				return 0, e
-			}
-			x.Inputs = append(x.Inputs, i)
-		}
-		i := len(p.Sources)
-		if i >= 64 {
-			return 0, denied
-		}
-		p.Sources = append(p.Sources, x)
-		indices[id] = i
-		if mode == "full" && v.Raw.ID != "" {
-			ext := strings.Split(v.Table.Schema.Format, "@")[0]
-			if ext != "csv" && ext != "tsv" && ext != "json" && ext != "jsonl" && ext != "parquet" {
-				return 0, denied
-			}
-			name := fmt.Sprintf("source-%02d.%s", i+1, ext)
-			m.Parts = append(m.Parts, part{name, v.Raw.SHA, v.Raw.Bytes})
-			parts[name] = payload{obj: v.Raw}
-		}
-		return i, nil
-	}
-	if _, e := walk(r.Version); e != nil {
+	g, e := s.lineage(c.p, r.Version)
+	if e != nil {
 		return m, nil, e
+	}
+	for i, n := range g {
+		d, e := Data(s.store.DB, n.Dataset)
+		if e != nil {
+			return m, nil, e
+		}
+		p.Sources = append(p.Sources, source{Schema: n.Table.Schema, Raw: n.Raw.SHA, Typed: n.Table.Typed, Citation: d.Rights, Transform: n.Transform, Inputs: n.parents})
+		if mode == "full" && n.Raw.ID != "" {
+			name := sourceLabel(i, n.Table.Schema)
+			if name == "" {
+				return m, nil, denied
+			}
+			m.Parts = append(m.Parts, part{name, n.Raw.SHA, n.Raw.Bytes})
+			parts[name] = payload{obj: n.Raw}
+		}
 	}
 	add("recipe.json", p)
 	estimates := r.Result.Estimates
 	if mode == "recipe" {
 		estimates = summaryEstimates(r)
 	}
-	add("result.json", Reference{Hashes: r.Result.Hashes, Environment: Digest(r.Environment), Estimates: estimates})
+	add("result.json", Reference{Hashes: r.Result.Hashes, Environment: Digest(r.Environment), Estimates: estimates, Summary: mode == "recipe", Counts: r.Result.Counts, Warnings: r.Result.Warnings})
 	add("environment.json", r.Environment)
 	return m, parts, nil
 }
@@ -193,17 +171,20 @@ type Replay struct {
 	Environment Map       `json:"environment"`
 }
 
-func (s *Service) replay(c *call) answer {
-	if !c.p.has("data:read") || !c.p.has("run:read") {
-		return denied()
+func sourceLabel(i int, s Schema) string {
+	ext := strings.Split(s.Format, "@")[0]
+	switch ext {
+	case "csv", "tsv", "json", "jsonl", "parquet":
+		return fmt.Sprintf("source-%02d.%s", i+1, ext)
 	}
-	var x Replay
-	if !c.decode(&x) {
-		return invalid()
-	}
-	if !s.installed(x.Plan.Recipe) {
-		return fail(422, "BLOCKED", "A required method version is unavailable.")
-	}
+	return ""
+}
+
+func isDigest(s string) bool { return len(s) == 64 && strings.Trim(s, "0123456789abcdef") == "" }
+
+// Inspect every part and the entire graph before the browser offers any data
+// for storage. An independently delivered checksum is still needed for trust.
+func (s *Service) inspect(x Replay) answer {
 	m := x.Manifest
 	if m.Mode == "receipt" || len(x.Plan.Sources) == 0 {
 		return fail(422, "INCOMPLETE", "A receipt has no reproducible inputs.")
@@ -212,57 +193,131 @@ func (s *Service) replay(c *call) answer {
 		return fail(422, "BLOCKED", "Use a compatible reader.")
 	}
 	corrupt := fail(422, "CORRUPT", "Verify all checksums against a trusted copy.")
-	if x.Checksums != string(checks(m)) || Digest(x.Environment) != x.Reference.Environment {
+	ref := x.Reference
+	if len(x.Plan.Sources) > 64 || len(m.Parts) > 67 || x.Checksums != string(checks(m)) || Digest(x.Environment) != ref.Environment || m.Audience == "" || ref.Summary != (m.Mode == "recipe") {
 		return corrupt
 	}
-	var v Version
-	if !s.get(c, x.Version, "version", &v) {
-		return fail(422, "INCOMPLETE", "Import the reviewed sources first.")
+	if len(ref.Hashes) != len(layers)-1 {
+		return corrupt
 	}
-	expected := map[string][]byte{"recipe.json": Canon(x.Plan), "result.json": Canon(x.Reference), "environment.json": Canon(x.Environment)}
-	actual := map[string]Object{}
-	var walk func(int, Version) bool
-	walk = func(i int, w Version) bool {
-		if i < 0 || i >= len(x.Plan.Sources) {
-			return false
+	for _, k := range layers {
+		if k != "environment" && !isDigest(ref.Hashes[k]) {
+			return corrupt
 		}
-		z := x.Plan.Sources[i]
-		if z.Raw != w.Raw.SHA || z.Typed != w.Table.Typed || Digest(z.Schema) != Digest(w.Table.Schema) || len(w.Inputs) != len(z.Inputs) || Digest(z.Transform) != Digest(w.Transform) {
-			return false
+	}
+	field := "estimates"
+	if ref.Summary {
+		field = "summary"
+	}
+	if ref.Hashes[field] != Digest(ref.Estimates) || ref.Hashes["warnings"] != Digest(ref.Warnings) || ref.Hashes["counts"] != Digest(ref.Counts) || ref.Hashes["recipe"] != Digest(x.Plan.Recipe) {
+		return corrupt
+	}
+	if !ref.Summary && Digest(summaryEstimates(Run{Result: Result{Estimates: ref.Estimates}})) != ref.Hashes["summary"] {
+		return corrupt
+	}
+	expected := map[string][]byte{"recipe.json": Canon(x.Plan), "result.json": Canon(ref), "environment.json": Canon(x.Environment)}
+	originals := map[string]string{}
+	referenced := make([]bool, len(x.Plan.Sources))
+	g := make(graph, len(x.Plan.Sources))
+	for i, z := range x.Plan.Sources {
+		if !isDigest(z.Typed) || len(z.Inputs) > 2 || len(z.Inputs) == 0 && (z.Transform != nil || !isDigest(z.Raw)) || len(z.Inputs) > 0 && (z.Transform == nil || z.Raw != "") {
+			return corrupt
 		}
-		if w.Raw.ID != "" {
-			if !s.store.Valid(w.Raw) {
-				return false
+		for _, j := range z.Inputs {
+			if j < 0 || j >= i {
+				return corrupt
 			}
+			referenced[j] = true
+		}
+		r := z.Citation
+		if !validRights(r) || !r.Results || !r.Metadata || r.Audience != m.Audience || m.Mode == "full" && (!r.Originals || !r.Rows) {
+			return fail(422, "BLOCKED", "The supplied rights do not permit this replay.")
+		}
+		g[i] = node{Version: Version{Table: Table{Schema: z.Schema, Typed: z.Typed}, Transform: z.Transform}, parents: z.Inputs}
+		if z.Raw != "" {
+			name := sourceLabel(i, z.Schema)
+			if name == "" {
+				return fail(422, "BLOCKED", "The source reader is unavailable.")
+			}
+			g[i].Raw.ID = "source"
+			g[i].Raw.SHA = z.Raw
 			if m.Mode == "full" {
-				actual[fmt.Sprintf("source-%02d.%s", i+1, strings.Split(w.Table.Schema.Format, "@")[0])] = w.Raw
+				originals[name] = z.Raw
 			}
 		}
-		for k, id := range w.Inputs {
-			var parent Version
-			if z.Inputs[k] >= i || !s.get(c, id, "version", &parent) || !walk(z.Inputs[k], parent) {
-				return false
-			}
+	}
+	if slices.Contains(referenced[:len(referenced)-1], false) {
+		return corrupt
+	}
+	fingerprints := map[string]string{}
+	g.fingerprint(fingerprints, x.Plan.Recipe)
+	for k, v := range fingerprints {
+		if v != ref.Hashes[k] {
+			return corrupt
 		}
-		return true
 	}
-	if !walk(len(x.Plan.Sources)-1, v) {
-		return fail(422, "DIFFERENT", "Compare source bytes, schema, transformations and typed digests.")
-	}
+	var size int64
 	for _, p := range m.Parts {
-		if b, ok := expected[p.Label]; ok && Sum(b) == p.SHA && int64(len(b)) == p.Bytes {
+		if b, known := expected[p.Label]; known && Sum(b) == p.SHA && int64(len(b)) == p.Bytes {
 			delete(expected, p.Label)
 			continue
 		}
-		if obj, ok := actual[p.Label]; ok && obj.SHA == p.SHA && obj.Bytes == p.Bytes {
-			delete(actual, p.Label)
+		if hash, known := originals[p.Label]; known && hash == p.SHA && p.Bytes > 0 && p.Bytes <= s.store.Limits.Source {
+			size += p.Bytes
+			delete(originals, p.Label)
 			continue
 		}
 		return corrupt
 	}
-	if len(actual)+len(expected) != 0 {
+	if len(expected)+len(originals) != 0 {
 		return corrupt
 	}
+	if size > s.store.Limits.Saved {
+		return fail(422, "BLOCKED", "Originals exceed this library's total capacity.")
+	}
+	if !s.installed(x.Plan.Recipe) {
+		return fail(422, "BLOCKED", "A required method version is unavailable.")
+	}
+	return ok(Map{"originalBytes": size, "sources": len(x.Plan.Sources), "environmentChanged": Digest(s.env) != ref.Environment})
+}
+
+func (s *Service) replay(c *call) answer {
+	if !c.p.has("data:read") || !c.p.has("run:read") || !c.p.has("methods:read") {
+		return denied()
+	}
+	var x Replay
+	if !c.decode(&x) {
+		return invalid()
+	}
+	checked := s.inspect(x)
+	if checked.status != 200 || strings.HasSuffix(c.r.URL.Path, "/inspect") {
+		return checked
+	}
+	incomplete := fail(422, "INCOMPLETE", "Import the reviewed inputs first.")
+	different := fail(422, "DIFFERENT", "Compare source bytes, schema, transformations and typed digests.")
+	g, e := s.lineage(c.p, x.Version)
+	if e != nil {
+		return incomplete
+	}
+	if len(g) != len(x.Plan.Sources) {
+		return different
+	}
+	lengths := map[string]int64{}
+	for _, part := range x.Manifest.Parts {
+		lengths[part.Label] = part.Bytes
+	}
+	for i, w := range g {
+		z := x.Plan.Sources[i]
+		if z.Raw != w.Raw.SHA || z.Typed != w.Table.Typed || Digest(z.Schema) != Digest(w.Table.Schema) || !slices.Equal(z.Inputs, w.parents) || Digest(z.Transform) != Digest(w.Transform) {
+			return different
+		}
+		if w.Raw.ID != "" {
+			if x.Manifest.Mode == "full" && lengths[sourceLabel(i, w.Table.Schema)] != w.Raw.Bytes || !s.store.Valid(w.Raw) {
+				return fail(422, "CORRUPT", "Original lengths or checksums do not match.")
+			}
+		}
+	}
+	v := g[len(g)-1].Version
 	tag := s.ticket(c, x)
 	if strings.HasSuffix(c.r.URL.Path, "/preview") {
 		c.tag(tag)

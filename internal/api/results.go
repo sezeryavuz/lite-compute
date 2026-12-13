@@ -61,7 +61,7 @@ func (s *Service) details(c *call) answer {
 	return ok(Map{"items": items})
 }
 
-var layers = []string{"raw", "schema", "typed", "transform", "selected", "used", "exclusions", "method", "recipe", "environment", "core", "estimates", "diagnostics", "warnings"}
+var layers = []string{"raw", "parser", "schema", "units", "categories", "nulls", "sourceValues", "transform", "typed", "mapping", "predicate", "missing", "selected", "used", "counts", "exclusions", "design", "contrast", "formula", "method", "uncertainty", "recipe", "environment", "core", "estimates", "summary", "diagnostics", "warnings"}
 
 func changes(a, b map[string]string, env bool) []string {
 	var result []string
@@ -181,6 +181,7 @@ func (s *Service) exportRoutes() {
 	s.route("POST /runs/{id}/exports", "export:result", s.export)
 	s.route("GET /exports/{id}/manifest", "export:result", s.download)
 	s.route("GET /exports/{id}/parts/{label}", "export:result", s.download)
+	s.route("POST /replays/inspect", "run:create", s.replay)
 	s.route("POST /replays/preview", "run:create", s.replay)
 	s.route("POST /replays", "run:create", s.replay)
 }
