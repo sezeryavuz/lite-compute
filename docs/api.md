@@ -46,7 +46,8 @@ python3 -B tests/contract/consumer.py ./litecompute
 
 All paths below are relative to `/api/v1`. Preserve opaque identifiers as
 received. For ordinary lists use `offset` from zero and `limit` from 1 to 200
-(default 50). The provider page size is separate. Use a fresh random
+(default 50). The `q` search accepts metadata fragments or a complete
+dataset or version ID. The provider page size is separate. Use a fresh random
 `Idempotency-Key` for each new mutation after pairing. A 32-character
 lowercase hexadecimal random value works. Use `application/json` for
 structured requests up to 1 MiB. Unknown request members can be rejected.

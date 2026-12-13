@@ -72,9 +72,15 @@ func (f catalogueFilter) text(fields ...string) bool {
 	}
 	return false
 }
+
+// Short unit names often occur by chance within random identifiers.
+// Reserve free-text matching for human metadata and stable column names.
+func (f catalogueFilter) matchesID(id string) bool {
+	return strings.EqualFold(f.needle, id)
+}
 func (f catalogueFilter) includes(d Dataset) bool {
 	return f.text(d.Title, d.Description, d.Rights.Creator, d.Rights.Source, d.Rights.Citation, d.Rights.Version,
-		d.Rights.License, d.Rights.PersistentID, d.ID) || f.text(d.Tags...)
+		d.Rights.License, d.Rights.PersistentID) || f.matchesID(d.ID) || f.text(d.Tags...)
 }
 func (s *Service) matches(c *call, d Dataset, f catalogueFilter) (bool, error) {
 	general := f.includes(d)
@@ -96,7 +102,7 @@ func (s *Service) matches(c *call, d Dataset, f catalogueFilter) (bool, error) {
 		if f.method != nil && (s.available(f.method.key) != "" || compatibility(*f.method, v.Table.Schema) != "") {
 			return true
 		}
-		match = general || f.text(v.Note, v.ID)
+		match = general || f.text(v.Note) || f.matchesID(v.ID)
 		for _, col := range v.Table.Schema.Columns {
 			if match || f.text(col.Name, col.ID, col.Unit) {
 				match = true
