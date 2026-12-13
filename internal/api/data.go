@@ -14,17 +14,29 @@ import (
 )
 
 func validRights(r Rights) bool {
-	_, e := time.Parse(time.DateOnly, r.Retrieved)
-	return e == nil && r.Creator != "" && r.Citation != "" && r.Version != "" && r.Source != "" && r.License != "" && r.Basis != "" && r.Audience != "" &&
-		r.Process && r.Retain && r.Confirmed && (r.Expires == 0 || r.Expires > Now())
+	for _, value := range []string{r.Creator, r.Citation, r.Version, r.Source, r.License, r.Basis, r.Audience} {
+		if strings.TrimSpace(value) == "" {
+			return false
+		}
+	}
+	date, e := time.Parse(time.DateOnly, r.Retrieved)
+	const lastSecond = 253402300799 // 9999-12-31T23:59:59Z
+	return e == nil && date.Year() > 0 && r.Process && r.Retain && r.Confirmed &&
+		(r.Expires == 0 || r.Expires > Now() && r.Expires <= lastSecond)
 }
 func (s *Service) datasets(c *call) answer {
 	db := s.store.DB
 	if c.r.Method == "POST" {
-		var d Dataset
-		if !c.decode(&d) || d.ID != "" || d.Created != 0 || strings.TrimSpace(d.Title) == "" || len(d.Title) > 256 || len(c.body) > 16384 {
+		var in struct {
+			Title       string   `json:"title"`
+			Description string   `json:"description"`
+			Tags        []string `json:"tags"`
+			Rights      Rights   `json:"rights"`
+		}
+		if len(c.body) > 16384 || !c.decode(&in) || strings.TrimSpace(in.Title) == "" || len(in.Title) > 256 {
 			return invalid()
 		}
+		d := Dataset{Title: in.Title, Description: in.Description, Tags: in.Tags, Rights: in.Rights}
 		if !validRights(d.Rights) {
 			return fail(422, "RIGHTS", "Confirm current rights, provenance, processing and retention.")
 		}

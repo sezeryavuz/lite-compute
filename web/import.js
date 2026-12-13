@@ -27,7 +27,7 @@ function readRights(){
   if(!["process","retain","confirm"].every(id=>$("#"+id).checked))throw new Error("Review processing and retention rights before you upload.");
   const end=inputText("expires");
   const expires=end?Math.floor(new Date(end).getTime()/1000):0;
-  if(end&&(!Number.isSafeInteger(expires)||expires<=Date.now()/1000))throw new Error("Check when this permission expires.");
+  if(end&&(!Number.isSafeInteger(expires)||expires<=Date.now()/1000||expires>253402300799))throw new Error("Check when this permission expires.");
   return {...rights,expires,process:true,retain:true,confirmed:true,persistentId:inputText("persistentId"),
     metadata:$("#shareMetadata").checked,results:$("#shareResults").checked,rows:$("#shareRows").checked,originals:$("#shareOriginals").checked,fetch:false};
 }

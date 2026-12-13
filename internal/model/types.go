@@ -41,7 +41,7 @@ func Canon(v any) []byte {
 	return c
 }
 func Digest(v any) string { return Sum(Canon(v)) }
-func Decode(b []byte, v any) error {
+func Decode(b []byte, v any, options ...json.Options) error {
 	d := jsontext.NewDecoder(bytes.NewReader(b))
 	for {
 		_, e := d.ReadToken()
@@ -52,7 +52,7 @@ func Decode(b []byte, v any) error {
 			return errors.New("invalid JSON")
 		}
 	}
-	return json.Unmarshal(b, v, json.RejectUnknownMembers(true))
+	return json.Unmarshal(b, v, append(options, json.RejectUnknownMembers(true))...)
 }
 
 // DecodeOptions rejects nulls before a scalar decoder can turn one into

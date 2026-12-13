@@ -10,6 +10,45 @@ from formats import col
 from motion import raw, schema
 
 
+def declarations():
+    with lab() as c:
+        latest = 253402300799
+        grant = dict(title="Synthetic source", rights=rights)
+        for key in ("id", "created"):
+            c.post("/datasets", dict(grant, **{key: "" if key == "id" else 0}), expected=422)
+        checks = 0
+
+        def reject(key, value, reason="RIGHTS"):
+            nonlocal checks
+            answer = c.post("/datasets", dict(grant, rights=dict(rights, **{key: value})), expected=422)
+            assert answer["error"]["code"] == reason
+            checks += 1
+
+        for key in rights:
+            reject(key, None, "INVALID_REQUEST")
+        for key in ("creator", "citation", "version", "source", "license", "basis", "audience"):
+            reject(key, "\t\u00a0 ")
+        for end in (-1, 1, int(time.time()), latest + 1, 2**53 + 1, 2**63 - 1):
+            reject("expires", end)
+        for date in ("0000-01-01", "2001-02-29"):
+            reject("retrieved", date)
+        assert c.get("/datasets")["items"] == []
+        # Omitting a sharing flag never grants it.
+        minimum = {
+            k: v
+            for k, v in rights.items()
+            if k not in {"expires", "persistentId", "metadata", "results", "rows", "originals", "fetch"}
+        }
+        c.dataset("No sharing", minimum)
+        c.dataset("End of year 9999", dict(rights, expires=latest))
+        saved = {x["title"]: x["rights"] for x in c.get("/datasets")["items"]}
+        assert saved["End of year 9999"] == dict(rights, expires=latest)
+        assert saved["No sharing"] == dict(
+            rights, metadata=False, results=False, rows=False, originals=False
+        )
+        print(checks, "invalid rights records denied, maximum expiry and omitted permissions preserved")
+
+
 def main():
     with lab() as a:
         first = a.post(
@@ -92,4 +131,5 @@ def main():
 
 
 if __name__ == "__main__":
+    declarations()
     main()

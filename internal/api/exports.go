@@ -204,12 +204,10 @@ type Replay struct {
 }
 
 func sourceLabel(i int, s Schema) string {
-	ext := strings.Split(s.Format, "@")[0]
-	switch ext {
-	case "csv", "tsv", "json", "jsonl", "parquet":
-		return fmt.Sprintf("source-%02d.%s", i+1, ext)
+	if !KnownReader(s.Format) {
+		return ""
 	}
-	return ""
+	return fmt.Sprintf("source-%02d.%s", i+1, strings.TrimSuffix(s.Format, "@1.0.0"))
 }
 
 func isDigest(s string) bool { return len(s) == 64 && strings.Trim(s, "0123456789abcdef") == "" }
@@ -274,6 +272,15 @@ func (s *Service) inspect(x Replay) answer {
 		}
 		if !isDigest(z.Typed) || len(z.Inputs) > 2 || len(z.Inputs) == 0 && (z.Transform != nil || !isDigest(z.Raw)) || len(z.Inputs) > 0 && (z.Transform == nil || z.Raw != "") {
 			return corrupt
+		}
+		if len(z.Schema.Columns) == 0 || len(z.Schema.Columns) > s.store.Limits.Columns {
+			return fail(422, "BLOCKED", "The source width is outside the current installation limits.")
+		}
+		if len(z.Inputs) > 0 {
+			steps, _ := z.Transform["steps"].([]any)
+			if z.Schema.Format != "parquet" || len(z.Transform) != 1 || len(steps) == 0 || len(steps) > 32 || len(z.Inputs) == 2 && z.Inputs[0] == z.Inputs[1] {
+				return corrupt
+			}
 		}
 		for _, j := range z.Inputs {
 			if j < 0 || j >= i {

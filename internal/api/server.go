@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	json "encoding/json/v2"
 	"errors"
 	"io"
 	"mime"
@@ -50,8 +51,18 @@ type call struct {
 	operation string
 }
 
+// An explicit null must never turn an expiry into an unlimited grant.
+// Apply this rule to incoming declarations, including nested replay sources,
+// without changing the decoder for already persisted catalogue documents.
+var requestFields = json.WithUnmarshalers(json.UnmarshalFunc(func(b []byte, r *catalog.Rights) error {
+	if !DecodeOptions(b, r, 1) {
+		return errors.New("invalid permission fields")
+	}
+	return nil
+}))
+
 func (c *call) decode(v any) bool {
-	return len(c.body) > 0 && string(c.body) != "null" && Decode(c.body, v) == nil
+	return len(c.body) > 0 && !bytes.Equal(bytes.TrimSpace(c.body), []byte("null")) && Decode(c.body, v, requestFields) == nil
 }
 func (c *call) id() string          { return c.r.PathValue("id") }
 func (c *call) match(v string) bool { return c.r.Header.Get("If-Match") == strconv.Quote(v) }

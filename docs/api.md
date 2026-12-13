@@ -93,7 +93,11 @@ The server performs further checks on types, units, design and design size.
 1. `POST /datasets` with title and reviewed `rights`. Use the
    [synthetic declaration](../tests/contract/client.py) only for the matching
    example. Verify the citation, permitted use, storage, audiences and expiry
-   independently for any other input. Retain the response `id`.
+   independently for any other input. Use nonblank provenance fields and a
+   calendar date in years 0001 through 9999. An optional `expires` is a
+   future Unix second up to `253402300799` (end of year 9999 UTC). Omit it
+   or use zero only when no expiry applies. Explicit null fields are invalid.
+   Omitted sharing flags are false. Retain the response `id`.
 2. `POST /datasets/{id}/drafts` with the exact [CSV](../web/examples/motion.csv)
    as bytes, its Content-Length and its lowercase SHA-256 in
    `X-Content-SHA256`. A draft has its own ID. A sample from
@@ -403,7 +407,10 @@ approval steps with embedded inputs.
 
 Map the decoded metadata to `manifest`, `plan`, `reference` and `environment`
 in the `Replay` schema. Include the exact checksum text in `checksums`.
-`POST /replays/inspect` checks structure before import. Rebuild any missing
+`POST /replays/inspect` checks the declaration for each source, available
+reader versions, widths and ordered parent links before import. A derived
+source needs a Parquet schema and one or two distinct earlier inputs.
+Rebuild any missing
 versions in source order under independently reviewed local permissions.
 Use the final local `version` and, where required, the uploaded diagnostic
 reference as `diagnosticDraft`. Review `POST /replays/preview` and confirm

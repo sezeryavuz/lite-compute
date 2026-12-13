@@ -59,6 +59,15 @@ def original():
             b, "recipe.json", lambda z: z["sources"][0]["rights"].update(originals=False)
         )
         c.replay(v, inaccessible, bad="BLOCKED")
+        for edit, reason in [
+            (lambda z: z["rights"].update(expires=None), "INVALID_REQUEST"),
+            (lambda z: z["rights"].update(expires=253402300800), "BLOCKED"),
+            (lambda z: z["rights"].update(basis=" "), "BLOCKED"),
+            (lambda z: z["schema"].update(format="csv@no-such-version"), "BLOCKED"),
+            (lambda z: z["schema"].update(columns=[]), "BLOCKED"),
+        ]:
+            changed = rewrite(b, "recipe.json", lambda z: edit(z["sources"][0]))
+            c.replay(v, changed, bad=reason)
         for name, content, spec, method, layer in [
             ("bytes", raw.replace(b"\n", b"\r\n"), schema, recipe, "raw"),
             (
@@ -133,6 +142,14 @@ def derived():
             r = c.fit(v, welch)
             bundle = c.export(r)
             assert r["result"]["hashes"]["raw"] == sha(assay)
+            for edit in [
+                lambda z: z.update(inputs=[0, 0]),
+                lambda z: z["schema"].update(format="csv"),
+                lambda z: z["transform"].update(steps=[]),
+                lambda z: z["transform"].update(extra=True),
+            ]:
+                changed = rewrite(bundle, "recipe.json", lambda z: edit(z["sources"][-1]))
+                c.replay(v, changed, bad="CORRUPT")
             # Move both disposable materializations out of reach. No result or
             # stored data in a user's library is touched by this fixture.
             moved = []
