@@ -74,6 +74,13 @@ def study(c):
         )
         for method in ("welch", "student"):
             compare(v, method, dict(CONTRAST, commonVariance=method == "student"), mean)
+        for method in ("anova", "welch_anova"):
+            compare(
+                v,
+                method,
+                dict(GROUPS, commonVariance=method == "anova"),
+                lambda e: close(e["groups"]["B"]["mean"], Fraction(1, 3)),
+            )
         p = source(c, [(i, g, x if g == "B" else 0) for i, x in enumerate(b) for g in "AB"], FIELDS)
         pairs = dict(CONTRAST, design=dict(independent, kind="paired", visit="g"))
         compare(p, "paired", pairs, mean)

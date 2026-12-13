@@ -107,6 +107,14 @@ def separated(values):
         assert abs(student(18, target) - common) < ORACLE_ERROR
         assert common < unequal < 0
     print("Four widely separated groups match F identities and direct Student log tails")
+    for power in (10, 15, 20, 24, 25, 26):
+        r, t, logp, low, high = values["near" + str(power)]
+        scale = D(2**power)
+        expected = scale / (scale**2 + 1).sqrt()
+        assert abs(expected - r) < D("3e-16") and low < r < high
+        assert abs(t / (D(6).sqrt() * scale) - 1) < D("1e-15")
+        assert abs(student(6, 6 * scale**2) - logp) < ORACLE_ERROR
+    print("Six nearly affine pairs match direct Student log tails and correlation identities")
 
 
 def verify():

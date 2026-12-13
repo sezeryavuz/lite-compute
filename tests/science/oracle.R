@@ -307,3 +307,14 @@ for (power in c(18,26,32,40)) {
       pf(f,1,18,lower.tail=FALSE,log.p=TRUE),
       pf(f,1,225/17,lower.tail=FALSE,log.p=TRUE)))
 }
+
+# Eight balanced values. Both columns have zero mean. The noise is
+# orthogonal to x and has the same squared norm. asinh(a) = atanh(r).
+for (power in c(10,15,20,24,25,26)) {
+  a <- 2^power
+  score <- asinh(a)
+  stat <- a*sqrt(6)
+  emit(paste0("near",power),c(tanh(score),stat,
+       log(2)+pt(-stat,6,log.p=TRUE),
+       tanh(score+c(-1,1)*qnorm(.975)/sqrt(5))))
+}
