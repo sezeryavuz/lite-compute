@@ -83,26 +83,31 @@ def migrated(c, items):
         r = c.get("/runs/" + items[case]["run"])
         before = items[case]["hashes"]
         assert r["result"]["hashes"] == before
-        # The original Factorial version is intentionally retired. Preserve
-        # the earlier record and explicitly review this fixed synthetic
-        # recipe before calculating the replacement in the same library.
-        replaced = case == "C"
+        # Recheck the two frozen recipes before requesting their replacements.
+        # No automatic substitution is allowed in either replay route.
+        replaced = case in ("B", "C")
         if replaced:
-            assert r["recipe"] == dict(models.recipe, method="linear@1.0.2")
+            recipe, earlier = (welch, "welch@1.0.1") if case == "B" else (models.recipe, "linear@1.0.2")
+            assert r["recipe"] == dict(recipe, method=earlier)
             denied = c.post("/runs/" + r["id"] + "/replays/preview", expected=422)
             assert denied["error"]["code"] == "BLOCKED"
             v = c.get("/versions/" + items[case]["version"])
             c.replay(v, c.export(r), bad="BLOCKED")
-            revised = c.fit(v, models.recipe)
-            assert revised["id"] != r["id"] and revised["recipe"] == models.recipe
-            assert revised["result"]["estimates"] == r["result"]["estimates"]
+            revised = c.fit(v, recipe)
+            assert revised["id"] != r["id"] and revised["recipe"] == recipe
+            if case == "B":
+                for run in (r, revised):
+                    assay_result(run)
+                assert revised["result"]["estimates"]["df"] == 5
+            else:
+                assert revised["result"]["estimates"] == r["result"]["estimates"]
             assert c.get("/runs/" + r["id"]) == r
             fresh = replay(revised)
         else:
             fresh = replay(r)
         after = fresh["result"]["hashes"]
         assert before.keys() == after.keys()
-        assert fresh["result"]["estimates"] == r["result"]["estimates"]
+        assert fresh["result"]["estimates"] == (revised if replaced else r)["result"]["estimates"]
         prior = r["environment"]["implementations"]
         active = fresh["environment"]["implementations"]
         stages = {} if case == "A" else {"parser": "parser", "analysis": "method"}
@@ -110,7 +115,13 @@ def migrated(c, items):
             stages["transform"] = "transform"
         changes = {field for stage, field in stages.items() if prior[stage] != active[stage]}
         expected = changes | ({"recipe"} if replaced else set())
-        assert expected == {k for k in before if before[k] != after[k]}
+        if case == "B":
+            # The earlier Welch denominator rounded to 4.999999999999999.
+            # This fixture has an exact df of 5. Both agree with R to tolerance.
+            assert r["result"]["estimates"]["df"] < 5
+            expected.update({"core", "estimates", "summary"})
+        different = {k for k in before if before[k] != after[k]}
+        assert expected == different, (case, expected, different)
         report = fresh["verification"]
         delta = changes - {"method"} if replaced else changes
         assert set(report["differences"]) - {"environment"} == delta
@@ -121,7 +132,15 @@ def migrated(c, items):
         evidence[case] = {"changedImplementations": sorted(changes), "seconds": round(now() - start, 5)}
         if replaced:
             evidence[case]["reviewedReplacement"] = True
+            evidence[case]["differentHashes"] = sorted(different)
     return evidence
+
+
+def assay_result(run):
+    assert run["result"]["counts"] == dict(total=10, selected=9, used=7)
+    e = run["result"]["estimates"]
+    assert e["estimate"] == 2 and e["direction"] == "B minus A" and e["unit"] == "mg/L"
+    close([e["statistic"], e["df"], e["se"], e["p"], *e["interval"]], references["welch"])
 
 
 def primary(c, historical=False):
@@ -146,11 +165,8 @@ def primary(c, historical=False):
     b = c.upload(c.dataset("Assay"), assay, assay_schema())
     b = c.transform(b, clean)
     fit = now()
-    r = c.fit(b, welch)
-    assert r["result"]["counts"] == dict(total=10, selected=9, used=7)
-    e = r["result"]["estimates"]
-    assert e["estimate"] == 2 and e["direction"] == "B minus A" and e["unit"] == "mg/L"
-    close([e["statistic"], e["df"], e["se"], e["p"], *e["interval"]], references["welch"])
+    r = c.fit(b, dict(welch, method="welch@1.0.1") if historical else welch)
+    assay_result(r)
     record("B", b, r, start, fit)
     raw = "".join(models.factorial()).encode()
     assert sha(raw) == "84f62681ec79d040beb414578fcc10311ead966ba3994a5d1d8985b7fc053162"

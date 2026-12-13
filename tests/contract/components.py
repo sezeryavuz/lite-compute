@@ -22,8 +22,9 @@ def rejected(root):
         ["--components=core,anything"],
         ["--components=core,", "--components=core"],
         ["--components=core", "--components=core,columnar,statistics"],
-        ["--components=core", "--methods=welch@1.0.1"],
+        ["--components=core", "--methods=welch@1.0.2"],
         ["--methods=welch@1.0.0"],
+        ["--methods=welch@1.0.1"],
         ["--methods=tukey@1.0.0"],
         ["--methods=summary@1.0.0,summary@1.0.0"],
         ["--methods=ols1@1.0.0", "--disable=ols1@1.0.0"],
@@ -145,10 +146,10 @@ def main(root):
         assert c.post(work + "/preview", recipe, expected=422)["error"]["code"] == "METHOD"
         check(motion, c.fit(motion, recipe), 0)
 
-    with service(root, fresh=False, extra=("--methods=summary@1.0.0,welch@1.0.1",)) as (host, code, _):
+    with service(root, fresh=False, extra=("--methods=summary@1.0.0,welch@1.0.2",)) as (host, code, _):
         c = Client(host, code)
         selected = set(c.get("/session")["methods"])
-        assert selected == {"summary@1.0.0", "welch@1.0.1"}
+        assert selected == {"summary@1.0.0", "welch@1.0.2"}
         menu = c.get("/methods?limit=200")["items"]
         assert {m["id"] for m in menu if m["available"]} == selected
         path = "/versions/" + motion["id"] + "/preview"
@@ -156,9 +157,9 @@ def main(root):
         assert c.post(path, welch, expected=422)["error"]["code"] == "METHOD"
         assert c.replay(ready, bundle)["result"]["hashes"] == run["result"]["hashes"]
 
-    with service(root, fresh=False, extra=("--disable=welch@1.0.1",)) as (host, code, _):
+    with service(root, fresh=False, extra=("--disable=welch@1.0.2",)) as (host, code, _):
         c = Client(host, code)
-        assert c.get("/methods/welch@1.0.1")["blocked"] == "Disabled by operator"
+        assert c.get("/methods/welch@1.0.2")["blocked"] == "Disabled by operator"
         c.replay(ready, bundle, bad="BLOCKED")
         assert c.get("/runs/" + run["id"]) == run
         check(motion, c.fit(motion, recipe), 0)

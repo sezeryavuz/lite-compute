@@ -36,7 +36,14 @@ function retiredMethod(id){
   }
   const model=key==="linear"||key==="hc3";
   const tests=["pearson","anova","welch_anova"].includes(key);
-  const replacement=key+(model?"@1.0.3":tests?"@1.0.2":"@1.0.1");
+  const centres=["one","welch","student","yuen","covariance"].includes(key);
+  const replacement=key+(model||tests?"@1.0.3":centres?"@1.0.2":"@1.0.1");
+  if(tests&&version==="1.0.2"||centres&&version==="1.0.1"||key==="paired"&&version==="1.0.0"){
+    const risk=key==="pearson"?"A correlation close to one in magnitude can distort the reported test.":
+      key==="anova"?"Large differences between groups can distort the F statistic.":
+      "Rounding can erase a small mean or covariance when large values cancel.";
+    return {replacement,reason:"Retired calculation. "+risk+" Review the measurements and calculate again."};
+  }
   if(model&&version==="1.0.2"||tests&&version==="1.0.1")
     return {replacement,reason:"Retired calculation. A very small probability and its logarithm can lose precision. Review a fresh calculation before interpreting the tail."};
   if(model&&version==="1.0.0")return {replacement,

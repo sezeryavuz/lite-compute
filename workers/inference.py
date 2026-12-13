@@ -5,9 +5,12 @@ import math
 import sys
 from bisect import bisect_left, bisect_right
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from fractions import Fraction
 from itertools import combinations, repeat
 
+import centering
 import numpy as np
+from centering import Sample, number, root
 from common import need, real, unit
 from discrete import quantiles as count_cutoffs
 from reductions import origin
@@ -64,41 +67,53 @@ def association(a):
         need(not r.get("inference"), "PERMUTATION_REQUIRED")
         ties = [a.n - len(np.unique(v)) for v in columns]
         columns = [stats.rankdata(v, method="average") for v in columns]
+    else:
+        samples = [Sample(v) for v in columns]
     results = []
     for i, j in combinations(range(len(ids)), 2):
         x, y = columns[i], columns[j]
         out = dict(left=ids[i], right=ids[j], n=a.n, unit="1")
-        if a.kind == "covariance":
-            out.update(
-                estimate=np.cov(x, y, ddof=1)[0, 1],
-                unit=product(difference(unit(a.cols[ids[i]])), difference(unit(a.cols[ids[j]]))),
-                divisor=a.n - 1,
-            )
-        else:
+        if a.kind == "spearman":
             need(
                 np.ptp(x) > 0 and np.ptp(y) > 0, "CONSTANT", "Correlations need variation in both inputs."
             )
-            if a.kind == "spearman":
-                out.update(ties=[ties[i], ties[j]], rank="average")
-                out["estimate"] = np.corrcoef(x, y)[0, 1]
+            out.update(ties=[ties[i], ties[j]], rank="average", estimate=np.corrcoef(x, y)[0, 1])
+        else:
+            left, right = samples[i], samples[j]
+            cross = centering.cross_sum(x, y, left, right)
+            if a.kind == "covariance":
+                out.update(
+                    estimate=number(cross / (a.n - 1)),
+                    unit=product(difference(unit(a.cols[ids[i]])), difference(unit(a.cols[ids[j]]))),
+                    divisor=a.n - 1,
+                )
             else:
-                estimate, p = stats.pearsonr(x, y)
-                out.update(estimate=estimate)
+                coefficient, ratio = centering.association(cross, left, right)
+                out["estimate"] = coefficient
+                if ratio is not None and abs(coefficient) == 1:
+                    out["roundedToBoundary"] = True
+                    if "ROUNDED_CORRELATION" not in a.warnings:
+                        a.warnings.append("ROUNDED_CORRELATION")
                 if r.get("inference"):
                     need(
                         len(ids) == 2, "FAMILY", "Predeclare a family before multiple inferential tests."
                     )
-                    if a.n >= 4 and abs(estimate) < 1 - 2 * np.finfo(float).eps:
+                    if a.n >= 4 and ratio is not None:
                         delta = stats.norm.ppf(0.975) / math.sqrt(a.n - 3)
+                        # asinh(r/sqrt(1-r²)) equals atanh(r), but keeps the
+                        # nonzero departure from a line before r is rounded.
+                        z = math.asinh(ratio)
+                        t = ratio * math.sqrt(a.n - 2)
+                        need(math.isfinite(t), "NUMERICAL_FAILURE")
                         out.update(
-                            interval=np.tanh(np.arctanh(estimate) + np.array([-delta, delta])),
+                            interval=np.tanh(z + np.array([-delta, delta])),
                             intervalType="Fisher z, 95%",
                             df=a.n - 2,
                             null=0,
                             alternative="two-sided",
+                            statistic=t,
                         )
-                        t = float(estimate) * math.sqrt((a.n - 2) / ((1 - estimate) * (1 + estimate)))
-                        out["statistic"] = t
+                        p = 2 * stats.t.sf(abs(t), a.n - 2)
                         probability(
                             out, p, log_student_two_sided(abs(t), a.n - 2) if p < MIN_NORMAL else None
                         )
@@ -177,9 +192,12 @@ def differences(first, second, precision=None):
         values = np.array([real(x) for x in v])
         need(
             not any(d and not x for d, x in zip(v, values, strict=True))
-            and len(set(map(abs, v))) == len(set(abs(values))),
+            and len(set(v)) == len(set(values))
+            # Only signed ranks order the magnitudes. For a t contrast
+            # opposite signs distinguish values even when |x| coincides.
+            and (precision is None or len(set(map(abs, v))) == len(set(abs(values)))),
             "COLLAPSED_VALUES",
-            "Distinct difference magnitudes merge. Review precision and scale.",
+            "Distinct differences or ranked magnitudes merge. Review precision and scale.",
         )
         return values
 
@@ -235,14 +253,17 @@ def independent_means(a):
         out["workingOrigins"] = dict(zip(labels, offsets, strict=True))
         a.warnings.append("WORKING_ORIGIN")
         data = [v - datum for v, datum in zip(original, offsets, strict=True)]
+    samples = []
     for idx, (label, v) in enumerate(zip(labels, data, strict=True)):
         n = len(v)
         need(n >= 2, "GROUP_SIZE", "At least two observations are required per variance.")
-        mean = float(np.mean(v))
-        var = float(np.var(v, ddof=1))
+        sample = Sample(v)
+        samples.append(sample)
+        mean = number(sample.mean)
+        var = number(sample.variance)
         out["groups"][label] = dict(
             n=n,
-            mean=mean + offsets[idx],
+            mean=number(sample.mean + Fraction(offsets[idx])),
             variance=var,
             min=float(min(original[idx])),
             max=float(max(original[idx])),
@@ -250,7 +271,10 @@ def independent_means(a):
         if offsets[idx]:
             out["groups"][label]["meanFromOrigin"] = mean
         if n >= 3 and var > 0:
-            out["groups"][label]["skewness"] = stats.skew(v, bias=False)
+            # Skew is dimensionless. Avoid cubing a value in an
+            # arbitrary measurement unit before taking the ratio.
+            shift = math.frexp(float(np.max(np.abs(v))))[1]
+            out["groups"][label]["skewness"] = stats.skew(np.ldexp(v, -shift), bias=False)
         if max(abs(original[idx])) > 100 * max(abs(float(np.median(original[idx]))), 1e-12):
             a.warnings.append("REVIEW_UNIT_AND_SCALE")
         ordered = np.argsort(v, kind="stable")
@@ -272,46 +296,36 @@ def independent_means(a):
                     extreme=bool(var and abs(x - mean) > 3 * math.sqrt(var)),
                 )
             )
+    locations = [sample.mean + Fraction(offset) for sample, offset in zip(samples, offsets, strict=True)]
     if len(data) == 1:
-        x = data[0]
-        estimate = offsets[0] + np.mean(x)
-        sd = np.std(x, ddof=1)
-        se = sd / math.sqrt(len(x))
-        df = len(x) - 1
+        sample = samples[0]
+        estimate = number(locations[0])
+        sd = root(sample.variance)
+        se = root(sample.variance / sample.n)
+        df = sample.n - 1
         if paired and sd > 0:
             out.update(dz=estimate / sd)
+    elif k == "yuen":
+
+        def trimmed(z, offset):
+            z = np.sort(z)
+            need(len(z) >= 10, "TRIM_SIZE", "The 20% trimmed comparison requires ten per group.")
+            g = len(z) // 5
+            h = len(z) - 2 * g
+            trimmed_mean = Sample(z[g:-g]).mean + Fraction(offset)
+            winsor = Sample(np.clip(z, z[g], z[-g - 1]))
+            return trimmed_mean, winsor.ss / (h * (h - 1)), h
+
+        mx, vx, nx = trimmed(data[0], offsets[0])
+        mb, vb, nb = trimmed(data[1], offsets[1])
+        estimate = number(mx - mb)
+        out.update(trim=0.2, trimmedMeans=[number(mx), number(mb)], effectiveSizes=[nx, nb])
+        se, df, _ = centering.welch(vx, vb, nx, nb)
     else:
-        x, b = data
-        nx, nb = len(x), len(b)
-        vx, vb = np.var(x, ddof=1), np.var(b, ddof=1)
-        estimate = math.fsum([offsets[0], np.mean(x), -offsets[1], -np.mean(b)])
-        if k == "student":
-            df = nx + nb - 2
-            sd = math.sqrt(((nx - 1) * vx + (nb - 1) * vb) / df)
-            se = sd * math.sqrt(1 / nx + 1 / nb)
-            if sd > 0:
-                out.update(d=estimate / sd)
-        else:
-            if k == "yuen":
-                need(min(nx, nb) >= 10, "TRIM_SIZE", "The 20% trimmed comparison requires ten per group.")
-
-                def trimmed(z):
-                    z = np.sort(z)
-                    g = len(z) // 5
-                    h = len(z) - 2 * g
-                    return np.mean(z[g:-g]), np.var(np.clip(z, z[g], z[-g - 1]), ddof=2 * g + 1), h
-
-                mx, vx, nx = trimmed(x)
-                mb, vb, nb = trimmed(b)
-                estimate = math.fsum([offsets[0], mx, -offsets[1], -mb])
-                out.update(
-                    trim=0.2, trimmedMeans=[mx + offsets[0], mb + offsets[1]], effectiveSizes=[nx, nb]
-                )
-            va = vx / nx
-            vd = vb / nb
-            need(va + vd > 0, "ZERO_SE")
-            se = math.sqrt(va + vd)
-            df = (va + vd) ** 2 / (va**2 / (nx - 1) + vd**2 / (nb - 1))
+        estimate = number(locations[0] - locations[1])
+        se, df, sd = centering.two_sample(samples[0], samples[1], k == "student")
+        if sd is not None:
+            out.update(d=estimate / sd)
     need(math.isfinite(se) and se > 0, "ZERO_SE", "Nonzero finite standard error required.")
     statistic = estimate / se
     bound = se * stats.t.ppf(0.975, df)
@@ -530,8 +544,9 @@ def omnibus(a):
         a.warnings.append("WORKING_ORIGIN")
         y = y - datum
         groups = [g - datum for g in groups]
-    means = np.array([np.mean(g) for g in groups])
-    var = np.array([np.var(g, ddof=1) for g in groups])
+    samples = [Sample(g) for g in groups]
+    means = [number(g.mean) for g in samples]
+    var = [number(g.variance) for g in samples]
     need(min(var) > 0, "ZERO_VARIANCE", "Review constant groups.")
     diagnostics = {}
     for label, n, m, v in zip(labels, ns, means, var):
@@ -551,7 +566,8 @@ def omnibus(a):
                 residual=value - relativeMeans[level_text(g)],
             )
         )
-    statistic, p = stats.f_oneway(*groups, equal_var=equal, nan_policy="raise")
+    statistic, df, eta = centering.one_way(samples, equal)
+    p = stats.f.sf(statistic, k - 1, df)
     out = dict(
         groups=diagnostics,
         df1=k - 1,
@@ -563,15 +579,9 @@ def omnibus(a):
     )
     if datum:
         out["workingOrigin"] = datum
+    out["df2"] = df
     if equal:
-        df = a.n - k
-        out.update(
-            df2=df, etaSquared=np.sum(ns * (means - np.mean(y)) ** 2) / np.sum((y - np.mean(y)) ** 2)
-        )
-    else:
-        weights = ns / var
-        df = (k * k - 1) / (3 * np.sum((1 - weights / weights.sum()) ** 2 / (ns - 1)))
-        out["df2"] = df
+        out["etaSquared"] = eta
     if allpairs:
         procedure = stats.tukey_hsd(*groups, equal_var=equal)
         interval = procedure.confidence_interval(confidence_level=0.95)

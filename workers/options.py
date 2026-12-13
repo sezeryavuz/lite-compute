@@ -15,11 +15,7 @@ COMPARISONS = TWO_ARM | PAIRED | OMNIBUS | {"one"}
 MODELS = {"linear", "hc3"}
 REVISED = {
     "describe",
-    "covariance",
-    "one",
-    "welch",
-    "student",
-    "yuen",
+    "paired",
     "dot",
     "mann_whitney",
     "signed_rank",
@@ -28,9 +24,9 @@ REVISED = {
 
 
 def current_version(key):
-    if key in MODELS:
+    if key in MODELS | {"pearson", "anova", "welch_anova"}:
         return "1.0.3"
-    if key in {"pearson", "anova", "welch_anova", "distribution"}:
+    if key in {"covariance", "one", "welch", "student", "yuen", "distribution"}:
         return "1.0.2"
     return "1.0.1" if key in REVISED else "1.0.0"
 

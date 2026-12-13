@@ -67,7 +67,7 @@ class Moments:
         return sqrt(value) if key == "sd" else value
 
 
-def exact_dot(left, right):
+def product_ratio(left, right):
     """Multiply integer numerators and add on a common power-of-two grid."""
     total = shift = 0
     for x, y in zip(left, right, strict=True):
@@ -78,7 +78,11 @@ def exact_dot(left, right):
             total <<= scale - shift
             shift = scale
         total += (a * c) << (shift - scale)
-    return rounded(total, 1 << shift)
+    return total, 1 << shift
+
+
+def exact_dot(left, right):
+    return rounded(*product_ratio(left, right))
 
 
 def origin(values):

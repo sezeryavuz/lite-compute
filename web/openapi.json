@@ -8262,7 +8262,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "covariance@1.0.1"
+            "const": "covariance@1.0.2"
           },
           "where": {
             "type": "array",
@@ -8317,7 +8317,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "pearson@1.0.2"
+            "const": "pearson@1.0.3"
           },
           "where": {
             "type": "array",
@@ -8496,7 +8496,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "one@1.0.1"
+            "const": "one@1.0.2"
           },
           "where": {
             "type": "array",
@@ -8564,7 +8564,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "welch@1.0.1"
+            "const": "welch@1.0.2"
           },
           "where": {
             "type": "array",
@@ -8637,7 +8637,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "student@1.0.1"
+            "const": "student@1.0.2"
           },
           "where": {
             "type": "array",
@@ -8711,7 +8711,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "paired@1.0.0"
+            "const": "paired@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8838,7 +8838,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "yuen@1.0.1"
+            "const": "yuen@1.0.2"
           },
           "where": {
             "type": "array",
@@ -9225,7 +9225,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "welch_anova@1.0.2"
+            "const": "welch_anova@1.0.3"
           },
           "where": {
             "type": "array",
@@ -9285,7 +9285,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "anova@1.0.2"
+            "const": "anova@1.0.3"
           },
           "where": {
             "type": "array",
@@ -10308,7 +10308,7 @@
             "missing": "complete_pairs"
           },
           {
-            "method": "welch@1.0.1",
+            "method": "welch@1.0.2",
             "design": {
               "kind": "independent",
               "allocation": "specimen",

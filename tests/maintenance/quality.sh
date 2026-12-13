@@ -27,6 +27,7 @@ python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-u
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 python3 -IB tests/science/accumulator.py
 python3 -IB tests/science/tiny.py
+python3 -IB tests/science/unit_scale.py
 python3 -IB tests/science/quantile_reference.py
 python3 -IB tests/science/count_bounds.py
 python3 -IB tests/science/conditional.py | cmp - tests/science/conditional.tsv
