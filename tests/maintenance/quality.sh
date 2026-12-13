@@ -26,6 +26,7 @@ python3 tests/science/range_reference.py | cmp - tests/science/range.json
 python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-unequal.json
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 python3 -IB tests/science/accumulator.py
+python3 -IB tests/science/centred_checks.py
 python3 -IB tests/science/tiny.py
 python3 -IB tests/science/unit_scale.py
 python3 -IB tests/science/quantile_reference.py

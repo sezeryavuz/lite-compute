@@ -8496,7 +8496,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "one@1.0.2"
+            "const": "one@1.0.3"
           },
           "where": {
             "type": "array",
@@ -8711,7 +8711,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "paired@1.0.1"
+            "const": "paired@1.0.2"
           },
           "where": {
             "type": "array",

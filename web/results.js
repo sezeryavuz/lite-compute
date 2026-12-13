@@ -37,7 +37,9 @@ function retiredMethod(id){
   const model=key==="linear"||key==="hc3";
   const tests=["pearson","anova","welch_anova"].includes(key);
   const centres=["one","welch","student","yuen","covariance"].includes(key);
-  const replacement=key+(model||tests?"@1.0.3":centres?"@1.0.2":"@1.0.1");
+  const replacement=key+(model||tests||key==="one"?"@1.0.3":centres||key==="paired"?"@1.0.2":"@1.0.1");
+  if(key==="one"&&version==="1.0.2"||key==="paired"&&version==="1.0.1")
+    return {replacement,reason:"Retired calculation. Rounding the individual differences could change their mean. Review the measurements and calculate again."};
   if(tests&&version==="1.0.2"||centres&&version==="1.0.1"||key==="paired"&&version==="1.0.0"){
     const risk=key==="pearson"?"A correlation close to one in magnitude can distort the reported test.":
       key==="anova"?"Large differences between groups can distort the F statistic.":

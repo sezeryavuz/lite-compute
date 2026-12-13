@@ -4,7 +4,7 @@
 import math
 import sys
 from bisect import bisect_left, bisect_right
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, Decimal, Inexact, localcontext
 from fractions import Fraction
 from itertools import combinations, repeat
 
@@ -31,8 +31,6 @@ def probability(out, p, logp=None):
         # than its direct log tail. Never take the log of its rounded value.
         if logp is None or not math.isfinite(logp):
             out.update(p=None, tail="Tail unresolved at this precision")
-        elif p == 0 and logp < LOG_MIN_NORMAL:
-            out.update(p=None, logP=logp, tail="Below binary64 resolution")
         else:
             return log_probability(out, logp)
     else:
@@ -184,9 +182,17 @@ def differences(first, second, precision=None):
     # Exact subtraction of admitted decimal strings, even with a large
     # common offset. A signed-rank rule applies to the differences.
     with localcontext() as ctx:
-        ctx.prec = 700
-        v = [Decimal(str(x)) - Decimal(str(y)) for x, y in zip(first, second, strict=True)]
-        if precision is not None:
+        # A binary64 operand can have digits down to 10^-1074 and
+        # magnitude below 10^309. Allow two such spans for a square
+        # and carry positions for the bounded number of records.
+        ctx.prec = 2800
+        if precision is None:
+            ctx.traps[Inexact] = True
+            # Floats carry the exact value of their stored bits. Integers
+            # and fixed-scale columns enter as their original numerals.
+            v = [Decimal(x) - Decimal(y) for x, y in zip(first, second, strict=True)]
+        else:
+            v = [Decimal(str(x)) - Decimal(str(y)) for x, y in zip(first, second, strict=True)]
             q = Decimal(1).scaleb(-precision)
             v = [x.quantize(q, rounding=ROUND_HALF_EVEN) for x in v]
         values = np.array([real(x) for x in v])
@@ -199,7 +205,7 @@ def differences(first, second, precision=None):
             "COLLAPSED_VALUES",
             "Distinct differences or ranked magnitudes merge. Review precision and scale.",
         )
-        return values
+        return values, Sample.differences(v) if precision is None else None
 
 
 def paired_difference(raw, precision=None):
@@ -210,6 +216,7 @@ def independent_means(a):
     k = a.kind
     r = a.r
     paired = k in ("paired", "signed_rank")
+    contrast = None
     out = dict(
         unit=difference(a.unit),
         locationUnit=a.unit,
@@ -220,7 +227,8 @@ def independent_means(a):
     if k == "one":
         need(r["nullUnit"] == a.unit, "UNIT")
         out.update(direction="mean minus reference", reference=r["null"], locationUnit=difference(a.unit))
-        data = [differences(a.data[a.y], repeat(r["null"], a.n))]
+        delta, contrast = differences(a.data[a.y], repeat(str(r["null"]), a.n))
+        data = [delta]
         labels = ["difference"]
     elif paired:
         labels = ["difference"]
@@ -233,7 +241,8 @@ def independent_means(a):
         raw = a.data[a.y]
         if k == "signed_rank":
             out.update(precision=r["precision"], rounding="half-even")
-        data = [paired_difference(raw, r["precision"] if k == "signed_rank" else None)]
+        delta, contrast = paired_difference(raw, r["precision"] if k == "signed_rank" else None)
+        data = [delta]
         out.update(direction=" minus ".join(r["contrast"]), independentUnits=a.n // 2)
     else:
         labels, data = a.groups()
@@ -257,7 +266,13 @@ def independent_means(a):
     for idx, (label, v) in enumerate(zip(labels, data, strict=True)):
         n = len(v)
         need(n >= 2, "GROUP_SIZE", "At least two observations are required per variance.")
-        sample = Sample(v)
+        if contrast is None:
+            sample = Sample(v)
+        else:
+            # Keep the full differences through centering. Rounding each
+            # difference for the plot can change a small mean or its sign.
+            sample = contrast
+            sample.mean -= Fraction(offsets[idx])
         samples.append(sample)
         mean = number(sample.mean)
         var = number(sample.variance)

@@ -30,7 +30,7 @@ def root(ratio):
 
 
 class Sample:
-    """Exact binary64 sample mean and unnormalised centred sum of squares."""
+    """Exact sample mean and unnormalised centred sum of squares."""
 
     __slots__ = ("n", "mean", "ss")
 
@@ -42,6 +42,18 @@ class Sample:
         self.n = a.n
         self.mean = Fraction(a.total, a.n << a.shift)
         self.ss = Fraction(a.n * a.squares - a.total * a.total, a.n << (2 * a.shift))
+
+    @classmethod
+    def differences(cls, values):
+        """Reduce decimal differences inside the exact subtraction context."""
+        n = len(values)
+        need(n >= 2, "GROUP_SIZE")
+        sample = cls.__new__(cls)
+        sample.n = n
+        sample.mean = Fraction(sum(values)) / n
+        sample.ss = Fraction(sum(v * v for v in values)) - n * sample.mean**2
+        need(sample.ss >= 0, "NUMERICAL_FAILURE")
+        return sample
 
     @property
     def variance(self):

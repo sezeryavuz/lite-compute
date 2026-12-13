@@ -203,7 +203,7 @@ def exercise(chrome, root):
         catalogue = c.get("/methods?limit=200")["items"]
         available = {m["id"] for m in catalogue if m["available"]}
         retirements = {old: method["id"] for method in catalogue for old in method["retired"]}
-        assert len(retirements) == 33
+        assert len(retirements) == 35
         # No substitution during rendering. The current version is an explicit choice.
         assert page.evaluate(
             "items=>items.map(id=>retiredMethod(id)?.replacement)", list(retirements)
