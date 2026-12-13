@@ -79,10 +79,19 @@ def materialize(q, db, rows, schema, quality, derived=False):
     )
     sample = []
     counts = [Counter() for _ in cols]
-    chunks = []
-    h = hashlib.sha256()
-    h.update(b"[")
-    total = batch = sample_size = expanded = 0
+    chunks, ends, sizes = [], [], []
+    h = hashlib.sha256(b"[")
+    total = batch = sample_size = expanded = payload = 0
+
+    def flush():
+        nonlocal h, batch, payload
+        h.update(b"]")
+        chunks.append([len(chunks), batch, h.hexdigest()])
+        ends.append(total)
+        sizes.append(payload)
+        h = hashlib.sha256(b"[")
+        batch = payload = 0
+
     tmp = os.path.abspath("normalized.tsv")
     spans = []
     check_binary = any(c["type"] == "float64" for c in cols)
@@ -156,16 +165,15 @@ def materialize(q, db, rows, schema, quality, derived=False):
             need(len(line) <= 8 * MIB, "RECORD_SIZE")
             expanded += len(line)
             need(expanded <= limits["expanded"], "EXPANSION", "Decoded values exceed the profile limit.")
+            # Count canonical row bytes, including quotes and UTF-8 escapes.
+            # The surrounding array is hash framing only. Never split a row.
+            if batch == 8192 or payload + len(line) > 8 * MIB:
+                flush()
             if batch:
                 h.update(b",")
             h.update(line)
             batch += 1
-            if batch == 8192:
-                h.update(b"]")
-                chunks.append([len(chunks), batch, h.hexdigest()])
-                h = hashlib.sha256()
-                h.update(b"[")
-                batch = 0
+            payload += len(line)
             # A preview is always a prefix. Omitting a large record must not
             # relabel the next visible observation as an earlier ordinal.
             trace = canonical(span)
@@ -183,9 +191,7 @@ def materialize(q, db, rows, schema, quality, derived=False):
                     "Reduce projected scratch use.",
                 )
     need(total, "EMPTY", "At least one observation is required.")
-    if batch:
-        h.update(b"]")
-        chunks.append([len(chunks), batch, h.hexdigest()])
+    flush()
     need(
         os.stat(tmp).st_size + (os.stat(checks).st_size if check_binary else 0) < limits["scratch"],
         "SCRATCH",
@@ -196,7 +202,14 @@ def materialize(q, db, rows, schema, quality, derived=False):
         quality["timeBasis"] = (
             "RFC3339 numeric offset to UTC, microsecond resolution. No named time zone or zone database lookup."
         )
-    quality.update(missing=counts, decoded=expanded, sampleSpans=spans, chunks=len(chunks))
+    quality.update(
+        missing=counts,
+        decoded=expanded,
+        sampleSpans=spans,
+        chunks=len(chunks),
+        partitionEnds=ends,
+        partitionBytes=sizes,
+    )
     if derived and "history" in quality:
         quality["history"][-1].update(after=total, chunkDigest=digest(chunks))
     types = {

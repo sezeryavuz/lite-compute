@@ -16,6 +16,40 @@ var columnID = regexp.MustCompile("^[A-Za-z][A-Za-z0-9_]{0,63}$")
 
 func digestOK(s string) bool { return len(s) == 64 && strings.Trim(s, "0123456789abcdef") == "" }
 
+// Partition boundaries are one-based inclusive ends in source order.
+// The payload is measured before adding separators between complete rows.
+func validPartitions(t *Table, limits Limits) bool {
+	ends, ok := t.Quality["partitionEnds"].([]any)
+	sizes, okSizes := t.Quality["partitionBytes"].([]any)
+	if !ok || !okSizes || len(ends) == 0 || len(ends) != len(sizes) || len(ends) > t.Rows ||
+		t.Quality["chunks"] != float64(len(ends)) {
+		return false
+	}
+	var last, total float64
+	for i, entry := range ends {
+		n, valid := entry.(float64)
+		size, sizeOK := sizes[i].(float64)
+		if !valid || !sizeOK || n != math.Trunc(n) || size != math.Trunc(size) ||
+			n <= last || n-last > 8192 || size < n-last || size > 8*MiB {
+			return false
+		}
+		// A short partition is only legal if the first row of the following
+		// partition would overflow it. The whole next payload must do so too.
+		if i > 0 {
+			start := 0.0
+			if i > 1 {
+				start = ends[i-2].(float64)
+			}
+			if last-start < 8192 && sizes[i-1].(float64)+size <= 8*MiB {
+				return false
+			}
+		}
+		last = n
+		total += size
+	}
+	return last == float64(t.Rows) && total == t.Quality["decoded"] && total <= float64(limits.Expanded)
+}
+
 // Treat all child data as untrusted, even when the executable is verified.
 func validOutput(q Request, o Output) bool {
 	if o.Records != nil {
@@ -84,6 +118,9 @@ func validOutput(q Request, o Output) bool {
 		t := o.Table
 		if t == nil || o.Result != nil || t.Rows < 1 || t.Rows > q.Limits.Rows || !digestOK(t.Typed) ||
 			len(t.Sample) > min(t.Rows, 12) || len(t.Schema.Columns) == 0 || len(t.Schema.Columns) > q.Limits.Columns {
+			return false
+		}
+		if q.Schema.Format != "csv@1.0.0" && !validPartitions(t, q.Limits) {
 			return false
 		}
 		if q.Action == "validate" && Digest(t.Schema) != Digest(q.Schema) {

@@ -97,3 +97,32 @@ func TestObservationReply(t *testing.T) {
 		}
 	}
 }
+
+func TestPartitions(t *testing.T) {
+	const limit = 8 << 20
+	for _, tc := range []struct {
+		rows        int
+		split, n, m float64
+		want        bool
+	}{
+		{8193, 8192, 8192, 1, true},
+		{9, 8, limit, 5, true},
+		{4097, 4095, limit - 2048, 2054, true},
+		{4097, 4095, limit - 2048, 2048, false},
+		{8194, 8193, 8193, 1, false},
+		{9, 8, limit + 1, 5, false},
+		{9, 8, limit, 0, false},
+		{9, 8.5, limit, 5, false},
+		{9, 9, limit, 5, false},
+	} {
+		tab := Table{Rows: tc.rows, Quality: Map{"decoded": tc.n + tc.m, "chunks": 2.0,
+			"partitionEnds": []any{tc.split, float64(tc.rows)}, "partitionBytes": []any{tc.n, tc.m}}}
+		if validPartitions(&tab, Profiles["small"]) != tc.want {
+			t.Errorf("wrong classification %+v", tc)
+		}
+		tab.Quality["decoded"] = []any{1}
+		if validPartitions(&tab, Profiles["small"]) {
+			t.Fatal("bad total")
+		}
+	}
+}

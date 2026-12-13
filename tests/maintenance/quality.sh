@@ -30,6 +30,7 @@ python3 -IB tests/science/conditioning.py | cmp - tests/science/conditioning.jso
 OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/solver_fault.py
 python3 tests/science/legacy.py | cmp - testdata/legacy.json
 python3 tests/science/spill_reference.py | cmp - testdata/spill.json
+python3 -IB tests/science/partition_reference.py | cmp - tests/science/partitions.json
 make bundle
 sh tests/maintenance/package.sh
 python3 -B tests/maintenance/fault_binary.py "$exe"

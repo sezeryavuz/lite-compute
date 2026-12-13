@@ -102,3 +102,24 @@ Run the [synthetic checks](../../tests/contract/interpretation.py) with
 ```sh
 python3 -B tests/contract/interpretation.py ./litecompute
 ```
+
+## Verify typed partitions
+
+Inspect `table.quality.partitionEnds` for inclusive, one-based end
+positions. `partitionBytes` gives the corresponding row payload sizes.
+Form the longest source-order prefix of up to 8,192 complete rows
+whose canonical row bytes total at most 8 MiB. Continue from the next
+row. Count each compact UTF-8 JSON row including its brackets and quotes,
+before adding array framing or commas between rows. A row is indivisible.
+Hash the compact JSON array of each partition with SHA-256. The typed
+digest covers the ordered types, total row count and ordered triples of
+zero-based partition number, row count and lowercase digest. A projection
+preserving the same values, types and order retains the digest.
+
+The [independent examples](../../tests/science/partition_reference.py)
+include a full 8 MiB, 8,193 short rows and a single-byte overrun on a
+multibyte table. Use `python3 tests/contract/partitions.py ./litecompute`.
+Earlier readers split only at the row limit. For a large-field table
+that crossed the byte limit, preserve the old run. Expect a reader and
+possibly a typed digest difference after the upgrade. Compare records
+and units before attributing a change to the measurements.
