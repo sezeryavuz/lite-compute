@@ -331,11 +331,9 @@ func (s *Store) reconcile(c Controls) error {
 // Restore permits only a new private root. Any interruption leaves a marker
 // which prevents service startup and preserves the failed state for inspection.
 func Restore(root, from, indexSHA, controls, controlsSHA string) error {
-	var m Snapshot
+	m, n, e := inspectSnapshot(from, indexSHA)
 	var c Controls
-	if readTrusted(filepath.Join(from, "index.json"), indexSHA, &m) != nil ||
-		readTrusted(controls, controlsSHA, &c) != nil || m.Format != "litecompute-backup@1" || m.Schema != Sum([]byte(migrations.Initial)) ||
-		m.Library != c.Library || c.Time < m.Time || c.Time > Now()+60 || len(m.Library) != 26 || !validPolicy(m.Limits) {
+	if e != nil || readTrusted(controls, controlsSHA, &c) != nil || c.Library != m.Library || c.Time < m.Time || c.Time > Now()+60 {
 		return ErrStorage
 	}
 	if e := os.Mkdir(root, 0700); e != nil && !errors.Is(e, os.ErrExist) {
@@ -348,16 +346,6 @@ func Restore(root, from, indexSHA, controls, controlsSHA string) error {
 	list, e := os.ReadDir(root)
 	if e != nil || len(list) != 0 {
 		return ErrStorage
-	}
-	n := m.Catalogue.Bytes
-	if n <= 0 || n > 1<<40 {
-		return ErrStorage
-	}
-	for _, o := range m.Objects {
-		if len(o.ID) != 26 || strings.Trim(o.ID, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") != "" || o.Bytes < 0 || o.Bytes > 64<<30 || n > 1<<40 {
-			return ErrStorage
-		}
-		n += o.Bytes
 	}
 	if !externalSpace(root, n+2*m.Catalogue.Bytes, m.Limits.Reserve) {
 		return ErrStorage

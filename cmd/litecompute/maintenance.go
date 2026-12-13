@@ -17,6 +17,19 @@ func maintenance(operation string, args []string) error {
 	fs := flag.NewFlagSet(operation, flag.ContinueOnError)
 	root := fs.String("data", "", "private library directory")
 	var dst, from, sha, controls, controlSHA string
+	if operation == "verify-backup" {
+		from := fs.String("from", "", "private snapshot directory")
+		sum := fs.String("sha256", "", "independently retained checksum of index.json")
+		if fs.Parse(args) != nil || fs.NArg() != 0 || *root != "" || *from == "" || *sum == "" {
+			return errors.New("supply a snapshot and its trusted index checksum")
+		}
+		n, e := catalog.VerifySnapshot(*from, *sum)
+		if e != nil {
+			return errors.New("snapshot verification failed. Preserve the original and check the trusted index")
+		}
+		fmt.Println(n)
+		return nil
+	}
 	if operation == "restore" {
 		fs.StringVar(&from, "from", "", "verified snapshot directory")
 		fs.StringVar(&sha, "sha256", "", "trusted index checksum")

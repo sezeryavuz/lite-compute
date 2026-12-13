@@ -49,6 +49,12 @@ deployment separate. No automated merge or release is defined here.
    queue, disconnect providers and stop the existing service.
 2. As the private library owner, run `"$old" backup --data "$library" --out "$snapshot"`.
    Record the returned index digest in an independently trusted location.
+   Verify the full snapshot using a trusted binary with this command.
+
+   ```sh
+   "$new" verify-backup --from "$snapshot" --sha256 "$indexDigest"
+   ```
+
    Run `"$old" controls --data "$library" --out "$controls"` and protect its
    digest independently. Use fresh destinations outside the library.
 3. Verify storage headroom. Start the reviewed binary on the existing library
@@ -73,6 +79,16 @@ deployment separate. No automated merge or release is defined here.
 4. Start on `"$fresh"` without initialization. Verify checksums, original
    run IDs, authorization, withdrawal and fresh replay before reopening. Keep
    the failed state until incident review permits disposal.
+
+Verification expects exactly the three entries `catalog.sqlite`, `index.json`
+and `objects/`, with only the listed content. Keep independent checksums
+and controls outside this directory. The verification command prints the
+number of checked payload bytes and does not execute the catalogue.
+Use a private filesystem. Encrypt backups before independent storage.
+Rotate encrypted off-device copies within 30 days or sooner under stricter
+rights. Revocations and deletion records can outlive individual backups.
+Old copies, file system snapshots and storage media can delay physical
+erasure. An operator cannot recall exports that have already left the system.
 
 Rehearse safely with `python3 tests/contract/recovery.py "$exe"`. The first
 schema has no published predecessor. A simulated incompatible upgrade does

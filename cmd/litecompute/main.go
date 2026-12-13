@@ -50,7 +50,7 @@ func run() error {
 	switch os.Args[1] {
 	case "policy":
 		return policy(os.Args[2:])
-	case "backup", "controls", "restore":
+	case "backup", "controls", "restore", "verify-backup":
 		return maintenance(os.Args[1], os.Args[2:])
 	}
 	binary, e := os.Executable()

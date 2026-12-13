@@ -51,6 +51,20 @@ def main(d):
         db.execute("UPDATE settings SET value=? WHERE key='limits'", (json.dumps(limits).encode(),))
     index = command("backup", "--data", lib, "--out", snapshot)
     assert index == sha((snapshot / "index.json").read_bytes())
+    verify = ["verify-backup", "--from", snapshot, "--sha256", index]
+    assert int(command(*verify)) > 0
+    command(*verify[:-1], "0" * 64, ok=False)
+    extra = snapshot / "unlisted"
+    extra.touch()
+    command(*verify, ok=False)
+    extra.unlink()
+    linked = snapshot / "objects-link"
+    (snapshot / "objects").rename(linked)
+    (snapshot / "objects").symlink_to(linked, target_is_directory=True)
+    command(*verify, ok=False)
+    (snapshot / "objects").unlink()
+    linked.rename(snapshot / "objects")
+    assert int(command(*verify)) > 0
     assert all(
         b"DRAFT-ONLY-CANARY" not in f.read_bytes() and grant.encode() not in f.read_bytes()
         for f in snapshot.rglob("*")
@@ -87,6 +101,7 @@ def main(d):
         assert a.get("/storage")["usage"]["versions"] == 2
     file = next((snapshot / "objects").iterdir())
     file.write_bytes(b"corrupt")
+    command(*verify, ok=False)
     command("restore", "--data", d / "broken", *args, ok=False)
     assert (d / "broken/RESTORING").exists()
     command("serve", "--data", d / "broken", "--port", "0", ok=False)
