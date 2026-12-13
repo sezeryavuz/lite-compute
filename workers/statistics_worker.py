@@ -46,7 +46,12 @@ class Analysis:
         need(len(self.data["_id"]) == self.n, "ROW_COUNT")
 
     def vector(self, i):
-        v = np.asarray(self.data[i], dtype=np.float64)
+        if self.cols[i]["type"] == "ordered":
+            need(self.kind in ("spearman", "mann_whitney", "kruskal"), "LEVELS")
+            lookup = {level: j for j, level in enumerate(self.cols[i]["levels"], 1)}
+            v = np.fromiter((lookup[k] for k in self.data[i]), dtype=np.float64, count=self.n)
+        else:
+            v = np.asarray(self.data[i], dtype=np.float64)
         need(np.isfinite(v).all(), "NONFINITE")
         return v
 
@@ -58,7 +63,7 @@ class Analysis:
     def groups(self):
         labels = self.r.get("contrast") or sorted(set(map(str, self.data[self.group])))
         values = self.vector(self.y)
-        g = np.asarray(self.data[self.group], dtype=str)
+        g = np.fromiter(map(str, self.data[self.group]), dtype=object, count=self.n)
         return labels, [values[g == label] for label in labels]
 
     def execute(self):

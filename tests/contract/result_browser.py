@@ -47,6 +47,12 @@ def exercise(chrome, root):
                 run,
             )
             assert expected in text and "undefined" not in text, k
+            if k in ("mann_whitney", "signed_rank", "kruskal", "yuen"):
+                assert "Empirical distributions" in text
+                assert page.locator("svg[aria-label^='Empirical distribution']").count() > 0
+                page.locator("summary", has_text="Distribution table").first.press("Enter")
+                assert "Cumulative count" in page.locator("main").inner_text()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             seen.add(method)
 
         motion = c.upload(c.dataset("Pairs"), raw, schema)

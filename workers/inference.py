@@ -2,7 +2,7 @@
 """Explicit effect directions and denominators for independent units and pairs."""
 
 import math
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from itertools import combinations
 
 import numpy as np
@@ -79,6 +79,63 @@ def association(a):
     return dict(pairs=results, mask="common complete cases")
 
 
+def empirical(a, labels, data, paired=False, diagnostics=True):
+    """Retain every row and its within-group empirical distribution position."""
+    order = a.cols[a.y].get("levels") if a.cols[a.y]["type"] == "ordered" else None
+    result = {}
+    for label, x in zip(labels, data, strict=True):
+        if paired:
+            ids = a.data["_id"][::2]
+        else:
+            ids = [i for i, g in zip(a.data["_id"], a.data[a.group], strict=True) if str(g) == label]
+        unique, counts = np.unique(x, return_counts=True)
+        cumulative = counts.cumsum()
+        indices = (
+            np.arange(len(unique))
+            if len(unique) <= 128
+            else np.linspace(0, len(unique) - 1, 128, dtype=int)
+        )
+        result[label] = dict(
+            distinct=len(unique),
+            shortened=len(indices) < len(unique),
+            points=[[float(unique[i]), int(cumulative[i])] for i in indices],
+            n=len(x),
+        )
+        if not diagnostics:
+            continue
+        positions = stats.rankdata(x, method="max") / len(x)
+        for j, (i, value, frac) in enumerate(zip(ids, x, positions, strict=True)):
+            row = dict(record=i, group=label, value=float(value), cumulative=float(frac))
+            if order:
+                row["level"] = order[int(value) - 1]
+            if paired:
+                row["secondRecord"] = a.data["_id"][2 * j + 1]
+            a.point(row)
+    out = dict(empirical=result)
+    if order:
+        out["order"] = order
+    return out
+
+
+def paired_difference(raw, precision=None):
+    # Exact subtraction of admitted decimal strings, even with a large
+    # common offset. A signed-rank rule applies to the differences.
+    with localcontext() as ctx:
+        ctx.prec = 700
+        v = [Decimal(str(x)) - Decimal(str(y)) for x, y in zip(raw[::2], raw[1::2], strict=True)]
+        if precision is not None:
+            q = Decimal(1).scaleb(-precision)
+            v = [x.quantize(q, rounding=ROUND_HALF_EVEN) for x in v]
+        values = np.array([real(x) for x in v])
+        need(
+            not any(d and not x for d, x in zip(v, values, strict=True))
+            and len(set(map(abs, v))) == len(set(abs(values))),
+            "COLLAPSED_VALUES",
+            "Distinct difference magnitudes merge. Review precision and scale.",
+        )
+        return values
+
+
 def independent_means(a):
     k = a.kind
     r = a.r
@@ -99,21 +156,26 @@ def independent_means(a):
         labels = ["difference"]
     elif paired:
         labels = ["difference"]
+        out["locationUnit"] = difference(a.unit)
         need(a.n % 2 == 0)
         # The projection writes exactly two visits in the reviewed order.
         id_key = a.design["unitKey"]
         ids = a.data[id_key]
         need(ids[::2] == ids[1::2], "PAIR_KEY")
         raw = a.data[a.y]
-        delta = [Decimal(str(x)) - Decimal(str(b)) for x, b in zip(raw[::2], raw[1::2])]
         if k == "signed_rank":
-            delta = [round(x, r["precision"]) for x in delta]
-        data = [np.array([real(x) for x in delta])]
+            out.update(precision=r["precision"], rounding="half-even")
+        data = [paired_difference(raw, r["precision"] if k == "signed_rank" else None)]
         out.update(direction=" minus ".join(r["contrast"]), independentUnits=a.n // 2)
     else:
         labels, data = a.groups()
         need(len(data) == 2, "GROUPS")
         out["direction"] = " minus ".join(labels)
+    if k in ("mann_whitney", "signed_rank"):
+        need(all(len(z) >= 2 for z in data), "GROUP_SIZE")
+        out["groups"] = {label: dict(n=len(values)) for label, values in zip(labels, data, strict=True)}
+        out.update(empirical(a, labels, data, paired))
+        return ranks(a, data, out)
     out["groups"] = {}
     for idx, (label, v) in enumerate(zip(labels, data)):
         n = len(v)
@@ -144,8 +206,6 @@ def independent_means(a):
                     extreme=bool(var and abs(x - mean) > 3 * math.sqrt(var)),
                 )
             )
-    if k in ("mann_whitney", "signed_rank"):
-        return ranks(a, data, out)
     if len(data) == 1:
         x = data[0]
         estimate = np.mean(x)
@@ -175,6 +235,7 @@ def independent_means(a):
                     h = len(z) - 2 * g
                     return np.mean(z[g:-g]), np.var(np.clip(z, z[g], z[-g - 1]), ddof=2 * g + 1), h
 
+                out.update(empirical(a, labels, data, diagnostics=False))
                 mx, vx, nx = trimmed(x)
                 mb, vb, nb = trimmed(b)
                 estimate = mx - mb
@@ -230,7 +291,7 @@ def ranks(a, data, out):
         n = len(v)
         zeros = len(x) - n
         ties = n - len(set(abs(v)))
-        need(n and (n == 1 or ties < n - 1), "ALL_TIED")
+        need(n >= 2 and ties < n - 1, "ALL_TIED", "Two distinct nonzero magnitudes are required.")
         rank = stats.rankdata(abs(v))
         plus = rank[v > 0].sum()
         minus = rank[v < 0].sum()
@@ -312,9 +373,13 @@ def omnibus(a):
     if a.kind == "kruskal":
         need(k >= 3 and min(ns) >= 5, "GROUP_SIZE")
         h, p = stats.kruskal(*groups, nan_policy="raise")
+        a.warnings.append("DISTRIBUTION_COMPARISON")
         return probability(
             dict(
+                **empirical(a, labels, groups),
+                locationUnit=a.unit,
                 statistic=h,
+                alternative="distributions differ",
                 df=k - 1,
                 unit="1",
                 tieCorrection=stats.tiecorrect(stats.rankdata(y)),

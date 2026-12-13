@@ -18,7 +18,7 @@ def design(a):
     for i in r["predictors"]:
         if i in refs:
             col = a.cols[i]
-            labels = np.asarray(a.data[i])
+            labels = np.asarray(a.data[i], dtype=object)
             need(
                 set(labels) == set(col["levels"]),
                 "EMPTY_LEVEL",

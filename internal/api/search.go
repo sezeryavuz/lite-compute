@@ -120,12 +120,15 @@ func compatibility(d descriptor, schema Schema) string {
 	if (d.section == "C0") != (schema.Format == "csv@1.0.0") {
 		return "Use the matching table representation"
 	}
-	numbers, available, factors := 0, 0, 0
+	numbers, available, factors, ordered := 0, 0, 0, 0
 	for _, c := range schema.Columns {
 		if c.Unit == "mixed" {
 			continue
 		}
 		available++
+		if c.Type == "ordered" {
+			ordered++
+		}
 		if slices.Contains([]string{"int64", "decimal", "float64"}, c.Type) {
 			numbers++
 		}
@@ -141,7 +144,17 @@ func compatibility(d descriptor, schema Schema) string {
 			return "Choose two columns after unit review"
 		}
 		return ""
-	case "ols1", "dot", "covariance", "pearson", "spearman":
+	case "spearman":
+		if numbers+ordered < 2 {
+			return "Choose two numeric or ordered measures"
+		}
+		return ""
+	case "mann_whitney", "kruskal":
+		if numbers+ordered == 0 || available < 2 {
+			return "Choose a numeric or ordered response and a separate group"
+		}
+		return ""
+	case "ols1", "covariance", "pearson":
 		if numbers < 2 {
 			return "Choose two numeric columns with reviewed units"
 		}

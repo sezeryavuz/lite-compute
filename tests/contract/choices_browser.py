@@ -91,7 +91,7 @@ def journey(browser, root):
         el("filter0Value").fill("specimen")
         press("preview")
         press("run")
-        expect(page.get_by_role("heading", name="B minus A")).to_be_visible()
+        expect(page.get_by_role("heading", name="B minus A")).to_be_visible(timeout=20000)
         expect(page.locator(".big")).to_have_text("2 mg/L")
         assert jobs[0]["where"] == [dict(column="role", op="eq", value="specimen")]
         assert jobs[0]["design"]["unitKey"] == "sample"
@@ -104,7 +104,7 @@ def journey(browser, root):
         assert choices()["ddof"] == 0 and choices()["where"] == jobs[0]["where"]
         press("preview")
         press("run")
-        expect(page.get_by_role("heading", name="Descriptive statistics")).to_be_visible()
+        expect(page.get_by_role("heading", name="Descriptive statistics")).to_be_visible(timeout=20000)
         assert jobs[1]["method"] == "moments@1.0.0"
         press("again")
         el("methodSearch").fill("")

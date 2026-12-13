@@ -193,6 +193,8 @@ def columns(r, k, cols):
     if k not in ("profile", "frequency", "wilson", "chi_square", "fisher"):
         for i in ids:
             c = cols[i]
+            if k in ("spearman", "mann_whitney", "kruskal") and c["type"] == "ordered":
+                continue
             if k in MODELS and i in r.get("references", {}):
                 need(
                     c["type"] in ("category", "ordered") and r["references"][i] in c["levels"],
@@ -226,15 +228,34 @@ def predicates(items, cols, names):
     for f in items:
         fields(f, ["column", "op"], ["bounds", "value", "unit"])
         i, op = f["column"], f["op"]
+        need(i in cols, "COLUMNS")
         name = names[i]
         if op in ("isNull", "notNull"):
+            fields(f, ["column", "op"])
             sql.append(name + (" IS NULL" if op == "isNull" else " IS NOT NULL"))
             continue
         c = cols[i]
         need(unit(c) == f.get("unit", "") != "mixed", "FILTER_UNIT", "Use the declared unit.")
+        fields(f, ["column", "op", "bounds" if op == "between" else "value"], ["unit"])
+        need(op in ("eq", "ne", "lt", "le", "gt", "ge", "between"), "FILTER")
+        ordered = c["type"] == "ordered" and op not in ("eq", "ne")
+        need(
+            c["type"] != "category" or op in ("eq", "ne"),
+            "LEVELS",
+            "Use an ordered dictionary for inequalities.",
+        )
+        if ordered:
+            name = "list_position(?, " + name + ")"
+            args.append(c["levels"])
+
+        def value(x):
+            need(isinstance(x, str), "FILTER")
+            parsed = convert(x, c)
+            return c["levels"].index(parsed) + 1 if ordered else parsed
+
         if op == "between":
-            need(len(f["bounds"]) == 2)
-            lo, hi = [convert(v, c) for v in f["bounds"]]
+            need(type(f["bounds"]) is list and len(f["bounds"]) == 2)
+            lo, hi = [value(v) for v in f["bounds"]]
             need(
                 (Decimal(str(lo)) <= Decimal(str(hi))) if c["type"] in NUMBERS else lo <= hi,
                 "FILTER_BOUNDS",
@@ -244,7 +265,7 @@ def predicates(items, cols, names):
         else:
             symbol = {"eq": "=", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}[op]
             sql.append(name + symbol + "?")
-            args.append(convert(f["value"], c))
+            args.append(value(f["value"]))
     return (" AND ".join(sql) or "TRUE"), args
 
 
@@ -309,7 +330,9 @@ def project(q, db, source):
                 "Reduce design rows or columns.",
             )
     else:
-        width = len(numeric)
+        width = len(numeric) + sum(
+            cols[i]["type"] == "ordered" for i in ids if i != group and i != unitkey
+        )
     if unitkey and independent:
         ident = names[unitkey]
         match = ident + ("," + names[group] if paired else "")

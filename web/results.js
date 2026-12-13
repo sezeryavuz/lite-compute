@@ -86,6 +86,30 @@ function descriptiveView(e,rows){
     '<p>No value was removed for crossing a fence.</p>'+
     resultTable(["Group","Probability","Linear quantile"],groups.flatMap(([g,t])=>t.quantiles.map((v,i)=>[g,fmt(t.probabilities[i]),fmt(v)])));
 }
+function distributionSteps(e){
+  const entries=Object.entries(e.empirical||{});
+  if(!entries.length)return "";
+  const data=entries.flatMap(([,s])=>s.points.map(row=>row[0]));
+  const min=Math.min(...data),max=Math.max(...data),span=max-min;
+  const x=v=>span===0?188:40+296*((v-min)/span),y=f=>132-110*f;
+  const label=v=>e.order?e.order[v-1]:fmt(v);
+  const description=e.order?"Level in the declared order":"Value"+(e.locationUnit?" ("+e.locationUnit+")":"");
+  return '<h3>Empirical distributions</h3><p>Vertical axis · fraction at or below each value. Horizontal axis · '+esc(description)+'. All groups share the same scale.</p>'+
+    (e.order?details("Declared order, from lowest to highest",e.order):"")+
+    '<div class="fields">'+entries.map(([g,s])=>{
+      const path=s.shortened?s.points.map(([a,n])=>'<circle r="2.6" cx="'+x(a)+'" cy="'+y(n/s.n)+'" fill="var(--teal)"/>').join(""):
+        '<path d="M40 132'+s.points.map(([a,n])=>' H'+x(a)+' V'+y(n/s.n)).join("")+' H336" stroke="var(--teal)" stroke-width="2.7" fill="none"/>';
+      const caption=g+" · n = "+s.n+" · "+s.distinct+" distinct values";
+      return '<figure><h4>'+esc(g)+'</h4>'+(Number.isFinite(span)?
+        '<svg role="img" aria-label="'+esc("Empirical distribution · "+caption)+'" viewBox="0 0 360 166">'+
+        '<path d="M40 22V132H336M40 77H336" stroke="currentColor" stroke-opacity=".35" fill="none"/>'+path+
+        '<g fill="currentColor" font-size="13"><text x="15" y="27">1</text><text x="9" y="81">.5</text><text x="15" y="135">0</text>'+
+        '<text x="38" y="155">'+esc(fmt(min))+'</text><text x="338" text-anchor="end" y="155">'+esc(fmt(max))+'</text></g></svg>':"")+
+        '<figcaption>'+esc(caption)+(s.shortened?". Showing 128 positions. All rows are available in diagnostics.":"")+
+        (e.order?" Horizontal positions are level numbers.":"")+'</figcaption>'+
+        '<details><summary>Distribution table</summary>'+table([description,"Cumulative count","Fraction"],s.points.map(([v,n])=>[label(v),n,fmt(n/s.n)]))+'</details></figure>';
+    }).join("")+'</div>';
+}
 function comparisonView(e,k,r){
   const rank=k==="signed_rank"||k==="mann_whitney",trim=k==="yuen";
   const groups=Object.entries(e.groups);
@@ -97,11 +121,15 @@ function comparisonView(e,k,r){
     text+=metric(name,fmt(e.estimate)+(rank?"":" "+e.unit));
     if(e.interval)text+=band(e);
     if(trim)text+=table(["Group","Trimmed mean","Effective n"],r.contrast.map((label,i)=>[label,fmt(e.trimmedMeans[i]),e.effectiveSizes[i]]));
-    if(rank)text+="<p>"+esc(e.reason)+". No continuity correction.</p>";
+    if(rank)text+="<p>"+esc(e.reason)+" No continuity correction.</p>";
   }
+  if(k==="mann_whitney"||k==="kruskal")text+="<p>These tests compare distributions. A shift in the median requires additional assumptions about shape.</p>";
   if(k==="kruskal")text+=table(["Group","n"],groups);
+  else if(rank&&e.empirical)text+=table(["Group","n"],groups.map(([g,v])=>[g,v.n]));
   else text+=table(["Group","n","Mean","Variance",...(e.df1?["95% interval"]:[])],
     groups.map(([g,t])=>[g,t.n,fmt(t.mean),fmt(t.variance),...(e.df1?[rangeText(t.interval)]:[])]));
+  if(e.rounding)text+="<p>Paired differences rounded to "+esc(e.precision)+" decimal places using "+esc(e.rounding)+". Zero differences are excluded from the ranks.</p>";
+  text+=distributionSteps(e);
   if(e.df1)text+="<p>"+esc(e.intervalType)+" in "+esc(e.unit)+". The omnibus test does not identify which pairs differ.</p>";
   if(e.interval&&e.interval[0]<=0&&e.interval[1]>=0)text+="<p>The interval includes zero. This does not establish equal effects.</p>";
   return text+testEvidence(e,k==="kruskal"?"H":k==="signed_rank"?"Minimum rank sum":k==="mann_whitney"?"U":e.df1?"F":"t");

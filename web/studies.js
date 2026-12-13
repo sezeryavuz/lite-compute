@@ -43,7 +43,8 @@ function initialRecipe(d,v) {
 }
 function template(m,v) {
   const cols=v.table.schema.columns;
-  const numeric=cols.filter(isMeasure).map(c=>c.id);
+  const ordinal=["mann_whitney","kruskal","spearman"].includes(m.id.split("@")[0]);
+  const numeric=cols.filter(c=>isMeasure(c)||ordinal&&c.type==="ordered").map(c=>c.id);
   const labels=cols.filter(c=>["text","category","ordered","bool"].includes(c.type));
   const key=cols.find(c=>c.type==="id")?.id||"";
   const group=labels[0]?.id||"";

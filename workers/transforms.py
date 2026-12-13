@@ -103,7 +103,13 @@ def operation(db, source, right, q, step, cols, names, audit):
         fields(step, ["op", "keys"], ["descending"])
         keys = ids(step["keys"])
         need(keys)
-        audit["order"] = "Listed keys, missing last, then input ordinal"
+        for idx, key in enumerate(step["keys"]):
+            if cols[key]["type"] == "ordered":
+                keys[idx] = "list_position(?, " + names[key] + ")"
+                params.append(cols[key]["levels"])
+        audit["order"] = (
+            "Listed keys, declared order for ordinal categories, missing last, then input ordinal"
+        )
         direction = " DESC NULLS LAST" if step.get("descending") else " ASC NULLS LAST"
         sql = (
             "SELECT "
