@@ -22,10 +22,18 @@ non-military purposes. Public metadata has reuse conditions and may contain
 contact data. Review the [record version](https://help.zenodo.org/docs/deposit/about-records/)
 and [file license](https://help.zenodo.org/docs/deposit/describe-records/licenses/)
 separately. Visibility alone cannot establish permission to process, retain
-or redistribute a file. The browser does not send contact information.
-The provider sees the outbound IP, a product User-Agent, approved search
-words, record identifier and any approved file key. Never search for
-personal or confidential information.
+or redistribute a file. The provider sees the outbound IP, a product
+User-Agent, approved search words, record identifier and any approved file
+key. Never search for personal or confidential information.
+
+The [User-Agent guidance](https://developers.zenodo.org/#rate-limiting)
+allows a contact with the product name. Only the owner can supply a public
+contact for one specific search page. Leave both controls blank for
+anonymous access. An approved address goes into that page's User-Agent
+header. It appears in neither URLs nor returned metadata. No next page,
+lookup, transfer, test or delegated client inherits it. The same conservative
+limits apply. A runtime operator or the provider may see the header.
+Never enter a private address or a token here.
 
 The anonymous wire mapping is provisional. Only controlled synthetic
 responses have been tested. A later, separately authorized compatibility
@@ -138,6 +146,9 @@ remaining capacity, known release times and fee information.
 
 Exercise delegated access with `tests/contract/provider_access.py`. The
 test uses the isolated transport and compares two separate clients.
+`tests/contract/record_browser.py` covers record lookup, file consent,
+transfer review, upload validation, a single-page synthetic contact and
+preference reset in a narrow browser.
 
 ## Credentials and recovery
 

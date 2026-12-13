@@ -88,7 +88,7 @@ def run():
             expect(page.locator("#confirmRemote")).to_contain_text("anonymous")
             assert not any(s.endswith("/searches") for s in captures)
             # Respect the installation pace between the test and the next send.
-            time.sleep(1.1)
+            time.sleep(1.32)
             page.locator("#send").click()
             expect(page.locator("#hits")).to_contain_text("Synthetic measurements")
             page.locator("#hit-0-0").click()

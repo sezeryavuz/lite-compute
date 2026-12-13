@@ -11919,6 +11919,16 @@
               },
               "searchId": {
                 "type": "string"
+              },
+              "identify": {
+                "type": "boolean"
+              },
+              "contact": {
+                "type": "string",
+                "minLength": 1,
+                "writeOnly": true,
+                "maxLength": 254,
+                "description": "Optional owner contact for this one page only. Requires identify=true. Sent only in the product User-Agent."
               }
             },
             "additionalProperties": false,
@@ -12031,6 +12041,9 @@
           "action": {
             "$ref": "#/components/schemas/PublicAction"
           },
+          "contactIncluded": {
+            "type": "boolean"
+          },
           "access": {
             "type": "string"
           },
@@ -12085,6 +12098,16 @@
           },
           "searchId": {
             "type": "string"
+          },
+          "identify": {
+            "type": "boolean"
+          },
+          "contact": {
+            "type": "string",
+            "minLength": 1,
+            "writeOnly": true,
+            "maxLength": 254,
+            "description": "Optional owner contact for this one page only. Requires identify=true. Sent only in the product User-Agent."
           },
           "confirmation": {
             "type": "string",

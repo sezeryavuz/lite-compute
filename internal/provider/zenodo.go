@@ -24,6 +24,9 @@ import (
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
+// Optional contact goes into a single User-Agent comment. Accept only
+// a bounded mailbox with a public-style DNS name and no header syntax.
+var mailbox = regexp.MustCompile("^[a-zA-Z0-9]([a-zA-Z0-9_.+-]{0,62}[a-zA-Z0-9])?@([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?[.])+[a-zA-Z]{2,63}$")
 var number = regexp.MustCompile("^[1-9][0-9]{0,17}$")
 var filename = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9 ._-]{0,199}$")
 var checksum = regexp.MustCompile("^(md5:[a-f0-9]{32}|sha256:[a-f0-9]{64})$")
@@ -53,6 +56,9 @@ type Record struct {
 func endpoint(a Action, l Allowance) (*url.URL, *Fault) {
 	u := &url.URL{Scheme: "https", Host: "zenodo.org", Path: "/api/records"}
 	bad := Fail("ROUTE", "Check operation, plain search words and version identifiers.")
+	if a.Identify != (a.Contact != "") || a.Identify && (a.Op != "search" || len(a.Contact) > 254 || !mailbox.MatchString(a.Contact) || strings.Contains(a.Contact, "..")) {
+		return nil, Fail("CONTACT", "Choose a single public contact for this search or leave both contact fields empty.")
+	}
 	if a.Op != "file" && (a.File != nil || a.Metadata != "" || a.Dataset != "" || a.DOI != "") {
 		return nil, bad
 	}

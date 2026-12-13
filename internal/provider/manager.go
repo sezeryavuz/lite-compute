@@ -26,6 +26,8 @@ func (p progress) Write(data []byte) (int, error) {
 
 type Action struct {
 	Op       string `json:"operation"`
+	Contact  string `json:"contact,omitempty"`
+	Identify bool   `json:"identify,omitzero"`
 	Term     string `json:"term,omitempty"`
 	Search   string `json:"searchId,omitempty"`
 	Page     int    `json:"page,omitzero"`
@@ -261,6 +263,9 @@ func (p *Manager) Review(id, epoch string, a Action) (Map, *Fault) {
 		return nil, Fail("DISCONNECTED", "Enable the connection for this session first.")
 	}
 	l := p.effective()
+	if epoch != "" && (a.Contact != "" || a.Identify) {
+		return nil, Fail("PROFILE", "Only the owner may choose a contact for a public search.")
+	}
 	destination, err := endpoint(a, l)
 	if err != nil {
 		return nil, err
@@ -301,7 +306,9 @@ func (p *Manager) Review(id, epoch string, a Action) (Map, *Fault) {
 	if p.simulated {
 		remote = "local fixture"
 	}
-	view := Map{"confirmation": token, "action": a, "destination": remote, "path": destination.RequestURI(), "access": auth,
+	disclosed := a
+	disclosed.Contact = ""
+	view := Map{"confirmation": token, "action": disclosed, "contactIncluded": a.Identify, "destination": remote, "path": destination.RequestURI(), "access": auth,
 		"capacity": dimensions(l, p.requested, p.operator, used), "earliestMs": used.eligibleTime(l, a.Op, now.UnixMilli()), "metadataAttempts": 1, "fileTransfers": map[bool]int{true: 1, false: 0}[a.Op == "file"], "deadlineSeconds": p.st.Limits.Deadline, "expires": now.Add(2 * time.Minute).Unix()}
 	if epoch != "" {
 		delete(view, "capacity")
@@ -316,7 +323,7 @@ func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *cat
 	return p.Dispatch(ctx, id, "", token, a)
 }
 
-func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Action) (Map, *catalog.Object, *Fault) {
+func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Action) (result Map, object *catalog.Object, failure *Fault) {
 	p.mu.Lock()
 	p.expire()
 	i, ok := p.previews[token]
@@ -340,6 +347,19 @@ func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Actio
 	p.mu.Unlock()
 	defer stop()
 	defer cancel()
+	// A successful record lookup can still be followed by a rights,
+	// capacity or integrity refusal. Report the whole approved operation.
+	defer func() {
+		if failure == nil {
+			return
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.current.generation == i.generation {
+			p.last = failure.Code
+			p.lastAt = p.now().Unix()
+		}
+	}()
 	var hold *catalog.Reservation
 	if a.Op == "file" {
 		d, e := catalog.Data(p.st.DB, a.Dataset)
@@ -414,7 +434,11 @@ func (p *Manager) send(ctx context.Context, generation string, a Action, hold *c
 		return nil, nil, Fail("ROUTE", "Unsupported provider request.")
 	}
 	req.Header.Set("Accept-Encoding", "identity")
-	req.Header.Set("User-Agent", "LiteCompute/0 (https://github.com/sezeryavuz/lite-compute)")
+	agent := "LiteCompute/1.0 (+https://github.com/sezeryavuz/lite-compute"
+	if a.Identify {
+		agent += "; " + a.Contact
+	}
+	req.Header.Set("User-Agent", agent+")")
 	if len(p.current.key) > 0 {
 		if !p.simulated || a.Op != "test" {
 			p.mu.Unlock()
@@ -486,8 +510,9 @@ func (p *Manager) send(ctx context.Context, generation string, a Action, hold *c
 	// early. While it is pending no peer can dispatch. Settle the
 	// rolling windows using the time at the transport boundary.
 	ev.Started = p.now().UnixMilli()
+	defer req.Header.Del("Authorization")
+	defer req.Header.Del("User-Agent")
 	resp, err := p.wire.RoundTrip(req)
-	req.Header.Del("Authorization")
 	if err != nil {
 		return nil, nil, Fail("UNAVAILABLE", "The provider did not return a usable response.")
 	}

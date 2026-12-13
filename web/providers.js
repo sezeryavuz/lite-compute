@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+const zen="/settings/providers/zenodo",online="/providers/zenodo";
+const utcStamp=ms=>ms&&Number.isFinite(new Date(ms).getTime())?new Date(ms).toISOString():"—";
+
+function providerMessage(code){
+  return ({
+    "":"Ready for review",complete:"Completed",
+    OPERATOR_OFFLINE:"Operator has disabled public requests",DISCONNECTED:"Connect for this session first",
+    COOLDOWN:"The provider paused requests. Check the next release before retrying.",
+    CLOCK:"Verify the clock and ledger before sending.",LEDGER:"Check accounting and disk space.",
+    UPSTREAM_LIMIT:"A lower provider allowance applies. Check the release time.",
+    METADATA_LIMIT:"Wait for metadata capacity or review a lower local setting.",
+    TRANSFER_LIMIT:"Wait for file capacity or review a lower local setting.",
+    BYTE_LIMIT:"Review file size and the remaining byte allowance.",
+    PREFLIGHT_LIMIT:"The required record refresh needs another metadata attempt.",
+    SEARCH_LIMIT:"Review page size and the remaining attempts for this search.",
+    IN_FLIGHT:"Review concurrency and any pending request.",PACING:"Wait for the next shared start.",
+    GLOBAL_RATE:"Wait for global provider capacity.",SEARCH_RATE:"Wait for search capacity.",
+    REVIEW_EXPIRED:"An operator must review the current terms and clock.",
+    FREE_POLICY:"The zero-fee route needs verification.",
+    SYNTHETIC_TEST_ONLY:"Disconnect the test credential to choose public reads.",
+    METADATA:"Review the public record, license and eligible file types.",
+    SOURCE_CHANGED:"Review the current source version again before transferring.",
+    UNAVAILABLE:"Check connectivity before considering a new request.",
+    RESPONSE:"The response was unexpected. Review provider compatibility.",
+    INTEGRITY:"Check the advertised file type and checksum at the source.",
+    LENGTH:"Verify the current file size and version.",
+    RIGHTS:"Review processing, storage and acquisition rights.",
+    INTERRUPTED:"Check usage and drafts before deciding whether to retry."
+  })[code]||"Review the connection and recorded limits before retrying.";
+}
+
+const preferenceNames={paceMs:"Minimum start interval (ms)",concurrent:"Requests in flight",pageSize:"Results per page",
+  searchAttempts:"Metadata attempts per search",metadataAttempts24h:"Daily metadata attempts",transfers24h:"Daily transfers",
+  bytes24h:"Daily file bytes",cacheMiB:"Cache capacity (MiB)",cacheHours:"Cache lifetime (hours)"};
+const poolNames={metadata:"Metadata attempts",transfers:"File attempts",bytes:"File bytes",concurrency:"In flight",
+  paceMs:"Pace (ms)",pageSize:"Results per page",searchAttempts:"Per search",cacheMiB:"Cache MiB",cacheHours:"Cache hours"};
+
+function publicRequests(p){
+  if(!p.connected)return p.allowed?button("connect","Enable for this session",true):
+    '<p>Public reads are unavailable under the current policy.</p>';
+  return '<p>Session expires · '+utcStamp(p.expires*1000)+'</p>'+
+    '<div class="actions">'+button("test","Preview test")+button("disconnect","Disconnect")+'</div>'+
+    '<p>Disconnect stops active transfers, removes session credentials and blocks clients from using this connection. Requests already sent still count.</p>'+
+    (p.credential?'<p>The synthetic credential authorizes only a simulated test.</p>':
+      '<h3>Search public records</h3>'+
+      label("Public search words",'<input id="term" autocomplete="off" spellcheck="false" maxlength="160">')+
+      '<details><summary>Optional public contact</summary>'+
+      '<p>Zenodo can receive a public address in the User-Agent header for this search page. Leave this empty to search anonymously under the same limits.</p>'+
+      label("Public contact for this page",'<input type="email" id="contact" maxlength="254" autocomplete="off" spellcheck="false">')+
+      check("identify","Include this contact in this search request.")+'</details>'+
+      button("find","Preview search",true)+
+      '<h3>Open a specific version</h3>'+
+      label("Zenodo record number",'<input id="recordNumber" autocomplete="off" inputmode="numeric" maxlength="18">')+
+      button("lookup","Preview record"));
+}
+function budgetFigures(p){
+  const u=p.usage;
+  const rows=["metadata","transfers","bytes"].map(k=>{
+    const x=p.capacity[k];
+    return [poolNames[k],x.used,x.reserved,x.effective,x.remaining,utcStamp(x.nextReleaseMs)];
+  });
+  const blocked=Object.entries(p.blocked).map(([op,reason])=>[op,providerMessage(reason),utcStamp(p.earliestMs[op])]);
+  const windows=[
+    ["All requests · minute",u.minute,p.windows.globalMinute,u.minuteReleaseMs],
+    ["All requests · hour",u.hour,p.windows.globalHour,u.hourReleaseMs],
+    ["Searches · minute",u.searchMinute,p.windows.searchMinute,u.searchReleaseMs]
+  ];
+  const last=p.lastCode?'<p>Last operation · '+esc(p.lastCode)+' · '+utcStamp(p.lastAt*1000)+'<br>'+esc(providerMessage(p.lastCode))+'</p>':"";
+  return '<h2>Rolling 24 hours</h2>'+table(["Pool","Used","Reserved","Limit","Left","Next release (UTC)"],rows)+
+    '<p>'+p.localRemaining.metadata+' of '+p.effective.metadataAttempts24h+' local metadata attempts left. Provider daily allowance unknown.</p>'+
+    '<p>'+u.pending+' in flight · '+u.reservedBytes+' bytes reserved · USD 0 payable</p>'+
+    (p.transfer?'<p>Last file · '+p.transfer.received+' of '+p.transfer.expected+' bytes received.</p>':"")+
+    last+table(["Operation","Availability","Check again (UTC)"],blocked)+
+    '<details><summary>Rate windows</summary>'+
+    table(["Period","Including reserved","Limit","Left","Next release (UTC)"],windows.map(([k,n,l,t])=>[k,n,l,Math.max(0,l-n),utcStamp(t)]))+
+    '<p>Shared start interval · '+p.effective.paceMs+' ms. Searches · '+Math.max(p.effective.paceMs,p.windows.searchPaceMs)+' ms.</p>'+
+    '<p>Observed upstream balance · '+esc(p.providerRemaining)+' · reset '+utcStamp(u.observed.untilMs)+
+    '. A lower observed allowance can delay the next request. Other users on the same IP can also use this capacity.</p></details>'+
+    '<details><summary>How limits are applied</summary>'+
+    table(["Pool","Requested","Operator","Effective","Bound by"],Object.entries(p.capacity).map(([k,v])=>[poolNames[k],v.requested,v.operator,v.effective,v.binding]))+
+    '<p>Times indicate the next known release. File transfer also needs a metadata check. Each search page uses its original search allowance. Metadata cache off · no retained pages or files.</p></details>'+
+    details("Policy, remaining capacity and rate windows",{policy:p.registry,capacity:p.capacity,usage:u,windows:p.windows});
+}
+function usagePanel(p){
+  const fields=Object.entries(p.requested).map(([k,v])=>field("pref-"+k,preferenceNames[k],v,"number")).join("");
+  return panel('<div id="budgetFigures">'+budgetFigures(p)+'</div>'+button("refreshBudget","Refresh local usage")+
+    '<p id="budgetCheck" role="status"></p>'+
+    '<details><summary>Change preferences</summary>'+
+    '<p>Stricter limits win. Changing settings retains earlier consumption. Zero disables the corresponding allowance. The minimum interval always applies.</p>'+
+    '<div class="fields">'+fields+'</div>'+
+    '<div class="actions">'+button("apply","Save limits")+button("reset","Review defaults")+'</div><div id="resetPreview"></div></details>');
+}
+
+async function settings(){
+  ownerSection("Providers",'<div id="providers">Reading local settings…</div>');
+  const el=$("#providers");
+  const {data:p,tag}=await api("/settings/providers");
+  if(!el.isConnected)return;
+  el.innerHTML='<div class="split"><div>'+panel('<span class="kicker">'+(p.simulated?"Local simulation":"Public guest reads")+'</span><h2>Zenodo</h2>'+
+    '<p>'+(p.connected?"Connected for this session":"Local only")+' · USD 0 provider fees · '+esc(providerMessage(p.reason))+'</p>'+
+    (p.simulated?'<p>All requests stay in the local fixture. Enter synthetic values only.</p>':
+      '<p>Only explicit tests, public search words, record IDs and approved file requests can leave this installation. Zenodo sees the IP address and product name. Use only for permitted non-military purposes.</p>')+
+    '<p>Policy reviewed '+esc(p.reviewed)+' · '+esc(p.profile)+'. Check file rights separately. No account or key is needed for a public read.</p>'+
+    publicRequests(p)+'<div id="confirmRemote"></div>')+
+    (p.simulated?panel('<h2>Synthetic credential test</h2><p>Use a generated fake value only. Host operators can observe process memory. Session storage expires on sign-out or restart. Disconnect locally and revoke real grants separately at the provider.</p>'+
+      '<p>'+(p.credential?"Configured · masked":"No credential stored")+'</p>'+
+      label("Synthetic token",'<input type="password" id="secret" autocomplete="off" spellcheck="false" minlength="16" maxlength="512">')+
+      '<div class="actions">'+button("credential",p.credential?"Replace token":"Add fake token")+
+        (p.credential?button("remove","Delete token"):"")+button("cancelEntry","Clear entry")+'</div>'):"")+
+    '</div><div>'+usagePanel(p)+'</div></div><div id="hits"></div>';
+  const refresh=async action=>{await action;if(el.isConnected)await settings()};
+  const discard=()=>$("#confirmRemote")?.replaceChildren();
+  el.addEventListener("input",discard);
+  if($("#connect"))bind("#connect",()=>refresh(post(zen+"/connect",{confirm:true})));
+  if(p.connected){
+    bind("#disconnect",()=>refresh(post(zen+"/disconnect")));
+    bind("#test",()=>previewRemote({operation:"test"}));
+    if($("#find")){
+      bind("#find",()=>{
+        const action={operation:"search",term:inputText("term"),page:1,size:p.effective.pageSize};
+        const value=inputText("contact"),identify=$("#identify").checked;
+        $("#contact").value="";
+        $("#identify").checked=false;
+        if(Boolean(value)!==identify)throw new Error("Enter and approve the public contact together, or leave both blank.");
+        if(identify)Object.assign(action,{identify,contact:value});
+        return previewRemote(action);
+      });
+      bind("#lookup",()=>previewRemote({operation:"lookup",recordId:inputText("recordNumber")}));
+    }
+  }
+  if(p.simulated){
+    bind("#cancelEntry",()=>{$("#secret").value="";$("#secret").focus()});
+    bind("#credential",async()=>{
+      const input=$("#secret"),secret=input.value;input.value="";
+      await refresh(api(zen+"/credentials"+(p.handle?"/"+p.handle:""),p.handle?"PUT":"POST",{secret}));
+    });
+    if(p.handle)bind("#remove",()=>refresh(api(zen+"/credentials/"+p.handle,"DELETE")));
+  }
+  bind("#refreshBudget",async()=>{
+    const q=await get("/settings/providers");
+    if(!el.isConnected)return;
+    // Keep a pending review available while checking local capacity.
+    if(q.revision!==p.revision){await settings();return}
+    $("#budgetFigures").innerHTML=budgetFigures(q);
+    $("#budgetCheck").textContent=q.localRemaining.metadata+" metadata attempts, "+q.localRemaining.files+" transfers and "+humanBytes(q.localRemaining.bytes)+" remaining. "+q.usage.pending+" in flight.";
+  });
+  bind("#apply",async()=>{
+    const prefs={};
+    for(const k of Object.keys(p.requested)){
+      const v=inputText("pref-"+k);
+      if(!/^[0-9]+$/.test(v)||!Number.isSafeInteger(Number(v)))throw new Error("Use a whole nonnegative number for "+preferenceNames[k]+".");
+      prefs[k]=Number(v);
+    }
+    await refresh(api(zen+"/limits","PUT",prefs,tag));
+  });
+  bind("#reset",async()=>{
+    const preview=await api(zen+"/reset","POST");
+    if(!el.isConnected)return;
+    $("#resetPreview").innerHTML='<p>Resetting disconnects the provider and discards any session credential. Recorded usage and saved research stay in place.</p>'+
+      details("Defaults and consequences",preview.data)+button("resetYes","Reset and disconnect");
+    bind("#resetYes",()=>refresh(post(zen+"/reset",{},preview.tag)));
+  });
+  return el;
+}
+
+function showPublicRecords(records,searchId,headingText,next){
+  const target=$("#hits");
+  target.innerHTML=panel('<h2 tabindex="-1">'+esc(headingText)+'</h2>'+
+    (records.length?records.map((v,i)=>'<article><h3>'+esc(v.title)+'</h3><p>Record '+esc(v.recordId)+' · '+esc(v.versionDoi)+' · '+esc(v.license)+'</p>'+
+      details("Version, sizes and checksums",v)+
+      '<div class="actions">'+(searchId?button("lookup"+i,"Preview version "+v.recordId):"")+
+      v.files.map((f,j)=>button("hit-"+i+"-"+j,"Review "+f.key+" · "+humanBytes(f.size))).join("")+'</div></article>').join(""):
+      '<p>No eligible public files on this page.</p>')+
+    (next?button("next","Review next page"):""));
+  records.forEach((v,i)=>{
+    if(searchId)bind("#lookup"+i,()=>previewRemote({operation:"lookup",recordId:v.recordId,searchId}));
+    v.files.forEach((f,j)=>bind("#hit-"+i+"-"+j,()=>reviewFile(v,f,searchId)));
+  });
+  if(next)bind("#next",()=>previewRemote(next));
+  target.querySelector("h2").focus();
+}
+
+async function previewRemote(action,dataset){
+  const op=action.operation,testing=op==="test",file=op==="file";
+  const target=$("#confirmRemote");
+  const panel=document.createElement("section");
+  panel.setAttribute("aria-label","Review before sending");
+  target.replaceChildren(panel);
+  const preview=await post(testing?zen+"/tests/preview":online+"/previews",action);
+  if(!panel.isConnected)return;
+  const {confirmation,...safe}=preview;
+  const caps=preview.capacity,bytes=action.file?.size;
+  panel.innerHTML='<h3>Review before sending</h3>'+
+    '<p>'+esc(preview.destination)+' · '+esc(preview.access)+' · USD 0</p>'+
+    '<p>'+preview.metadataAttempts+' metadata attempt · '+preview.fileTransfers+' transfers'+
+    (file?' · '+humanBytes(bytes)+' if the record still matches':'')+
+    '. Includes a fresh record check for every file.</p>'+
+    (preview.contactIncluded?'<p class="notice">This page includes the public contact you approved. It will be sent in the product header.</p>':'')+
+    '<p>Remaining now · '+caps.metadata.remaining+' metadata attempts · '+caps.transfers.remaining+' transfers · '+humanBytes(caps.bytes.remaining)+
+    (preview.searchRemaining!==undefined?' · '+preview.searchRemaining+' attempts for this search':'')+'</p>'+
+    (preview.earliestMs?'<p>Check again at '+utcStamp(preview.earliestMs)+'</p>':'')+
+    '<p>Deadline · '+preview.deadlineSeconds+' seconds. Review expires '+utcStamp(preview.expires*1000)+'.</p>'+
+    '<p>Outbound path</p><code>'+esc(preview.path)+'</code>'+details("Operation and budget",safe)+
+    '<div class="actions">'+button("send","Confirm "+op,true)+button("discardPreview","Cancel review")+'</div>';
+  $("#send").focus();
+  bind("#discardPreview",()=>panel.remove());
+  bind("#send",async()=>{
+    $("#discardPreview").remove();
+    if(file){
+      panel.insertAdjacentHTML("beforeend",button("progress","Check progress")+'<p id="transferStatus" role="status"></p>');
+      bind("#progress",async()=>{
+        const p=await get("/settings/providers");
+        if(panel.isConnected)$("#transferStatus").textContent=p.transfer?.active?p.transfer.received+" of "+p.transfer.expected+" bytes received.":"Checking version and rights.";
+      });
+    }
+    const path=testing?zen+"/tests":op==="search"?online+"/searches":file?"/datasets/"+action.dataset+"/fetches":online+"/records/"+action.recordId;
+    let response;
+    try{
+      response=op==="lookup"?(await api(path,"GET",undefined,null,"",{confirmation,searchId:action.searchId})).data:
+        await post(path,{...action,confirmation});
+    }catch(err){
+      if(!panel.isConnected)return;
+      await settings();
+      throw err;
+    }finally{
+      if(action.contact)delete action.contact;
+    }
+    if(!panel.isConnected)return;
+    if(file){
+      await inspectDraft(dataset,response,action.file.key.split(".").pop());
+      return;
+    }
+    const view=await settings();
+    if(!view?.isConnected)return;
+    if(testing){
+      $("#hits").innerHTML='<section class="panel"><h2 tabindex="-1">Reachable</h2><p>A public response does not verify a credential.</p></section>';
+      $("#hits h2").focus();
+    }else if(op==="search"){
+      const next=response.nextPage?{operation:"search",term:action.term,size:action.size,page:response.nextPage,searchId:response.searchId}:null;
+      showPublicRecords(response.results,response.searchId,"Page "+response.page,next);
+    }else showPublicRecords([response.record],"","Selected version");
+  });
+}
+
+function reviewFile(rec,file,searchId){
+  const target=$("#hits");
+  $("#confirmRemote").replaceChildren();
+  const rights={citation:rec.versionDoi,source:"Zenodo",version:rec.versionDoi,persistentId:rec.versionDoi,license:rec.license};
+  target.innerHTML=panel('<h2 tabindex="-1">'+esc(file.key)+'</h2>'+
+    '<p>Record '+esc(rec.recordId)+' · '+esc(rec.versionDoi)+' · '+esc(file.size)+' bytes</p>'+
+    '<p>Provider checksum</p><code>'+esc(file.checksum)+'</code>'+details("Version and integrity",rec)+
+    field("sourceTitle","Local dataset title",rec.title)+provenance(rights)+
+    check("agree","I reviewed the terms and authorize acquiring this file from Zenodo.")+
+    '<p>Save a new local destination and review the request. The download needs a separate confirmation.</p>'+
+    button("acquire","Save rights and preview transfer")+'<p id="destination" role="status"></p>');
+  for(const name of ["source","persistentId","edition","license"])$("#"+name).readOnly=true;
+  target.querySelector("h2").focus();
+  let d;
+  bind("#acquire",async()=>{
+    if(!$("#agree").checked)throw new Error("Review the rights for this file.");
+    if(!d){
+      const title=inputText("sourceTitle");
+      if(!title||encoder.encode(title).length>256)throw new Error("Enter a local title up to 256 UTF-8 bytes.");
+      const reviewed={...readRights(),fetch:true};
+      const form=target.querySelectorAll("input");
+      form.forEach(el=>el.disabled=true);
+      try{
+        d=await post("/datasets",{title,rights:reviewed});
+      }catch(err){
+        form.forEach(el=>el.disabled=false);
+        throw err;
+      }
+      if(!target.isConnected)return;
+      $("#destination").textContent="Saved local destination · "+d.title;
+      $("#acquire").textContent="Review transfer again";
+    }
+    const action={operation:"file",recordId:rec.recordId,dataset:d.id,file,metadataDigest:rec.metadataDigest,versionDoi:rec.versionDoi};
+    if(searchId)action.searchId=searchId;
+    await previewRemote(action,d);
+  });
+}

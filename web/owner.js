@@ -2,7 +2,7 @@
 "use strict";
 
 function clearFields(){
-  for(const id of ["#secret","#grantToken"]){
+  for(const id of ["#secret","#grantToken","#contact","#term","#recordNumber"]){
     const element=$(id);
     if(element) element.value="";
   }
