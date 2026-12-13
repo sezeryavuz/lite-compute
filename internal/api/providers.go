@@ -93,7 +93,9 @@ func (s *Service) settings(c *call) answer {
 	default:
 		return hidden()
 	}
-	return ok(p.Status(id))
+	current := p.Status(id)
+	c.tag(current["revision"].(string))
+	return ok(current)
 }
 func (s *Service) remote(c *call) answer {
 	path := c.r.URL.Path

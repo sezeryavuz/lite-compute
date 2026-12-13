@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed *.html *.css *.js examples/*
+//go:embed *.html *.css *.js openapi.json examples/*
 var Files embed.FS

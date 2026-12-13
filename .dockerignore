@@ -13,6 +13,7 @@
 !web/*.html
 !web/*.css
 !web/*.js
+!web/openapi.json
 !web/*.go
 !web/examples/*.csv
 !workers/*.py

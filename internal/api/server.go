@@ -179,6 +179,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /runs/{id}/diagnostics", "data:read", s.details)
 	s.route("POST /versions/{id}/transforms/preview", "data:write", s.transform)
 	s.route("POST /versions/{id}/transforms", "data:write", s.transform)
+	s.route("GET /openapi.json", "methods:read", s.contract)
 	s.route("GET /methods", "methods:read", s.methods)
 	s.route("GET /methods/{id}", "methods:read", s.methods)
 	s.route("POST /datasets/{id}/revoke", "owner", s.revoke)
@@ -414,4 +415,17 @@ func (s *Service) ticket(c *call, value any) string {
 	mac := hmac.New(sha256.New, []byte(s.ticketKey))
 	mac.Write(Canon([]any{c.p.ID, value}))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// The contract ships with the exact binary. Reading it never contacts a
+// registry and never exposes installation or session data.
+func (s *Service) contract(c *call) answer {
+	data, err := web.Files.ReadFile("openapi.json")
+	if err != nil {
+		return storage()
+	}
+	c.w.Header().Set("Content-Type", "application/json")
+	c.w.WriteHeader(http.StatusOK)
+	_, _ = c.w.Write(data)
+	return answer{}
 }

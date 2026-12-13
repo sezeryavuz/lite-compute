@@ -27,6 +27,7 @@ expected = {
     "pyee",
     "typing-extensions",
     "ruff",
+    "jsonschema-rs",
 }
 if {pkg for pkg, _ in pins} != expected:
     raise SystemExit("Review the dependency list")

@@ -46,7 +46,10 @@ unsigned local candidate alone does not establish distribution clearance.
 ## Verification-only inputs
 
 `tests/maintenance/requirements.txt` fixes Python check tools and wheel
-digests. `tests/maintenance/tools/go.mod` and `go.sum` in that directory
+digests. The OpenAPI check uses the MIT-licensed `jsonschema-rs` and a
+[dated schema](https://spec.openapis.org/oas/3.1/schema/2026-11-05)
+acquired separately with a pinned digest. The public interface description
+in this repository is original. `tests/maintenance/tools/go.mod` and `go.sum` in that directory
 fix the workflow and Go vulnerability tools. Chrome, Node and the host C
 toolchain are local verification prerequisites. The R image reference is
 pinned in `tests/science/reference.sh`. These tools are excluded from the

@@ -74,7 +74,7 @@ In **Assay**, review the category correction and the conversion from µg/L to mg
 ![A receipt travels as a summary. A recipe requires matching inputs. A full package includes instructions and all original rows](docs/assets/sharing.svg)
 
 * **Receipt** provides an approved summary for reading.
-* **Recipe** includes the steps, digests, environment and reference summaries. The recipient needs independently authorized matching inputs. Use the REST replay interface for this mode.
+* **Recipe** includes the steps, digests, environment and reference summaries. The recipient needs independently authorized matching inputs. Use the [REST replay interface](docs/api.md) for this mode.
 * **Full** includes originals, even excluded rows, and available diagnostic records. Review the [file list](docs/assets/export.png). In a fresh library choose **Replay**, inspect the bundle, check its origin and confirm permission before importing.
 
 Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dark layout](docs/assets/narrow.png). A checksum records content identity. Confirm the sender independently. Even an aggregate or a difference across runs can disclose sensitive information.
@@ -83,7 +83,7 @@ Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dar
 
 ![A browser or scoped client calls the Go service. It manages private SQLite records, immutable objects, and isolated short-lived workers](docs/assets/architecture.svg)
 
-One Go coordinator serves the embedded UI and `/api/v1`, validates grants, manages the private catalogue and bounds work. It starts isolated workers for parsing and computation. If the isolation check fails, the job stops. Research inputs cannot supply executable code, SQL or a network destination.
+One Go coordinator serves the embedded UI and [`/api/v1`](docs/api.md), validates grants, manages the private catalogue and bounds work. It starts isolated workers for parsing and computation. If the isolation check fails, the job stops. Research inputs cannot supply executable code, SQL or a network destination.
 
 * Import CSV, TSV, flat JSON, JSONL and flat Parquet. Review source rights, stable IDs, types, missing tokens and units. Prepare a derived table with typed expressions, grouping, joins or reshaping.
 * Search the [method catalogue](internal/api/methods.go) for summaries, association, group tests, linear models, family adjustments and distribution calculations. Repeated, clustered or weighted observations require an appropriate design. **Tukey/Kramer and Games–Howell are unavailable** during [numerical review](docs/methods/discrepancies.md).

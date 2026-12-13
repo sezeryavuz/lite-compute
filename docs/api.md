@@ -1,0 +1,166 @@
+# REST and offline replay
+
+The service has one development interface at `/api/v1`. Read the
+[OpenAPI 3.1.1 document](../web/openapi.json) offline. With a `methods:read`
+grant, `GET /api/v1/openapi.json` returns the same document from the running
+binary. All references are local. Check the API major, pinned method, current
+availability and rights before reading a result. Refuse unknown protocols or
+methods. The [workflow test](../tests/contract/interface.py) exercises every
+operation against an isolated service. Its provider traffic is synthetic.
+
+## Authorize the smallest useful client
+
+Use the exact loopback address printed by the local service. Do not follow
+redirects, resolve links in research data or pass authorization through
+query strings. The browser pairs with the owner code. Browser changes need
+the session cookie, exact origin and `X-CSRF-Token`. A new start invalidates
+the old session and all client tokens.
+
+In **Settings → Clients**, select only the intended datasets, grants and
+duration. Keep the one-time token in memory. Send `Authorization: Bearer …`
+in a header. End the grant in the same panel. Timeouts are at most one hour.
+A client can see only objects within its scope. Current restrictions on
+every contributing source apply each time it reads, computes or exports.
+
+| Example | Grants | Information exposed |
+| --- | --- | --- |
+| Read a permitted result | `run:read` | A filtered receipt |
+| Check two permitted receipts | Also `methods:read` and `export:result` | Method details, approved summaries for the named audience |
+| Run on existing input | `data:read`, `methods:read`, `run:create`, `run:read` | Rows, designs, authorized diagnostics and resulting calculations |
+| Import and freeze | `dataset:create`, `data:write`, `data:read` | Includes access to data added by the client |
+| Full transfer | `run:read`, `data:read`, `export:result`, `export:data` | Every original byte including unused measurements, plus available diagnostics |
+
+Add `catalog:read` for dataset searches or `run:cancel` with `run:read` for
+cancellation. Provider access, grant administration and deletion stay with
+the owner. The [disposable example](../examples/receipt_client.py) accepts a
+single request on standard input. [consumer.py](../tests/contract/consumer.py)
+issues a restricted token, starts the example in a private directory and
+checks matching, denied, unavailable and incompatible responses without
+exposing the token to the terminal or command line. Run it with
+
+```sh
+python3 -B tests/contract/consumer.py ./litecompute
+```
+
+## Fit the Motion example
+
+All paths below are relative to `/api/v1`. Preserve opaque identifiers as
+received. For ordinary lists use `offset` from zero and `limit` from 1 to 200
+(default 50). The provider page size is separate. Use a fresh random
+`Idempotency-Key` for each new mutation after pairing. A 32-character
+lowercase hexadecimal random value works. Use `application/json` for
+structured requests up to 1 MiB. Unknown request members can be rejected.
+The server performs further checks on types, units, design and design size.
+
+1. `POST /datasets` with title and reviewed `rights`. Use the
+   [synthetic declaration](../tests/contract/client.py) only for the matching
+   example. Verify the citation, permitted use, storage, audiences and expiry
+   independently for any other input. Retain the response `id`.
+2. `POST /datasets/{id}/drafts` with the exact [CSV](../web/examples/motion.csv)
+   as bytes, its Content-Length and its lowercase SHA-256 in
+   `X-Content-SHA256`. A draft has its own ID. A sample from
+   `POST /drafts/{id}/inspect` with `{"format":"csv@1.0.0"}` is a proposal.
+3. `PUT /drafts/{id}/schema` with the reviewed interpretation below. Wait
+   for complete validation and review the counts, sample and typed digest.
+   `GET /drafts/{id}` reads the current review. Use the quoted ETag from
+   the successful validation, including the quotes, in `If-Match` when
+   sending `{"draft":"<draft id>"}` to `POST /datasets/{id}/versions`.
+   Corrections create another immutable version. Specify the previous
+   version ID as `parent` and include a short `note`.
+
+```json
+{
+  "format": "csv@1.0.0",
+  "columns": [
+    {"id": "c1", "name": "time", "type": "decimal", "unit": "s"},
+    {"id": "c2", "name": "distance", "type": "decimal", "unit": "m"}
+  ]
+}
+```
+
+4. `GET /methods?version={id}` checks the frozen version. Each entry links
+   to its request schema. `POST /versions/{id}/preview` with the
+   [exact recipe](../testdata/motion.json), first setting `missing` to
+   `stop`. Expect 422 and record 6. To explicitly exclude incomplete pairs,
+   review the unchanged file with `complete_pairs`. Confirm 7 present,
+   6 selected and 5 used. For a typed table, use the parallel
+   `/versions/{id}/transforms/preview` and `/versions/{id}/transforms`
+   sequence for preparation before choosing the analysis.
+5. Send the identical accepted recipe to `POST /versions/{id}/jobs` with
+   its preview ETag in `If-Match`. A 202 response points to a local status
+   resource in `Location`. Poll `GET /jobs/{id}` at a bounded rate. A 200
+   status can still describe a failed or cancelled job. Use
+   `POST /jobs/{id}/cancel` to request cancellation. Check terminal state.
+6. On success, read `GET /runs/{id}`. Compare `counts`, rational estimates,
+   masks and digests with the [independent vectors](../testdata/vectors.json).
+   Use `GET /runs/{id}/diagnostics?offset=0&limit=50` for row diagnostics
+   and `GET /runs/{id}/compare?with={other}` to check the changed record.
+   See [motion.py](../tests/contract/motion.py) for both versions.
+
+## Verify locally or transfer
+
+To recompute without exporting, send `{}` to
+`POST /runs/{id}/replays/preview`. Check the version, recipe and environment,
+then send `{}` and the review ETag to `POST /runs/{id}/replays`. Poll the
+returned job. Inspect `verification`, including `cache`, `environmentChanged`,
+`first` and `differences`. The estimates can match exactly across different
+environments. A numerical match within tolerance has its own state. Keep
+the raw differences and original run in either case.
+
+For a transfer, send `{"mode":"full","audience":"lab"}` to
+`POST /runs/{id}/exports/preview` for the synthetic example. Review every
+part and size before sending the identical request to
+`POST /runs/{id}/exports` with `If-Match`. Download
+`GET /exports/{id}/manifest`, each `/exports/{id}/parts/{label}` and
+`/exports/{id}/parts/checksums.sha256`. Verify bytes and lengths before
+decoding. No label is a local path. Never execute a part. Obtain a trusted
+digest independently of the transfer.
+
+* `receipt` contains a limited `result.json` for reading only.
+* `recipe` carries `recipe.json`, `result.json` and `environment.json`.
+  It can reveal assumptions, labels, thresholds and identifying metadata.
+  The recipient must already have equivalent authorized inputs.
+* `full` adds the original sources and any separately stored typed diagnostic
+  reference. Recheck permission for all rows, including excluded records.
+
+The browser writes a `.lcr` file with a sequence of ASCII headers and raw
+payloads. Each header is a label, one space, a positive decimal byte count
+and LF, immediately followed by that many bytes. Order is `manifest.json`,
+its parts and `checksums.sha256`. The reader limits the file to 128 MiB,
+68 listed parts plus two control files and 1 MiB per JSON control document.
+Reject unknown or repeated labels, malformed lengths and changed bytes.
+Prefer streaming REST parts for larger files.
+
+Map the decoded metadata to `manifest`, `plan`, `reference` and `environment`
+in the `Replay` schema. Include the exact checksum text in `checksums`.
+`POST /replays/inspect` checks structure before import. Rebuild any missing
+versions in source order under independently reviewed local permissions.
+Use the final local `version` and, where required, the uploaded diagnostic
+reference as `diagnosticDraft`. Review `POST /replays/preview` and confirm
+`POST /replays` with that ETag. The [offline client](../tests/contract/replay.py)
+demonstrates this with a derived table. Review an unavailable or incomplete
+reference separately. A summary alone cannot establish equality of rows.
+
+## Reconcile failures
+
+Keep the key, request bytes, confirmation headers and target together in
+private client state. Send an identical retry only after a transport
+interruption or transient condition, with bounded delay and jitter. The
+operation record lasts seven days. A duplicate may return current status,
+`Idempotency-Replayed` or 410 if the artifact is gone. Cleanup preview
+recomputes without writing a record. A changed intent under the same key
+returns 409. An uncertain operation needs local reconciliation. Never
+convert it into a new request automatically.
+
+| Response | Client action |
+| --- | --- |
+| 401 / 403 / 404 | Stop. Review authentication, grants, expiry and source visibility privately. |
+| 412 | Obtain a fresh preview and explicit confirmation. |
+| 413 / 422 | Review size, schema, permissions or design. Inspect `error.code` and any column and record positions. |
+| 429 | Respect `Retry-After` and remaining capacity. An exhausted allowance requires a later review. |
+| 503 | Stop work and investigate storage, runtime or containment. |
+
+[Provider requests](operations/providers.md) require separate, expiring
+confirmation and an installation allowance. Local retries never authorize
+a fresh network attempt. Never include raw requests, keys, tokens, file
+contents or private error data in a report.
