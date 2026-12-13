@@ -36,9 +36,38 @@ def sql_cols(cols):
     return ["f%d" % i for i in range(len(cols))]
 
 
+def integer_row(raw, has_id):
+    """Return unescaped canonical tokens, or defer the entire row."""
+    if has_id:
+        key = raw[0]
+        if type(key) is not str or len(key)>64 or not key.isascii() or not key.isdigit():
+            return None
+        tokens = [key]
+        values = raw[1:]
+    else:
+        tokens = []
+        values = raw
+    for v in values:
+        if type(v) is int and -(1<<53) <= v <= 1<<53:
+            tokens.append(str(v))
+        elif type(v) is str and len(v)<=15 and v.isascii():
+            if v.isdigit():
+                tokens.append(v.lstrip("0") or "0")
+            elif v.startswith("-") and v[1:].isdigit():
+                tokens.append(str(int(v)))
+            else:
+                return None
+        else:
+            return None
+    return tokens
+
+
 def materialize(q,db,rows,schema,quality,derived=False):
     limits = q["limits"]
     cols = schema_check(schema,limits)
+    has_id = cols[0]["type"] == "id"
+    integers = (all(c["type"]=="int64" for c in cols[int(has_id):])
+                and not any(c.get("nulls") for c in cols))
     sample = []
     counts = [Counter() for _ in cols]
     chunks = []
@@ -51,33 +80,40 @@ def materialize(q,db,rows,schema,quality,derived=False):
         writer = csv.writer(f, delimiter="\t", quoting=csv.QUOTE_NOTNULL,lineterminator="\n")
         for i,(raw,span) in enumerate(rows,1):
             need(i<=limits["rows"],"ROWS","Reduce the number of observations before importing.")
-            typed = []
-            for k,(v,c) in enumerate(zip(raw,cols,strict=True)):
-                reason = None
-                if v is None:
-                    reason = "null"
-                elif v is MISSING:
-                    reason = "absent"
-                elif not derived and isinstance(v,str) and v in c.get("nulls",()):
-                    reason = "blank" if v=="" else "sentinel"
-                if reason:
-                    counts[k][reason] += 1
-                    typed.append(None)
-                    continue
-                try:
-                    x = convert(v,c)
-                    if c["type"]=="int64" and abs(int(x))>2**53:
-                        counts[k]["largeInteger"] += 1
-                    if c["type"]=="float64" and Decimal(str(v)) != Decimal.from_float(x):
-                        counts[k]["binaryRounding"] += 1
-                    if c["type"]=="timestamp":
-                        counts[k]["offsetToUTC"] += 1
-                except Reject as exc:
-                    raise Reject(exc.error["code"],exc.error["message"],c["id"],[i]) from None
-                except (ValueError, OverflowError, decimal.InvalidOperation):
-                    raise Reject("INVALID_VALUE","Review precision, date and declared type.",c["id"],[i]) from None
-                typed.append(x)
-            line = canonical(exact_bits(typed))
+            # This path only handles exact, short ASCII integers with no
+            # possible null tokens. Everything else uses the scalar decoder.
+            simple = integer_row(raw, has_id) if integers else None
+            if simple is not None:
+                typed = simple
+                line = ('["'+'","'.join(typed)+'"]').encode("ascii")
+            else:
+                typed = []
+                for k,(v,c) in enumerate(zip(raw,cols,strict=True)):
+                    reason = None
+                    if v is None:
+                        reason = "null"
+                    elif v is MISSING:
+                        reason = "absent"
+                    elif not derived and isinstance(v,str) and v in c.get("nulls",()):
+                        reason = "blank" if v=="" else "sentinel"
+                    if reason:
+                        counts[k][reason] += 1
+                        typed.append(None)
+                        continue
+                    try:
+                        x = convert(v,c)
+                        if c["type"]=="int64" and abs(int(x))>2**53:
+                            counts[k]["largeInteger"] += 1
+                        if c["type"]=="float64" and Decimal(str(v)) != Decimal.from_float(x):
+                            counts[k]["binaryRounding"] += 1
+                        if c["type"]=="timestamp":
+                            counts[k]["offsetToUTC"] += 1
+                    except Reject as exc:
+                        raise Reject(exc.error["code"],exc.error["message"],c["id"],[i]) from None
+                    except (ValueError, OverflowError, decimal.InvalidOperation):
+                        raise Reject("INVALID_VALUE","Review precision, date and declared type.",c["id"],[i]) from None
+                    typed.append(x)
+                line = canonical(exact_bits(typed))
             need(len(line)<=8*MIB,"RECORD_SIZE")
             expanded += len(line)
             need(expanded <= limits["expanded"],"EXPANSION","Decoded values exceed the profile limit.")

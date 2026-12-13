@@ -12,7 +12,12 @@ def main():
     source, right, stage, profile = sys.argv[1:]
     inputs = [s for s in (source, right) if s]
     large = profile == "large"
-    if stage in ("stats", "stats-probe"):
+    if stage == "stats-probe":
+        # Verify the stats confinement path. Inventory verification covers
+        # every numerical library, which loads only for an actual analysis.
+        restrict(inputs, large)
+        return {}
+    if stage == "stats":
         import statistics_worker as worker
         db = None
         restrict(inputs, large)
@@ -36,7 +41,7 @@ def main():
         db.execute("SET lock_configuration=true")
         for setting in ("enable_external_access", "autoload_known_extensions", "autoinstall_known_extensions"):
             need(db.execute("SELECT current_setting(?)",[setting]).fetchone() == (False,))
-    if stage in ("probe", "stats-probe"):
+    if stage == "probe":
         if db:
             for sql in ("SET enable_external_access=true", "SELECT * FROM read_csv('/etc/passwd')",
                         "LOAD 'litecompute_missing_extension'"):

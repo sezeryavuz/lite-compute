@@ -175,7 +175,7 @@ func (s *Service) draft(c *call) answer {
 	before = Digest(u)
 	projected := int64(2 * MiB)
 	if schema.Format != "csv@1.0.0" {
-		projected += min(s.store.Limits.Expanded, 3*u.Raw.Bytes)
+		projected += min(s.store.Limits.Expanded, s.store.Limits.Scratch, 3*u.Raw.Bytes)
 	}
 	release, e := s.store.Reserve(projected, projected)
 	if e != nil {

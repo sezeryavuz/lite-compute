@@ -158,6 +158,21 @@ def project(q,db,source):
     paired=k in PAIRED
     independent=k in INFERENCE or r.get("inference")
     group=r.get("group")
+    if k in MODELS:
+        width=1+len(r["predictors"])+len(r.get("squares",[]))+len(r.get("interactions",[]))
+        for i in r.get("references",{}):
+            need(i in r["predictors"])
+            width+=len(cols[i]["levels"])-2
+        need(width<=32,"DESIGN_WIDTH","Use at most 32 design columns including the intercept.")
+        # Count only eligible rows. Do this before a high-cardinality
+        # distinct scan or a dense design allocation.
+        if selected>limits["x"] or selected*width>limits["cells"]:
+            complete=" AND ".join(names[i]+" IS NOT NULL" for i in ids)
+            usable=db.execute("SELECT count(*)"+selection+" AND "+complete,params).fetchone()[0]
+            need(usable<=limits["x"] and usable*width<=limits["cells"],"DESIGN_LIMIT",
+                 "Reduce design rows or columns.")
+    else:
+        width=len(numeric)
     if unitkey and independent:
         ident=names[unitkey]
         match=ident+(","+names[group] if paired else "")
@@ -165,14 +180,6 @@ def project(q,db,source):
           " GROUP BY "+match+" HAVING count(*)>1 OR "+ident+" IS NULL ORDER BY 1 LIMIT 1",params).fetchone()
         need(not duplicate,"DUPLICATE_VISIT" if paired else "REPEATED_UNIT",
              "Check the sampling key or choose a paired or repeated design.",column=unitkey,records=duplicate or [])
-    if k in MODELS:
-        width=1+len(r["predictors"])+len(r.get("squares",[]))+len(r.get("interactions",[]))
-        for i in r.get("references",{}):
-            need(i in r["predictors"])
-            width+=len(cols[i]["levels"])-2
-        need(width<=32,"DESIGN_WIDTH","Use at most 32 design columns including the intercept.")
-    else:
-        width=len(numeric)
     if k not in ("profile","frequency","chi_square","fisher","wilson"):
         need(r.get("floatReview") is True,"FLOAT_REVIEW","Review conversion to binary64, including decimal rounding.")
         for i in numeric:

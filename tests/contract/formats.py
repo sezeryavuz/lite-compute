@@ -74,7 +74,16 @@ conn.execute("COPY (SELECT ['bad'] AS x) TO 'nested.parquet' (FORMAT parquet)")
         assert c.upload(d,date,dates)["table"]["sample"][0][1]=="2025-06-01T14:30:00+00:00"
         c.upload(d,date.replace(b"-05:00",b""),dates,bad="TIMEZONE")
         c.upload(d,date.replace(b"2024",b"2023"),dates,bad="INVALID_VALUE")
-        print("parser controls",len(bad)+3)
+        integer = dict(format="csv",columns=[col("k","id"),col("n","int64",unit="1")])
+        table=c.upload(d,b"k,n\n001,000123\n002,-00\n003,+9\n004,9007199254740993\n",integer)["table"]
+        assert table["sample"]==[["001","123"],["002","0"],["003","9"],["004","9007199254740993"]]
+        assert table["quality"]["missing"]==[{},{"largeInteger":1}]
+        for value in ["1_0"," 2","²","-","١","12.0","00-00","123456789012345678901"]:
+            c.upload(d,("k,n\n1,"+value+"\n").encode(),integer,bad="INTEGER")
+        c.upload(d,b"k,n\n1,9223372036854775808\n",integer,bad="OVERFLOW")
+        integer["columns"][1]["nulls"]=["000"]
+        assert c.upload(d,b"k,n\n1,000\n2,0\n",integer)["table"]["sample"]==[["1",None],["2","0"]]
+        print("parser controls",len(bad)+12)
 
 
 if __name__ == "__main__":

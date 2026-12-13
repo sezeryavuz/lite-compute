@@ -203,6 +203,11 @@ def operation(db,source,right,q,step,cols,names,audit):
         raise Reject("TRANSFORM","Use a supported typed operation.")
 
     def mapped():
+        if op=="sort":
+            for row in read(db.execute(sql,params)):
+                yield row[1:],[row[0]]
+            audit["changedCount"]=0
+            return
         changed=0
         for row in read(db.execute(sql,params)):
             r=dict(zip(old,row[1:]))
