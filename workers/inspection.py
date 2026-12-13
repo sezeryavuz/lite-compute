@@ -28,7 +28,7 @@ def header(db, path, fmt, limits):
             values, _ = next(delimited(f, "," if fmt == "csv" else "\t", {}), ([], None))
             return values
         keys = {}
-        for row, _ in islice(json_rows(f, fmt), 12):
+        for row, _ in islice(json_rows(f, fmt, limits["columns"]), 12):
             need(
                 type(row) is dict and all(not isinstance(v, (dict, list)) for v in row.values()), "NESTED"
             )
@@ -82,6 +82,7 @@ def inspect(q, db, path):
     missing = []
     clipped = 0
     columns = [[] for _ in names]
+    truncated = set()
     cap = min(256, max(8, 16384 // len(names)))
     spans = []
     for row, span in islice(records(db, path, spec, quality, q["limits"]), 12):
@@ -99,17 +100,19 @@ def inspect(q, db, path):
                 total += length
                 need(length <= MIB and "\x00" not in text, "FIELD_SIZE", records=[span[0]])
                 need(total <= 8 * MIB, "RECORD_SIZE", records=[span[0]])
-            columns[j].append(text)
             if text is not None and len(text) > cap:
+                truncated.add(j)
                 text = text[:cap] + "…"
                 clipped += 1
+            columns[j].append(text)
             sample.append(text)
         rows.append(sample)
     need(rows, "EMPTY", "At least one observation is required.")
     hints = []
     proposal = []
     for i, (name, values) in enumerate(zip(names, columns)):
-        proposal.append(dict(name=name, id=f"c{i + 1}", **proposed(name, values)))
+        guess = dict(type="text") if i in truncated else proposed(name, values)
+        proposal.append(dict(name=name, id=f"c{i + 1}", **guess))
         hints.append(sorted({s for s in values if s in ("", "NA", "N/A", "NaN", "NULL", ".")}))
     quality.update(absent=missing, spans=spans, clipped=clipped, possibleTokens=hints)
     return {"inspection": dict(proposal=dict(format=fmt, columns=proposal), sample=rows, quality=quality)}

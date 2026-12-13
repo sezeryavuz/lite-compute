@@ -113,6 +113,7 @@ def delimited(f, sep, quality):
     def stream():
         nonlocal size
         for i, line in lines(f):
+            need("\r" not in line.removesuffix("\r\n"), "BLANK_OR_CR", "Use LF or CRLF.", records=[i])
             size += len(line.encode())
             need(size <= 8 * MIB, "RECORD_SIZE", "Record exceeds 8 MiB.", records=[i])
             fragments.append(line)
@@ -126,7 +127,7 @@ def delimited(f, sep, quality):
         for row in reader:
             text = "".join(fragments)
             need(
-                row and not re.search(r"\r(?!\n)", text),
+                row,
                 "BLANK_OR_CR",
                 "Check blank records and line endings.",
                 records=[prev + 1],
@@ -160,19 +161,58 @@ def bad_number(_):
     raise Reject("NONFINITE", "JSON numbers must be finite.")
 
 
-def json_rows(f, fmt):
+# Look at JSONL structure before the general decoder can build any
+# containers. A quoted bracket is data. Consume escaped pairs together.
+STRUCTURE = re.compile(r'\\.|["{}\[\]:]')
+
+
+def line_structure(line, i, width):
+    need(line.strip(), "BLANK_RECORD", "Remove blank JSONL records explicitly.", records=[i])
+    need("\r" not in line.removesuffix("\r\n"), "BLANK_OR_CR", "Use LF or CRLF.", records=[i])
+    quoted = started = False
+    columns = 0
+    for token in STRUCTURE.finditer(line):
+        t = token[0]
+        if t == '"':
+            quoted = not quoted
+        elif not quoted and t in ("{", "["):
+            need(t == "{" and not started, "NESTED", "Use one flat JSON object per line.", records=[i])
+            started = True
+        elif not quoted and t == ":":
+            columns += 1
+            need(columns <= width, "WIDTH", "Check the JSON record width.", records=[i])
+
+
+def json_rows(f, fmt, width):
     dec = json.JSONDecoder(
         parse_int=str, parse_float=str, parse_constant=bad_number, object_pairs_hook=pairs
     )
+
+    def decode(text, ordinal):
+        try:
+            obj = dec.decode(text)
+            need(type(obj) is dict, "NESTED", "Use one flat object per observation.")
+            for key, value in obj.items():
+                need(0 < len(key.encode()) <= 256 and "\0" not in key, "HEADER")
+                if isinstance(value, str):
+                    need(len(value.encode()) <= MIB and "\0" not in value, "FIELD_SIZE")
+            return obj
+        except Reject as exc:
+            raise Reject(exc.error["code"], exc.error["message"], records=[ordinal]) from None
+        except UnicodeError:
+            raise Reject("ENCODING", "Use valid Unicode scalar values.", records=[ordinal]) from None
+        except json.JSONDecodeError:
+            raise Reject("SYNTAX", "Check the JSON record syntax.", records=[ordinal]) from None
+
     if fmt == "jsonl":
         for i, line in lines(f):
-            need(line.strip(), "BLANK_RECORD", "Remove blank JSONL records explicitly.", records=[i])
-            yield dec.decode(line), [i, i]
+            line_structure(line, i, width)
+            yield decode(line, i), [i, i]
         return
     # Incremental top-level array. Each object is decoded once, without
     # converting numeric tokens to binary64 or reading the entire file.
     started = done = quoted = escaped = need_comma = False
-    depth = ordinal = 0
+    depth = ordinal = columns = 0
     buf = bytearray()
     while block := f.read(65536):
         for b in block:
@@ -188,14 +228,17 @@ def json_rows(f, fmt):
                         quoted = False
                 elif b == 34:
                     quoted = True
+                elif b == 58:
+                    columns += 1
+                    need(columns <= width, "WIDTH", "Check the JSON record width.", records=[ordinal + 1])
                 elif b == 125:
-                    depth = 0
+                    depth = columns = 0
                     ordinal += 1
-                    yield dec.decode(buf.decode()), [ordinal, ordinal]
+                    yield decode(buf.decode(), ordinal), [ordinal, ordinal]
                     buf.clear()
                     need_comma = True
                 else:
-                    need(b not in (91, 123), "NESTED", "Use flat JSON objects.")
+                    need(b not in (91, 123), "NESTED", "Use flat JSON objects.", records=[ordinal + 1])
             elif b in b" \t\r\n":
                 continue
             elif not started:
@@ -258,7 +301,7 @@ def records(db, path, schema, quality, limits):
                 need(len(r) == len(names), "WIDTH", "Inconsistent field count.", records=[span[0]])
                 yield r, span
         else:
-            for obj, span in json_rows(f, fmt):
+            for obj, span in json_rows(f, fmt, limits["columns"]):
                 need(
                     isinstance(obj, dict) and all(not isinstance(v, (list, dict)) for v in obj.values()),
                     "NESTED",

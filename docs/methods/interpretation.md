@@ -103,6 +103,24 @@ Run the [synthetic checks](../../tests/contract/interpretation.py) with
 python3 -B tests/contract/interpretation.py ./litecompute
 ```
 
+## Read flat text safely
+
+For CSV, TSV and JSONL use UTF-8 with LF or CRLF line endings. Quote
+embedded delimiters and double quotes according to the selected format.
+Keep JSON table cells scalar. Choose a top-level array of objects for
+JSON or one object per nonblank line for JSONL. Brackets and colons
+inside strings remain data. Duplicate keys, nested containers and
+nonfinite numbers stop review. Check the first reported record and
+preserve the unmodified source for comparison. An invalid byte sequence
+or an unpaired surrogate needs repair in a separate source version.
+
+Headers are limited to 256 UTF-8 bytes per column, fields to 1 MiB and
+records to 8 MiB. Profile limits apply at the same time. Preview checks
+a prefix, clips long values and suggests text when clipping would hide
+part of a value. The full table is checked before freezing. Reproduce
+the size, escape and syntax cases with
+`python3 tests/contract/text_bounds.py ./litecompute`.
+
 ## Verify typed partitions
 
 Inspect `table.quality.partitionEnds` for inclusive, one-based end

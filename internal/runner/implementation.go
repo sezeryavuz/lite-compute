@@ -29,7 +29,7 @@ func sourceID(names string) string {
 const readerSources = "common main parquet_guard precision readers units data_worker"
 
 var revisions = Map{
-	"parser":    sourceID(readerSources),
+	"parser":    sourceID(readerSources + " inspection"),
 	"transform": sourceID(readerSources + " expressions grouping provenance reductions transforms"),
 	"analysis":  sourceID("common data_worker inference linear main options population precision readers reductions statistics_worker tails tallies units"),
 }

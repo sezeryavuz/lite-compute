@@ -81,7 +81,8 @@ class Client:
 
     def upload(self, d, b, schema, parent="", bad=None):
         u = self.post(f"/datasets/{d}/drafts", b, expected=201)
-        u, h = self.call("PUT", "/drafts/" + u["id"] + "/schema", schema, expected=422 if bad else 200)
+        expected = 413 if bad == "FIELD_SIZE" else 422 if bad else 200
+        u, h = self.call("PUT", "/drafts/" + u["id"] + "/schema", schema, expected=expected)
         if bad:
             assert u["error"]["code"] == bad
             return u
