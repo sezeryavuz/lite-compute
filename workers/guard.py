@@ -17,6 +17,17 @@ def require(ok):
         raise RuntimeError("isolation unavailable")
 
 
+def process_limits(membership):
+    """DuckDB reads two limits in this process's unified cgroup, even on a laptop."""
+    require(len(membership) <= 4096 and membership.endswith(b"\n") and membership.count(b"\n") == 1)
+    require(membership.startswith(b"0::/"))
+    relative = membership[4:-1].decode("ascii")
+    require(all(32 <= ord(c) < 127 for c in relative))
+    if relative:
+        require(all(s not in {"", ".", ".."} for s in relative.split("/")))
+    return tuple(os.path.join("/sys/fs/cgroup", relative, item) for item in ("cpu.max", "memory.max"))
+
+
 def linux(inputs, runtime, scratch):
     # Landlock ABI 3 includes file truncation. No creation of links, devices,
     # sockets, FIFOs or executable files in writable space.
@@ -44,13 +55,14 @@ def linux(inputs, runtime, scratch):
     read = 1 << 2
     for name in inputs:
         add(name, read)
-    for fixed in [
-        "/proc/self/cgroup",
-        "/sys/fs/cgroup/cpu.max",
-        "/sys/fs/cgroup/memory.max",
-        "/proc/meminfo",
-    ]:
+    with open("/proc/self/cgroup", "rb") as current:
+        limits = process_limits(current.read(4097))
+    for fixed in ["/proc/self/cgroup", "/proc/meminfo"]:
+        add(fixed, read)
+    # No permission on the directory, ancestors, siblings or other controls.
+    for fixed in limits:
         if os.path.isfile(fixed):
+            require(os.path.realpath(fixed) == fixed)
             add(fixed, read)
     add(runtime, read | (1 << 3))
     add(scratch, sum(1 << i for i in [1, 2, 3, 4, 5, 7, 8, 14]))

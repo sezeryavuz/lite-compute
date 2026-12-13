@@ -17,6 +17,10 @@ python3 tests/maintenance/repository.py
 python3 tests/maintenance/artwork.py
 python3 tests/maintenance/usage.py
 python3 tests/maintenance/evidence.py
+python3 -I -B tests/maintenance/cgroups.py
+case "$target" in
+    linux-*) "build/$target/python/bin/python3" -I -B tests/maintenance/cgroups.py --worker ;;
+esac
 python3 tests/maintenance/apispec.py
 python3 tests/science/range_reference.py | cmp - tests/science/range.json
 "build/$target/python/bin/python3" -IB tests/science/range_check.py

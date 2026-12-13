@@ -145,8 +145,11 @@ func (e Engine) ProbeRuntime(root string) error {
 			return errIntegrity
 		}
 		r := e.Run(context.Background(), Request{Action: step, Schema: Schema{Format: "csv"}, Limits: Profiles["small"]}, "", "", scratch)
-		if err = os.RemoveAll(scratch); err != nil || r.Error != nil {
-			return errIntegrity
+		if err = os.RemoveAll(scratch); err != nil {
+			return errors.New("cannot remove probe directory")
+		}
+		if r.Error != nil {
+			return fmt.Errorf("worker isolation or resource check failed at %s", step)
 		}
 	}
 	return nil

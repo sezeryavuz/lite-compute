@@ -12,7 +12,12 @@ The source build targets macOS arm64 and Linux amd64 or arm64. The
 [development register](../acceptance.md) separates native runs, guest
 tests, cross-builds and missing checks. macOS requires the system sandbox
 and Linux requires the supported kernel confinement mechanisms. On Linux
-use a compatible glibc system. Building a binary alone does not establish
+use a compatible glibc system with Landlock ABI 3 or newer, seccomp and
+a [unified cgroup hierarchy](https://docs.kernel.org/admin-guide/cgroup-v2.html).
+The [pinned engine](https://github.com/duckdb/duckdb/blob/v2.0.1/src/common/cgroups.cpp)
+queries CPU and memory limits. The worker grants read access to the two
+limit files of its own cgroup when present. A worker on a native system can
+have a different cgroup path from one in a container. Building a binary alone does not establish
 support. Each worker has to pass the runtime checks. If `probe` fails, stop
 on that host and check the platform and [containment tests](../../internal/runner).
 There is no unconfined execution mode.
