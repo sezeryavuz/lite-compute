@@ -26,14 +26,15 @@ def configure(target):
     archive = go + "." + target + ".tar.gz"
     cache = Path(os.getenv("LC_DOWNLOADS", build / "downloads"))
     cache.mkdir(exist_ok=True, parents=True)
-    location = build / "tools" / go
+    # Go package wildcards ignore underscore-prefixed directories.
+    location = build / "_tools" / go
     os.environ.update(
         GOWORK="off",
         GOTOOLCHAIN="local",
         GOENV="off",
         GOFLAGS="-mod=readonly",
         GOCACHE=str(build / "cache/go"),
-        GOPATH=str(build / "modules"),
+        GOPATH=str(build / "_modules"),
         GOPROXY="off" if os.getenv("LC_OFFLINE") else "https://proxy.golang.org",
         GOSUMDB="sum.golang.org",
         GOPRIVATE="",
