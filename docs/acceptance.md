@@ -54,7 +54,13 @@ remain under review. Unmeasured targets stay open.
 | Offline archives | df7ea50 | passed | Two standalone macOS arm64 builds with identical archive, SBOM and provenance bytes. Archive 57,117,121 bytes, installed 173,554,345. Both unpacked copies passed the probe and motion replay |
 | Attribution | e798c45 | passed | Local macOS package and license set checks. Archive 57,123,697 bytes, installed 173,593,504. Complete inventory review still required |
 | Maintainer exercises | 3c5edf1 | passed | Five local runbook checks, including malformed input, numerical discrepancy, unsafe provider and issue handling |
-| Hosted CI | 732729c | untested | Definitions and local event simulations exist. Remote branch checks and ruleset activation require independent evidence |
+| Standalone GitHub clone | 0f64368 | passed | macOS arm64 install, probe, default port, reopen, exact replay, external receipt reader and archive checks |
+| Short free-text searches | 0f64368 | failed | One intermittent assertion on the kg filter. A short unit could occur within an opaque ID |
+| Exact ID filter | 0e2f8fb | passed | Deterministic collision test and three fresh library contracts. Unit fragments still match human metadata |
+| Initial hosted native CI | 0f64368 | failed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49126288060) and [PR](https://github.com/sezeryavuz/lite-compute/actions/runs/49126295162) stopped at the native Ubuntu worker probe. Required check failed closed |
+| Initial hosted container CI | 0f64368 | passed | Both disconnected amd64 container checks completed |
+| Linux cgroup read scope | 8867e22 | passed | Dedicated arm64 guest, nested and root cgroups. Worker probes, sibling denials and 12 invalid memberships. Native Ubuntu retest pending |
+| Repository enforcement | 0f64368 | untested | Branch definitions and controls are separate. Rulesets, contributor controls and reporting activation require an administrator |
 | Independent science review | ba38ad6 | blocked | Discrepancies and signatures outstanding |
 | Security and rights review | ba38ad6 | blocked | Independent reviewers and confidential reporting configuration required |
 | Release | ba38ad6 | blocked | No approval, tag, signature, publication or live validation |
