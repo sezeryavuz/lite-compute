@@ -57,6 +57,13 @@ func ExactChild() int {
 		}
 		return 0
 	}
+	if q.Action == "compare" {
+		o := exact.Compare(q, os.NewFile(3, "before"), os.NewFile(4, "after"))
+		if _, e := os.Stdout.Write(Canon(o)); e != nil {
+			return 75
+		}
+		return 0
+	}
 	detail := bufio.NewWriterSize(os.NewFile(4, "detail"), 64*1024)
 	o := exact.Execute(q, os.NewFile(3, "source"), detail)
 	if detail.Flush() != nil {
@@ -106,7 +113,7 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 			}
 			defer in.Close()
 			var out *os.File
-			if q.Action == "compare-diagnostics" {
+			if q.Action == "compare-diagnostics" || q.Action == "compare" {
 				out, err = os.Open(right)
 			} else {
 				out, err = os.OpenFile(filepath.Join(scratch, "detail"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)

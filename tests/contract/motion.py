@@ -63,6 +63,19 @@ def main():
         assert a.get("/runs/" + runs[0]["id"] + "/compare?with=" + runs[1]["id"])["sampleEdits"] == [
             {"record": 5, "column": "c2", "before": "8", "after": "9"}
         ]
+        full_change = a.get("/runs/" + runs[0]["id"] + "/compare?with=" + runs[1]["id"])
+        assert full_change["rowChanges"]["edits"] == [
+            {"record": 5, "otherRecord": 5, "column": "c2", "before": "8", "after": "9"}
+        ]
+        extra = a.dataset("Exact late correction")
+        original = raw + b"3,6\n" * 251
+        prior = a.fit(a.upload(extra, original, schema), recipe)
+        later = a.fit(a.upload(extra, original[:-2] + b"6.000001\n", schema), recipe)
+        diff = a.get("/runs/" + prior["id"] + "/compare?with=" + later["id"])
+        assert diff["sampleEdits"] == [] and diff["rowChanges"]["changed"] == 1
+        assert diff["rowChanges"]["edits"] == [
+            dict(record=258, otherRecord=258, column="c2", before="6", after="6.000001")
+        ]
         invalid = a.upload(d, raw.replace(b"4,8", b"4,9.0000001"), schema, bad="INVALID_DECIMAL")
         assert invalid["error"]["records"] == [5] and invalid["error"]["column"] == "c2"
         assert len(a.get("/datasets/" + d + "/versions")["items"]) == 2

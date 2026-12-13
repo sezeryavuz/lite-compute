@@ -143,6 +143,9 @@ func (s *Service) compare(c *call) answer {
 	var edits []Map
 	for i := 0; i < min(len(v.Table.Sample), len(w.Table.Sample)); i++ {
 		for j := 0; j < min(len(v.Table.Sample[i]), len(w.Table.Sample[i])); j++ {
+			if v.Table.Schema.Columns[j].ID != w.Table.Schema.Columns[j].ID {
+				continue
+			}
 			x, y := v.Table.Sample[i][j], w.Table.Sample[i][j]
 			if Digest(x) != Digest(y) {
 				edits = append(edits, Map{"record": i + 1, "column": v.Table.Schema.Columns[j].ID, "before": x, "after": y})
@@ -150,14 +153,22 @@ func (s *Service) compare(c *call) answer {
 		}
 	}
 	response := Map{"first": first, "differences": changes, "before": a.Result.Estimates, "after": b.Result.Estimates,
-		"recipes": []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
+		"versions": []string{a.Version, b.Version}, "methods": []any{a.Recipe["method"], b.Recipe["method"]},
+		"counts": []Counts{a.Result.Counts, b.Result.Counts}, "exclusions": []Map{a.Result.Exclusions, b.Result.Exclusions},
+		"warnings": [][]string{a.Result.Warnings, b.Result.Warnings},
+		"recipes":  []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
-	if v.Material.ID != "" && w.Material.ID != "" && v.Table.Typed != w.Table.Typed {
-		if !s.queue.acquire("parquet") {
+	sameExact := v.Table.Schema.Format == "csv@1.0.0" && w.Table.Schema.Format == "csv@1.0.0"
+	comparable := sameExact || v.Material.ID != "" && w.Material.ID != ""
+	if comparable && v.Table.Typed == w.Table.Typed {
+		response["basis"] = "All typed row digests match. Source spelling, units and selections are checked separately."
+	}
+	if comparable && v.Table.Typed != w.Table.Typed {
+		if !s.queue.acquire(v.Table.Schema.Format) {
 			return busy()
 		}
-		defer s.queue.release("parquet")
-		if !s.store.Valid(v.Material) || !s.store.Valid(w.Material) {
+		defer s.queue.release(v.Table.Schema.Format)
+		if !s.store.Valid(v.Input()) || !s.store.Valid(w.Input()) {
 			return storage()
 		}
 		left, _ := a.Recipe["design"].(Map)
@@ -167,12 +178,15 @@ func (s *Service) compare(c *call) answer {
 			key = ""
 		}
 		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key}}
-		return s.work(c.r.Context(), q, s.store.Path(v.Material), s.store.Path(w.Material), func(out Output, _ string) answer {
+		return s.work(c.r.Context(), q, s.store.Path(v.Input()), s.store.Path(w.Input()), func(out Output, _ string) answer {
 			if !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
 				return hidden()
 			}
 			response["rowChanges"] = out.Result.Estimates
-			response["basis"] = "Compared every row by unique unit key when present, otherwise by ordinal. Up to 64 changes shown."
+			response["basis"] = "Compared shared columns by source ordinal. Positions may change after reordering. Up to 64 edits shown."
+			if key, ok := out.Result.Estimates["key"].(string); ok && key != "" {
+				response["basis"] = "Compared shared columns by the unique unit key. Up to 64 edits shown."
+			}
 			return ok(response)
 		})
 	}
