@@ -21,7 +21,8 @@ history to verify the revision references and count outcomes.
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
 | Visible precision | 88ceb69 | passed | `digits_browser` on macOS at 320 px. Shifted quartiles and their drawn positions, pooled d, paired dz, near-perfect correlations and adjacent probabilities. |
-| Walkthrough images | c326230 | passed | `artwork.py` checked seven [captures](assets/README.md), four responsive variants and four invalid files. |
+| Historical calculations | 88ceb69 | passed | Six two-build `*_upgrade` tests on macOS. Previous findings remain readable. Review and rerun, preserved exports and keyboard access. |
+| Walkthrough images | 42f3144 | passed | `artwork.py` verified seven [captures](assets/README.md), four responsive variants and invalid files. New Assay and Factorial results and selection limits. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Binary input limits | 322808c | passed | `binary_edges` on macOS and Linux arm64. 2,055 values per text format and nine invalid cases, including rounding collisions. |
 | Preparation and lineage | ebdd9ac | passed | `changes`. Complete membership for casts, joins, movement and exclusions. |
@@ -29,7 +30,7 @@ history to verify the revision references and count outcomes.
 | Centre and spread | 960241c | passed | `domain`, `reductions` and `translation`. Grouped results, NumAcc4, shifted inputs. |
 | Covariance and ranks | 960241c | passed | `matrix` and `ordinal`. Common rows, ties, Fisher intervals and constant columns. |
 | Nearly perfect associations | 965604e | passed | `nearly_affine` on macOS and Linux arm64. Twelve finite tests, two perfectly aligned controls and a separate decimal integral. |
-| Mean contrasts | 960241c | passed | `math_checks` and `comparisons`. One sample, Welch, pooled and paired. Assay uses seven of ten observations. |
+| Mean contrasts | 88ceb69 | passed | `comparisons`, `centres` and `contrast_bounds`. One-sample, Welch, pooled and paired. Assay uses seven of ten observations. |
 | Cancellation and units | 965604e | passed | `unit_scale` and `centres` on macOS and disconnected Linux arm64. 55 scale comparisons and 23 cancellation or separation checks. Additional differences have their own check. |
 | Per-unit subtraction | c7b7d03 | passed | `contrast_bounds` on macOS and Linux arm64. One-sample and paired differences, signed ranks and adjacent values. [Known prior failures](methods/centering.md#a-unit-left-out-of-the-total). |
 | Trimmed and rank contrasts | 8475394 | passed | `comparisons`, `ordinal`, `secondary` and `rare_events`. Yuen, U, signed rank and Kruskal–Wallis with tied and separated groups. |
@@ -39,7 +40,7 @@ history to verify the revision references and count outcomes.
 | One-way tests | 960241c | passed | `comparisons`, `models` and `translation`. Welch and classical F, AtmWtAg. |
 | Tukey and Kramer | 27ba249 | failed | Twelve interval limits and two probabilities missed the R tolerance across both cases. [Withheld](methods/discrepancies.md). |
 | Games–Howell | 27ba249 | failed | Six interval limits and two probabilities missed the R tolerance. [Withheld](methods/discrepancies.md). |
-| Least squares | 53a901e | passed | `models` on both arm64 targets. 120,000 rows, last row change, scaling, Norris and Longley. `thresholds` in the Linux guest. |
+| Least squares | 88ceb69 | passed | `models` and `thresholds` on macOS. 120,000 rows, last row change, scaling, Norris and Longley. Separate Linux arm64 thresholds at c7b7d03. |
 | HC3 intervals | 960241c | passed | `secondary` and `thresholds`. Two designs, leverage rejection and [independent references](methods/secondary.md). |
 | Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
 | Independent interval diagnostics | 27ba249 | passed | `range_check.py`. 48 values, mirrored contrasts, two-group t identities. The R holds remain in effect. |
@@ -49,6 +50,7 @@ history to verify the revision references and count outcomes.
 | Integer cutoffs and probabilities | 322808c | passed | [Discrete jumps and R grids](methods/distributions.md#integer-cutoffs). 1,754 targets, 1,302 direct sums, vector limits, tails and two archived studies. |
 | Design refusals | 960241c | passed | `design_rules`, `thresholds` and `populations`. Unsupported dependence, rank loss and missingness. |
 | Offline transfer | ebdd9ac | passed | `replay`. Recomputed from originals, same and differing inputs, mandatory diagnostics. |
+| Recomputation between systems | 88ceb69 | passed | [macOS to Linux arm64](evidence/exchange.md). Exact core digests for Motion and Assay. All 13 changed estimates and 240,006 diagnostic changes in Factorial met tolerance. |
 | Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
 | Browser exchange | 9f3c4ec | passed | `replay_browser` and `component_browser`. Restricted recipe, bad frames and retained summaries at 320 px. |
 | REST and operator policy | ebdd9ac | passed | `interface`, `components` and `reduced_limits`. 64 successful operations. No launch after component removal. |
@@ -66,6 +68,7 @@ history to verify the revision references and count outcomes.
 | Preference edits | de09218 | passed | `provider_edits`, `record_browser`, `provider_access`, `provider_browser` and `provider_settings`. Delayed saves, invalidated previews, concurrent edits and preserved usage on macOS. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
+| Worker budget | 96218f9 | passed | `allocation` on macOS, both worker types after reopen on small, laptop and large. Preview and execution limits agree. Operator reductions, 64 REST operations and the A–C browser flow also passed. |
 | HP6 small service | 965604e | passed | [Four Docker trials](evidence/disconnected.md#reviewing-changed-tests-during-replacement). A–C, two replacements, retries, cancellation and migration. Earlier Welch and regression receipts reproduced after rollback. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
@@ -74,7 +77,7 @@ history to verify the revision references and count outcomes.
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
 | Native Apple silicon | 08612c0 | passed | Clean local and GitHub checkouts on a 16 GiB M1 Pro. Installation, startup, replay, external client and both validation suites. Later numerical discrepancies are recorded separately. |
 | Native Linux amd64 | 08612c0 | passed | [Branch checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49169422330) and [draft checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49169424586) on standard runners, including the disconnected container rehearsal. Reference hardware remains unverified. |
-| Linux arm64 guest | 322808c | passed | Disconnected Docker, one core, one GiB. `binary_edges`, `count_limits`, `quantiles`, `stages`, `tails`, `quantile_reference` and `count_bounds`. |
+| Linux arm64 guest | c7b7d03 | passed | Disconnected Docker, one core, one GiB. Twelve contracts including numerical cancellation, ordinal tests, scaling, per-unit differences and condition thresholds. |
 | Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |
 | Repeated A to C | a365502 | passed | [Timing observations](evidence/performance.md#repeat-after-the-solver-correction). Two platforms, six cases, one warm-up and 30 trials each. |
 | Disk spill | f301b41 | passed | [Out-of-core trials](evidence/performance.md#out-of-core-operations). 1.5 million rows and three 10 million row trials. |
