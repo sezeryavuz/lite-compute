@@ -1,0 +1,371 @@
+package api
+
+import (
+	"context"
+	"database/sql"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	. "github.com/sezeryavuz/lite-compute/internal/catalog"
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+)
+
+type task struct {
+	job       Job
+	version   Version
+	principal Principal
+	ctx       context.Context
+	cancel    context.CancelFunc
+	release   func()
+}
+type queue struct {
+	mu      sync.Mutex
+	wait    sync.WaitGroup
+	s       *Service
+	pending []*task
+	active  map[string]*task
+	slots   int
+	last    string
+}
+
+func newQueue(s *Service) *queue { return &queue{s: s, active: map[string]*task{}} }
+func (q *queue) cost(format string) int {
+	if format == "csv@1.0.0" || q.s.store.Limits.Profile == "large" {
+		return 1
+	}
+	return q.s.store.Limits.Slots
+}
+func (q *queue) acquire(format string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.pending) > 0 || q.slots+q.cost(format) > q.s.store.Limits.Slots {
+		return false
+	}
+	q.slots += q.cost(format)
+	return true
+}
+func (q *queue) release(format string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.slots -= q.cost(format)
+	q.start()
+}
+func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool) answer {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	st := q.s.store
+	if len(q.pending) >= st.Limits.Queue {
+		return busy()
+	}
+	estimate := int64(min(v.Table.Rows, st.Limits.V))*512 + 2*MiB
+	if v.Table.Schema.Format == "csv@1.0.0" {
+		estimate = int64(v.Table.Rows)*256 + MiB
+	}
+	release, e := st.Reserve(estimate, min(st.Limits.Scratch, estimate+v.Input().Bytes))
+	if e != nil {
+		return problem(e)
+	}
+	if !recovering {
+		e = st.Tx(func(tx *sql.Tx) error {
+			var n int
+			if tx.QueryRow("SELECT COUNT(*) FROM records WHERE kind='job'").Scan(&n) != nil {
+				return ErrStorage
+			}
+			if n >= st.Limits.Attempts {
+				return Fail("SAVED_LIMIT", "Attempt limit reached.")
+			}
+			if _, e := All(tx, v.ID); e != nil {
+				return e
+			}
+			return Put(tx, j.ID, "job", v.Dataset, j, 0, v.ID)
+		})
+		if e != nil {
+			release()
+			return problem(e)
+		}
+	}
+	ctx, cancel := context.WithCancel(q.s.ctx)
+	q.pending = append(q.pending, &task{j, v, p, ctx, cancel, release})
+	q.start()
+	return answer{202, j}
+}
+func (q *queue) start() {
+	for len(q.pending) > 0 && q.s.ctx.Err() == nil {
+		i := 0
+		for j, t := range q.pending {
+			if t.principal.ID != q.last {
+				i = j
+				break
+			}
+		}
+		t := q.pending[i]
+		slots := q.cost(t.version.Table.Schema.Format)
+		if q.slots+slots > q.s.store.Limits.Slots {
+			return
+		}
+		q.pending = slices.Delete(q.pending, i, i+1)
+		q.slots += slots
+		q.last = t.principal.ID
+		q.active[t.job.ID] = t
+		q.wait.Go(func() {
+			defer func() {
+				q.mu.Lock()
+				defer q.mu.Unlock()
+				delete(q.active, t.job.ID)
+				t.cancel()
+				t.release()
+				q.slots -= slots
+				q.start()
+			}()
+			q.execute(t)
+		})
+	}
+}
+func (q *queue) execute(t *task) {
+	s := q.s
+	st := s.store
+	j := t.job
+	v := t.version
+	e := st.Tx(func(tx *sql.Tx) error {
+		if Get(tx, j.ID, "job", &j) != nil || j.State != "queued" {
+			return ErrConflict
+		}
+		j.State = "running"
+		j.Progress = 10
+		return Update(tx, j.ID, j)
+	})
+	if e != nil {
+		return
+	}
+	var r Run
+	failure := Fail("INTERRUPTED", "Execution interrupted. Review before starting a new attempt.")
+	defer func() {
+		_ = recover()
+		_ = st.Tx(func(tx *sql.Tx) error {
+			var current Job
+			if Get(tx, j.ID, "job", &current) != nil {
+				return ErrStorage
+			}
+			switch current.State {
+			case "cancelled", "failed", "succeeded":
+				return nil
+			case "cancelling":
+				j.State = "cancelled"
+			default:
+				_, e := All(tx, v.ID)
+				if e != nil || t.ctx.Err() != nil || !s.auth.valid(t.principal) {
+					j.State = "failed"
+					j.Error = Fail("INTERRUPTED", "Access expired or execution stopped.")
+				} else if failure != nil {
+					j.State = "failed"
+					j.Error = failure
+				} else {
+					j.State = "succeeded"
+					j.Run = r.ID
+					if e := Put(tx, r.ID, "run", j.Dataset, r, 0, j.ID); e != nil {
+						return e
+					}
+					if e := Attach(tx, r.ID, "detail", r.Detail); e != nil {
+						return e
+					}
+				}
+			}
+			j.Progress = 100
+			return Update(tx, j.ID, j)
+		})
+	}()
+	if !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || !st.Valid(v.Input()) {
+		return
+	}
+	dir, e := st.Scratch()
+	if e != nil {
+		return
+	}
+	defer os.RemoveAll(dir)
+	o := s.engine.Run(t.ctx, Request{Action: "run", Schema: v.Table.Schema, Recipe: j.Recipe, Limits: st.Limits}, st.Path(v.Input()), "", dir)
+	if o.Error != nil {
+		failure = o.Error
+		return
+	}
+	if o.Result == nil || o.Result.Counts.Total != v.Table.Rows {
+		return
+	}
+	detail, e := st.SaveFile(filepath.Join(dir, "detail"), min(st.Limits.Scratch, 256*MiB))
+	if e != nil {
+		return
+	}
+	h := o.Result.Hashes
+	h["raw"] = v.Raw.SHA
+	h["schema"] = Digest(v.Table.Schema)
+	h["typed"] = v.Table.Typed
+	h["transform"] = Digest(v.Transform)
+	h["recipe"] = Digest(j.Recipe)
+	h["method"] = Digest(j.Recipe["method"])
+	h["diagnostics"] = detail.SHA
+	h["warnings"] = Digest(o.Result.Warnings)
+	h["estimates"] = Digest(o.Result.Estimates)
+	h["exclusions"] = Digest(o.Result.Exclusions)
+	r = Run{ID: ID(), Job: j.ID, Version: v.ID, Dataset: v.Dataset, Recipe: j.Recipe, Created: Now(), Environment: s.env, Result: *o.Result, Detail: detail}
+	if j.Reference != nil {
+		r.Verification = verify(*j.Reference, r)
+	}
+	failure = nil
+}
+func (a *Access) valid(p Principal) bool {
+	if p.ID == "recovery" && p.Owner {
+		return true
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, v := range a.sessions {
+		if v.ID == p.ID && v.Expires > Now() {
+			return true
+		}
+	}
+	return false
+}
+func (q *queue) recheck() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, t := range q.active {
+		if !q.s.allowed(t.principal, t.version.ID) {
+			t.cancel()
+		}
+	}
+	for _, t := range q.pending {
+		if !q.s.allowed(t.principal, t.version.ID) {
+			t.cancel()
+		}
+	}
+}
+func (s *Service) recoverJobs() error {
+	db := s.store.DB
+	rows, e := db.Query("SELECT doc FROM records WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state') IN ('running','queued','cancelling') ORDER BY rowid")
+	if e != nil {
+		return e
+	}
+	var jobs []Job
+	for rows.Next() {
+		var b []byte
+		var j Job
+		if rows.Scan(&b) != nil || Decode(b, &j) != nil {
+			rows.Close()
+			return ErrStorage
+		}
+		jobs = append(jobs, j)
+	}
+	rows.Close()
+	for _, j := range jobs {
+		if j.State == "queued" {
+			var v Version
+			if Get(db, j.Version, "version", &v) == nil && s.queue.enqueue(j, v, Principal{Owner: true, ID: "recovery"}, true).status == 202 {
+				continue
+			}
+		}
+		if j.State == "cancelling" {
+			j.State = "cancelled"
+		} else {
+			j.State = "failed"
+			j.Error = Fail("INTERRUPTED", "Interrupted during restart.")
+		}
+		j.Progress = 100
+		if e := s.store.Tx(func(tx *sql.Tx) error { return Update(tx, j.ID, j) }); e != nil {
+			return e
+		}
+	}
+	return nil
+}
+func (s *Service) job(c *call) answer {
+	var j Job
+	if !s.get(c, c.id(), "job", &j) {
+		return hidden()
+	}
+	if c.r.Method == "POST" {
+		q := s.queue
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		e := s.store.Tx(func(tx *sql.Tx) error {
+			if Get(tx, j.ID, "job", &j) != nil {
+				return ErrInvisible
+			}
+			switch j.State {
+			case "queued":
+				j.State = "cancelled"
+				j.Progress = 100
+			case "running":
+				j.State = "cancelling"
+			default:
+				return nil
+			}
+			return Update(tx, j.ID, j)
+		})
+		if e != nil {
+			return problem(e)
+		}
+		if t := q.active[j.ID]; t != nil {
+			t.cancel()
+		}
+		for i, t := range q.pending {
+			if t.job.ID == j.ID {
+				t.cancel()
+				t.release()
+				q.pending = slices.Delete(q.pending, i, i+1)
+				break
+			}
+		}
+	}
+	if !c.p.has("data:read") {
+		j.Recipe = nil
+		j.Reference = nil
+		if j.Error != nil {
+			j.Error.Records = nil
+		}
+	}
+	return ok(j)
+}
+
+func (s *Service) analysis(c *call) answer {
+	if !c.p.has("data:read") || !c.p.has("methods:read") {
+		return denied()
+	}
+	var v Version
+	if !s.get(c, c.id(), "version", &v) {
+		return hidden()
+	}
+	var recipe Map
+	if !c.decode(&recipe) {
+		return invalid()
+	}
+	tag := Digest([]any{v, recipe, s.env})
+	if strings.HasSuffix(c.r.URL.Path, "/jobs") {
+		if !c.match(tag) {
+			return stale()
+		}
+		return s.submit(c, v, recipe, nil)
+	}
+	if !s.queue.acquire(v.Table.Schema.Format) {
+		return busy()
+	}
+	defer s.queue.release(v.Table.Schema.Format)
+	if !s.store.Valid(v.Input()) {
+		return storage()
+	}
+	return s.work(c.r.Context(), Request{Action: "preview", Schema: v.Table.Schema, Recipe: recipe}, s.store.Path(v.Input()), "", func(o Output, _ string) answer {
+		if !s.allowed(c.p, v.ID) {
+			return hidden()
+		}
+		c.tag(tag)
+		return ok(Map{"version": v.ID, "recipe": recipe, "population": o.Result, "estimate": Map{"memoryMiB": map[bool]int{true: 320, false: 704}[v.Table.Schema.Format == "csv@1.0.0"], "deadlineSeconds": s.store.Limits.Deadline}})
+	})
+}
+func (s *Service) submit(c *call, v Version, recipe Map, ref *Reference) answer {
+	j := Job{ID: ID(), Dataset: v.Dataset, Version: v.ID, State: "queued", Recipe: recipe, Created: Now(), Reference: ref}
+	a := s.queue.enqueue(j, v, c.p, false)
+	if a.status == 202 {
+		c.w.Header().Set("Location", "/api/v1/jobs/"+j.ID)
+	}
+	return a
+}

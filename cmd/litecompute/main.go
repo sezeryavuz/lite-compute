@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: Apache-2.0
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/sezeryavuz/lite-compute/internal/api"
+	"github.com/sezeryavuz/lite-compute/internal/catalog"
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/runner"
+)
+
+var revision = "development"
+
+func main() {
+	if len(os.Args) == 2 && os.Args[1] == "exact-child" {
+		os.Exit(runner.ExactChild())
+	}
+	if runner.NoCore() != nil {
+		os.Exit(70)
+	}
+	syscall.Umask(0077)
+	if e := run(); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+}
+func run() error {
+	if len(os.Args) < 2 {
+		return errors.New("use litecompute serve [--init] --data DIRECTORY")
+	}
+	binary, e := os.Executable()
+	if e != nil {
+		return errors.New("executable unavailable")
+	}
+	engine := runner.Engine{Binary: binary, Runtime: filepath.Dir(binary)}
+	if os.Args[1] == "probe" {
+		return engine.Probe()
+	}
+	if os.Args[1] != "serve" {
+		return errors.New("unknown command")
+	}
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	root := fs.String("data", "data", "private library directory")
+	init := fs.Bool("init", false, "create a new library")
+	profile := fs.String("profile", "", "laptop, small or large")
+	port := fs.Int("port", 8761, "loopback port, or zero for a free port")
+	hosted := fs.Bool("hosted", false, "hosted mode with a mounted volume and authenticated gateway")
+	if e := fs.Parse(os.Args[2:]); e != nil || fs.NArg() != 0 {
+		return errors.New("invalid arguments")
+	}
+	bind := "127.0.0.1"
+	host := ""
+	verifier := ""
+	if *hosted {
+		*root = "/data"
+		bind = "0.0.0.0"
+		*port, e = strconv.Atoi(os.Getenv("PORT"))
+		host = os.Getenv("LC_HOST")
+		verifier = os.Getenv("LC_OWNER_SHA256")
+		os.Unsetenv("LC_OWNER_SHA256")
+		if *init {
+			*profile = "small"
+		}
+		if e != nil || *port < 1 || len(verifier) != 64 || host == "" || strings.ContainsAny(host, "/ @?#") || runtime.GOOS != "linux" || !mounted() {
+			return errors.New("hosted runtime requirements unmet")
+		}
+	}
+	if *init && *profile == "" {
+		*profile = "laptop"
+	}
+	if e := engine.Probe(); e != nil {
+		return errors.New("worker isolation unavailable")
+	}
+	st, e := catalog.Open(*root, *profile, *init)
+	if e != nil {
+		return errors.New("cannot open library. Check --init, private permissions, lock, profile, schema and integrity")
+	}
+	defer st.Close()
+	input, e := os.Open(binary)
+	if e != nil {
+		return errors.New("binary unavailable")
+	}
+	sum, _, e := Hash(input)
+	input.Close()
+	if e != nil {
+		return errors.New("cannot digest binary")
+	}
+	var sqlite string
+	if e = st.DB.QueryRow("SELECT sqlite_version() || ' ' || sqlite_source_id()").Scan(&sqlite); e != nil {
+		return errors.New("cannot identify SQLite")
+	}
+	env := Map{"build": revision, "binary": sum, "os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version(), "sqlite": sqlite, "threads": 1, "seed": nil, "timezone": "UTC", "locale": "C"}
+	ln, e := net.Listen("tcp", net.JoinHostPort(bind, strconv.Itoa(*port)))
+	if e != nil {
+		return errors.New("port unavailable")
+	}
+	defer ln.Close()
+	if !*hosted {
+		host = ln.Addr().String()
+	}
+	auth, code := api.NewAccess(verifier)
+	app, e := api.New(st, engine, auth, host, env)
+	if e != nil {
+		return errors.New("could not reconcile jobs")
+	}
+	defer app.Close()
+	if !*hosted {
+		fmt.Printf("Open http://%s/\nOne-use code (5 min): %s\n", host, code)
+	}
+	server := &http.Server{Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 120 * time.Second, WriteTimeout: 180 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384, ErrorLog: log.New(io.Discard, "", 0)}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	closed := make(chan struct{})
+	go func() {
+		<-ctx.Done()
+		deadline, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.Shutdown(deadline)
+		close(closed)
+	}()
+	e = server.Serve(ln)
+	if e == http.ErrServerClosed {
+		<-closed
+		return nil
+	}
+	return errors.New("listener stopped")
+}
+func mounted() bool {
+	b, e := os.ReadFile("/proc/self/mountinfo")
+	if e != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) > 5 && f[4] == "/data" && strings.HasPrefix(f[5], "rw,") {
+			return true
+		}
+	}
+	return false
+}

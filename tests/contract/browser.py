@@ -1,0 +1,108 @@
+"""Isolated Chromium acceptance. Only generated examples and a loopback service."""
+import os
+from pathlib import Path
+import tempfile
+import time
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright, expect
+
+from client import service
+
+
+def run(browser, root, attempt, bundle):
+    start = time.monotonic()
+    with service(root / ("lab%d" % attempt)) as (host, code, _):
+        context = browser.new_context(viewport={"width": 1180, "height": 940}, accept_downloads=True)
+        external = []
+        errors = []
+
+        def only_local(route):
+            if urlsplit(route.request.url).netloc != host:
+                external.append("unexpected network request")
+                return route.abort()
+            return route.continue_()
+
+        context.route("**/*", only_local)
+        page = context.new_page()
+        page.set_default_timeout(8000)
+        page.on("pageerror", lambda err: errors.append(err.name))
+        page.goto("http://"+host+"/")
+        page.get_by_label("Owner code").fill(code)
+        page.keyboard.press("Enter")
+
+        def press(name):
+            el = page.get_by_role("button", name=name, exact=True)
+            el.focus()
+            page.keyboard.press("Enter")
+
+        def capture(name):
+            if os.getenv("LC_CAPTURES"):
+                dest = Path(os.environ["LC_CAPTURES"])
+                dest.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(dest/(name+".png")), animations="disabled", full_page=True)
+
+        def export(name):
+            press("Export")
+            page.get_by_label("Export mode").select_option("full")
+            press("Review files")
+            expect(page.locator("#save")).to_be_visible()
+            capture("export")
+            with page.expect_download() as download:
+                press("Confirm and save")
+            download.value.save_as(str(root / name))
+            press("Back to run")
+
+        expect(page.locator("#catalogue")).to_contain_text("No saved datasets")
+        if attempt == 1:
+            press("Open Motion sample")
+            press("Confirm rights and validate")
+            press("Freeze version")
+            press("Preview selection")
+            expect(page.get_by_role("alert")).to_contain_text("MISSING_REQUIRED")
+            page.get_by_label("Missing required values").select_option("complete_pairs")
+            press("Preview selection")
+            expect(page.locator(".counts")).to_contain_text("7present6selected5used")
+            capture("exclusions")
+            press("Run analysis")
+            expect(page.get_by_role("heading", name="2 m/s", exact=True)).to_be_visible()
+            print("motion browser start to fit", round(time.monotonic()-start,3))
+            capture("motion")
+            export("motion.lcr")
+            press("Correct record 5")
+            press("Confirm rights and validate")
+            press("Freeze version")
+            page.get_by_label("Missing required values").select_option("complete_pairs")
+            press("Preview selection")
+            press("Run analysis")
+            expect(page.get_by_text("Record 5 · c2 changed from 8 to 9.")).to_be_visible()
+            capture("correction")
+            export("corrected.lcr")
+        else:
+            for name, title in [("motion.lcr","2 m/s"),("corrected.lcr","2.2 m/s")]:
+                press("Replay")
+                page.locator("#bundle").set_input_files(str(root / name))
+                press("Inspect bundle")
+                page.locator("#permit").check()
+                press("Import and replay")
+                expect(page.get_by_text("Fresh replay · exact match")).to_be_visible()
+                expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible()
+            capture("replay")
+        page.set_viewport_size({"width": 320, "height": 700})
+        page.emulate_media(color_scheme="dark", reduced_motion="reduce")
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        capture("narrow")
+        assert not errors and not external, (errors, external)
+        assert page.evaluate("!localStorage.length && !sessionStorage.length && !document.cookie")
+        context.close()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="lite-compute-dev-browser-") as d, sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True,
+                                     args=["--disable-background-networking","--disable-component-update"])
+        try:
+            for i in (1, 2):
+                run(browser, Path(d), i, None)
+        finally:
+            browser.close()

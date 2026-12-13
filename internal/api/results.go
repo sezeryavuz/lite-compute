@@ -1,0 +1,157 @@
+package api
+
+import (
+	"bufio"
+	"io"
+	"os"
+	"slices"
+
+	. "github.com/sezeryavuz/lite-compute/internal/catalog"
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+)
+
+func (s *Service) run(c *call) answer {
+	var r Run
+	if !s.get(c, c.id(), "run", &r) {
+		return hidden()
+	}
+	if !c.p.has("data:read") {
+		return ok(receipt(r))
+	}
+	return ok(r)
+}
+func (s *Service) details(c *call) answer {
+	var r Run
+	if !c.p.has("run:read") || !s.get(c, c.id(), "run", &r) {
+		return hidden()
+	}
+	off, n, yes := c.page()
+	if !yes {
+		return invalid()
+	}
+	if !s.store.Valid(r.Detail) {
+		return storage()
+	}
+	f, e := os.Open(s.store.Path(r.Detail))
+	if e != nil {
+		return storage()
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(nil, MiB)
+	var items []Map
+	for scanner.Scan() {
+		if off > 0 {
+			off--
+			continue
+		}
+		var row Map
+		if Decode(scanner.Bytes(), &row) != nil {
+			return storage()
+		}
+		items = append(items, row)
+		if len(items) == n {
+			break
+		}
+	}
+	if scanner.Err() != nil {
+		return storage()
+	}
+	return ok(Map{"items": items})
+}
+
+var layers = []string{"raw", "schema", "typed", "transform", "selected", "used", "exclusions", "method", "recipe", "environment", "core", "estimates", "diagnostics", "warnings"}
+
+func changes(a, b map[string]string, env bool) []string {
+	var result []string
+	for _, k := range layers {
+		if a[k] != b[k] || k == "environment" && env {
+			result = append(result, k)
+		}
+	}
+	return result
+}
+func verify(ref Reference, r Run) Map {
+	changed := changes(ref.Hashes, r.Result.Hashes, ref.Environment != Digest(r.Environment))
+	state := "exact match"
+	first := ""
+	if len(changed) > 0 {
+		first = changed[0]
+		if !slices.Equal(changed, []string{"environment"}) {
+			state = "different"
+		}
+	}
+	return Map{"state": state, "first": first, "differences": changed, "cache": false}
+}
+func (s *Service) compare(c *call) answer {
+	var a, b Run
+	if !s.get(c, c.id(), "run", &a) || !s.get(c, c.r.URL.Query().Get("with"), "run", &b) {
+		return hidden()
+	}
+	if !c.p.has("data:read") {
+		return denied()
+	}
+	changes := changes(a.Result.Hashes, b.Result.Hashes, Digest(a.Environment) != Digest(b.Environment))
+	first := ""
+	if len(changes) > 0 {
+		first = changes[0]
+	}
+	var v, w Version
+	if !s.get(c, a.Version, "version", &v) || !s.get(c, b.Version, "version", &w) {
+		return hidden()
+	}
+	var edits []Map
+	for i := 0; i < min(len(v.Table.Sample), len(w.Table.Sample)); i++ {
+		for j := 0; j < min(len(v.Table.Sample[i]), len(w.Table.Sample[i])); j++ {
+			x, y := v.Table.Sample[i][j], w.Table.Sample[i][j]
+			if Digest(x) != Digest(y) {
+				edits = append(edits, Map{"record": i + 1, "column": v.Table.Schema.Columns[j].ID, "before": x, "after": y})
+			}
+		}
+	}
+	response := Map{"first": first, "differences": changes, "before": a.Result.Estimates, "after": b.Result.Estimates,
+		"recipes": []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
+		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
+	return ok(response)
+}
+func receipt(r Run) Map {
+	return Map{"run": r.ID, "method": r.Recipe["method"], "counts": r.Result.Counts, "estimates": r.Result.Estimates, "warnings": r.Result.Warnings, "reproducible": false}
+}
+
+type part struct {
+	Label string `json:"label"`
+	SHA   string `json:"sha256"`
+	Bytes int64  `json:"bytes"`
+}
+type manifest struct {
+	Format   string `json:"format"`
+	Mode     string `json:"mode"`
+	Audience string `json:"audience"`
+	Parts    []part `json:"parts"`
+}
+type export struct {
+	ID       string   `json:"id"`
+	Run      string   `json:"run"`
+	Manifest manifest `json:"manifest"`
+}
+type payload struct {
+	data []byte
+	obj  Object
+}
+
+func (s *Service) exportRoutes() {
+	s.route("POST /runs/{id}/exports/preview", "export:result", s.export)
+	s.route("POST /runs/{id}/exports", "export:result", s.export)
+	s.route("GET /exports/{id}/manifest", "export:result", s.download)
+	s.route("GET /exports/{id}/parts/{label}", "export:result", s.download)
+	s.route("POST /replays/preview", "run:create", s.replay)
+	s.route("POST /replays", "run:create", s.replay)
+}
+func stream(c *call, label string, n int64, r io.Reader) answer {
+	h := c.w.Header()
+	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Content-Disposition", "attachment; filename=\""+label+"\"")
+	c.w.WriteHeader(200)
+	_, _ = io.CopyN(c.w, r, n)
+	return answer{}
+}
