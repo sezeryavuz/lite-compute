@@ -9,7 +9,9 @@ and sharing boundary. Every SVG is editable source. There are no external
 references, borrowed icons, embedded scripts or remote fonts.
 
 The PNG files are unedited viewport or full-page captures of the embedded
-interface at source revision `edd4a21`. A temporary Chromium profile ran
+interface. Assay and Factorial use source revision `88ceb69` after changes
+to the mean and coefficient tests. Motion, correction, sharing and replay
+use `edd4a21`. A temporary Chromium profile ran
 [the browser contract](../../tests/contract/browser.py) on macOS arm64 with
 the small profile and the CC0 Motion, Assay and Factorial demonstrations.
 Short study and run IDs come from these disposable libraries. Their bytes
@@ -19,8 +21,8 @@ change on each capture. Input digests and analytical results must still agree.
   selection, one missing distance and five complete pairs.
 * [Correction](correction.png) compares immutable versions of Motion and
   identifies the change in the fifth distance.
-* [Assay](assay.png) displays the Welch interval and the control and missing
-  observations it excludes.
+* [Assay](assay.png) displays the Welch interval, the range and skewness
+  of each group, the control and missing observations it excludes.
 * [Factorial](factorial.png) shows all three coefficients and their marginal
   intervals. The numerical table is the alternative for short intervals.
 * [Export](export.png) shows the actual files in a reviewed full package.
