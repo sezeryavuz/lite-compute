@@ -18,6 +18,7 @@ history to verify the revision references and count outcomes.
 | Area | Revision | Status | Evidence |
 | --- | --- | --- | --- |
 | Motion and exact summaries | 960241c | passed | `motion` and `independent.py`. Both sets of rational values and all seven stable record positions. |
+| Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Preparation and lineage | ebdd9ac | passed | `changes`. Complete membership for casts, joins, movement and exclusions. |
 | Cohorts and frequencies | 960241c | passed | `populations`. Distinct units, missing patterns, overflow, proportions and Wilson intervals. |
@@ -53,6 +54,7 @@ history to verify the revision references and count outcomes.
 | HP3 installation accounting | 960241c | passed | `go test -race ./internal/provider`. Metadata, transfers, bytes, lower limits and zero-cost paths. |
 | HP4 provider contention | 960241c | passed | Provider tests and `provider_access`. Races, delays, partial reads, repeated attempts, uncertain debits. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
+| Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
 | HP6 small service | 27ba249 | passed | [Disconnected Docker rehearsal](evidence/disconnected.md#full-design-and-vector-boundaries). A–C, overload, both replacements and post-rollback replay. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
