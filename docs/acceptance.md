@@ -6,6 +6,14 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Source quickstart | c1ec458 | passed | Two starts with the documented launcher and default port on macOS arm64. Control-C, reopen, read the original and verify Motion exactly. Full standalone check suite including all seven browser suites |
+| Responsive walkthrough | c1ec458 | passed | Synthetic studies on 2b65241, 320 px and desktop, light and dark. `tests/maintenance/artwork.py` verifies the digest, labels and geometry |
+| Preparation form | c1ec458 | passed | `prepare_browser.py` covers calculated quantities, conversion, duplicate-key stop, multi-source replay and withdrawal |
+| REST description | e4d9945 | passed | [58 operations](api.md) and 126 schemas. `apispec.py` checks local references and route coverage, `interface.py` checks live local wire shapes and review headers |
+| Unsupported secret submission | e4d9945 | passed | `providers.py` withheld the entire body with Expect and received 403. Simulated credential rotation and canary checks on macOS |
+| Offline package | e4d9945 | passed | Clean macOS arm64 archive 57,250,952 bytes, installed 174,161,583. Verified checksums, SPDX inventory and unsigned provenance, unpacked example and fresh replay |
+| Gross service estimates | 732729c | passed | [Hypothetical scenarios](operations/hosting.md#gross-monthly-estimate-in-usd), unit prices and malformed inputs in `tests/maintenance/usage.py` |
+| Hosted platform | 732729c | untested | Live ingress, volume, recovery, runtime controls, logs, resource readings and charges need separate authority |
 | Exact motion | 4ece2bd | passed | Independent rational fit, nine digests, both corrections and exclusion masks in `tests/science/independent.py` and `tests/contract/motion.py` |
 | File import and interpretation | 8142144 | passed | `formats.py` with 27 parser controls, `import_browser.py` on a 320 px viewport. Permission stop, explicit null token and corrected version |
 | Independent selection | 8142144 | passed | `choices_browser.py` iterated the typed catalogue. Clustered inference blocked, missing rule explicit, new filter invalidated the preview. Welch and grouped moments from the form |
@@ -31,7 +39,7 @@ remain under review. Unmeasured targets stay open.
 | HP2 persistence | c891ab2 | blocked | No verified separate key store. Persistence remains unavailable |
 | HP3 synthetic accounting | be650cc | passed | `go test -race ./internal/provider`, shared metadata and file windows, two 64 MiB streams, failed reads and tighter limits |
 | HP4 simulated contention | be650cc | passed | Concurrent final allowance, partial body deadline, rate signals, restart, 20 same-key transfers and changed-record rejection |
-| HP5 capacity | dc5764a | passed for tested cases | `go test -race ./internal/catalog` and `recovery.py`. Thresholds, expiry, stale previews, policy preservation, ledger protection and migration rollback |
+| HP5 capacity | dc5764a | passed | `go test -race ./internal/catalog` and `recovery.py`. Thresholds, expiry, stale previews, policy preservation, ledger protection and migration rollback |
 | Owner controls | b7d0265 | passed | `owner_browser.py` on macOS. Preview kept the catalogue identical. Receipt access was temporary, stale deletion refused and withdrawal enforced |
 | HP6 local simulation | a365502 | passed | [Disconnected single trial](evidence/hosted-a365502.jsonl), one slot, overloaded queue, cancellation, two replacements, incompatible migration and three restored replays |
 | HP6 disconnected browser | 8d5f2e7 | passed | [Full browser and REST trials](evidence/disconnected.md) including rollback to a365502, exact A–C replays, zero reported provider requests, separate browser RSS and measured cgroups |
@@ -40,17 +48,22 @@ remain under review. Unmeasured targets stay open.
 | Full rebuild performance | a365502 | passed | [372 observations](evidence/performance.md) across macOS arm64 and a disconnected arm64 Linux guest. Recorded warm-ups, all measured p95 limits and cgroup peaks |
 | Reference hardware | a365502 | untested | Remaining 8 GiB base M1, 8 GiB Intel laptop and four-core x86-64 larger workstation trials |
 | Administration at 1 GiB | a2c9c44 | passed | [Mac rehearsal](evidence/admin-a2c9c44.json) from a365502, independently checked 1,097,667,636 bytes, preserved withdrawals, reverified 11 versions and all three replays |
-| Native sandbox | f668efc | passed on tested hosts | Startup probes and `go test ./internal/runner` on macOS arm64, Linux arm64 probe in Docker. Native Linux amd64 still outstanding |
+| Native sandbox | f668efc | passed | Startup probes and `go test ./internal/runner` on macOS arm64, Linux arm64 probe in Docker. Native Linux amd64 still outstanding |
 | Docker cross-build | 37d75d2 | passed | Linux amd64 image assembled on an arm64 host. Execution is a separate gate |
 | Clean acquisition | a7c2f18 | passed | Standalone macOS arm64 clone including acquisition, quality, performance references, offline package, scientific and browser contracts |
 | Offline archives | df7ea50 | passed | Two standalone macOS arm64 builds with identical archive, SBOM and provenance bytes. Archive 57,117,121 bytes, installed 173,554,345. Both unpacked copies passed the probe and motion replay |
 | Attribution | e798c45 | passed | Local macOS package and license set checks. Archive 57,123,697 bytes, installed 173,593,504. Complete inventory review still required |
 | Maintainer exercises | 3c5edf1 | passed | Five local runbook checks, including malformed input, numerical discrepancy, unsafe provider and issue handling |
-| Hosted CI | a365502 | untested | Definitions and local event simulations exist. Remote branch checks and ruleset activation require independent evidence |
+| Hosted CI | 732729c | untested | Definitions and local event simulations exist. Remote branch checks and ruleset activation require independent evidence |
 | Independent science review | ba38ad6 | blocked | Discrepancies and signatures outstanding |
 | Security and rights review | ba38ad6 | blocked | Independent reviewers and confidential reporting configuration required |
 | Release | ba38ad6 | blocked | No approval, tag, signature, publication or live validation |
-| Extensions | ba38ad6 | blocked | Require a cleared core and component-specific evidence. No optional worker or external bridge is enabled |
+| Runtime inventory signature | e4d9945 | blocked | Local binary and worker hashes checked. Independent signing outstanding |
+| Crash cuts | e4d9945 | untested | Kill and restart during work tested. Exhaustive write-boundary interruption still outstanding |
+| E1 optional analysis and imports | e4d9945 | blocked | Core release approval, independent locks, references and rights needed |
+| E1 optional client bridge | e4d9945 | blocked | Requires the core release, explicit access and separate client review |
+| E2 extensions | e4d9945 | blocked | Core release and domain, matrix, random-number and model reviews outstanding |
+| E3 extensions | e4d9945 | blocked | Core release and component-specific runtime and scientific approvals outstanding |
 
 For a local container trial, first build the image at the commit under review.
 Use a Linux Docker host with cgroup v2 for full resource accounting. All Docker
