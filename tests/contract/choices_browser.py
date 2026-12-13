@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Build a new analysis on a prepared table, with no sample recipe or JSON edits."""
+
+import json
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from client import Client, service
+from playwright.sync_api import expect, sync_playwright
+from transform import assay, assay_schema, clean
+
+
+def journey(browser, root):
+    with service(root / "library") as (host, code, _):
+        c = Client(host, code)
+        original = c.upload(c.dataset("Specimens"), assay, assay_schema())
+        c.transform(original, clean)
+    with service(root / "library", fresh=False) as (host, code, _):
+        page = browser.new_page(viewport={"width": 360, "height": 720})
+        page.set_default_timeout(10000)
+        errors, jobs = [], []
+
+        def local(route):
+            req = route.request
+            if urlsplit(req.url).netloc != host:
+                errors.append("unexpected origin")
+                return route.abort()
+            if req.method == "POST" and req.url.endswith("/jobs"):
+                jobs.append(req.post_data_json)
+            return route.continue_()
+
+        page.route("**/*", local)
+        page.on("pageerror", lambda err: errors.append(err.name))
+        page.goto("http://" + host + "/")
+        page.get_by_label("Owner code").fill(code)
+        page.keyboard.press("Enter")
+
+        def el(name):
+            return page.locator("#" + name)
+
+        def select(name, value):
+            el(name).select_option(value)
+
+        def press(name):
+            expect(el(name)).to_be_enabled()
+            el(name).focus()
+            page.keyboard.press("Enter")
+
+        def choices():
+            return json.loads(el("recipe").input_value())
+
+        press("dataset0")
+        press("v0")
+        expect(el("method")).to_have_value("profile@1.0.0")
+        el("methodSearch").fill("not-a-method")
+        expect(el("preview")).to_be_hidden()
+        el("methodSearch").fill("Tukey")
+        expect(el("assumptions")).to_contain_text("unresolved")
+        expect(el("preview")).to_be_hidden()
+        el("methodSearch").fill("Welch difference")
+        select("group", "arm")
+        select("level0", "B")
+        select("level1", "A")
+        press("addFilter")
+        select("filter0Key", "role")
+        select("filter0Op", "eq")
+        el("filter0Value").fill("specimen")
+        select("unitKey", "sample")
+        select("designKind", "clustered")
+        el("allocation").fill("specimen")
+        el("independent").check()
+        el("binary64").check()
+        el("designReview").check()
+        press("preview")
+        expect(el("alert")).to_contain_text("DESIGN")
+        assert not jobs
+        select("designKind", "independent")
+        expect(el("independent")).not_to_be_checked()
+        el("independent").check()
+        el("designReview").check()
+        press("preview")
+        expect(el("alert")).to_contain_text("MISSING_REQUIRED")
+        select("missing", "complete_cases")
+        press("preview")
+        expect(el("population")).to_contain_text("10present9selected7used")
+        el("filter0Value").fill("control")
+        expect(el("run")).to_have_count(0)
+        expect(el("population").locator(".counts")).to_have_count(0)
+        el("filter0Value").fill("specimen")
+        press("preview")
+        press("run")
+        expect(page.get_by_role("heading", name="B minus A")).to_be_visible()
+        expect(page.locator(".big")).to_have_text("2 mg/L")
+        assert jobs[0]["where"] == [dict(column="role", op="eq", value="specimen")]
+        assert jobs[0]["design"]["unitKey"] == "sample"
+        press("again")
+        el("methodSearch").fill("Grouped moments")
+        select("group", "arm")
+        select("divisor", "0")
+        select("missing", "available_cases")
+        el("binary64").check()
+        assert choices()["ddof"] == 0 and choices()["where"] == jobs[0]["where"]
+        press("preview")
+        press("run")
+        expect(page.get_by_role("heading", name="Descriptive statistics")).to_be_visible()
+        assert jobs[1]["method"] == "moments@1.0.0"
+        press("again")
+        el("methodSearch").fill("")
+        options = el("method").locator("option").all()
+        assert len(options) >= 28
+        for option in options:
+            key = option.get_attribute("value")
+            select("method", key)
+            if el("preview").is_visible():
+                assert key == choices()["method"]
+                assert el("advanced").get_attribute("open") is None
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert not errors, errors
+        page.close()
+        print("Method search, blocked designs, missing-data stop, changed filters and Welch passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="lite-compute-dev-choices-") as tmp, sync_playwright() as pw:
+        chrome = pw.chromium.launch(
+            channel="chrome", headless=True, args=["--disable-background-networking"]
+        )
+        try:
+            journey(chrome, Path(tmp))
+        finally:
+            chrome.close()

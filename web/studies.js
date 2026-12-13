@@ -62,53 +62,70 @@ function initialRecipe(d,v) {
 }
 function template(m,v) {
   const cols=v.table.schema.columns;
-  const numeric=cols.filter(c=>["int64","decimal","float64"].includes(c.type)).map(c=>c.id);
-  const labels=cols.filter(c=>["text","category","ordered"].includes(c.type));
+  const numeric=cols.filter(isMeasure).map(c=>c.id);
+  const labels=cols.filter(c=>["text","category","ordered","bool"].includes(c.type));
   const key=cols.find(c=>c.type==="id")?.id||"";
   const group=labels[0]?.id||"";
-  const defaults={response:numeric.at(-1)||cols[0].id,group,columns:numeric.length?numeric:cols.map(c=>c.id),
-    contrast:labels[0]?.levels?.slice(0,2)||["",""],predictors:numeric.slice(0,-1),x:numeric[0]||"",y:numeric.at(-1)||"",
-    commonVariance:false,event:"",null:"0",nullUnit:"1",fixedMargins:false,symmetry:false,precision:6,
-    distribution:"norm",operation:"cdf",parameters:{location:0,scale:1},hypotheses:[],family:"",dependence:"",
+  const k=m.id.split("@")[0];
+  const response=["wilson","fisher","chi_square","frequency"].includes(k)?
+    (labels.at(-1)?.id||numeric.at(-1)||cols.at(-1).id):(numeric.at(-1)||"");
+  const columns=k==="profile"?cols.map(c=>c.id):["holm","bh"].includes(k)?numeric.slice(-1):numeric.slice(0,16);
+  const defaults={response,group:group===response?"":group,columns,
+    contrast:["",""],predictors:[],x:numeric[0]||"",y:numeric.at(-1)||"",
+    commonVariance:false,event:"",null:"0",nullUnit:cols.find(c=>c.id===response)?.unit||"",
+    fixedMargins:false,symmetry:false,precision:6,distribution:"norm",operation:"cdf",
+    parameters:{location:0,scale:1},hypotheses:[],family:"",dependence:"",
     design:{kind:m.design,allocation:"",unitKey:key,independent:false}};
-  if(m.design==="paired")defaults.design.visit=group;
+  if(m.design==="paired")defaults.design.visit=defaults.group;
   const r={method:m.id,missing:"stop"};
-  for(const k of m.required)r[k]=defaults[k];
-  if(m.precision==="binary64")r.floatReview=false;
+  for(const name of m.required)r[name]=defaults[name];
+  if(needsFloat(m))r.floatReview=false;
   return r;
 }
-async function methodPicker(d,v,recipe){
+async function methodPicker(d,v,recipe,invalidate){
   const el=$("#picker");
-  const {items}=await get("/methods?version="+v.id);
+  const {items}=await get("/methods?limit=200&version="+v.id);
   if(!el.isConnected)return;
   const exact=v.table.schema.format==="csv@1.0.0";
   const matching=items.filter(m=>(m.category==="C0")===exact);
   el.innerHTML=field("methodSearch","Find a method","","search")+
-    label("Method",'<select id="method"></select>')+'<div id="assumptions"></div>'+
-    (exact?"":button("transform","Prepare table"));
-  if(!exact)bind("#transform",()=>transformView(d,v,[{op:"sort",keys:[v.table.schema.columns[0].id]}]));
+    label("Method",'<select id="method"></select>')+'<div id="assumptions" aria-live="polite"></div>'+
+    (exact?"":button("transform","Prepare table"))+'<div id="choices"></div>';
+  if(!exact)bind("#transform",()=>transformView(d,v,[]));
   const selectMethod=$("#method");
+  const drafts=new Map([[recipe.method,structuredClone(recipe)]]);
+  let current=recipe.method;
   function update(id){
     const m=matching.find(x=>x.id===id);
-    $("#execute").replaceChildren();
+    invalidate();
     $("#preview").disabled=!m?.available;
-    $("#assumptions").innerHTML=m?'<p><b>'+esc(m.design)+'</b> · '+esc(m.cost)+' · '+esc(m.precision)+'</p><p>'+esc(m.assumptions)+'</p>'+
-      '<p>Required fields · '+esc(m.required.join(", "))+'</p>'+(m.blocked?'<p class="notice">'+esc(m.blocked)+'</p>':""):"No matching methods.";
-    if(m){
-      $("#recipe").value=JSON.stringify(m.id===recipe.method?recipe:template(m,v),null,2);
-      $("#missing").value=m.id===recipe.method?recipe.missing||"stop":"stop";
-      $("#advanced").open=m.id!==recipe.method||!exact;
+    $("#assumptions").innerHTML=m?describeWork(m):"<p>No matching methods. Clear the search to see all methods for this table.</p>";
+    $("#choices").replaceChildren();
+    for(const box of [$("#missing").parentElement,$("#advanced"),$("#preview")])box.hidden=!m?.available;
+    $("#manual").hidden=true;
+    if(!m?.available)return;
+    if(!drafts.has(id)){
+      const r=template(m,v);
+      const old=drafts.get(current);
+      if(old?.where)r.where=structuredClone(old.where);
+      if(old?.design){
+        r.design={...r.design,...structuredClone(old.design)};
+        if(m.design!=="descriptive")r.design.independent=false;
+      }
+      drafts.set(id,r);
     }
+    current=id;
+    analysisChoices(m,v,drafts.get(id),invalidate);
   }
   function filter(id){
-    const query=$("#methodSearch").value.toLowerCase();
-    const found=matching.filter(m=>(m.name+" "+m.category+" "+m.id).toLowerCase().includes(query));
+    const query=$("#methodSearch").value.trim().toLowerCase();
+    const found=matching.filter(m=>(m.name+" "+m.category+" "+m.id+" "+m.design+" "+m.assumptions).toLowerCase().includes(query));
     selectMethod.replaceChildren(...found.map(m=>new Option(m.name+(m.blocked?" · unavailable":""),m.id)));
     if(found.some(m=>m.id===id))selectMethod.value=id;
     update(selectMethod.value);
   }
   selectMethod.onchange=()=>update(selectMethod.value);
-  $("#methodSearch").oninput=()=>filter(selectMethod.value);
+  $("#methodSearch").oninput=()=>filter(selectMethod.value||current);
   filter(recipe.method);
 }
 function estimateView(e){

@@ -149,28 +149,37 @@ async function prepare(d,v,initial){
     '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table))+'</div><div>'+
     panel('<h2>Analysis choices</h2>'+(motion?'<p>Exact line with a free intercept. Select times from 0 to 5 seconds, inclusive. This fit is descriptive.</p>':'')+
       '<div id="picker"><p role="status">Checking available methods…</p></div>'+
-      (recipe.design?.independent?check("designReview","I reviewed the independent sampling unit, design and binary64 conversion."):"")+
+      '<div id="manual" hidden><p class="notice">Using the edited recipe below. The missing-value choice overrides its saved value. Returning to the form discards text edits.</p>'+button("backForm","Return to form")+'</div>'+
       select("missing","Missing required values",[["stop","Stop and show missing records"],["complete_pairs","Use complete pairs"],["available_cases","Use available values"],["complete_cases","Use common complete cases"]])+
       '<details id="advanced"><summary>Inspect or edit recipe</summary>'+editor("recipe","Versioned calculation",recipe)+'</details>'+
       button("preview","Preview selection",true)+'<div id="execute"></div>')+'</div></div>');
   const missing=$("#missing"),preview=$("#preview");
   missing.disabled=preview.disabled=true;
-  await methodPicker(d,v,recipe);
+  let revision=0;
+  const population=$("#population"),execute=$("#execute");
+  function revoke(){
+    revision++;execute.replaceChildren();
+    if(population.querySelector(".counts"))population.innerHTML=sample(v.table);
+  }
+  await methodPicker(d,v,recipe,revoke);
   if(!missing.isConnected)return;
   missing.disabled=false;
-  missing.value=recipe.missing||"stop";
-  if(!motion)$("#advanced").open=true;
-  const revoke=()=>{$("#execute").replaceChildren()};
-  $("#missing").onchange=revoke;$("#recipe").oninput=revoke;
+  $("#choices").addEventListener("change",e=>{
+    if(e.target.id==="designReview")revoke();
+  });
   bind("#preview",async()=>{
     revoke();
-    const r=JSON.parse($("#recipe").value);r.missing=$("#missing").value;
-    if($("#designReview")&&!$("#designReview").checked)throw new Error("Confirm the study design first.");
+    const generation=revision;
+    const r=JSON.parse($("#recipe").value);
+    if(r?.method!==$("#method").value)throw new Error("Choose the matching method before editing the recipe.");
+    r.missing=missing.value;
+    if(!$("#choices").hidden&&$("#designReview")&&!$("#designReview").checked)throw new Error("Confirm the study design first.");
     const path="/versions/"+v.id;
     const {data,tag}=await api(path+"/preview","POST",r);
+    if(!population.isConnected||generation!==revision)return;
     const pop=data.population, ex=pop.exclusions;
-    $("#population").innerHTML=counts(pop.counts)+sample(v.table,n=>ex.outside?.includes(n)?"Outside selection":ex.missing?.includes(n)?"Missing":"Used");
-    $("#execute").innerHTML='<p>'+esc(r.method)+' · up to '+data.estimate.memoryMiB+' MiB · '+data.estimate.deadlineSeconds+' s limit</p>'+
+    population.innerHTML=counts(pop.counts)+sample(v.table,n=>ex.outside?.includes(n)?"Outside selection":ex.missing?.includes(n)?"Missing":"Used");
+    execute.innerHTML='<p>'+esc(r.method)+' · up to '+data.estimate.memoryMiB+' MiB · '+data.estimate.deadlineSeconds+' s limit</p>'+
       details("Planned computation",data.recipe)+button("run","Run analysis",true);
     bind("#run",async()=>wait(await post(path+"/jobs",r,tag),d,v));
   });

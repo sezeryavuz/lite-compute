@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+// Keep the recipe as the single source of truth. A control changes only the
+// field it names. Browsing an existing result must not rewrite its choices.
+const fieldset=(name,body)=>"<fieldset><legend>"+esc(name)+"</legend>"+body+"</fieldset>";
+const flow=html=>'<div class="fields">'+html+'</div>';
+const typeLabel=c=>[c.name,c.unit,c.type].filter(Boolean).join(" · ");
+const isMeasure=c=>["decimal","int64","float64"].includes(c.type)&&c.unit!=="mixed";
+const isFactor=c=>["ordered","category"].includes(c.type);
+const numbered=cols=>cols.map(c=>[c.id,typeLabel(c)]);
+const labelsOf=values=>values.map(v=>[v,v]);
+const explicitChoice=["","Choose…"];
+const splitLines=value=>value===""?[]:value.replace(/\r\n/g,"\n").replace(/\n$/,"").split("\n");
+function controls(container,changed,refresh){
+  const bindings=new Map();
+  function register(id,action,redraw){
+    if(bindings.has(id))throw new Error("Ambiguous control.");
+    bindings.set(id,{action,redraw});
+    return id;
+  }
+  function input(id,name,value,action,type="text"){
+    return field(register(id,action,false),name,value??"",type);
+  }
+  function lines(id,name,value,action){
+    return label(name,'<textarea autocomplete="off" spellcheck="false" id="'+register(id,action,false)+'">'+esc(value)+'</textarea>');
+  }
+  function choose(id,name,items,value,action,redraw=false){
+    if(!items.some(([v])=>String(v)===String(value??"")))
+      items=[[value??"",value||"Choose…"],...items];
+    return label(name,'<select id="'+register(id,action,redraw)+'">'+items.map(([v,t])=>
+      '<option value="'+esc(v)+'"'+(String(v)===String(value??"")?" selected":"")+'>'+esc(t)+'</option>').join("")+"</select>");
+  }
+  function toggle(id,name,checked,action,redraw=false){
+    return check(register(id,action,redraw),name,checked);
+  }
+  function action(id,title,fn){
+    return button(register(id,fn,true),title);
+  }
+  function set(id,title,options,values,fn,redraw=false){
+    return fieldset(title,options.map(([key,name],i)=>toggle(id+i,name,values.includes(key),on=>{
+      values=on?[...values,key]:values.filter(k=>k!==key);
+      fn(values);
+    },redraw)).join("")||"<p>No eligible columns.</p>");
+  }
+  function apply(event){
+    const el=event.target,entry=bindings.get(el.id);
+    if(!entry||el.disabled||((event.type==="click")!==(el.tagName==="BUTTON")))return;
+    const next=entry.action(el.type==="checkbox"?el.checked:el.value);
+    changed();
+    if(entry.redraw){
+      const open=Array.from(container.querySelectorAll("details[open]>summary")).map(s=>s.textContent);
+      refresh();
+      for(const s of container.querySelectorAll("details>summary"))if(open.includes(s.textContent))s.parentElement.open=true;
+      const target=container.querySelector("#"+(next||el.id))||container.querySelector("input,select,button");
+      target?.closest("details")?.setAttribute("open","");
+      target?.focus({preventScroll:true});
+    }
+  }
+  container.oninput=container.onclick=apply;
+  return {input,lines,choose,toggle,action,set};
+}
+const filterTypes=[["between","Between, inclusive"],["eq","Equal to"],["ne","Different from"],
+  ["lt","Less than"],["le","Less than or equal"],["gt","Greater than"],["ge","Greater than or equal"],
+  ["isNull","Is missing"],["notNull","Is present"]];
+function selectionControls(ui,r,cols,exact){
+  const max=exact?4:32;
+  const rules=r.where||[];
+  const col=id=>cols.find(c=>c.id===id);
+  function fresh(column,op){
+    const f={column,op};
+    if(!["isNull","notNull"].includes(op)){
+      if(col(column)?.unit)f.unit=col(column).unit;
+      if(op==="between")f.bounds=["",""];
+      else f.value="";
+    }
+    return f;
+  }
+  const fields=rules.map((f,i)=>{
+    const id="filter"+i;
+    const bounds=f.op==="between",none=["isNull","notNull"].includes(f.op);
+    const unit=f.unit?" ("+f.unit+")":"";
+    return '<div class="rule">'+flow(ui.choose(id+"Key","Column "+(i+1),numbered(cols),f.column,v=>{
+      rules[i]=fresh(v,f.op);
+    },true)+ui.choose(id+"Op","Select if",exact?filterTypes.slice(0,1):filterTypes,f.op,v=>{
+      rules[i]=fresh(f.column,v);
+    },true))+(none?"":bounds?flow(
+      ui.input(id+"Lo","From"+unit,f.bounds[0],v=>{f.bounds[0]=v})+
+      ui.input(id+"Hi","Through"+unit,f.bounds[1],v=>{f.bounds[1]=v})):
+      ui.input(id+"Value","Literal value"+unit,f.value,v=>{f.value=v}))+
+      ui.action(id+"Remove","Remove filter "+(i+1),()=>{
+        rules.splice(i,1);
+        if(!rules.length)delete r.where;
+        return "addFilter";
+      })+"</div>";
+  }).join("");
+  return fieldset("Selection",'<p>'+(rules.length?"Keep rows that pass every filter. Changing a column clears its bounds.":"All rows enter selection. Missing values are reviewed separately.")+"</p>"+fields+
+    (rules.length<max?ui.action("addFilter","Add filter",()=>{
+      rules.push(fresh(cols[0].id,exact||isMeasure(cols[0])?"between":"eq"));
+      r.where=rules;
+      return "filter"+(rules.length-1)+"Key";
+    }):""));
+}
+const designs=[["unknown","Unknown"],["descriptive","Row description"],["independent","Independent units"],
+  ["paired","Paired measurements"],["repeated","Repeated observations"],["clustered","Clustered observations"],
+  ["weighted","Weighted design"],["series","Ordered series"]];
+function designControls(ui,r,m,cols){
+  const required=m.design!=="descriptive"||r.inference;
+  const d=r.design||{};
+  function change(k,v){
+    if(!r.design)r.design={kind:"unknown"};
+    if(v===""||v===false)delete r.design[k];
+    else r.design[k]=v;
+  }
+  const paired=m.design==="paired";
+  const flags=[["replicate","Replicates"],["block","Blocks"],["cluster","Clustering"],["weight","Sampling weights"],
+    ["ordered","Time or order dependence"],["dependent","Other dependence"],["censoring","Censored observations"]];
+  const text=[["frame","Sampling frame"],["target","Target population"],["assignment","Assignment process"],
+    ["confounders","Possible confounders"],["bias","Selection bias"],["influence","Influential observations"],["extrapolation","Limits to extrapolation"]];
+  const blocked=required&&((paired?"paired":"independent")!==d.kind||flags.some(([k])=>d[k]));
+  const body=(required?"<p>Identify the sampling or assignment unit. "+(paired?"Choose a subject key and a visit column. Confirm independence across subjects.":"Choose one key per independent unit. Duplicate keys will stop the analysis.")+"</p>":
+    "<p>Row descriptions carry no population inference. Choose a unit key to distinguish observations from units.</p>")+
+    flow(ui.choose("designKind","Study design",designs,d.kind||"unknown",v=>{change("kind",v);change("independent",false)},true)+
+      ui.choose("unitKey","Sampling unit key",[["","Unidentified"],...numbered(cols)],d.unitKey,v=>{change("unitKey",v)}))+
+    (required?ui.input("allocation","What is one unit?",d.allocation,v=>{change("allocation",v.trim())})+
+      (paired?ui.choose("visit","Visit column",numbered(cols),d.visit,v=>{change("visit",v)}):"")+
+      ui.toggle("independent","These sampling units are independent.",d.independent,on=>{change("independent",on)}):"")+
+    (r.inference?ui.toggle("normalPairs","Bivariate normal sampling is justified.",d.bivariateNormal,on=>{change("bivariateNormal",on)}):"")+
+    '<details><summary>Dependence and censoring</summary>'+flags.map(([k,title])=>ui.toggle("flag"+k,title,d[k],on=>{change(k,on)},true)).join("")+"</details>"+
+    '<details><summary>Scope and possible bias</summary>'+text.map(([k,title])=>ui.input("design"+k,title,d[k],v=>{change(k,v)})).join("")+"</details>"+
+    (blocked?'<p class="notice">This design does not support the selected inference. You can still inspect a profile or frequency table.</p>':"");
+  return required||m.id.startsWith("profile@")?fieldset("Sampling design",body):
+    '<details><summary>Sampling design · '+esc(d.kind||"unknown")+"</summary>"+body+"</details>";
+}
+
+const families={norm:["Normal","location","scale"],t:["Student t","df"],chisq:["Chi-square","df"],
+  f:["F","df1","df2"],binom:["Binomial","n","probability"],pois:["Poisson","mean"]};
+function mathControls(ui,r){
+  const keys=families[r.distribution]?.slice(1)||[];
+  return fieldset("Distribution",flow(
+    ui.choose("distribution","Family",Object.entries(families).map(([v,z])=>[v,z[0]]),r.distribution,v=>{
+      r.distribution=v;r.parameters={};delete r.quantileUnit;
+    },true)+ui.choose("operation","Return",[["density","Density or mass"],["cdf","Lower tail"],["survival","Upper tail"],["quantile","Quantile"]],r.operation,v=>{
+      r.operation=v;delete r.quantileUnit;
+    },true))+
+    "<p>Supply positive scales and degrees of freedom. Quantiles take dimensionless probabilities strictly between 0 and 1. Discrete distributions require integer observations.</p>"+
+    flow(keys.map(k=>ui.input("dist"+k,k,r.parameters[k],v=>{r.parameters[k]=v})).join("")+
+      (r.distribution==="norm"&&r.operation==="quantile"?ui.input("quantileUnit","Output unit",r.quantileUnit||"1",v=>{r.quantileUnit=v}):"")));
+}
+function termControls(ui,r,cols){
+  const terms=[];
+  const predictors=cols.filter(c=>c.id!==r.response&&(isMeasure(c)||isFactor(c)));
+  const fields=ui.set("predictor","Predictors in addition order",numbered(predictors),r.predictors,ids=>{
+    r.predictors=ids;
+    if(r.squares)r.squares=r.squares.filter(i=>ids.includes(i));
+    if(r.references)for(const k of Object.keys(r.references))if(!ids.includes(k))delete r.references[k];
+    delete r.interactions;
+  },true);
+  const active=r.predictors.map(id=>cols.find(c=>c.id===id)).filter(Boolean);
+  const controls=active.map(c=>{
+    if(!isFactor(c)){terms.push([c.id,c.name]);return ""}
+    const base=r.references?.[c.id];
+    if(base)for(const level of c.levels)if(level!==base)terms.push([c.id+"["+level+"]",c.name+" · "+level]);
+    return ui.choose("base"+cols.indexOf(c),"Reference level for "+c.name,[explicitChoice,...labelsOf(c.levels)],base,v=>{
+      if(v)r.references={...r.references,[c.id]:v};
+      else if(r.references)delete r.references[c.id];
+      delete r.interactions;
+    },true);
+  }).join("");
+  const squares=active.filter(isMeasure);
+  for(const k of r.squares||[])terms.push([k+"^2",k+"²"]);
+  const interactions=r.interactions||[];
+  const products=interactions.map((pair,i)=>flow(pair.map((v,j)=>ui.choose("term"+i+"by"+j,
+    (j?"Times ":"Interaction ")+(i+1),[explicitChoice,...terms],v,key=>{pair[j]=key})).join(""))+
+    ui.action("removeTerm"+i,"Remove interaction "+(i+1),()=>{interactions.splice(i,1);return "addInteraction"})).join("");
+  return fields+controls+'<details'+(interactions.length||r.squares?.length?" open":"")+'><summary>Squares and interactions</summary>'+
+    '<p>Include the lower-order terms. Changing predictors, references or squares clears interactions. Changing the response starts a new model.</p>'+
+    (squares.length?ui.set("square","Squared terms",numbered(squares),r.squares||[],ids=>{
+      r.squares=ids;delete r.interactions;
+    },true):"")+products+
+    (terms.length>=2&&terms.length+interactions.length<31?ui.action("addInteraction","Add interaction",()=>{
+      interactions.push(["",""]);r.interactions=interactions;return "term"+(interactions.length-1)+"by0";
+    }):"")+"</details>";
+}
+function variableControls(ui,r,m,cols){
+  const k=m.id.split("@")[0];
+  const required=t=>m.required.includes(t);
+  const column=id=>cols.find(c=>c.id===id);
+  const measures=numbered(cols.filter(isMeasure));
+  const all=numbered(cols.filter(c=>c.unit!=="mixed"));
+  const probabilities=k==="holm"||k==="bh";
+  const cat=["frequency","fisher","wilson","chi_square"].includes(k);
+  let body="";
+  if(required("x"))body+=ui.choose("x","Predictor or first vector",measures,r.x,v=>{r.x=v});
+  if(required("y"))body+=ui.choose("y",k==="dot"?"Second vector":"Response",measures,r.y,v=>{r.y=v});
+  if(required("response")){
+    body+=ui.choose("response",k==="distribution"?"Input values":"Response",cat?all:measures,r.response,v=>{
+      r.response=v;
+      if(required("event"))r.event="";
+      if(required("nullUnit")){r.nullUnit=column(v)?.unit||"";r.null=""}
+      if(required("predictors")){r.predictors=[];delete r.references;delete r.squares;delete r.interactions}
+    },true);
+  }
+  if(required("group")||["frequency","moments","describe"].includes(k)){
+    const items=all.filter(([id])=>id!==r.response);
+    body+=ui.choose("group",m.design==="paired"?"Visit label":"Group",
+      [required("group")?explicitChoice:["","All observations"],...items],r.group,v=>{
+        if(!v)delete r.group;else r.group=v;
+        if(m.design==="paired")r.design.visit=v;
+        if(required("contrast"))r.contrast=["",""];
+      },true);
+  }
+  function level(id,name,c,value,update){
+    return c?.levels?.length?ui.choose(id,name,[explicitChoice,...labelsOf(c.levels)],value,update):ui.input(id,name,value,update);
+  }
+  if(required("contrast")){
+    const hint=k==="fisher"?"The odds ratio compares event odds in the first group with the second.":k==="mann_whitney"?
+      "The probability compares a first-group observation with a second-group observation, splitting ties.":"The estimated direction is the first level minus the second.";
+    body+="<p>"+hint+" Spelling and spaces matter.</p>"+flow([0,1].map(i=>level("level"+i,i?"Second level":"First level",column(r.group),r.contrast[i],v=>{r.contrast[i]=v})).join(""));
+  }
+  if(required("event"))body+=level("event","Outcome counted as the event",column(r.response),r.event,v=>{r.event=v});
+  if(required("null"))body+=flow(ui.input("null","Comparison value",r.null,v=>{r.null=v})+ui.input("nullUnit","Comparison unit",r.nullUnit,v=>{r.nullUnit=v}));
+  if(required("columns")){
+    if(probabilities){
+      body+=ui.choose("pvalue","Raw probability column",[explicitChoice,...measures],r.columns[0],v=>{r.columns=[v]})+
+        ui.input("family","Predeclared family name",r.family,v=>{r.family=v.trim()})+
+        ui.lines("hypotheses","Hypothesis IDs in row order, one per line",r.hypotheses.join("\n"),v=>{r.hypotheses=splitLines(v)})+
+        "<p>Include every eligible test in the family. Use unadjusted p-values from ordinary tests only.</p>";
+      if(k==="bh")body+=ui.choose("dependence","Dependence assumption",[explicitChoice,["independent","Independent"],["positive","Positive dependence"]],r.dependence,v=>{r.dependence=v});
+    }else body+=ui.set("variable","Variables",k==="profile"?numbered(cols):measures,r.columns,ids=>{r.columns=ids});
+  }
+  if(k==="moments"||k==="describe"){
+    body+=ui.choose("divisor","Variance divisor",[["1","Sample · n − 1"],["0","Population · n"]],r.ddof??1,v=>{r.ddof=Number(v)});
+    if(k==="describe")body+=ui.input("quantiles","Quantile probabilities, separated by commas",(r.quantiles||[0.25,0.5,0.75]).join(", "),v=>{r.quantiles=v.split(",").map(s=>s.trim())});
+  }
+  if(k==="pearson")body+=ui.toggle("inference","Request inference for one pair of variables.",r.inference,on=>{r.inference=on},true);
+  if(required("predictors"))body+=termControls(ui,r,cols);
+  if(k==="distribution")body+=mathControls(ui,r);
+  return body;
+}
+function requiredReview(ui,r,m){
+  let html="";
+  for(const [k,text] of [["commonVariance","A common variance is justified independently of these results."],
+    ["fixedMargins","Both margins were fixed by design."],["symmetry","The differences are symmetric."]]){
+    if(m.required.includes(k))html+=ui.toggle(k,text,r[k],on=>{r[k]=on});
+  }
+  if(m.required.includes("precision"))html+=ui.input("precision","Decimal places for ranking differences (0–15)",r.precision,v=>{r.precision=v===""?null:Number(v)},"number");
+  if(needsFloat(m))html+=ui.toggle("binary64","I reviewed binary64 conversion and possible decimal rounding.",r.floatReview,on=>{r.floatReview=on});
+  return html;
+}
+function needsFloat(m){
+  return m.precision==="binary64"&&!["fisher","wilson","chi_square"].includes(m.id.split("@")[0]);
+}
+function allowedMissing(m){
+  const k=m.id.split("@")[0];
+  if(["summary","describe","moments","frequency","wilson"].includes(k))return ["available_cases","Use available values"];
+  if(m.design==="paired"||k==="ols1")return ["complete_pairs","Use complete pairs"];
+  return ["complete_cases","Use common complete cases"];
+}
+
+function analysisChoices(m,v,r,invalidate){
+  const root=$("#choices"),json=$("#recipe"),missing=$("#missing");
+  const cols=v.table.schema.columns;
+  const exact=m.category==="C0";
+  const changed=()=>{
+    invalidate();
+    json.value=JSON.stringify(r,null,2);
+  };
+  function render(){
+    const ui=controls(root,changed,render);
+    root.innerHTML='<h3>Measurements</h3>'+variableControls(ui,r,m,cols)+
+      selectionControls(ui,r,cols,exact)+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
+      (m.design!=="descriptive"||r.inference?check("designReview","I reviewed the design and assumptions for this analysis."):"");
+  }
+  function load(){
+    const [key,title]=allowedMissing(m);
+    missing.replaceChildren(new Option("Stop and show missing records","stop"),new Option(title,key));
+    missing.value=r.missing||"stop";
+    root.hidden=false;
+    $("#manual").hidden=true;
+    $("#advanced").open=false;
+    render();
+    changed();
+  }
+  load();
+  json.oninput=()=>{
+    root.hidden=true;
+    $("#manual").hidden=false;
+    invalidate();
+  };
+  $("#backForm").onclick=load;
+  missing.onchange=()=>{
+    invalidate();
+    if(root.hidden)return;
+    r.missing=missing.value;changed();
+  };
+}
+function describeWork(m){
+  const cost={S:"Bounded scan",K:"Finite categories",V:"Vector projection",X:"Design matrix"};
+  const what=m.cost.split("/").map(c=>cost[c]||c).join(" · ");
+  const limits=m.limits;
+  const bound=m.cost==="X"?" Up to "+limits.designRows+" rows, 32 columns with intercept and "+limits.cells+" cells.":
+    m.cost.includes("V")?" Up to "+limits.vectorRows+" rows and "+limits.cells+" numeric cells.":"";
+  return '<p><b>'+esc(m.design)+'</b> · '+esc(m.precision)+'</p><p>'+esc(m.assumptions)+'</p>'+
+    '<p class="cost">'+esc(what+bound)+'</p>'+
+    '<details><summary>Method version and inputs</summary><p>'+esc(m.id)+'</p><p>'+esc(m.required.join(", "))+'</p>'+
+    '<p>Review selection and missing values before the run. The preview reports the population and resource limits.</p></details>'+
+    (m.blocked?'<p class="notice">'+esc(m.blocked)+'</p>':"");
+}

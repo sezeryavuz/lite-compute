@@ -129,3 +129,12 @@ input[type=file]::file-selector-button{background:var(--paper);color:var(--teal)
 .examplesText{font: .9rem ui-monospace,monospace;white-space:pre-wrap}
 .sourcePage{grid-template-columns: minmax(0,1fr) minmax(0,1.3fr)}
 @media(max-width:767px){.sourcePage{grid-template-columns:100%}fieldset{padding:12px}}
+#choices:not(:empty),#execute:not(:empty),.rule{margin:20px 0;border-top:1px solid var(--rule);padding-top:16px}
+#choices>fieldset{margin:24px 0}
+.cost{font-size:.92rem}
+#choices h3{margin-top:8px}
+#choices fieldset:last-child{margin-bottom:0}
+#manual button{margin:0 0 16px}
+#advanced textarea{min-height:22rem}
+#assumptions details+button{margin-top:10px}
+#assumptions p:not(.notice){margin:.3rem 0 .9rem}
