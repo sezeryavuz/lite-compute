@@ -77,6 +77,16 @@ the source and resource fields, wraps the events in `events` and adds
   concurrently. This is a launch measurement only. The older rank
   and Fisher procedures in this image are [retired](../methods/small-probabilities.md).
 
+* [08612c0](cold-08612c0.jsonl) repeated the 20 starts on the same isolated
+  guest with other compilation and test work in progress. Median 0.936 s,
+  p95 2.002 s, maximum 4.365 s. The empty catalogue used 102,400 bytes and
+  peak cgroup use was 52,031,488 bytes. After 300.001 s idle, coordinator
+  RSS was 31,682,560 bytes and the cgroup accounted for 23,371,776 bytes.
+  The coordinator was the only process at both samples. It used 0.180147
+  CPU seconds (0.060% of one core). This trial measured launch and idle
+  operation only. See [earlier numerical contracts](../methods/compatibility.md)
+  before interpreting saved results.
+
 ## Baseline timings
 
 The [Linux](run-linux-f301b41.jsonl) and [macOS](run-mac-f301b41.jsonl)
