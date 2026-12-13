@@ -9936,7 +9936,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "distribution@1.0.1"
+            "const": "distribution@1.0.2"
           },
           "where": {
             "type": "array",

@@ -22,7 +22,7 @@ def run(c):
         r = c.fit(
             v,
             dict(
-                method="distribution@1.0.1",
+                method="distribution@1.0.2",
                 distribution=family,
                 operation="survival",
                 parameters=params,
@@ -45,7 +45,7 @@ def lower_and_boundary(c):
     def compute(x, family, op, params):
         v = source(c, [(x,)], [col("x", "decimal", unit="1", scale=5)])
         req = dict(
-            method="distribution@1.0.1",
+            method="distribution@1.0.2",
             distribution=family,
             operation=op,
             parameters=params,

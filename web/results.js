@@ -24,7 +24,9 @@ function previousQuantityWarning(e,k){
   return "";
 }
 function retiredMethod(id){
-  if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.1",
+  if(id==="distribution@1.0.1")return {replacement:"distribution@1.0.2",
+    reason:"Retired calculation. Near a jump in the binomial or Poisson distribution, a cutoff can be off by a count. Review a new calculation."};
+  if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.2",
     reason:"Retired calculation. A tiny probability may have been displayed as zero or without a reliable log value."};
   const [key,version]=id.split("@");
   if(version==="1.0.0"&&["mann_whitney","signed_rank","fisher"].includes(key)){
@@ -264,7 +266,7 @@ function estimateView(e,recipe,rows){
   if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
     "<p>Log values use the natural logarithm. A boundary zero is exact. Below the normal binary64 range, read the log value.</p>"+
-    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,fmt(t.input),t.boundary?"0 (boundary)":t.reason||fmt(t.value),t.logValue==null?"—":fmt(t.logValue)]));
+    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,String(t.input),t.boundary?"0 (boundary)":t.reason||String(t.value),t.logValue==null?"—":fmt(t.logValue)]));
   if(k==="dot"||k==="norm")return '<h2>'+(k==="dot"?"Dot product":"Euclidean norm")+'</h2>'+metric(e.alignment||"Vector length",fmt(e.value)+" "+e.unit);
   if(e.groups)return comparisonView(e,k,recipe);
   return '<h2>Estimates</h2><pre>'+pretty(e)+'</pre>';

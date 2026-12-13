@@ -46,7 +46,7 @@ def source(c, rows, cols, title="Synthetic data", grant=rights):
 def method_id(k):
     if k in ("linear", "hc3"):
         return k + "@1.0.3"
-    if k in ("pearson", "anova", "welch_anova"):
+    if k in ("pearson", "anova", "welch_anova", "distribution"):
         return k + "@1.0.2"
     if k in (
         "describe",
@@ -56,7 +56,6 @@ def method_id(k):
         "student",
         "yuen",
         "dot",
-        "distribution",
         "mann_whitney",
         "signed_rank",
         "fisher",

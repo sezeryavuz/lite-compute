@@ -21,7 +21,6 @@ REVISED = {
     "student",
     "yuen",
     "dot",
-    "distribution",
     "mann_whitney",
     "signed_rank",
     "fisher",
@@ -31,7 +30,7 @@ REVISED = {
 def current_version(key):
     if key in MODELS:
         return "1.0.3"
-    if key in {"pearson", "anova", "welch_anova"}:
+    if key in {"pearson", "anova", "welch_anova", "distribution"}:
         return "1.0.2"
     return "1.0.1" if key in REVISED else "1.0.0"
 

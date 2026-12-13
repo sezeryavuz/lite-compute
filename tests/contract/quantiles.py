@@ -42,7 +42,7 @@ def compute(c, v, family, params):
     assert estimates["unit"] == ("m" if family == "norm" else "1")
     entries = []
     while len(entries) < estimates["n"]:
-        page = c.get("/runs/" + r["id"] + "/diagnostics?offset=" + str(len(entries)))["items"]
+        page = c.get("/runs/" + r["id"] + "/diagnostics?limit=200&offset=" + str(len(entries)))["items"]
         assert page
         entries.extend(page)
     assert len(entries) == estimates["n"]

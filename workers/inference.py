@@ -9,6 +9,7 @@ from itertools import combinations, repeat
 
 import numpy as np
 from common import need, real, unit
+from discrete import quantiles as count_cutoffs
 from reductions import origin
 from scipy import special, stats
 from scipy.stats.contingency import odds_ratio
@@ -687,7 +688,10 @@ def distribution(a):
         "pois": stats.poisson,
     }[family](*values)
     fn = {"density": "pmf" if discrete else "pdf", "cdf": "cdf", "survival": "sf", "quantile": "ppf"}[op]
-    y = getattr(dist, fn)(x)
+    if discrete and op == "quantile":
+        y = np.asarray(count_cutoffs(family, values, x), dtype=np.float64)
+    else:
+        y = getattr(dist, fn)(x)
     need(np.isfinite(y).all(), "NONFINITE", "Boundary density or quantile is undefined.")
     out_unit = (
         r.get("quantileUnit", "1")

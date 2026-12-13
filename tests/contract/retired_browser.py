@@ -56,10 +56,10 @@ def check(library, older, current):
             main = page.locator("main")
             expect(main).to_contain_text("Retired calculation")
             expect(page.locator("#verify")).to_have_count(0)
-            expect(page.locator("#again")).to_have_text("Review distribution@1.0.1")
+            expect(page.locator("#again")).to_have_text("Review distribution@1.0.2")
             assert not requests
             press("again")
-            expect(page.locator("#method")).to_have_value("distribution@1.0.1")
+            expect(page.locator("#method")).to_have_value("distribution@1.0.2")
             expect(page.locator("#binary64")).not_to_be_checked()
             assert not requests
             replacement = json.loads(page.locator("#recipe").input_value())
@@ -69,11 +69,11 @@ def check(library, older, current):
             press("run")
             expect(main).to_contain_text("Below normal binary64 range", timeout=30000)
             expect(main).to_contain_text("-869.5303")
-            assert len(requests) == 1 and requests[0]["method"] == "distribution@1.0.1"
+            assert len(requests) == 1 and requests[0]["method"] == "distribution@1.0.2"
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             press("reopen")
             expect(page.locator("#history")).to_contain_text("distribution@1.0.0")
-            expect(page.locator("#history")).to_contain_text("distribution@1.0.1")
+            expect(page.locator("#history")).to_contain_text("distribution@1.0.2")
             print(
                 "Old probability warning, manual replacement, retained history and keyboard operation passed"
             )
