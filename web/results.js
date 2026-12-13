@@ -230,8 +230,11 @@ function estimateView(e,recipe,rows){
   if(k==="linear"||k==="hc3")return coefficientView(e);
   if(k==="pearson"||k==="covariance"||k==="spearman")return associationView(e,k,rows);
   if(k==="holm"||k==="bh")return '<h2>'+esc(e.family)+'</h2><p>'+e.size+' hypotheses · control of '+esc(e.criterion)+
-    '. Use adjusted probabilities for decisions within this family. Intervals remain marginal.</p>'+
-    resultTable(["Hypothesis","Original p","Adjusted p"],e.ids.map((id,i)=>[id,fmt(e.raw[i]),fmt(e.adjusted[i])]));
+    '. Use adjusted probabilities for decisions within this family. '+(e.marginal?
+      'Each supplied interval describes a single effect. These are marginal intervals without simultaneous coverage.':
+      'No marginal intervals supplied.')+'</p>'+
+    resultTable(["Hypothesis","Original p","Adjusted p",...(e.marginal?["Supplied marginal 95% interval · "+e.marginal.unit]:[])],
+      e.ids.map((id,i)=>[id,fmt(e.raw[i]),fmt(e.adjusted[i]),...(e.marginal?[e.marginal.bounds[i].map(fmt).join(" to ")]:[])]),1000);
   if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
     "<p>Log values use the natural logarithm. A boundary zero is exact. Below the normal binary64 range, read the log value.</p>"+

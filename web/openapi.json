@@ -9203,6 +9203,33 @@
               "independent",
               "positive"
             ]
+          },
+          "inputKind": {
+            "const": "ordinary",
+            "default": "ordinary"
+          },
+          "marginal": {
+            "type": "object",
+            "properties": {
+              "lower": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "upper": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "level": {
+                "enum": [
+                  "0.95",
+                  0.95
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "lower",
+              "upper",
+              "level"
+            ]
           }
         },
         "additionalProperties": false,
@@ -9268,6 +9295,33 @@
             "enum": [
               "independent",
               "positive"
+            ]
+          },
+          "inputKind": {
+            "const": "ordinary",
+            "default": "ordinary"
+          },
+          "marginal": {
+            "type": "object",
+            "properties": {
+              "lower": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "upper": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "level": {
+                "enum": [
+                  "0.95",
+                  0.95
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "lower",
+              "upper",
+              "level"
             ]
           }
         },

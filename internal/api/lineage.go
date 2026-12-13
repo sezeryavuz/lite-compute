@@ -153,10 +153,10 @@ func (g graph) fingerprint(h map[string]string, r, env Map) {
 	h["typed"] = g[len(g)-1].Table.Typed
 	h["recipe"] = Digest(r)
 	for k, keys := range map[string][]string{
-		"mapping":   {"columns", "response", "x", "y", "group", "event"},
+		"mapping":   {"columns", "response", "x", "y", "group", "event", "marginal"},
 		"predicate": {"where"}, "missing": {"missing"}, "design": {"design"}, "contrast": {"contrast", "null", "nullUnit"},
 		"formula": {"predictors", "interactions", "squares", "references"}, "method": {"method"},
-		"uncertainty": {"confidence", "alternative", "family", "exploratory", "inference", "commonVariance", "fixedMargins", "symmetry", "ddof", "dependence"},
+		"uncertainty": {"confidence", "alternative", "family", "exploratory", "inference", "commonVariance", "fixedMargins", "symmetry", "ddof", "dependence", "hypotheses", "inputKind"},
 	} {
 		fields := Map{}
 		for _, key := range keys {

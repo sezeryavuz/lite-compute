@@ -49,8 +49,8 @@ PARAMS = {
     "fisher": {"response", "group", "event", "contrast", "fixedMargins", "confidence"},
     "chi_square": {"response", "group"},
     "one": {"response", "null", "nullUnit", "alternative", "confidence"},
-    "holm": {"columns", "dependence", "hypotheses"},
-    "bh": {"columns", "dependence", "hypotheses"},
+    "holm": {"columns", "dependence", "hypotheses", "inputKind", "marginal"},
+    "bh": {"columns", "dependence", "hypotheses", "inputKind", "marginal"},
     "distribution": {"distribution", "response", "operation", "parameters", "quantileUnit"},
     "pearson": {"columns", "inference", "confidence"},
     "spearman": {"columns", "inference"},
@@ -244,6 +244,32 @@ def method_options(r, k, cols):
             "FAMILY",
             "Specify every raw test ID in row order. No family subsets.",
         )
+        need(
+            r.get("inputKind", "ordinary") == "ordinary",
+            "DOUBLE_ADJUSTMENT",
+            "Only ordinary unadjusted test probabilities are admissible. A simultaneous procedure already controls its family.",
+        )
+        if "marginal" in r:
+            interval = r["marginal"]
+            fields(interval, ["lower", "upper", "level"])
+            need(
+                str(interval["level"]) == "0.95",
+                "CONVENTION",
+                "Identify endpoints of the original marginal 95% intervals.",
+            )
+            endpoints = [interval["lower"], interval["upper"]]
+            need(
+                all(identifier(i) and i in cols and cols[i]["type"] in NUMBERS for i in endpoints)
+                and endpoints[0] != endpoints[1]
+                and r.get("columns") not in ([endpoints[0]], [endpoints[1]]),
+                "INTERVAL",
+                "Select two numeric endpoint columns separate from the raw probabilities.",
+            )
+            need(
+                unit(cols[endpoints[0]]) == unit(cols[endpoints[1]]) != "mixed",
+                "UNIT",
+                "Each interval must use a single declared unit.",
+            )
         if k == "bh" or "dependence" in r:
             need(r.get("dependence") in ("independent", "positive"), "DEPENDENCE")
     if k == "distribution":

@@ -42,6 +42,8 @@ def columns(r, k, cols):
         ids = requested.copy()
         if k in {"holm", "bh"}:
             need(len(ids) == 1, "FAMILY")
+            if "marginal" in r:
+                ids.extend([r["marginal"]["lower"], r["marginal"]["upper"]])
         if r.get("inference"):
             need(len(ids) == 2, "FAMILY", "Request inference for one prespecified pair.")
         if k in ASSOCIATIONS:
@@ -179,17 +181,25 @@ def project(q, db, source):
     cols = {c["id"]: c for c in q["schema"]["columns"]}
     names = dict(zip(cols, sql_cols(cols)))
     ids = columns(r, k, cols)
-    numeric = [
-        i
-        for i in ids
-        if cols[i]["type"] in NUMBERS and i != r.get("group") and i != r.get("design", {}).get("unitKey")
-    ]
+    # Only an actual inference key is appended as a non-measure. Declaring
+    # a selected measure as a descriptive key cannot exempt it from review.
+    independent = k in INFERENCE or r.get("inference")
+    d = r.get("design", {})
+    unitkey = d.get("unitKey") if independent else None
+    group = r.get("group")
+    numeric = [i for i in ids if cols[i]["type"] in NUMBERS and i != group and i != unitkey]
     limits = q["limits"]
     cond, args = predicates(r.get("where", []), cols, names)
     table = " FROM read_parquet(?)"
     selection = table + " WHERE " + cond
     n = db.execute("SELECT count(*)" + table, [source]).fetchone()[0]
     params = [source, *args]
+    if k in ("holm", "bh"):
+        need(
+            n == len(r["hypotheses"]) and unit(cols[ids[0]]) == "1",
+            "FAMILY",
+            "Use one dimensionless raw probability per hypothesis. All rows are required.",
+        )
     selected = db.execute("SELECT count(*)" + selection, params).fetchone()[0]
     need(selected > 0, "EMPTY", "The selection has no observations.")
     missing = r.get("missing", "stop")
@@ -201,11 +211,7 @@ def project(q, db, source):
         else "complete_cases"
     )
     need(missing == "stop" or k not in ("profile", "holm", "bh") and missing == allowed, "MISSING_POLICY")
-    d = r.get("design", {})
-    unitkey = d.get("unitKey")
     paired = k in PAIRED
-    independent = k in INFERENCE or r.get("inference")
-    group = r.get("group")
     if k in MODELS:
         width = 1 + len(r["predictors"]) + len(r.get("squares", [])) + len(r.get("interactions", []))
         for i in r.get("references", {}):
@@ -312,6 +318,14 @@ def project(q, db, source):
                 need(used <= 10000, "EVALUATION_LIMIT")
             if k in ("holm", "bh", "distribution"):
                 check_input(k, r, row[1], row[0])
+                if "marginal" in r:
+                    need(
+                        Decimal(str(row[2])) <= Decimal(str(row[3])),
+                        "INTERVAL",
+                        "The lower bound exceeds the upper bound.",
+                        column=ids[1],
+                        records=[row[0]],
+                    )
             if k == "fisher":
                 need(used <= 100000, "FISHER_LIMIT")
             used_hash.update(row[0].to_bytes(8, "big"))
@@ -381,7 +395,7 @@ def project(q, db, source):
     need(
         not missing_ids or missing == allowed,
         "MISSING_REQUIRED",
-        "Every test must have a resolved probability."
+        "Every hypothesis needs a resolved probability and all requested endpoints."
         if k in ("holm", "bh")
         else "Review missing values and select " + allowed + ".",
         records=missing_ids,

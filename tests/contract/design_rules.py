@@ -57,6 +57,19 @@ def decisions(c):
         ("commonVariance", True, "VARIANCE"),
     ]:
         preview_error(c, v, "welch", code, **req, **{option: value})
+    # A descriptive key is still a measurement when the recipe uses it as one.
+    adjacent = source(c, [(2**53,), (2**53 + 1,)], [col("x", "int64", unit="1")])
+    preview_error(
+        c, adjacent, "norm", "COLLAPSED_VALUES", x="x", design=dict(kind="unknown", unitKey="x")
+    )
+    preview_error(
+        c,
+        adjacent,
+        "describe",
+        "COLLAPSED_VALUES",
+        response="x",
+        design=dict(kind="unknown", unitKey="x"),
+    )
     empty = source(c, [("", *rows[0][1:]), *rows[1:]], columns)
     preview_error(c, empty, "welch", "UNIT_KEY", **req, missing="complete_cases")
     duplicate = source(c, [(0, *row[1:]) for row in rows], columns)

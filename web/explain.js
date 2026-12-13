@@ -100,6 +100,7 @@ const warnings={
   CONSTANT_RESPONSE_R2_UNDEFINED:"The response is constant, so R² is undefined.",
   INTERCEPT_EXTRAPOLATION:"Zero falls outside the observed predictor range.",
   NARROW_RANGE:"The predictor range is very narrow.",ROUNDED_TO_ZERO:"One nonzero estimate rounds to zero at six decimal places.",
+  MARGINAL_ONLY:"Each supplied interval belongs to its original test. Adjusted probabilities do not change its individual coverage.",
   WORKING_ORIGIN:"A common baseline was subtracted exactly during calculation. Inspect the working origin and differences before interpreting rounded locations.",
   BINARY64:"Analysis uses binary64 approximations.",OBSERVED_ROWS_ONLY:"Results describe the observed rows only.",
   EXPLORATORY:"The analysis is exploratory.",SCALED_CONDITION:"The scaled design is poorly conditioned. Check sensitivity.",

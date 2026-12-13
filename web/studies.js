@@ -61,6 +61,7 @@ function template(m,v) {
   if(m.design==="paired")defaults.design.visit=defaults.group;
   const r={method:m.id,missing:"stop"};
   for(const name of m.required)r[name]=defaults[name];
+  if(k==="holm"||k==="bh"){r.columns=[];r.inputKind=""}
   if(needsFloat(m))r.floatReview=false;
   return r;
 }

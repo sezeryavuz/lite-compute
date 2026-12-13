@@ -45,6 +45,34 @@ two separate within-group variance estimates.
   runs and explain the change. Check missingness, skew, influential values,
   residual structure and the possible effect of selection on the result.
 
+## One family of ordinary tests
+
+Declare the family, ordered IDs and endpoints before analysis. Include
+every planned test, including large probabilities. For the default
+family-wise criterion, choose Holm. Benjamini–Hochberg targets the
+expected proportion of false discoveries among rejections (zero if no
+rejections). Choose it only for independent tests or after justifying
+appropriate positive dependence. A shared control or correlated outcomes
+need review. Never feed adjusted or simultaneous results into either
+method.
+
+Use one row per hypothesis, in the declared order, up to 1,000. Supply a
+dimensionless column of ordinary, unrounded p-values in (0, 1]. A zero
+from underflow requires a better resolved value. Select **Source of
+probabilities** and enter one unique ID per line. The API accepts
+`inputKind` equal to `ordinary`. Omitting this field carries the same
+declaration for older recipes. An analyst must verify this origin. The
+numbers alone cannot reveal prior adjustment.
+
+Optionally identify two further columns, in the same unit, containing
+each effect's original marginal 95% limits. The result carries these
+through in the same order. No intervals are inferred from p-values.
+Missing endpoints, reversed limits or missing tests stop the calculation.
+Receipt exports omit hypothesis labels, per-test results and intervals.
+A recipe includes labels as metadata. Review disclosure rights before
+sharing it. Check the numerical comparisons against R's `p.adjust` with
+`python3 tests/contract/families.py ./litecompute`.
+
 ## Reproducible refusals
 
 Run `python3 tests/contract/design_rules.py ./litecompute` after installation.

@@ -53,6 +53,8 @@ def exercise(chrome, root):
                 page.locator("summary", has_text="Distribution table").first.press("Enter")
                 assert "Cumulative count" in page.locator("main").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            if k in ("holm", "bh"):
+                assert "No marginal intervals supplied" in text
             seen.add(method)
 
         motion = c.upload(c.dataset("Pairs"), raw, schema)

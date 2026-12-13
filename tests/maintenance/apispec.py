@@ -87,6 +87,24 @@ def recipe_contract(schema):
         dict(allocation=" "),
     ):
         assert not recipe.is_valid(dict(welch, design={**welch["design"], **bad}))
+    family = dict(
+        method="holm@1.0.0",
+        columns=["p"],
+        hypotheses=["a", "b"],
+        family="declared",
+        floatReview=True,
+        inputKind="ordinary",
+        marginal=dict(lower="lo", upper="hi", level="0.95"),
+    )
+    recipe.validate(family)
+    for bad in (
+        dict(inputKind="simultaneous"),
+        dict(hypotheses=["a", "a"]),
+        dict(marginal=dict(lower="lo", upper="hi")),
+        dict(marginal=dict(lower="lo", upper="hi", level=0.9)),
+        dict(method="bh@1.0.0"),
+    ):
+        assert not recipe.is_valid({**family, **bad})
     normal = dict(
         method="distribution@1.0.1",
         response="p",

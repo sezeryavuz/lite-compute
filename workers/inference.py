@@ -542,7 +542,7 @@ def adjust(a):
         order = np.argsort(v, kind="stable")
         adjusted = np.empty_like(v)
         adjusted[order] = np.minimum(1, np.maximum.accumulate(v[order] * np.arange(len(v), 0, -1)))
-    return dict(
+    result = dict(
         family=r["family"],
         size=len(v),
         ids=ids,
@@ -551,6 +551,17 @@ def adjust(a):
         criterion="FDR" if a.kind == "bh" else "family-wise error",
         intervals="marginal only",
     )
+    if "inputKind" in r:
+        result["inputKind"] = "ordinary"
+    if "marginal" in r:
+        lo, hi = r["marginal"]["lower"], r["marginal"]["upper"]
+        left, right = a.vector(lo), a.vector(hi)
+        need(np.all(left <= right) and unit(a.cols[lo]) == unit(a.cols[hi]), "INTERVAL")
+        result["marginal"] = dict(
+            level=0.95, unit=unit(a.cols[lo]), source="supplied", bounds=np.column_stack([left, right])
+        )
+        a.warnings.append("MARGINAL_ONLY")
+    return result
 
 
 def distribution(a):

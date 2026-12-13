@@ -40,8 +40,8 @@ var methodGuide = map[string]guidance{
 	"games_howell": {"Which pairs differ with unequal variances?", "Simultaneous differences in response difference units.", "Withheld during independent review of the studentized range probabilities.", "science/posthoc.py science/range_check.py"},
 	"linear":       {"How does the expected response vary with the chosen predictors?", "Each slope is response change per term unit. RMSE and residual SD use response difference units.", "More independent cases than design columns, including the intercept. A full-rank design and a stable scaled solve are required.", "contract/models.py contract/secondary.py contract/thresholds.py"},
 	"hc3":          {"How sensitive are coefficient intervals to unequal variance?", "Same slopes as ordinary least squares. Standard errors use coefficient units.", "Independent cases, full rank, positive residual degrees of freedom and every leverage gap above 1e-12.", "contract/secondary.py contract/thresholds.py science/check_hc3.py"},
-	"holm":         {"How can a family of tests control any false rejection?", "Adjusted probabilities are dimensionless. Intervals remain marginal.", "One resolved ordinary raw probability for every hypothesis in a declared family. No subsets or simultaneous inputs.", "contract/math_checks.py contract/design_rules.py"},
-	"bh":           {"How can a family control its false discovery rate?", "Adjusted probabilities are dimensionless. Intervals remain marginal.", "Include every raw probability. Explicitly justify independent or suitable positive dependence.", "contract/math_checks.py contract/design_rules.py"},
+	"holm":         {"How can a family of tests control any false rejection?", "Adjusted probabilities are dimensionless. Intervals remain marginal.", "One resolved ordinary raw probability for every hypothesis in a declared family. No subsets or simultaneous inputs.", "contract/math_checks.py contract/design_rules.py contract/families.py"},
+	"bh":           {"How can a family control its false discovery rate?", "Adjusted probabilities are dimensionless. Intervals remain marginal.", "Include every raw probability. Explicitly justify independent or suitable positive dependence.", "contract/math_checks.py contract/design_rules.py contract/families.py"},
 	"dot":          {"What is the sum of aligned products?", "Product of the two vector units.", "Use two columns from the same ordered table. Absolute temperatures require an explicit transformation.", "contract/domain.py contract/quantities.py"},
 	"norm":         {"How long is this vector?", "Euclidean length has the vector unit.", "At least one finite value. Absolute temperatures require an explicit transformation.", "contract/domain.py contract/quantities.py"},
 	"distribution": {"What is the probability, density, mass or quantile?", "Normal quantiles use the stated unit. Densities use reciprocal units. Other probabilities are dimensionless.", "Use interior probabilities for quantiles and integer counts for discrete distributions. Inspect log values for extreme tails.", "contract/math_checks.py contract/tails.py"},
@@ -139,6 +139,9 @@ func (d descriptor) guidance(l Limits) Map {
 		if d.key == "hc3" {
 			warnings = append(warnings, "HC3_ASYMPTOTIC_NOT_CLUSTER_ROBUST")
 		}
+	}
+	if d.section == "C10" {
+		warnings = append(warnings, "MARGINAL_ONLY")
 	}
 	if slices.Contains([]string{"describe", "covariance", "pearson", "one", "welch", "student", "yuen", "anova", "welch_anova", "linear", "hc3", "paired"}, d.key) {
 		warnings = append(warnings, "WORKING_ORIGIN")

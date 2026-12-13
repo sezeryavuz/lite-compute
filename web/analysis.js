@@ -231,10 +231,26 @@ function variableControls(ui,r,m,cols){
   if(required("null"))body+=flow(ui.input("null","Comparison value",r.null,v=>{r.null=v})+ui.input("nullUnit","Comparison unit",r.nullUnit,v=>{r.nullUnit=v}));
   if(required("columns")){
     if(probabilities){
-      body+=ui.choose("pvalue","Raw probability column",[explicitChoice,...measures],r.columns[0],v=>{r.columns=[v]})+
+      const probability=measures.filter(([id])=>column(id)?.unit==="1");
+      body+=ui.choose("inputKind","Source of probabilities",[explicitChoice,["ordinary","Ordinary, unadjusted tests"],
+        ["simultaneous","Already simultaneous or adjusted"],["unknown","Uncertain"]],r.inputKind??"ordinary",v=>{r.inputKind=v},true)+
+        (r.inputKind&&r.inputKind!=="ordinary"?'<p class="notice">Stop. These inputs are ineligible. Check the original tests before continuing.</p>':"")+
+        ui.choose("pvalue","Raw probability column",[explicitChoice,...probability],r.columns[0],v=>{
+          r.columns=[v];
+          if(r.marginal)for(const side of ["lower","upper"])if(r.marginal[side]===v)r.marginal[side]="";
+        },true)+
         ui.input("family","Predeclared family name",r.family,v=>{r.family=v.trim()})+
         ui.lines("hypotheses","Hypothesis IDs in row order, one per line",r.hypotheses.join("\n"),v=>{r.hypotheses=splitLines(v)})+
         "<p>Include every eligible test in the family. Use unadjusted p-values from ordinary tests only.</p>";
+      body+=ui.toggle("marginal","I have a marginal 95% interval for every hypothesis.",!!r.marginal,on=>{
+        if(on)r.marginal={lower:"",upper:"",level:"0.95"};else delete r.marginal;
+      },true);
+      if(r.marginal){
+        const bounds=[explicitChoice,...measures.filter(([id])=>id!==r.columns[0])];
+        body+=flow(ui.choose("lower","Lower bound",bounds,r.marginal.lower,v=>{r.marginal.lower=v})+
+          ui.choose("upper","Upper bound",bounds,r.marginal.upper,v=>{r.marginal.upper=v}))+
+          "<p>Supply separate columns in the same unit. The adjustment applies only to probabilities. Each interval still covers a single effect.</p>";
+      }
       if(k==="bh")body+=ui.choose("dependence","Dependence assumption",[explicitChoice,["independent","Independent"],["positive","Positive dependence"]],r.dependence,v=>{r.dependence=v});
     }else body+=ui.set("variable","Variables",k==="profile"?numbered(cols):measures,r.columns,ids=>{r.columns=ids});
   }
@@ -349,6 +365,11 @@ function reviewSelection(r,v,policy,pop,estimate){
     .filter(([,id])=>id).map(([title,id])=>[title,col(id)]);
   if(r.design?.studyType)terms.push(["Group assignment",r.design.studyType]);
   if(r.family)terms.push(["Hypothesis family",r.family]);
+  if(r.hypotheses){
+    terms.push(["Declared tests",String(r.hypotheses.length)],["Input","Unadjusted probabilities"]);
+    if(r.dependence)terms.push(["Dependence",r.dependence]);
+    if(r.marginal)terms.push(["Marginal 95% limits",col(r.marginal.lower)+" and "+col(r.marginal.upper)]);
+  }
   if(r.exploratory)terms.push(["Analysis intent","Exploratory"]);
   if(r.columns)terms.push(["Variables",r.columns.map(col).join(", ")]);
   if(r.predictors)terms.push(["Predictors",r.predictors.map(col).join(", ")]);
@@ -358,6 +379,7 @@ function reviewSelection(r,v,policy,pop,estimate){
     '<h3>Selection</h3><p>'+esc(filters.join(" and ")||"All records")+'</p>'+
     '<h3>Missing required values</h3><p>'+esc(policy)+'</p>'+
     '<p>'+esc(pop.counts.used)+' of '+esc(pop.counts.total)+' records contribute. Review the counts and exclusions before running.</p>'+
+    (r.hypotheses?details("Hypothesis IDs in row order",r.hypotheses):"")+
     (pop.exclusions.byGroup?details("Counts by group",pop.exclusions.byGroup):"")+
     (pop.exclusions.unknownGroup?details("Records with no group label",pop.exclusions.unknownGroup):"")+
     '<p class="cost">'+esc(r.method)+' · up to '+estimate.memoryMiB+' MiB · '+estimate.deadlineSeconds+' s limit</p>';
