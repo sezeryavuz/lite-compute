@@ -10,8 +10,9 @@ import inference
 import linear
 import numpy as np
 from common import Reject, canonical, digest, exact_bits, need, real, unit
+from reductions import Moments
 from scipy import linalg, stats
-from units import difference, power_unit, product
+from units import ABSOLUTE, difference, power_unit, product
 
 
 def matrix():
@@ -186,31 +187,26 @@ class Analysis:
         return inference.categorical(self, cells, groups, levels, out)
 
     def moments(self):
-        # Shift to the first observation before Welford updates to keep low
-        # variance with large offsets measurable in binary64.
         ddof = self.r.get("ddof", 1)
-        need(ddof in (0, 1))
+        need(type(ddof) is int and ddof in (0, 1))
         groups = {}
+        index = self.ids.index(self.y) + 1
+        group = self.ids.index(self.group) + 1 if self.group else 0
         for row in matrix():
-            g = str(row[self.ids.index(self.group) + 1]) if self.group else "all"
-            x = real(row[self.ids.index(self.y) + 1])
-            n, origin, mean, m2, lo, hi = groups.get(g, (0, x, 0.0, 0.0, x, x))
-            n += 1
-            dx = (x - origin) - mean
-            mean += dx / n
-            m2 += dx * ((x - origin) - mean)
-            groups[g] = (n, origin, mean, m2, min(lo, x), max(hi, x))
+            g = str(row[group]) if group else "all"
+            if g not in groups:
+                groups[g] = Moments()
+            groups[g].add(row[index])
         result = {}
-        for g, (n, z, a, m2, lo, hi) in groups.items():
-            var = m2 / (n - ddof) if n > ddof else None
+        for g, values in groups.items():
             result[g] = dict(
-                n=n,
-                mean=z + a,
-                sum=n * (z + a) if self.unit not in ("°C", "K") else None,
-                min=lo,
-                max=hi,
-                variance=var,
-                sd=math.sqrt(var) if var is not None else None,
+                n=values.n,
+                mean=values.get("mean"),
+                min=values.get("min"),
+                max=values.get("max"),
+                variance=values.get("variance", ddof),
+                sd=values.get("sd", ddof),
+                sum=values.get("sum") if self.unit not in ABSOLUTE else None,
             )
         return dict(
             groups=result,

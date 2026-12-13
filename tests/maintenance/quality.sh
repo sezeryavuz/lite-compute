@@ -24,6 +24,7 @@ esac
 python3 tests/maintenance/apispec.py
 python3 tests/science/range_reference.py | cmp - tests/science/range.json
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
+python3 -IB tests/science/accumulator.py
 python3 tests/science/legacy.py | cmp - testdata/legacy.json
 python3 tests/science/spill_reference.py | cmp - testdata/spill.json
 make bundle

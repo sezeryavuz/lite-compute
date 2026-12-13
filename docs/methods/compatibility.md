@@ -49,6 +49,12 @@ load implementation code from an export.
   temperature arithmetic. Spreads and differences use interval units.
   Recheck the meaning of affected estimates before comparing builds.
 
+* Grouped calculations use reviewed binary64 inputs before interpolation
+  so fixed-scale columns can produce intermediate quantiles and deviations.
+  Means, sums and variance use exact integer accumulation on those inputs.
+  The last bits can differ from the prior Welford and database reductions.
+  See [the independent checks](verification.md#grouped-calculations).
+
 The [independent test](../../tests/contract/stages.py) recomputes the stage
 versions and changes each in turn. The [two-build trial](../../tests/contract/upgrade.py)
 checks preservation of saved runs and the first changed layer across

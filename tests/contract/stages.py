@@ -26,9 +26,9 @@ def versions():
     read = "common main parquet_guard precision readers units"
     return dict(
         parser=stage(read + " data_worker"),
-        transform=stage(read + " data_worker expressions provenance transforms"),
+        transform=stage(read + " data_worker expressions grouping provenance reductions transforms"),
         analysis=stage(
-            "common inference linear main population precision readers statistics_worker units"
+            "common inference linear main population precision readers reductions statistics_worker units"
         ),
     )
 

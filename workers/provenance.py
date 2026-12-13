@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Map derived observations back to the ordered inputs of one recipe."""
 
-import hashlib
 import json
 
 from common import MIB, canonical, need
@@ -54,29 +53,6 @@ def ancestor(ordinal, prior, carried):
     if type(prior) is list:
         return prior
     return {k: prior[k] for k in ("left", "right", "groups") if k in prior}
-
-
-def members(db, source, keys):
-    # One streaming pass over the grouping keys with the same ordinal order
-    # as the source version. The digest commits to each input ordinal plus LF.
-    sql = "SELECT " + ",".join(keys + ["ordinal"]) + " FROM read_parquet(?) ORDER BY ordinal"
-    cur = db.execute(sql, [source])
-    hashes = {}
-    size = 0
-    while batch := cur.fetchmany(256):
-        for row in batch:
-            key = row[:-1]
-            h = hashes.get(key)
-            if h is None:
-                size += sum(len(str(k).encode()) for k in key)
-                need(
-                    len(hashes) < 10000 and size <= 8 * MIB,
-                    "GROUP_LIMIT",
-                    "Use fewer or shorter group keys.",
-                )
-                h = hashes[key] = hashlib.sha256()
-            h.update((str(row[-1]) + "\n").encode("ascii"))
-    return hashes
 
 
 def page(q, db, source, string):

@@ -5,12 +5,13 @@ from copy import deepcopy
 from decimal import Inexact, localcontext
 
 from common import Reject, digest, fields, need, unit
-from data_worker import materialize, sql_cols, string
+from data_worker import materialize, sql_cols
 from expressions import compile_tree
+from grouping import aggregate
 from precision import operands, projected
-from provenance import ancestor, annotations, combine, links, members
-from readers import NUMBERS, censored, schema_check
-from units import ABSOLUTE, convert_unit, difference, power_unit
+from provenance import ancestor, annotations, combine, links
+from readers import NUMBERS, schema_check
+from units import convert_unit
 
 
 def read(cur):
@@ -286,93 +287,7 @@ def operation(db, source, right, q, step, cols, names, audit):
 
         return joined(), list(new.values()), len(fields_sql)
     elif op == "group":
-        fields(step, ["op", "keys", "aggregates"], ["floatReview", "missing"])
-        keys = ids(step["keys"])
-        need(len(keys) <= 4 and 1 <= len(step["aggregates"]) <= 32)
-        new = {k: cols[k] for k in step["keys"]}
-        projections = keys.copy()
-        funcs = {
-            "count": "count",
-            "mean": "avg",
-            "sum": "sum",
-            "min": "min",
-            "max": "max",
-            "sd": "stddev_samp",
-            "variance": "var_samp",
-            "median": "median",
-        }
-        for a in step["aggregates"]:
-            fields(a, ["id", "fn", "column"])
-            k, fn, j = a["column"], a["fn"], a["id"]
-            need(fn in funcs and j not in new)
-            if fn != "count":
-                need(
-                    not censored(cols[k]), "CENSORED", "Aggregation would conceal censored measurements."
-                )
-                need(
-                    cols[k]["type"] in NUMBERS and step.get("floatReview") and unit(cols[k]) != "mixed",
-                    "FLOAT_REVIEW",
-                )
-                if step.get("missing") != "available_cases":
-                    need(
-                        not db.execute(
-                            "SELECT 1 FROM " + base + " WHERE " + names[k] + " IS NULL LIMIT 1", [source]
-                        ).fetchone(),
-                        "MISSING_REQUIRED",
-                    )
-            u = unit(cols[k])
-            if fn == "sum":
-                need(u not in ABSOLUTE, "ABSOLUTE_TEMPERATURE")
-            if fn in ("variance", "sd"):
-                u = difference(u)
-            projections.append(funcs[fn] + "(" + names[k] + ")")
-            new[j] = dict(
-                id=j,
-                name=j,
-                type="int64" if fn == "count" else "float64",
-                unit="1" if fn == "count" else power_unit(u, 2) if fn == "variance" else u,
-            )
-        projected(
-            db,
-            " FROM " + base + " WHERE TRUE",
-            params,
-            cols,
-            names,
-            [a["column"] for a in step["aggregates"] if a["fn"] != "count"],
-        )
-        sql = "SELECT " + ",".join(projections + ["min(ordinal)", "count(*)"]) + " FROM " + base
-        if keys:
-            sql += " GROUP BY " + ",".join(keys)
-        sql += " ORDER BY min(ordinal)"
-        audit["membership"] = (
-            "SHA-256 of ordered step-input ordinals, one base-10 integer and LF per member"
-        )
-        audit["unitRule"] = (
-            "Count is dimensionless. Variance squares the input unit. Review location and scale separately."
-        )
-        hashes = members(db, source, keys)
-        cur = db.execute(sql, [source])
-        return (
-            (
-                (
-                    r[:-2],
-                    {
-                        "groups": [
-                            {
-                                "step": audit["step"],
-                                "first": r[-2],
-                                "count": r[-1],
-                                "keyDigest": digest([string(x) for x in r[: len(keys)]]),
-                                "membership": hashes[r[: len(keys)]].hexdigest(),
-                            }
-                        ]
-                    },
-                )
-                for r in read(cur)
-            ),
-            list(new.values()),
-            len(projections),
-        )
+        return aggregate(db, source, step, cols, names, q["limits"], audit)
     elif op == "long":
         fields(step, ["op", "columns", "variable", "value"])
         stack = step["columns"]

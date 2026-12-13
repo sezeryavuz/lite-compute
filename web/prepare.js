@@ -146,14 +146,18 @@ function operationControls(ui,s,cols,right){
       s.aggregates.map((a,i)=>{
         const id="summary"+i;
         return fieldset("Output "+(i+1),ui.choose(id+"Fn","Summary",
-          [["count","Count present"],["sum","Sum"],["mean","Mean"],["median","Median"],["min","Minimum"],["max","Maximum"],["sd","Sample SD"],["variance","Sample variance"]],
-          a.fn,v=>{a.fn=v})+ui.choose(id+"Value","Source column",[explicitChoice,...keys],a.column,v=>{a.column=v})+
+          [["count","Count present"],["missing","Count missing"],["sum","Sum"],["mean","Mean"],["median","Median"],["min","Minimum"],["max","Maximum"],
+           ["sd","Standard deviation"],["variance","Variance"],["quantile","Quantile"],["iqr","Interquartile range"],["mad","Median absolute deviation"]],
+          a.fn,v=>{a.fn=v;delete a.probability;delete a.ddof;if(v==="quantile")a.probability=0.5;if(["sd","variance"].includes(v))a.ddof=1},true)+
+          ui.choose(id+"Value","Source column",[explicitChoice,...keys],a.column,v=>{a.column=v})+
+          (a.fn==="quantile"?ui.input(id+"Probability","Probability (0 to 1, linear interpolation)",a.probability,v=>{a.probability=v.trim()===""?null:Number(v)}):"")+
+          (["sd","variance"].includes(a.fn)?ui.choose(id+"Divisor","Divisor",[[1,"Sample · n − 1"],[0,"Population · n"]],a.ddof??1,v=>{a.ddof=Number(v)}):"")+
           ui.input(id+"Id","Output ID",a.id,v=>{a.id=v})+
           (s.aggregates.length>1?ui.action(id+"Remove","Remove output",()=>{s.aggregates.splice(i,1);return "addSummary"}):""));
       }).join("")+(s.aggregates.length<32?ui.action("addSummary","Add output",()=>{
         s.aggregates.push({fn:"count",column:"",id:""});return "summary"+(s.aggregates.length-1)+"Fn";
       }):"")+ui.choose("stepMissing","Missing measures",[["stop","Stop on missing values"],["available_cases","Use available measures"]],s.missing,v=>{s.missing=v})+
-      "<p>Counts always count present values. Add a count for each summary to track its denominator.</p>"+hasFloat(ui,s);
+      "<p>Add a count for each measure to track its denominator. Missing group keys are retained as a separate group. Median absolute deviation is unscaled.</p>"+hasFloat(ui,s);
   }
   throw new Error("Select a supported step.");
 }
@@ -169,6 +173,11 @@ function stepReview(data){
       h.op,h.before,h.after,h.changedCount??"See lineage",(h.changed||[]).join(", ")]))+
     audit.filter(h=>h.op==="join").map(h=>'<p>Unmatched left rows · '+h.unmatched+
       ' · Unmatched lookup rows · '+h.rightUnmatched+' · Null keys on left · '+h.leftNullKeys+' · Null keys on right · '+h.rightNullKeys+'</p>').join("")+
+    audit.filter(h=>h.op==="group"&&h.missingByMeasure).map(h=>'<h3>Review the grouped measures</h3>'+
+      '<p>'+esc(h.convention)+' '+esc(h.order)+'</p>'+
+      table(["Source","Missing readings"],Object.entries(h.missingByMeasure))+
+      (Object.keys(h.undefinedGroups).length?table(["Output","Groups with no defined value"],Object.entries(h.undefinedGroups)):"")+
+      '<p>'+esc(h.missingKeys)+' observations have a missing group key.</p>').join("")+
     sample(t)+details("Lineage and quality",t.quality)+details("Output schema",t.schema)+
     '<div class="actions">'+button("derive","Freeze prepared version",true)+button("extend","Keep steps and add another")+'</div>');
 }

@@ -6464,14 +6464,29 @@
           "fn": {
             "enum": [
               "count",
+              "missing",
               "mean",
               "sum",
               "min",
               "max",
               "sd",
               "variance",
-              "median"
+              "median",
+              "mad",
+              "iqr",
+              "quantile"
             ]
+          },
+          "ddof": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "probability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
           }
         },
         "additionalProperties": false,
