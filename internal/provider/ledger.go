@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+// Package provider is the sole owner of outbound requests and their accounting.
+package provider
+
+import (
+	"database/sql"
+	"fmt"
+	"net/http"
+	"strconv"
+	"time"
+
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+)
+
+const hour int64 = 3600000
+const day = 24 * hour
+
+type Allowance struct {
+	Pace       int64 `json:"paceMs"`
+	Concurrent int   `json:"concurrent"`
+	Page       int   `json:"pageSize"`
+	Attempts   int   `json:"searchAttempts"`
+	Metadata   int   `json:"metadataAttempts24h"`
+	Transfers  int   `json:"transfers24h"`
+	Bytes      int64 `json:"bytes24h"`
+	Cache      int   `json:"cacheMiB"`
+	CacheHours int   `json:"cacheHours"`
+}
+
+var Defaults = Allowance{1000, 1, 10, 4, 40, 2, 128 * MiB, 0, 6}
+
+func (l Allowance) valid() bool {
+	return l.Pace >= 0 && l.Pace <= day && l.Concurrent >= 0 && l.Page >= 0 && l.Attempts >= 0 && l.Metadata >= 0 && l.Transfers >= 0 && l.Bytes >= 0 && l.Cache >= 0 && l.CacheHours >= 0
+}
+func (l Allowance) min(b Allowance) Allowance {
+	return Allowance{max(l.Pace, b.Pace), min(l.Concurrent, b.Concurrent), min(l.Page, b.Page), min(l.Attempts, b.Attempts),
+		min(l.Metadata, b.Metadata), min(l.Transfers, b.Transfers), min(l.Bytes, b.Bytes), min(l.Cache, b.Cache), min(l.CacheHours, b.CacheHours)}
+}
+
+type usage struct {
+	Metadata    int   `json:"metadata"`
+	Files       int   `json:"transfers"`
+	Bytes       int64 `json:"bytes"`
+	Pending     int   `json:"pending"`
+	Reserved    int64 `json:"reservedBytes"`
+	Minute      int   `json:"minute"`
+	Hour        int   `json:"hour"`
+	Searches    int   `json:"searchMinute"`
+	Attempts    int   `json:"searchAttempts"`
+	Latest      int64 `json:"latestMs"`
+	First       int64 `json:"firstMs"`
+	GlobalStart int64 `json:"globalStartMs"`
+	SearchStart int64 `json:"searchStartMs"`
+	Next        int64 `json:"nextCapacityMs"`
+	Cooldown    int64 `json:"cooldownMs"`
+}
+type event struct {
+	ID, Provider, Op, Search string
+	Bytes                    int64
+}
+type query interface{ QueryRow(string, ...any) *sql.Row }
+
+func count(q query, provider, search string, now int64) (usage, error) {
+	var u usage
+	e := q.QueryRow(`SELECT count(*) FILTER(WHERE op!='file' AND time>?),
+ count(*) FILTER(WHERE op='file' AND time>?),
+ coalesce(sum(bytes) FILTER(WHERE time>?),0),
+ count(*) FILTER(WHERE state='pending'),
+ coalesce(sum(bytes) FILTER(WHERE state='pending'),0),
+ count(*) FILTER(WHERE provider=? AND time>?),
+ count(*) FILTER(WHERE provider=? AND time>?),
+ count(*) FILTER(WHERE provider=? AND op='search' AND time>?),
+ count(*) FILTER(WHERE search=? AND search!='' AND op!='file'),
+ coalesce(max(time),0),coalesce(min(time) FILTER(WHERE time>?),0),
+ coalesce(max(time) FILTER(WHERE provider=?),0),coalesce(max(time) FILTER(WHERE provider=? AND op='search'),0)
+ FROM ledger`, now-day, now-day, now-day, provider, now-60000, provider, now-hour, provider, now-60000, search, now-day, provider, provider).
+		Scan(&u.Metadata, &u.Files, &u.Bytes, &u.Pending, &u.Reserved, &u.Minute, &u.Hour, &u.Searches, &u.Attempts, &u.Latest, &u.First, &u.GlobalStart, &u.SearchStart)
+	if e != nil {
+		return u, e
+	}
+	e = q.QueryRow("SELECT coalesce(max(until_ms),0) FROM cooldown WHERE bucket IN (?, '*')", provider).Scan(&u.Cooldown)
+	if u.First > 0 {
+		u.Next = u.First + day
+	}
+	return u, e
+}
+func budget(l Allowance, u usage, ev event, now int64) *Fault {
+	if now < u.Latest {
+		return Fail("CLOCK", "Reconcile the ledger clock before sending.")
+	}
+	if u.Pending >= l.Concurrent {
+		return Fail("IN_FLIGHT", "Wait for the current provider request.")
+	}
+	if u.Cooldown > now {
+		return Fail("COOLDOWN", "Wait for the provider cooldown.")
+	}
+	if u.Latest != 0 && now-u.Latest < l.Pace {
+		return Fail("PACING", "Wait for the shared start interval.")
+	}
+	if ev.Provider == "zenodo" {
+		if u.Minute >= 48 || u.Hour >= 1600 || u.GlobalStart != 0 && now-u.GlobalStart < 1250 {
+			return Fail("GLOBAL_RATE", "Wait for Zenodo capacity.")
+		}
+		if ev.Op == "search" && (u.Searches >= 24 || u.SearchStart != 0 && now-u.SearchStart < 2500) {
+			return Fail("SEARCH_RATE", "Wait for Zenodo search capacity.")
+		}
+	}
+	if ev.Op == "file" {
+		if u.Files >= l.Transfers {
+			return Fail("TRANSFER_LIMIT", "No file attempts remain.")
+		}
+		if ev.Bytes <= 0 || ev.Bytes > l.Bytes-u.Bytes {
+			return Fail("BYTE_LIMIT", "Check declared length and remaining file capacity.")
+		}
+	} else {
+		if ev.Search != "" && u.Attempts >= l.Attempts {
+			return Fail("SEARCH_LIMIT", "Review the search attempt limit.")
+		}
+		if u.Metadata >= l.Metadata {
+			return Fail("METADATA_LIMIT", "No metadata attempts remain.")
+		}
+	}
+	return nil
+}
+func (p *Manager) reserve(ev event, l Allowance, now int64) *Fault {
+	var blocked *Fault
+	e := p.st.Tx(func(tx *sql.Tx) error {
+		u, e := count(tx, ev.Provider, ev.Search, now)
+		if e != nil {
+			return e
+		}
+		if blocked = budget(l, u, ev, now); blocked != nil {
+			return nil
+		}
+		if p.st.Free() < p.st.Limits.Reserve+8*MiB {
+			return fmt.Errorf("disk reserve")
+		}
+		_, e = tx.Exec("INSERT INTO ledger VALUES (?,?,?,?,?,?,'pending')", ev.ID, ev.Provider, ev.Op, ev.Search, now, ev.Bytes)
+		return e
+	})
+	if e != nil {
+		return Fail("LEDGER", "Accounting unavailable. No request was sent.")
+	}
+	return blocked
+}
+func cooldown(h http.Header, now int64, strikes int, jitter int64) int64 {
+	next := int64(0)
+	v := h.Get("Retry-After")
+	if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 && n < (1<<50) {
+		next = now + n*1000
+	} else if date, err := http.ParseTime(v); err == nil && date.UnixMilli() > now {
+		next = date.UnixMilli()
+	} else {
+		next = now + (60000 << min(strikes, 10)) + jitter
+	}
+	if reset, e := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64); e == nil && reset > 0 && reset < 1<<50 {
+		next = max(next, reset*1000)
+	}
+	return next
+}
+func (p *Manager) finish(ev event, n int64, state string, h http.Header, status int) error {
+	return p.st.Tx(func(tx *sql.Tx) error {
+		if status == 429 || h.Get("X-RateLimit-Remaining") == "0" {
+			var strikes int
+			_ = tx.QueryRow("SELECT strikes FROM cooldown WHERE bucket='*'").Scan(&strikes)
+			until := cooldown(h, p.now().UnixMilli(), strikes, time.Now().UnixNano()%5000)
+			if _, e := tx.Exec(`INSERT INTO cooldown VALUES('*',?,1) ON CONFLICT(bucket)
+   DO UPDATE SET until_ms=max(until_ms,excluded.until_ms), strikes=strikes+1`, until); e != nil {
+				return e
+			}
+		}
+		_, e := tx.Exec("UPDATE ledger SET bytes=?,state=? WHERE id=? AND state='pending'", n, state, ev.ID)
+		return e
+	})
+}

@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"github.com/sezeryavuz/lite-compute/internal/provider"
 	"io"
 	"net/http"
 	"os"
@@ -24,6 +25,7 @@ import (
 )
 
 type Service struct {
+	providers    *provider.Manager
 	ticketKey    string
 	store        *catalog.Store
 	engine       runner.Engine
@@ -125,7 +127,7 @@ func send(w http.ResponseWriter, a answer) {
 	w.WriteHeader(a.status)
 	_, _ = w.Write(Canon(a.body))
 }
-func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map) (*Service, error) {
+func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map, live, sim bool) (*Service, error) {
 	ctx, stop := context.WithCancel(context.Background())
 	s := &Service{ticketKey: ID(), store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
 	s.origin = "http://" + host
@@ -136,7 +138,11 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /session", "", func(c *call) answer {
 		return ok(Map{"csrf": c.p.CSRF, "owner": c.p.Owner, "expires": c.p.Expires, "profile": s.store.Limits.Profile})
 	})
-	s.route("DELETE /session", "", func(c *call) answer { s.auth.revoke(c.p.ID); return ok(Map{"signedOut": true}) })
+	s.route("DELETE /session", "", func(c *call) answer {
+		s.providers.Disconnect(c.p.ID)
+		s.auth.revoke(c.p.ID)
+		return ok(Map{"signedOut": true})
+	})
 	s.route("POST /clients", "owner", s.clients)
 	s.route("DELETE /clients/{id}", "owner", s.clients)
 	s.route("GET /datasets", "catalog:read", s.datasets)
@@ -160,6 +166,13 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /methods/{id}", "methods:read", s.methods)
 	s.route("POST /datasets/{id}/revoke", "owner", s.revoke)
 	s.exportRoutes()
+	pm, err := provider.New(st, live, sim)
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	s.providers = pm
+	s.providerRoutes()
 	s.queue = newQueue(s)
 	if e := s.recoverJobs(); e != nil {
 		s.Close()
@@ -167,7 +180,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	}
 	return s, nil
 }
-func (s *Service) Close() { s.stop(); s.queue.wait.Wait() }
+func (s *Service) Close() { s.providers.Close(); s.stop(); s.queue.wait.Wait() }
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		if recover() != nil {
@@ -234,7 +247,7 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			return
 		}
 		c := &call{w: w, r: r, p: p}
-		if method == "GET" {
+		if method == "GET" && !(strings.Contains(path, "/providers/zenodo/records/") && r.Header.Get("X-Confirmation") != "") {
 			send(w, fn(c))
 			return
 		}

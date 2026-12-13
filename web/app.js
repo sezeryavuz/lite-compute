@@ -55,6 +55,7 @@ async function api(path,method="GET",body,etag) {
     headers["Idempotency-Key"]=crypto.randomUUID();
   }
   if(etag) headers["If-Match"]=etag;
+  if(path.includes("/credentials"))headers["Submission-Id"]=crypto.randomUUID();
   if(body instanceof Uint8Array) headers["X-Content-SHA256"]=await hash(body);
   else if(body!==undefined){headers["Content-Type"]="application/json";body=JSON.stringify(body)}
   const response=await fetch("/api/v1"+path,{method,body,headers,cache:"no-store",redirect:"error"});
@@ -152,6 +153,10 @@ function sample(t,status){
 async function ingest(title,bytes,schema,rights,d=null,parent=null){
   d=d||await post("/datasets",{title,rights});
   const draft=await post("/datasets/"+d.id+"/drafts",bytes);
+  return validateDraft(d,draft,schema,parent);
+}
+async function validateDraft(d,draft,schema,parent=null){
+  const title=d.title;
   const {data:u,tag}=await api("/drafts/"+draft.id+"/schema","PUT",schema);
   show(heading("Validated draft",title)+
     '<div class="split">'+panel('<h2>'+u.table.rows+' observations</h2>'+sample(u.table))+
@@ -345,6 +350,100 @@ function receive(){
     });
   });
 }
-function settings(){
-  show(heading("Settings","Local library")+panel("<p>Provider connections are disabled.</p>"));
+
+const zen="/settings/providers/zenodo", online="/providers/zenodo";
+async function settings(){
+  show(heading("Owner settings","Providers")+'<div id="providers">Reading local settings…</div>');
+  const {data:p,tag}=await api("/settings/providers");
+  const el=$("#providers");
+  if(!el)return;
+  const use=p.usage;
+  const fields=Object.entries(p.requested).map(([k,v])=>field("pref-"+k,k,v,"number")).join("");
+  const rows=[["Metadata attempts",use.metadata,p.effective.metadataAttempts24h,p.localRemaining.metadata],
+    ["File attempts",use.transfers,p.effective.transfers24h,p.localRemaining.files],
+    ["Payload bytes",use.bytes,p.effective.bytes24h,p.localRemaining.bytes]];
+  el.innerHTML='<div class="split"><div>'+panel('<span class="kicker">'+(p.simulated?"Local simulation":"Anonymous public reads")+'</span><h2>Zenodo</h2>'+
+    '<p>'+(p.connected?"Connected for this session":"Local only")+' · USD 0 provider fees · '+esc(p.reason||"Ready for review")+'</p>'+
+    '<p>Only explicit tests, public search terms and approved file requests can leave the installation. The provider sees your IP address. Use only for permitted non-military purposes.</p>'+
+    '<p>Policy reviewed '+esc(p.reviewed)+'. File rights require separate review. No password or token is needed for public reads.</p>'+
+    (p.connected?'<div class="actions">'+button("test","Preview test")+button("disconnect","Disconnect")+'</div>'+
+    field("term","Public search words")+button("find","Preview search",true):p.allowed?button("connect","Enable for this session",true):'<p>Network access is disabled by the operator.</p>')+
+    '<div id="confirmRemote"></div>')+
+    (p.simulated?panel('<h2>Synthetic credential test</h2><p>Use a generated fake value only. Host operators can observe process memory. Session storage expires on sign-out or restart. Disconnect locally and revoke any real grants separately at the provider.</p>'+
+      '<p>'+(p.credential?"Configured · masked":"No credential stored")+'</p>'+
+      label("Synthetic token",'<input type="password" id="secret" autocomplete="off" spellcheck="false" minlength="16" maxlength="512">')+
+      button("credential",p.credential?"Replace token":"Add fake token")+(p.credential?button("remove","Delete token"):"")):"")+
+      '</div><div>'+panel('<h2>Rolling 24 hours</h2>'+table(["Pool","Used","Limit","Left"],rows)+
+      '<p>'+use.pending+' in flight · '+use.reservedBytes+' bytes reserved. Provider daily allowance unknown.</p>'+
+      '<p>Next local capacity · '+(use.nextCapacityMs?new Date(use.nextCapacityMs).toISOString():"No active window")+'</p>'+
+      '<p>Last attempt · '+esc(p.lastCode||"none")+' · Metadata cache off</p>'+
+      details("Active windows and limits",{usage:use,operator:p.operator,effective:p.effective,windows:p.windows})+
+      '<details><summary>Change preferences</summary><p>Lower limits win. Changing settings retains earlier consumption.</p><div class="fields">'+fields+'</div>'+
+      button("apply","Save limits")+button("reset","Review defaults")+'<div id="resetPreview"></div></details>')+'</div></div><div id="hits"></div>';
+  if($("#connect"))bind("#connect",async()=>{await post(zen+"/connect",{confirm:true});await settings()});
+  if(p.connected){
+    bind("#disconnect",async()=>{await post(zen+"/disconnect");await settings()});
+    bind("#test",()=>previewRemote({operation:"test"}));
+    bind("#find",()=>previewRemote({operation:"search",term:$("#term").value,page:1,size:p.effective.pageSize}));
+  }
+  if(p.simulated){
+    bind("#credential",async()=>{
+      const input=$("#secret"),secret=input.value;input.value="";
+      await api(zen+"/credentials"+(p.handle?"/"+p.handle:""),p.handle?"PUT":"POST",{secret});
+      await settings();
+    });
+    if(p.handle)bind("#remove",async()=>{await api(zen+"/credentials/"+p.handle,"DELETE");await settings()});
+  }
+  bind("#apply",async()=>{
+    const prefs=Object.fromEntries(Object.keys(p.requested).map(k=>[k,Number($("#pref-"+k).value)]));
+    await api(zen+"/limits","PUT",prefs,tag);
+    await settings();
+  });
+  bind("#reset",async()=>{
+    const preview=await api(zen+"/reset","POST");
+    $("#resetPreview").innerHTML=details("Defaults and consequences",preview.data)+button("resetYes","Reset and disconnect");
+    bind("#resetYes",async()=>{await post(zen+"/reset",{},preview.tag);await settings()});
+  });
+}
+window.addEventListener("pagehide",()=>{if($("#secret"))$("#secret").value=""});
+async function previewRemote(action,dataset){
+  const testing=action.operation==="test",searching=action.operation==="search";
+  const preview=await post(testing?zen+"/tests/preview":online+"/previews",action);
+  const {confirmation,...safe}=preview;
+  const target=$("#confirmRemote");
+  target.innerHTML='<h3>Review before sending</h3><pre>'+pretty(safe)+'</pre>'+button("send","Confirm "+action.operation,true);
+  $("#send").focus();
+  bind("#send",async()=>{
+    const path=testing?zen+"/tests":searching?online+"/searches":"/datasets/"+action.dataset+"/fetches";
+    const response=await post(path,{...action,confirmation});
+    await settings();
+    if(testing){
+      $("#hits").innerHTML=panel("<h2>Reachable</h2><p>A public response does not verify a credential.</p>");
+    }else if(searching){
+      $("#hits").innerHTML=panel('<h2>Page '+response.page+'</h2>'+
+        (response.results.length?response.results.map((v,i)=>'<h3>'+esc(v.title)+'</h3><p>'+esc(v.versionDoi)+' · '+esc(v.license)+'</p>'+
+          v.files.map((f,j)=>button("hit-"+i+"-"+j,"Review "+f.key+" · "+f.size+" bytes")).join("")).join(""):"No eligible files on this page.")+
+        (response.nextPage?button("next","Review next page"):""));
+      response.results.forEach((v,i)=>v.files.forEach((f,j)=>bind("#hit-"+i+"-"+j,()=>reviewFile(v,f,response.searchId))));
+      if(response.nextPage)bind("#next",()=>previewRemote({...action,page:response.nextPage,searchId:response.searchId}));
+    }else{
+      const d=dataset;
+      show(heading("Integrity verified","Review schema")+panel(details("Pinned source",response.origin)+
+        editor("wireSchema","Schema",{format:action.file.key.split(".").pop(),columns:[column("key","key","id"),column("reading","reading","int64","1")]})+button("parse","Validate table",true)));
+      bind("#parse",()=>validateDraft(d,response,JSON.parse($("#wireSchema").value)));
+    }
+    $("#hits")?.scrollIntoView();
+  });
+}
+function reviewFile(rec,file,searchId){
+  const rights={...sampleRights,creator:"",citation:rec.versionDoi,retrieved:new Date().toISOString().slice(0,10),source:"Zenodo",
+    version:rec.versionDoi,persistentId:rec.versionDoi,license:rec.license,basis:"",metadata:false,results:false,rows:false,originals:false,fetch:true};
+  $("#hits").innerHTML=panel('<h2>'+esc(file.key)+'</h2>'+details("Version and integrity",rec)+
+    editor("remoteRights","Rights and processing basis",rights)+check("agree","I reviewed the terms and permit local acquisition, processing and retention.")+
+    button("acquire","Preview transfer"));
+  bind("#acquire",async()=>{
+    if(!$("#agree").checked)throw new Error("Review the rights for this file.");
+    const d=await post("/datasets",{title:rec.title,rights:JSON.parse($("#remoteRights").value)});
+    await previewRemote({operation:"file",recordId:rec.recordId,dataset:d.id,file,metadataDigest:rec.metadataDigest,versionDoi:rec.versionDoi,searchId},d);
+  });
 }

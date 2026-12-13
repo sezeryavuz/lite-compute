@@ -135,11 +135,12 @@ class Client:
 
 
 @contextlib.contextmanager
-def service(root, fresh=True, profile="small"):
+def service(root, fresh=True, profile="small", extra=()):
     binary = str(Path(sys.argv[1]).resolve())
     args = [binary, "serve", "--data", str(root), "--port", "0"]
     if fresh:
         args += ["--init", "--profile", profile]
+    args.extend(extra)
     with subprocess.Popen(args, stdout=subprocess.PIPE, text=True,
                           env={"HOME": str(root), "PATH": "/usr/bin:/bin"}) as p:
         try:
