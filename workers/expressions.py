@@ -25,6 +25,39 @@ def test(op, a, b):
     raise ValueError()
 
 
+def arity(op):
+    if op in ("abs", "sqrt", "log", "exp", "pow", "isNull", "notNull"):
+        return 1
+    if op == "if":
+        return 3
+    need(op in ("and", "or", "eq", "ne", "lt", "le", "gt", "ge", "add", "sub", "mul", "div"))
+    return 2
+
+
+def tree(expr):
+    if type(expr) is not dict or "prefix" not in expr:
+        return expr
+    fields(expr, ["prefix"])
+    nodes = expr["prefix"]
+    need(type(nodes) is list and 1 <= len(nodes) <= 64, "EXPRESSION_LIMIT")
+    pos = 0
+
+    def read(depth):
+        nonlocal pos
+        need(depth <= 8, "EXPRESSION_LIMIT")
+        need(pos < len(nodes))
+        token = nodes[pos]
+        pos += 1
+        need(type(token) is dict and "args" not in token)
+        if "op" not in token:
+            return token
+        return dict(token, args=[read(depth + 1) for _ in range(arity(token["op"]))])
+
+    root = read(1)
+    need(pos == len(nodes))
+    return root
+
+
 def compile_tree(expr, cols, floating):
     count = 0
 
@@ -69,14 +102,8 @@ def compile_tree(expr, cols, floating):
         fields(node, ["op", "args"], ["power"])
         op = node["op"]
         need((op == "pow") == ("power" in node) and type(node["args"]) is list)
-        arity = (
-            1
-            if op in ("abs", "sqrt", "log", "exp", "pow", "isNull", "notNull")
-            else 3
-            if op == "if"
-            else 2
-        )
-        need(len(node["args"]) == arity)
+        size = arity(op)
+        need(len(node["args"]) == size)
         args = [build(n, depth + 1) for n in node["args"]]
         t, u, left = args[0]
         if op in ("isNull", "notNull"):
@@ -90,7 +117,7 @@ def compile_tree(expr, cols, floating):
                 return None if cond is None else args[1 if cond else 2][2](r)
 
             return *args[1][:2], choose
-        if arity == 2:
+        if size == 2:
             s, v, right = args[1]
             if op in ("and", "or"):
                 need(t == s == "bool")
@@ -139,8 +166,8 @@ def compile_tree(expr, cols, floating):
                     return test(op, x, y)
 
                 return "bool", "", compare
-        need(t in NUMBERS and (arity == 1 or s in NUMBERS), "TYPE")
-        need(t != "float64" and (arity == 1 or s != "float64") or floating, "FLOAT_REVIEW")
+        need(t in NUMBERS and (size == 1 or s in NUMBERS), "TYPE")
+        need(t != "float64" and (size == 1 or s != "float64") or floating, "FLOAT_REVIEW")
         if op in ("add", "sub"):
             out = add_units(op, u, v)
         elif op in ("mul", "div"):

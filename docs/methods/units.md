@@ -57,3 +57,24 @@ precision and protected domains on a disposable version.
 ```sh
 python3 -B tests/contract/quantities.py ./litecompute
 ```
+
+## Deep expressions
+
+The form builds a tree with at most 64 nodes and eight levels, counting
+each column or literal as a node. On the wire, shallow expressions can
+nest operations under `args`. A deep expression uses a `prefix` array.
+Read each operation first and then its operands from left to right.
+For example, the absolute difference between compatible measurements
+`a` and `b` has this representation.
+
+```json
+{"prefix":[{"op":"abs"},{"op":"sub"},{"column":"a"},{"column":"b"}]}
+```
+
+Unary operations consume one operand. Binary operations consume two.
+The conditional `if` takes a Boolean test, the true branch and the false
+branch in order. Every operand must be present, and the final one must
+complete the tree. There are no node references. A direct API client
+should use the flat form for five or more levels. This keeps an exported
+recipe replayable within the 16-level envelope limit. To test both
+boundaries, run `python3 tests/contract/trees.py ./litecompute`.

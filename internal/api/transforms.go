@@ -46,6 +46,13 @@ func (s *Service) transform(c *call) answer {
 		size += r.Input().Bytes
 		right = s.store.Path(r.Input())
 	}
+	for _, step := range x.Steps {
+		if step["op"] == "derive" || step["op"] == "filter" {
+			if _, f := packExpression(step); f != nil {
+				return problem(f)
+			}
+		}
+	}
 	// Count the whole computation graph, including transformations on both arms.
 	total, joins, derived := len(x.Steps), 0, 0
 	for _, step := range x.Steps {

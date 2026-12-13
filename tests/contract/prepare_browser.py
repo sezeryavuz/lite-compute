@@ -99,6 +99,18 @@ def journey(browser, root):
         for op in ["sort", "rename", "project", "cast", "group", "long", "wide", "recode", "filter"]:
             select("newOp", op)
             fit()
+        select("newOp", "derive")
+        el("stepid").fill("magnitude")
+        el("stepname").fill("Magnitude")
+        for depth in range(7):
+            select("node" + str(depth) + "Op", "abs")
+        select("node7Column", "x")
+        expect(el("node7Op").locator('option[value="abs"]')).to_have_count(0)
+        with page.expect_request(lambda r: r.url.endswith("/transforms/preview")) as sent:
+            preview(False)
+        flat = sent.value.post_data_json["steps"][0]["expr"]["prefix"]
+        assert flat == [dict(op="abs")] * 7 + [dict(column="x")]
+        expect(el("changes")).to_contain_text("Magnitude (cm)")
         select("newOp", "group")
         select("summary0Fn", "quantile")
         select("summary0Value", "x")

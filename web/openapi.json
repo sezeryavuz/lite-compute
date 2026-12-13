@@ -6452,6 +6452,112 @@
           }
         ]
       },
+      "PrefixNode": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "column": {
+                "$ref": "#/components/schemas/ColumnId"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "column"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "decimal",
+                  "bool",
+                  "text"
+                ]
+              },
+              "literal": {
+                "type": [
+                  "boolean",
+                  "string"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "literal"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "enum": [
+                  "add",
+                  "sub",
+                  "mul",
+                  "div",
+                  "pow",
+                  "abs",
+                  "log",
+                  "exp",
+                  "sqrt",
+                  "lt",
+                  "le",
+                  "eq",
+                  "gt",
+                  "ge",
+                  "ne",
+                  "and",
+                  "or",
+                  "if",
+                  "isNull",
+                  "notNull"
+                ]
+              },
+              "power": {
+                "type": "integer",
+                "minimum": -3,
+                "maximum": 3
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "op"
+            ]
+          }
+        ]
+      },
+      "Tree": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Expr"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PrefixNode"
+                },
+                "maxItems": 64,
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "prefix"
+            ],
+            "description": "Preorder operation nodes and their required operands. Maximum depth eight."
+          }
+        ]
+      },
       "Aggregate": {
         "type": "object",
         "properties": {
@@ -6680,7 +6786,7 @@
                 "const": "filter"
               },
               "expr": {
-                "$ref": "#/components/schemas/Expr"
+                "$ref": "#/components/schemas/Tree"
               },
               "floatReview": {
                 "type": "boolean"
@@ -6706,7 +6812,7 @@
                 "minLength": 1
               },
               "expr": {
-                "$ref": "#/components/schemas/Expr"
+                "$ref": "#/components/schemas/Tree"
               },
               "floatReview": {
                 "type": "boolean"

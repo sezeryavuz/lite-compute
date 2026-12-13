@@ -24,6 +24,28 @@ function expression(op){
   const count=op==="if"?3:["abs","sqrt","log","exp","pow","isNull","notNull"].includes(op)?1:2;
   return {op,args:Array.from({length:count},leaf),...(op==="pow"?{power:2}:{})};
 }
+// Keep the visual tree while editing. Preorder encoding preserves each
+// operand without nesting a large tree inside the replay manifest.
+function encodeStep(step){
+  const root=step.expr;
+  if(!root||root.prefix||!["filter","derive"].includes(step.op))return step;
+  const prefix=[];
+  let deepest=0;
+  function append(node,depth){
+    if(depth>8||prefix.length===64)throw new Error("Use at most 64 expression nodes and eight levels.");
+    if(!node||typeof node!=="object"||Array.isArray(node))throw new Error("Use a typed expression.");
+    const {args,...token}=node;
+    deepest=Math.max(deepest,depth);
+    prefix.push(token);
+    if(args!==undefined){
+      if(!Array.isArray(args)||!node.op||args.length!==expression(node.op).args?.length)
+        throw new Error("Check the number of operands.");
+      for(const child of args)append(child,depth+1);
+    }else if(node.op)throw new Error("Supply every operand.");
+  }
+  append(root,1);
+  return deepest>=5?{...step,expr:{prefix}}:step;
+}
 function treeEditor(ui,cols,root){
   let nodes=0;
   function size(node){return 1+(node.args||[]).reduce((n,a)=>n+size(a),0)}
@@ -286,7 +308,7 @@ function transformView(d,v,initial=[],after=null){
     if(!Array.isArray(proposed)||!proposed.length)throw new Error("Choose an operation first.");
     const join=proposed.some(s=>s.op==="join");
     if(join&&!right)throw new Error("Choose a right version using the Join form.");
-    const req={steps:structuredClone(proposed),right:join?right.id:"",note:$("#changeNote").value.trim()};
+    const req={steps:structuredClone(proposed.map(encodeStep)),right:join?right.id:"",note:$("#changeNote").value.trim()};
     const {data,tag}=await api(path+"/preview","POST",req);
     if(!changed.isConnected||generation!==revision)return;
     changed.innerHTML=stepReview(data);

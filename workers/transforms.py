@@ -6,7 +6,7 @@ from decimal import Inexact, localcontext
 
 from common import Reject, digest, fields, need, unit
 from data_worker import materialize, sql_cols
-from expressions import compile_tree
+from expressions import compile_tree, tree
 from grouping import aggregate
 from precision import operands, projected
 from provenance import ancestor, annotations, combine, links
@@ -182,9 +182,10 @@ def operation(db, source, right, q, step, cols, names, audit):
         fields(
             step, ["op", "expr"] + (["id", "name"] if op == "derive" else []), ["floatReview", "scale"]
         )
-        t, u, edit, cost = compile_tree(step["expr"], cols, step.get("floatReview", False))
+        expr = tree(step["expr"])
+        t, u, edit, cost = compile_tree(expr, cols, step.get("floatReview", False))
         if step.get("floatReview"):
-            projected(db, " FROM " + base + " WHERE TRUE", params, cols, names, operands(step["expr"]))
+            projected(db, " FROM " + base + " WHERE TRUE", params, cols, names, operands(expr))
         if op == "derive":
             key = step["id"]
             need(key not in cols)
@@ -195,11 +196,11 @@ def operation(db, source, right, q, step, cols, names, audit):
                 new[key]["scale"] = step.get("scale", 0)
             if t in ("ordered", "category", "date", "timestamp"):
                 need(
-                    "column" in step["expr"],
+                    "column" in expr,
                     "TYPE",
                     "Use a named source to retain its dictionary or date convention.",
                 )
-                new[key] = dict(cols[step["expr"]["column"]], id=key, name=step["name"])
+                new[key] = dict(cols[expr["column"]], id=key, name=step["name"])
             audit["unitRule"] = "Expression result in " + (u or t)
         else:
             need(t == "bool")
