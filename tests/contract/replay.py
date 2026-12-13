@@ -137,10 +137,16 @@ def derived():
             moved = []
             try:
                 for w in (first, v):
+                    assert w["material"]["id"]
                     obj = data / "objects" / w["material"]["id"]
                     parked = Path(temp) / obj.name
                     obj.rename(parked)
                     moved.append((obj, parked))
+                path = "/runs/" + r["id"] + "/replays"
+                _, preview = c.call("POST", path + "/preview")
+                local = c.wait(c.post(path, match=preview["ETag"]))
+                assert local["verification"]["state"] == "exact match"
+                assert local["result"]["hashes"] == r["result"]["hashes"]
                 fresh = c.replay(v, bundle)
                 assert fresh["result"]["hashes"] == r["result"]["hashes"]
             finally:

@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+package api
+
+import (
+	. "github.com/sezeryavuz/lite-compute/internal/catalog"
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"strings"
+)
+
+// Replay against a stored reference is local processing. No permission to
+// create a distributable artifact is implied and no export is created.
+func (s *Service) localReplay(c *call) answer {
+	if !c.p.has("run:read") || !c.p.has("data:read") || !c.p.has("methods:read") {
+		return denied()
+	}
+	if len(c.body) > 0 && !c.decode(&struct{}{}) {
+		return invalid()
+	}
+	var r Run
+	if !s.get(c, c.id(), "run", &r) {
+		return hidden()
+	}
+	if !s.installed(r.Recipe) {
+		return fail(422, "BLOCKED", "The original method is unavailable.")
+	}
+	g, e := s.lineage(c.p, r.Version)
+	if e != nil {
+		return problem(e)
+	}
+	v := g[len(g)-1].Version
+	if !g.validRun(r) || !s.store.Valid(r.Detail) {
+		return fail(422, "CORRUPT", "Stored verification evidence differs.")
+	}
+	bytes := int64(0)
+	for _, source := range g {
+		if source.Raw.ID == "" {
+			continue
+		}
+		if !s.store.Valid(source.Raw) {
+			return fail(422, "CORRUPT", "One or more original inputs have changed.")
+		}
+		bytes += source.Raw.Bytes
+	}
+	if !s.auth.valid(c.p) || !s.allowed(c.p, r.ID) {
+		return hidden()
+	}
+	ref := Reference{Counts: r.Result.Counts, Hashes: r.Result.Hashes, Warnings: r.Result.Warnings, Estimates: r.Result.Estimates, Environment: Digest(r.Environment)}
+	tag := s.ticket(c, []any{"local", r.ID, v.ID, ref, s.env})
+	if strings.HasSuffix(c.r.URL.Path, "/preview") {
+		c.tag(tag)
+		return ok(Map{"referenceRun": r.ID, "version": v.ID, "recipe": r.Recipe, "cache": false, "originalBytes": bytes, "environmentChanged": ref.Environment != Digest(s.env)})
+	}
+	if !c.match(tag) {
+		return stale()
+	}
+	return s.submit(c, v, r.Recipe, &ref, "", r.ID)
+}

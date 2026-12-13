@@ -51,6 +51,20 @@ func (s *Service) compareGraph(p Principal, r Run, checked map[string]Object) ([
 		}
 		ancestry = append(ancestry, n)
 	}
+	if !g.validRun(r) {
+		return nil, "", Fail("CORRUPT", "Stored comparison evidence differs. Inspect a trusted copy.")
+	}
+	return ancestry, Digest(identities), nil
+}
+func (g graph) validRun(r Run) bool {
+	if len(g) == 0 || g[len(g)-1].ID != r.Version || r.Dataset != g[len(g)-1].Dataset || len(r.Result.Hashes) != len(layers)-1 {
+		return false
+	}
+	for _, key := range layers {
+		if key != "environment" && !isDigest(r.Result.Hashes[key]) {
+			return false
+		}
+	}
 	expected := map[string]string{
 		"counts": Digest(r.Result.Counts), "diagnostics": r.Detail.SHA, "estimates": Digest(r.Result.Estimates),
 		"exclusions": Digest(r.Result.Exclusions), "warnings": Digest(r.Result.Warnings), "summary": Digest(summaryEstimates(r)),
@@ -58,8 +72,8 @@ func (s *Service) compareGraph(p Principal, r Run, checked map[string]Object) ([
 	g.fingerprint(expected, r.Recipe)
 	for k, v := range expected {
 		if r.Result.Hashes[k] != v {
-			return nil, "", Fail("CORRUPT", "Stored comparison evidence differs. Inspect a trusted copy.")
+			return false
 		}
 	}
-	return ancestry, Digest(identities), nil
+	return true
 }

@@ -343,5 +343,5 @@ func (s *Service) replay(c *call) answer {
 	if !c.match(tag) {
 		return stale()
 	}
-	return s.submit(c, v, x.Plan.Recipe, &x.Reference, x.DiagnosticDraft)
+	return s.submit(c, v, x.Plan.Recipe, &x.Reference, x.DiagnosticDraft, "")
 }

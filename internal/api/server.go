@@ -173,6 +173,8 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /runs", "run:read", s.history)
 	s.route("GET /jobs", "run:read", s.history)
 	s.route("GET /runs/{id}", "run:read", s.run)
+	s.route("POST /runs/{id}/replays/preview", "run:create", s.localReplay)
+	s.route("POST /runs/{id}/replays", "run:create", s.localReplay)
 	s.route("GET /runs/{id}/compare", "run:read", s.compare)
 	s.route("GET /runs/{id}/diagnostics", "data:read", s.details)
 	s.route("POST /versions/{id}/transforms/preview", "data:write", s.transform)

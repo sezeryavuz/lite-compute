@@ -249,19 +249,37 @@ async function result(r,d,v){
   bind("#again",()=>prepare(d,v,r.recipe));
   bind("#export",()=>exportsFor(r,d,v));
   bind("#verify",async()=>{
-    const {files}=await collect(r,d,"recipe");
-    await recompute(files,d,v);
+    const path="/runs/"+r.id+"/replays";
+    const {data,tag}=await api(path+"/preview","POST");
+    show(heading("Verification","Replay in this library")+
+      panel("<p>Rebuild from "+esc(data.originalBytes)+" original bytes, without a cache. No export will be created.</p>"+
+        (data.environmentChanged?'<p class="notice">The runtime changed. Review all differences, including numeric tolerances.</p>':"")+
+        details("Version and recipe",{version:data.version,recipe:data.recipe})+
+        '<div class="actions">'+button("localReplay","Confirm local replay",true)+button("cancelReplay","Back to run")+"</div>"));
+    bind("#cancelReplay",()=>result(r,d,v));
+    bind("#localReplay",async()=>wait(await post(path,{},tag),d,v));
   });
   if($("#correct"))bind("#correct",()=>motion(true));
 }
 async function exportsFor(r,d,v){
+  const modes=[],rights=d.rights;
+  if(rights.results){
+    modes.push(["receipt","Receipt"]);
+    if(rights.metadata){
+      modes.push(["recipe","Recipe"]);
+      if(rights.rows&&rights.originals)modes.push(["full","Full"]);
+    }
+  }
   show(heading("Sharing review","What travels?")+
     panel('<p>Audience · '+esc(d.rights.audience)+'</p>'+
     table(["Mode","Includes","Replay"],[["Receipt","Approved summaries","No"],["Recipe","Recipe, hashes, environment","Bring matching inputs"],["Full","All original rows, even excluded ones, and available diagnostic records","From supplied files"]])+
     '<p>Original files may contain spreadsheet formulas. Open only in a safe viewer. Verify checksums through a trusted channel.</p>'+
-    select("mode","Export mode",[["receipt","Receipt"],["recipe","Recipe"],["full","Full"]])+button("examine","Review files")+
+    (modes.length?'<p>Available modes depend on all contributing sources. Review files to check their current permissions.</p>'+
+      select("mode","Export mode",modes)+button("examine","Review files"):
+      '<p class="notice">No sharing permission. You can still replay this study in the library.</p>')+
     '<div id="package"></div>')+button("back","Back to run"));
   bind("#back",()=>result(r,d,v));
+  if(!modes.length)return;
   $("#mode").onchange=()=>$("#package").replaceChildren();
   bind("#examine",async()=>{
     const mode=$("#mode").value;

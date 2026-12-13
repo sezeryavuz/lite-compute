@@ -237,13 +237,24 @@ func (q *queue) execute(t *task) {
 	h["summary"] = Digest(summaryEstimates(r))
 	if j.Reference != nil {
 		var compared Map
-		if j.DiagnosticDraft != "" && h["diagnostics"] != j.Reference.Hashes["diagnostics"] {
-			var u Draft
-			if Get(st.DB, j.DiagnosticDraft, "draft", &u) != nil || u.Dataset != v.Dataset || u.Raw.SHA != j.Reference.Hashes["diagnostics"] || !st.Valid(u.Raw) {
+		if (j.DiagnosticDraft != "" || j.ReferenceRun != "") && h["diagnostics"] != j.Reference.Hashes["diagnostics"] {
+			var reference Object
+			if j.ReferenceRun != "" {
+				var original Run
+				if Get(st.DB, j.ReferenceRun, "run", &original) == nil && original.Version == v.ID && s.allowed(t.principal, original.ID) {
+					reference = original.Detail
+				}
+			} else {
+				var u Draft
+				if Get(st.DB, j.DiagnosticDraft, "draft", &u) == nil && u.Dataset == v.Dataset {
+					reference = u.Raw
+				}
+			}
+			if reference.ID == "" || reference.SHA != j.Reference.Hashes["diagnostics"] || !st.Valid(reference) {
 				failure = Fail("INCOMPLETE", "Reference diagnostics have expired or changed.")
 				return
 			}
-			outcome := s.engine.Run(ctx, Request{Action: "compare-diagnostics", Limits: limits}, st.Path(u.Raw), st.Path(detail), dir)
+			outcome := s.engine.Run(ctx, Request{Action: "compare-diagnostics", Limits: limits}, st.Path(reference), st.Path(detail), dir)
 			if outcome.Error != nil {
 				failure = Fail("CORRUPT", "Check diagnostic reference rows and resource limits.")
 				return
@@ -361,6 +372,8 @@ func (s *Service) job(c *call) answer {
 		j.Recipe = nil
 		j.Reference = nil
 		j.DiagnosticDraft = ""
+		j.ReferenceRun = ""
+		j.OwnerSubmitted = false
 		if j.Error != nil {
 			j.Error.Records = nil
 		}
@@ -391,7 +404,7 @@ func (s *Service) analysis(c *call) answer {
 		if !c.match(tag) {
 			return stale()
 		}
-		return s.submit(c, v, recipe, nil, "")
+		return s.submit(c, v, recipe, nil, "", "")
 	}
 	if !s.queue.acquire(v.Table.Schema.Format) {
 		return busy()
@@ -408,8 +421,8 @@ func (s *Service) analysis(c *call) answer {
 		return ok(Map{"version": v.ID, "recipe": recipe, "population": o.Result, "estimate": Map{"memoryMiB": map[bool]int{true: 320, false: 704}[v.Table.Schema.Format == "csv@1.0.0"], "deadlineSeconds": s.store.Limits.Deadline}})
 	})
 }
-func (s *Service) submit(c *call, v Version, recipe Map, ref *Reference, diagnosticDraft string) answer {
-	j := Job{ID: ID(), OwnerSubmitted: c.p.Owner, Dataset: v.Dataset, Version: v.ID, State: "queued", Recipe: recipe, Created: Now(), Reference: ref, DiagnosticDraft: diagnosticDraft}
+func (s *Service) submit(c *call, v Version, recipe Map, ref *Reference, diagnosticDraft, referenceRun string) answer {
+	j := Job{ID: ID(), OwnerSubmitted: c.p.Owner, Dataset: v.Dataset, Version: v.ID, State: "queued", Recipe: recipe, Created: Now(), Reference: ref, DiagnosticDraft: diagnosticDraft, ReferenceRun: referenceRun}
 	a := s.queue.enqueue(j, v, c.p, false, c.operation)
 	if a.status == 202 {
 		c.w.Header().Set("Location", "/api/v1/jobs/"+j.ID)
