@@ -1,6 +1,7 @@
 """Offline repository checks. Never print a suspect value or environment data."""
 
 # SPDX-License-Identifier: Apache-2.0
+import binascii
 import json
 import posixpath
 import re
@@ -29,15 +30,27 @@ def safe(data):
 
 def png(data):
     assert data.startswith(b"\x89PNG\r\n\x1a\n")
+    assert 57 <= len(data) <= 1_500_000
+    assert data[8:16] == b"\x00\x00\x00\rIHDR"
+    width, height = struct.unpack(">II", data[16:24])
+    assert 0 < width <= 4096 and 0 < height <= 8192 and width * height <= 10_000_000
     offset = 8
+    payload = False
     while offset < len(data):
+        assert offset + 12 <= len(data)
         size = struct.unpack(">I", data[offset : offset + 4])[0]
         kind = data[offset + 4 : offset + 8]
         assert kind in {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"sRGB", b"gAMA", b"cHRM", b"pHYs", b"tRNS"}
-        offset += 12 + size
+        assert (kind == b"IHDR") == (offset == 8)
+        end = offset + 8 + size
+        assert end + 4 <= len(data)
+        assert binascii.crc32(data[offset + 4 : end]) == int.from_bytes(data[end : end + 4], "big")
+        payload |= kind == b"IDAT" and size > 0
+        offset = end + 4
         if kind == b"IEND":
+            assert payload and size == 0
             break
-    assert kind == b"IEND" and offset == len(data) and len(data) <= 1_500_000
+    assert kind == b"IEND" and offset == len(data)
 
 
 def markdown(name, data, names):

@@ -49,7 +49,26 @@ def run(browser, root, attempt, bundle):
             if os.getenv("LC_CAPTURES"):
                 dest = Path(os.environ["LC_CAPTURES"])
                 dest.mkdir(parents=True, exist_ok=True)
-                page.screenshot(path=str(dest / (name + ".png")), animations="disabled", full_page=True)
+                size = page.viewport_size
+                try:
+                    # A full-page capture can tile the first viewport after a resize.
+                    # Render the whole layout as a single browser viewport instead.
+                    height = page.evaluate("document.documentElement.scrollHeight")
+                    page.set_viewport_size({"width": size["width"], "height": height})
+                    page.evaluate("""async()=>{
+                      await document.fonts.ready
+                      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+                      window.scrollTo(0,0)
+                    }""")
+                    assert page.evaluate("""()=>
+                      document.querySelectorAll("header").length===1 &&
+                      document.documentElement.scrollWidth===innerWidth &&
+                      document.documentElement.scrollHeight===innerHeight &&
+                      document.querySelector("footer").getBoundingClientRect().bottom<=innerHeight+1
+                    """)
+                    page.screenshot(path=str(dest / (name + ".png")), animations="disabled")
+                finally:
+                    page.set_viewport_size(size)
 
         def export(name):
             press("Export")
@@ -134,7 +153,8 @@ def run(browser, root, attempt, bundle):
         page.set_viewport_size({"width": 320, "height": 700})
         page.emulate_media(color_scheme="dark", reduced_motion="reduce")
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
-        capture("narrow")
+        if attempt == 2:
+            capture("narrow")
         assert not errors and not external, (errors, external)
         assert page.evaluate("!localStorage.length && !sessionStorage.length && !document.cookie")
         context.close()

@@ -9,7 +9,7 @@ and sharing boundary. Every SVG is editable source. There are no external
 references, borrowed icons, embedded scripts or remote fonts.
 
 The PNG files are unedited viewport or full-page captures of the embedded
-interface at source revision `4eaf599`. A temporary Chromium profile ran
+interface at source revision `edd4a21`. A temporary Chromium profile ran
 [the browser contract](../../tests/contract/browser.py) on macOS arm64 with
 the small profile and the CC0 Motion, Assay and Factorial demonstrations.
 Short study and run IDs come from these disposable libraries. Their bytes
@@ -42,8 +42,10 @@ keyboard focus, scrolling, dark mode, empty, loading and denied views.
 Check the page without images. Compare every success claim with the actual
 replay in a second library. Review the generated files for sample-only
 content and absent user paths, cookies, login information, real records
-and auxiliary metadata. Retain only the approved seven PNGs. The repository
-test rejects unrecognized PNG chunks and oversized files.
+and auxiliary metadata. Retain only the approved seven PNGs. The browser
+script renders each full layout as a single viewport and checks
+that it contains the footer. The repository test rejects unrecognized PNG
+chunks, oversized files, blank headers and repeated header pixels.
 
 The SVGs request local system UI, monospace and Georgia or a generic serif.
 The interface uses the same families. Viewers supply their own installed

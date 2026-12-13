@@ -2,6 +2,7 @@
 """Match original diagrams and the first README element to the verified fixture."""
 
 import base64
+import binascii
 import csv
 import json
 import re
@@ -24,6 +25,19 @@ assert data[1:6] == pairs
 for asset in assets.glob("*.png"):
     png(asset.read_bytes())
     assert asset.name in readme
+# Refuse an oversized header even with its correct checksum. A broken
+# checksum, a repeated header chunk and extra bytes must also be caught
+# before any browser sees those bytes.
+sample = (assets / "narrow.png").read_bytes()
+header = b"IHDR" + (4097).to_bytes(4, "big") + sample[20:29]
+huge = sample[:12] + header + binascii.crc32(header).to_bytes(4, "big") + sample[33:]
+for invalid in (huge, sample[:-1] + bytes([sample[-1] ^ 1]), sample[:33] + sample[8:], sample + b"x"):
+    try:
+        png(invalid)
+    except AssertionError:
+        continue
+    raise AssertionError("Invalid capture accepted")
+
 for asset in assets.glob("*.svg"):
     source = asset.read_text()
     assert "<!" not in source.replace("<!--", "")
@@ -54,9 +68,46 @@ for asset in assets.glob("*.svg"):
         location, "data:image/svg+xml;base64," + base64.b64encode(asset.read_bytes()).decode()
     )
 
+
+def check_capture(page, path):
+    # Compare the distinctive 30-row band across the header with the rest
+    # of the image. A browser capture tiled after a resize repeats it exactly.
+    data = base64.b64encode(path.read_bytes()).decode()
+    width, height, valid = page.evaluate(
+        """async src=>{
+      const img=new Image();
+      img.src=src;
+      await img.decode();
+      const canvas=document.createElement("canvas");
+      const w=canvas.width=img.naturalWidth, h=canvas.height=img.naturalHeight;
+      const context=canvas.getContext("2d");
+      context.drawImage(img,0,0);
+      const pixels=new Uint32Array(context.getImageData(0,0,w,h).data.buffer);
+      const band=pixels.slice(32*w,62*w);
+      let unique=new Set(band).size>32;
+      for(let y=62;y<=h-30&&unique;y++){
+        const i=y*w;
+        if(band.every((c,k)=>pixels[i+k]===c))unique=false;
+      }
+      return [w,h,unique];
+    }""",
+        "data:image/png;base64," + data,
+    )
+    assert width == (320 if path.stem == "narrow" else 1180)
+    assert height >= 700
+    assert valid, "Check for a blank or repeated header in " + path.name
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", args=["--disable-background-networking"])
     try:
+        tab = browser.new_page()
+        tab.route("**/*", lambda route: route.abort())
+        names = {"assay", "correction", "exclusions", "export", "factorial", "narrow", "replay"}
+        assert {p.stem for p in assets.glob("*.png")} == names
+        for name in sorted(names):
+            check_capture(tab, assets / (name + ".png"))
+        tab.close()
         for width in (320, 1024):
             for mode in ("light", "dark"):
                 page = browser.new_page(viewport={"width": width, "height": 680}, color_scheme=mode)
@@ -79,4 +130,4 @@ with sync_playwright() as pw:
                 page.close()
     finally:
         browser.close()
-print("Diagram checks, digest, points, captions and four responsive hero variants passed")
+print("Verified seven captures, diagrams, digest, points, captions and four responsive hero variants")

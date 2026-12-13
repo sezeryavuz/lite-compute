@@ -51,7 +51,7 @@ The fitted line is **distance = 2 × time**, with an intercept of **0 m**. The c
 
 ### Change one measurement
 
-Choose **Correct record 5**. Confirm the new source and repeat the same selection. The 4 s reading changes from 8 to 9 m. The slope rises to **2.2 m/s**, the intercept becomes **−0.2 m** and the row positions used stay the same. **Study history** keeps both runs.
+Choose **Correct record 5**. Confirm the new source and repeat the same selection. The 4 s reading changes from 8 to 9 m. The slope rises to **2.2 m/s**, the intercept becomes **−0.2 m** and the row positions used stay the same. **Study history** keeps both runs. Try **Compare runs** to check the slope and intercept separately. If two distinct estimates round to the same value, the comparison shows the [underlying values](docs/api.md#account-for-a-changed-measurement).
 
 ![Comparison identifies the fifth distance and shows its effect on the slope while retaining five observations](docs/assets/correction.png)
 
