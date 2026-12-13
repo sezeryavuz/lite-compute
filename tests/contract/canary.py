@@ -5,6 +5,7 @@ import base64
 import ctypes
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -55,6 +56,33 @@ def children(pid):
     return found
 
 
+def linux_sample(pid, parent, needles):
+    # Pin the entry and verify ancestry before reading. A short-lived child
+    # can vanish or stop permitting environment reads between these opens.
+    # Only a complete, post-exec pair counts as a sample.
+    target = os.open(f"/proc/{pid}", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+
+        def read(name):
+            with os.fdopen(os.open(name, os.O_RDONLY, dir_fd=target), "rb") as f:
+                return f.read()
+
+        state = read("stat").rsplit(b")", 1)[-1].split()
+        if state[0] in [b"Z", b"X"] or state[1] != str(parent).encode():
+            return False
+        argv = read("cmdline")
+        inspect(argv, needles)
+        environ = read("environ")
+        inspect(environ, needles)
+        return (
+            b"/workers/main.py\0" in argv
+            and b"TZ=UTC" in environ.split(b"\0")
+            and b"HOME=/nonexistent" in environ.split(b"\0")
+        )
+    finally:
+        os.close(target)
+
+
 def check_processes(proc, needles):
     # Only this test's service and one of its known, still attached direct
     # children. No process discovery outside this tree or output of argv.
@@ -73,12 +101,9 @@ def check_processes(proc, needles):
             inspect(p.stdout, needles)
         else:
             try:
-                target = Path(f"/proc/{pid}")
-                if (target / "stat").read_text().rsplit(")", 1)[-1].split()[1] != str(proc.pid):
+                if not linux_sample(pid, proc.pid, needles):
                     continue
-                for name in ["cmdline", "environ"]:
-                    inspect((target / name).read_bytes(), needles)
-            except (FileNotFoundError, ProcessLookupError):
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
                 continue
         seen = True
     return seen
@@ -124,9 +149,9 @@ def main(folder):
             sampled = False
             while not future.done():
                 sampled = check_processes(proc, needles) or sampled
-                time.sleep(0.05)
+                time.sleep(0.025)
             study = future.result()
-            assert sampled
+            assert sampled, "No complete worker sample. Check process visibility."
         inspect(study, needles)
         assert c.get(prefix)["usage"]["metadata"] == 0
         test = c.post(route + "/tests/preview")
