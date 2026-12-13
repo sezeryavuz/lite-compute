@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Reproduce unresolved differences outside the application. No gate changes."""
 
 from pathlib import Path

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Standard library only. Re-derive the exact vectors without a running service."""
 
 import csv

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Drained snapshot, independent withdrawals and interrupted restore."""
 
 import json

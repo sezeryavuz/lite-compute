@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Bounded reader for the Compact Thrift envelopes in flat Parquet files.
 
 Only metadata and page lengths are interpreted here. DuckDB decodes scalars

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exercise the external reader as a fresh process with no project imports."""
 
 import json

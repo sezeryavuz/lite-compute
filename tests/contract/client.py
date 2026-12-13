@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Disposable REST client. Works without any application or database imports."""
 
 import contextlib

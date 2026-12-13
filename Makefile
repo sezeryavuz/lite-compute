@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 GO ?= go
 PYTHON ?= python3
 TARGET := $(shell $(GO) env GOOS)-$(shell $(GO) env GOARCH)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Typed streaming normalization, fixed SQL templates and bounded projections."""
 
 import csv

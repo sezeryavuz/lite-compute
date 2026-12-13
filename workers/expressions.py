@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Closed, unit-checked row expressions. No evaluation of source text."""
 
 import math

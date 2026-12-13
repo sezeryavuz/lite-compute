@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Fixed worker entry. Only the coordinator chooses a stage or data path."""
 
 import json

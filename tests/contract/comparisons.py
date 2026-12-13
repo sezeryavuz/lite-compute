@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from client import lab
 from domain import close, fit, independent, preview_error, references, source
 from formats import assay_schema, col

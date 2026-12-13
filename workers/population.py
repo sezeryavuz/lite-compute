@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """One ordered mask per analysis. Only reviewed projected columns reach numerical code."""
 
 import hashlib

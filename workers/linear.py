@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Scaled least squares with independent QR and SVD solves and HC3 inference."""
 
 import math

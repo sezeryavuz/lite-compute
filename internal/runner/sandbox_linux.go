@@ -1,5 +1,6 @@
 //go:build linux && (amd64 || arm64)
 
+// SPDX-License-Identifier: Apache-2.0
 package runner
 
 import (

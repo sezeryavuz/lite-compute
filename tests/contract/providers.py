@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Simulation only. No live adapter transport is created."""
 
 import json

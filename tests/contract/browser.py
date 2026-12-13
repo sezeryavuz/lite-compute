@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Isolated Chromium acceptance. Only generated examples and a loopback service."""
 
 import os

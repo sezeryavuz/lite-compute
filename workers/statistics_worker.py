@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Numerical stage. Inputs are the bounded, ordered projection from the data worker."""
 
 import json

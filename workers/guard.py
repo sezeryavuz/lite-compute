@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Mandatory confinement before opening a study or decoding worker requests."""
 
 import ctypes as C

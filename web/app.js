@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 "use strict";
 // Local UI. All study content arrives as text, never as executable markup.
 const $ = selector => document.querySelector(selector);

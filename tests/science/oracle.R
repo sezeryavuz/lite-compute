@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # R 4.6.2. Inputs are deliberately independent of the application parser.
 stopifnot(getRversion() == "4.6.2")
 options(digits=17)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Exercise write-only synthetic credentials, session revocation and offline settings."""
 
 from base64 import b64encode

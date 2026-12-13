@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package catalog
 
 import . "github.com/sezeryavuz/lite-compute/internal/model"
