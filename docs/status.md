@@ -20,6 +20,7 @@ history to verify the revision references and count outcomes.
 | Motion and exact summaries | 960241c | passed | `motion` and `independent.py`. Both sets of rational values and all seven stable record positions. |
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
+| Visible precision | 88ceb69 | passed | `digits_browser` on macOS at 320 px. Shifted quartiles and their drawn positions, pooled d, paired dz, near-perfect correlations and adjacent probabilities. |
 | Walkthrough images | c326230 | passed | `artwork.py` checked seven [captures](assets/README.md), four responsive variants and four invalid files. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Binary input limits | 322808c | passed | `binary_edges` on macOS and Linux arm64. 2,055 values per text format and nine invalid cases, including rounding collisions. |
@@ -27,7 +28,10 @@ history to verify the revision references and count outcomes.
 | Cohorts and frequencies | 960241c | passed | `populations`. Distinct units, missing patterns, overflow, proportions and Wilson intervals. |
 | Centre and spread | 960241c | passed | `domain`, `reductions` and `translation`. Grouped results, NumAcc4, shifted inputs. |
 | Covariance and ranks | 960241c | passed | `matrix` and `ordinal`. Common rows, ties, Fisher intervals and constant columns. |
+| Nearly perfect associations | 965604e | passed | `nearly_affine` on macOS and Linux arm64. Twelve finite tests, two perfectly aligned controls and a separate decimal integral. |
 | Mean contrasts | 960241c | passed | `math_checks` and `comparisons`. One sample, Welch, pooled and paired. Assay uses seven of ten observations. |
+| Cancellation and units | 965604e | passed | `unit_scale` and `centres` on macOS and disconnected Linux arm64. 55 scale comparisons and 23 cancellation or separation checks. Additional differences have their own check. |
+| Per-unit subtraction | c7b7d03 | passed | `contrast_bounds` on macOS and Linux arm64. One-sample and paired differences, signed ranks and adjacent values. [Known prior failures](methods/centering.md#a-unit-left-out-of-the-total). |
 | Trimmed and rank contrasts | 8475394 | passed | `comparisons`, `ordinal`, `secondary` and `rare_events`. Yuen, U, signed rank and Kruskal–Wallis with tied and separated groups. |
 | Contingency tables | 8475394 | passed | `secondary` and `comparisons`. Pearson departures and conditional odds. `ordering` enumerated 1,507 tables. `odds_fault` refused 13 solver faults. |
 | Extreme rank and Fisher probabilities | 8475394 | passed | [Independent log probabilities](methods/small-probabilities.md). Fifteen checks on macOS and Linux arm64. `rare_upgrade` verified historical warnings and the three replacement methods. |
@@ -62,19 +66,19 @@ history to verify the revision references and count outcomes.
 | Preference edits | de09218 | passed | `provider_edits`, `record_browser`, `provider_access`, `provider_browser` and `provider_settings`. Delayed saves, invalidated previews, concurrent edits and preserved usage on macOS. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
-| HP6 small service | 53a901e | passed | [Four Docker trials](evidence/disconnected.md#when-an-earlier-regression-is-retired). A–C, two replacements, load limits and migration. An earlier regression stopped for review and reproduced on rollback. |
+| HP6 small service | 965604e | passed | [Four Docker trials](evidence/disconnected.md#reviewing-changed-tests-during-replacement). A–C, two replacements, retries, cancellation and migration. Earlier Welch and regression receipts reproduced after rollback. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
-| Repeated software builds | 627f800 | passed | Separate clean macOS arm64 checkouts from local and public Git. Matching 57,527,306-byte archive, inventory, provenance and checksums. |
+| Repeated software builds | 08612c0 | passed | Separate clean macOS arm64 checkouts from local and public Git. Matching 57,528,028-byte archive, inventory, provenance and checksums. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
-| Native Apple silicon | 627f800 | passed | Clean local clone on a 16 GiB M1 Pro, install and both validation suites. A separate remote checkout exposed the settings race recorded in the log. |
-| Native Linux amd64 | 627f800 | passed | [Standard runner](https://github.com/sezeryavuz/lite-compute/actions/runs/49165844455) including the disconnected container rehearsal. Reference hardware qualification still open. |
+| Native Apple silicon | 08612c0 | passed | Clean local and GitHub checkouts on a 16 GiB M1 Pro. Installation, startup, replay, external client and both validation suites. Later numerical discrepancies are recorded separately. |
+| Native Linux amd64 | 08612c0 | passed | [Branch checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49169422330) and [draft checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49169424586) on standard runners, including the disconnected container rehearsal. Reference hardware remains unverified. |
 | Linux arm64 guest | 322808c | passed | Disconnected Docker, one core, one GiB. `binary_edges`, `count_limits`, `quantiles`, `stages`, `tails`, `quantile_reference` and `count_bounds`. |
-| Cold and idle measurements | 184f487 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches. Five-minute idle trial with one process, 32,391,168 bytes RSS and 0.042% CPU. |
+| Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |
 | Repeated A to C | a365502 | passed | [Timing observations](evidence/performance.md#repeat-after-the-solver-correction). Two platforms, six cases, one warm-up and 30 trials each. |
 | Disk spill | f301b41 | passed | [Out-of-core trials](evidence/performance.md#out-of-core-operations). 1.5 million rows and three 10 million row trials. |
-| One GiB administration | 53a901e | passed | [Two local binaries](evidence/performance.md#format-2-and-one-gib-of-uploads) with eleven versions and a withdrawal. Backup and checks 6.637 s. Update and reversal 49.395 s. |
+| One GiB administration | 965604e | passed | [Two macOS binaries](evidence/performance.md#historical-mean-and-model-receipts). Eleven identities, withdrawn access and verified hashes. Backup with checks took 6.206 s, update and rollback 73.999 s. |
 | Reference machines | ebdd9ac | untested | Base M1 with 8 GiB, 8 GiB Intel laptop and four-core x86-64 workstation still needed. |
 | Physical media loss | ebdd9ac | untested | Software process interruptions do not establish durability under physical storage failure. |
 
