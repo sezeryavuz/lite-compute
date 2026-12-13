@@ -13,8 +13,8 @@ COPY web/ web/
 ARG TARGETARCH
 ARG REVISION=development
 RUN --network=none echo "$REVISION" | grep -Eq '^([0-9a-f]{40}|development)$' && \
-    GOARCH=$TARGETARCH go build -mod=readonly -trimpath -buildvcs=false \
-    -ldflags "-s -w -X main.revision=$REVISION" -o /app/litecompute ./cmd/litecompute && \
+    GOARCH=$TARGETARCH GOAMD64=v1 GOARM64=v8.0 go build -mod=readonly -trimpath -buildvcs=false \
+    -ldflags "-s -w -buildid=linux-$TARGETARCH-$REVISION -X main.revision=$REVISION" -o /app/litecompute ./cmd/litecompute && \
     GOARCH=$TARGETARCH sh packaging/go-notices.sh /app/licenses
 
 FROM --platform=$BUILDPLATFORM python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS numerical

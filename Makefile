@@ -7,7 +7,10 @@ REV := $(shell git rev-parse --verify HEAD 2>/dev/null || echo development)
 
 .PHONY: build check test ci runtime notices bundle
 build:
-	$(GO) build -mod=readonly -trimpath -buildvcs=false -ldflags "-s -w -X main.revision=$(REV)" -o $(OUT)/litecompute ./cmd/litecompute
+	CGO_ENABLED=$(if $(filter darwin-arm64,$(TARGET)),1,0) GOAMD64=v1 GOARM64=v8.0 \
+	    $(GO) build -mod=readonly -trimpath -buildvcs=false \
+	    -ldflags "-s -w -buildid=$(TARGET)-$(REV) -X main.revision=$(REV)" \
+	    -o $(OUT)/litecompute ./cmd/litecompute
 
 runtime:
 	test -f $(OUT)/runtime.lock.json || $(PYTHON) packaging/runtime.py $(TARGET)

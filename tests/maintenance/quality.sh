@@ -37,4 +37,5 @@ python3 tests/science/spill_reference.py | cmp - testdata/spill.json
 python3 -IB tests/science/partition_reference.py | cmp - tests/science/partitions.json
 make bundle
 sh tests/maintenance/package.sh
+sh tests/maintenance/rebuild.sh
 python3 -B tests/maintenance/fault_binary.py "$exe"

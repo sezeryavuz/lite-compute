@@ -34,6 +34,19 @@ def main(target, rev):
     dist.mkdir(parents=True, exist_ok=True)
     binary = root / "litecompute"
     info = json.loads(output("go", "version", "-m", "-json", binary))
+    build_id = output("go", "tool", "buildid", binary)
+    settings = {s["Key"]: s["Value"] for s in info["Settings"]}
+    toolchain = json.loads(Path("packaging/toolchain.json").read_text())
+    if (
+        build_id != target + "-" + rev
+        or info["Path"] != "github.com/sezeryavuz/lite-compute/cmd/litecompute"
+        or info["GoVersion"] != toolchain["version"]
+        or target not in toolchain
+        or settings["GOOS"] + "-" + settings["GOARCH"] != target
+        or settings.get("CGO_ENABLED") != ("1" if target == "darwin-arm64" else "0")
+        or settings.get("-trimpath") != "true"
+    ):
+        sys.exit("Unexpected binary identity, target or build settings")
     runtime = json.loads(Path("packaging/runtime.lock.json").read_text())[target]
     if tree(root / "python") != json.loads(Path("packaging/runtime.tree.json").read_text())[target]:
         sys.exit("Installed runtime changed")
@@ -166,11 +179,17 @@ def main(target, rev):
         "revision": rev,
         "target": target,
         "go": info["GoVersion"],
+        "buildID": build_id,
         "commitTime": stamp,
         "command": "make bundle",
         "inputs": {
             name: sha(Path(name))
             for name in [
+                "Makefile",
+                "packaging/bundle.py",
+                "packaging/install.py",
+                "packaging/go-notices.sh",
+                "packaging/notices.py",
                 "go.mod",
                 "go.sum",
                 "packaging/runtime.lock.json",

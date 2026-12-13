@@ -8,6 +8,8 @@ tmp=$(mktemp -d "$PWD/build/lite-compute-dev-unpack.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 (cd "$root" && shasum -a 256 -c SHA256SUMS)
 tar -xzf "$root/litecompute-$target.tar.gz" -C "$tmp"
+test "$(go tool buildid "$tmp/litecompute/litecompute")" = "$target-$(git rev-parse HEAD)"
+cmp "$exe" "$tmp/litecompute/litecompute"
 "$tmp/litecompute/litecompute" probe
 case "$target" in
     darwin-arm64) inventory=packaging/sqlite-darwin-arm64.txt ;;
