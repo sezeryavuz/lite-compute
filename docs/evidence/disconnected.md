@@ -136,3 +136,42 @@ replays took 0.595, 2.954 and 6.185 s, matching every original digest.
 Gateway response payloads totaled 22,226,063 and 814,642 bytes across the
 two sessions. The service peaked at 166,998,016 bytes in this separate
 experiment. Peak driver and browser RSS was 1,099,644,928 bytes.
+
+## Format 2 recovery
+
+The [REST evidence](hosted-6acc320.jsonl) uses the harness at `6acc320`
+and two Linux arm64 images at `559e6dc` and `6acc320`, in that order. Use
+the disconnected VM steps above and the earlier image as `LC_PRIOR_IMAGE`.
+Every service ran with one CPU and a 1 GiB cgroup limit. The four service
+lifetimes totalled 59.005 s and 54.163 CPU-seconds. Time-weighted memory
+averaged 129,993,971 bytes and reached 317,931,520 bytes including workers.
+The trial included the 125,000-row design boundary, width checks and
+20 retries against a saturated queue. Cancellation was acknowledged in
+0.00458 s and stopped in 0.00841 s. Four queued tasks were revalidated.
+
+Initial readiness took 0.675 s. Replacement took 0.816 s and 2.890 s.
+The second interval includes a 126,753,626 byte backup, a wrong-library
+refusal and a migration with an additional verified snapshot. Each
+original result was readable. A–C had identical numerical estimates and
+scientific digests. The first replay identified changes to the parser,
+transformation and calculation implementations in B, and parser and
+calculation in C. Each second replay matched the new computation exactly.
+Rollback after withdrawal and an incompatible schema took 2.263 s from
+stop. The old binary used its matching snapshot and retained the withdrawal.
+Three exact replays took 0.086, 2.413 and 4.602 s.
+
+The [browser evidence](browser-6acc320.jsonl) used the same `6acc320`
+image throughout. Initial A–C runs took 0.744, 3.347 and 5.731 s. A new
+browser after restore replayed all three in 0.575, 2.972 and 6.266 s.
+Both profiles reported zero errors. The service peaked at 306,302,976
+bytes. The separate local browser and driver reached 1,123,090,432
+summed RSS bytes. These single trials measure recovery in a local VM.
+
+The [two-image browser drill](browser-upgrade-6acc320.jsonl) used harness
+`c06af4e` with the same prior and updated images as the REST trial.
+The earlier build created each export and the restored earlier build
+replayed it. The middle build migrated the library and checked the provider
+balance. The migration verified 22,026,307 bytes in 0.294 s. The old
+service became ready in 0.709 s after restore began. Fresh browser
+replays took 0.591, 2.973 and 5.984 s. All three sets of core digests
+matched their pre-upgrade results.

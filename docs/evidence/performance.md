@@ -189,8 +189,9 @@ was the assay during update at 16.021 s with concurrent workloads. The
 script required no interaction after launch. Human review, independent
 key storage, acquisition and manual operator time were not measured.
 
-Supply two independently verified executable paths with their sibling
-runtimes, built at `a365502` and `a2c9c44` respectively. Allow at least
+Use the test harness from `a2c9c44` for this original measurement. Supply
+two independently verified executable paths with their sibling runtimes,
+built at `a365502` and `a2c9c44` respectively. Allow at least
 6 GiB free. The client uses disposable loopback libraries. It checks
 11 immutable version identities and the three original result hashes,
 replays all three studies on both builds and asserts that a withdrawal
@@ -199,3 +200,28 @@ after backup survives reversion using newer controls.
 ```sh
 python3 -B tests/performance/admin.py "$old" "$new"
 ```
+
+## Format 2 and one GiB of uploads
+
+The [macOS arm64 drill](admin-6acc320.json) used the script from
+`6acc320`, the earlier binary at `3f9a751` and its successor at `6acc320`.
+Run the command above with those builds in that order. Allow room for the
+original, the operator backup, the migration backup and the restored
+library. This trial ran alongside other synthetic tests.
+
+The old library held 1,097,901,536 saved bytes. Backup and two checks of
+1,097,668,064 payload bytes took 6.257 s. The migration, including another
+snapshot and verification, took 5.695 s. Readiness on the new binary took
+16.723 s from stopping the old service. The previous binary reopened a
+freshly restored library in 6.107 s from the second shutdown. All checks
+and the two transitions took 56.557 s. Sampled peak service and worker RSS
+during preparation was 336,478,208 bytes, scratch 151,027,712 and staging
+134,217,728. These are separate peaks.
+
+The test verified 11 input identities. It read the original receipts,
+then repeated each study twice with the new binary. Only the changed
+parser, preparation and calculation implementations and their environment
+affected the comparison. The data, settings and result hashes matched.
+The second replay matched the first computation on the new build. The old
+binary restored the format 1 snapshot, honored the later withdrawal and
+reproduced A, B and C. No hosted storage or external network was used.
