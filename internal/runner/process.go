@@ -105,7 +105,7 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 		if q.Limits.Profile == "large" {
 			capBytes = 1536 * MiB
 		}
-		cmd = exec.CommandContext(ctx, filepath.Join(e.Runtime, "python/bin/python3"), "-I", "-B", filepath.Join(e.Runtime, "workers/main.py"), source, right)
+		cmd = exec.CommandContext(ctx, filepath.Join(e.Runtime, "python/bin/python3"), "-I", "-B", filepath.Join(e.Runtime, "workers/main.py"), source, right, q.Action, q.Limits.Profile)
 	}
 	cmd.Dir = scratch
 	cmd.Env = []string{"TZ=UTC", "LANG=C", "LC_ALL=C", "GOMAXPROCS=1", "GOTRACEBACK=none", "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VECLIB_MAXIMUM_THREADS=1", "MKL_NUM_THREADS=1", "HOME=/nonexistent", "TMPDIR=" + scratch}

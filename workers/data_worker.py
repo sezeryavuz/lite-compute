@@ -1,0 +1,146 @@
+"""Typed streaming normalization, fixed SQL templates and bounded projections."""
+import csv
+import datetime as dt
+import decimal
+import hashlib
+import json
+import math
+import os
+import struct
+import uuid
+from collections import Counter
+from decimal import Decimal
+
+from common import MIB, Reject, canonical, digest, exact_bits, need
+from readers import MISSING, NUMBERS, convert, records, schema_check
+
+TYPES = {"int64":"BIGINT", "float64":"DOUBLE", "date":"DATE", "timestamp":"TIMESTAMPTZ",
+         "bool":"BOOLEAN"}
+
+
+def sql_type(c):
+    if c["type"] == "decimal":
+        return "DECIMAL(38,%d)" % c.get("scale",0)
+    return TYPES.get(c["type"],"VARCHAR")
+
+
+def string(v):
+    if isinstance(v, (dt.date,dt.datetime)):
+        return v.isoformat()
+    if isinstance(v, Decimal) or type(v) is int:
+        return str(v)
+    return v
+
+
+def sql_cols(cols):
+    return ["f%d" % i for i in range(len(cols))]
+
+
+def materialize(q,db,rows,schema,quality,derived=False):
+    limits = q["limits"]
+    cols = schema_check(schema,limits)
+    sample = []
+    counts = [Counter() for _ in cols]
+    chunks = []
+    h = hashlib.sha256()
+    h.update(b"[")
+    total = size = batch = sample_size = expanded = 0
+    tmp = os.path.abspath("normalized.tsv")
+    spans = []
+    with open(tmp,"w",newline="",encoding="utf-8") as f:
+        writer = csv.writer(f, delimiter="\t", quoting=csv.QUOTE_NOTNULL,lineterminator="\n")
+        for i,(raw,span) in enumerate(rows,1):
+            need(i<=limits["rows"],"ROWS","Reduce the number of observations before importing.")
+            typed = []
+            for k,(v,c) in enumerate(zip(raw,cols,strict=True)):
+                reason = None
+                if v is None:
+                    reason = "null"
+                elif v is MISSING:
+                    reason = "absent"
+                elif not derived and isinstance(v,str) and v in c.get("nulls",()):
+                    reason = "blank" if v=="" else "sentinel"
+                if reason:
+                    counts[k][reason] += 1
+                    typed.append(None)
+                    continue
+                try:
+                    x = convert(v,c)
+                    if c["type"]=="int64" and abs(int(x))>2**53:
+                        counts[k]["largeInteger"] += 1
+                    if c["type"]=="float64" and Decimal(str(v)) != Decimal.from_float(x):
+                        counts[k]["binaryRounding"] += 1
+                    if c["type"]=="timestamp":
+                        counts[k]["offsetToUTC"] += 1
+                except Reject as exc:
+                    raise Reject(exc.error["code"],exc.error["message"],c["id"],[i]) from None
+                except (ValueError, OverflowError, decimal.InvalidOperation):
+                    raise Reject("INVALID_VALUE","Review precision, date and declared type.",c["id"],[i]) from None
+                typed.append(x)
+            line = canonical(exact_bits(typed))
+            need(len(line)<=8*MIB,"RECORD_SIZE")
+            expanded += len(line)
+            need(expanded <= limits["expanded"],"EXPANSION","Decoded values exceed the profile limit.")
+            if batch:
+                h.update(b",")
+            h.update(line)
+            batch += 1
+            if batch==8192:
+                h.update(b"]")
+                chunks.append([len(chunks),batch,h.hexdigest()])
+                h=hashlib.sha256()
+                h.update(b"[")
+                batch=0
+            if i<=12 and sample_size+len(line)<=256*1024:
+                sample.append(typed)
+                spans.append(span)
+                sample_size+=len(line)
+            writer.writerow([i,canonical(span).decode(),*typed])
+            total=i
+            if i%1024==0:
+                need(f.tell()<limits["scratch"], "SCRATCH","Reduce projected scratch use.")
+    need(total,"EMPTY","At least one observation is required.")
+    if batch:
+        h.update(b"]")
+        chunks.append([len(chunks),batch,h.hexdigest()])
+    need(os.stat(tmp).st_size<limits["scratch"], "SCRATCH")
+    quality.update(missing=counts,decoded=expanded,sampleSpans=spans,chunks=len(chunks))
+    if derived and "history" in quality:
+        quality["history"][-1].update(after=total, chunkDigest=digest(chunks))
+    types = {**{"ordinal":"BIGINT", "ancestry":"VARCHAR"}, **dict(zip(sql_cols(cols),map(sql_type,cols)))}
+    # Column names and SQL types are generated, including all decimal scales.
+    spec = "{" + ",".join("'%s':'%s'" % item for item in types.items()) + "}"
+    db.execute("COPY (SELECT * FROM read_csv(?, header=false, auto_detect=false, columns="+spec+
+               r""", delim='\t', quote='"', escape='"', allow_quoted_nulls=false, nullstr='',
+                parallel=false, max_line_size=16777216, buffer_size=33554432))
+                TO 'table.parquet' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 8192)""",[tmp])
+    os.unlink(tmp)
+    for i,c in enumerate(cols):
+        if c["type"]=="float64" and counts[i]["binaryRounding"]:
+            need(schema.get("floatReview"), "FLOAT_REVIEW","Review binary64 rounding or preserve as decimal.",column=c["id"])
+    typed_hash = digest({"types":[c["type"] for c in cols],"chunks":chunks,"rows":total})
+    return {"table":dict(rows=total,schema=schema,sample=sample,quality=quality,typed=typed_hash)}
+
+
+def execute(q,db,source,right):
+    schema = q["schema"]
+    schema_check(schema,q["limits"])
+    try:
+        if q["action"]=="validate":
+            quality={}
+            rows = records(db,source,schema,quality,q["limits"])
+            return materialize(q,db,rows,schema,quality)
+        if q["action"]=="transform":
+            import transforms
+            rows,output,quality=transforms.apply(q,db,source,right)
+            return materialize(q,db,rows,output,quality,True)
+        import population
+        return population.project(q,db,source)
+    except Reject:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+        raise Reject("SYNTAX","Check UTF-8, JSON syntax and depth.") from None
+    except (OSError, MemoryError):
+        raise Reject("RESOURCE_LIMIT","Review memory, scratch and input sizes.") from None
+    except Exception:
+        raise Reject("TABLE","Check table encoding, types, value ranges and resource limits.") from None

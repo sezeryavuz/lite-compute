@@ -84,6 +84,15 @@ class Client:
             time.sleep(.01)
         raise TimeoutError("job")
 
+    def transform(self, v, steps, right="", error=None):
+        path = "/versions/"+v["id"]+"/transforms"
+        body = dict(steps=steps,right=right)
+        preview,h = self.call("POST",path+"/preview",body,expected=422 if error else 200)
+        if error:
+            assert preview["error"]["code"] == error, preview["error"]
+            return
+        return self.post(path,body,match=h["ETag"],expected=201)
+
     def fit(self, v, recipe, error=None):
         path = "/versions/"+v["id"]
         _, h = self.call("POST", path+"/preview", recipe)

@@ -339,7 +339,7 @@ func (s *Service) analysis(c *call) answer {
 	if !c.decode(&recipe) {
 		return invalid()
 	}
-	tag := Digest([]any{v, recipe, s.env})
+	tag := s.ticket(c, []any{v, recipe, s.env})
 	if strings.HasSuffix(c.r.URL.Path, "/jobs") {
 		if !c.match(tag) {
 			return stale()

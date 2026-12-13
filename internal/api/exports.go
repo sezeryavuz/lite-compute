@@ -115,7 +115,7 @@ func (s *Service) export(c *call) answer {
 	if e != nil {
 		return denied()
 	}
-	tag := Digest(m)
+	tag := s.ticket(c, m)
 	if strings.HasSuffix(c.r.URL.Path, "/preview") {
 		c.tag(tag)
 		return ok(m)
@@ -252,7 +252,7 @@ func (s *Service) replay(c *call) answer {
 	if len(actual)+len(expected) != 0 {
 		return corrupt
 	}
-	tag := Digest(x)
+	tag := s.ticket(c, x)
 	if strings.HasSuffix(c.r.URL.Path, "/preview") {
 		c.tag(tag)
 		return ok(Map{"version": v.ID, "recipe": x.Plan.Recipe, "cache": false, "environmentChanged": Digest(s.env) != x.Reference.Environment})

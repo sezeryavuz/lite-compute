@@ -4,7 +4,10 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -21,6 +24,7 @@ import (
 )
 
 type Service struct {
+	ticketKey    string
 	store        *catalog.Store
 	engine       runner.Engine
 	auth         *Access
@@ -123,7 +127,7 @@ func send(w http.ResponseWriter, a answer) {
 }
 func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map) (*Service, error) {
 	ctx, stop := context.WithCancel(context.Background())
-	s := &Service{store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
+	s := &Service{ticketKey: ID(), store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
 	s.origin = "http://" + host
 	if auth.hosted {
 		s.origin = "https://" + host
@@ -150,6 +154,8 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /runs/{id}", "run:read", s.run)
 	s.route("GET /runs/{id}/compare", "run:read", s.compare)
 	s.route("GET /runs/{id}/diagnostics", "data:read", s.details)
+	s.route("POST /versions/{id}/transforms/preview", "owner", s.transform)
+	s.route("POST /versions/{id}/transforms", "owner", s.transform)
 	s.route("GET /methods", "methods:read", s.methods)
 	s.route("GET /methods/{id}", "methods:read", s.methods)
 	s.route("POST /datasets/{id}/revoke", "owner", s.revoke)
@@ -352,4 +358,10 @@ func (s *Service) work(ctx context.Context, q Request, input, right string, rece
 		return problem(o.Error)
 	}
 	return receive(o, dir)
+}
+
+func (s *Service) ticket(c *call, value any) string {
+	mac := hmac.New(sha256.New, []byte(s.ticketKey))
+	mac.Write(Canon([]any{c.p.ID, value}))
+	return hex.EncodeToString(mac.Sum(nil))
 }
