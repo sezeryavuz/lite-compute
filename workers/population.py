@@ -8,7 +8,9 @@ from decimal import Decimal
 
 from common import canonical, fields, need, unit
 from data_worker import sql_cols, string
+from precision import projected
 from readers import NUMBERS, censored, convert
+from units import multiplicative
 
 COMPARISONS = {
     "welch",
@@ -202,6 +204,8 @@ def columns(r, k, cols):
                     "UNIT",
                     "Convert mixed units before analysing.",
                 )
+    if k in ("dot", "norm"):
+        multiplicative(*(unit(cols[i]) for i in ids))
     if group:
         need(group in cols and unit(cols[group]) != "mixed", "GROUP")
         ids.append(group)
@@ -332,35 +336,7 @@ def project(q, db, source):
             "FLOAT_REVIEW",
             "Review conversion to binary64, including decimal rounding.",
         )
-        for i in numeric:
-            c = cols[i]
-            if c["type"] not in ("int64", "decimal"):
-                continue
-            f = names[i]
-            if (
-                c["type"] == "int64"
-                and not db.execute(
-                    "SELECT 1"
-                    + selection
-                    + " AND ("
-                    + f
-                    + ">9007199254740992 OR "
-                    + f
-                    + " < -9007199254740992) LIMIT 1",
-                    params,
-                ).fetchone()
-            ):
-                continue
-            before, after = db.execute(
-                "SELECT count(DISTINCT " + f + "),count(DISTINCT CAST(" + f + " AS DOUBLE))" + selection,
-                params,
-            ).fetchone()
-            need(
-                before == after,
-                "COLLAPSED_VALUES",
-                "Binary64 merges distinct values. Rescale explicitly.",
-                column=i,
-            )
+        projected(db, selection, params, cols, names, numeric)
     # Preserve the full selection bitmap through its digest and the reproducible predicate.
     sql = (
         "SELECT ordinal,ancestry,("

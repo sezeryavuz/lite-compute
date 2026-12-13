@@ -5,9 +5,9 @@ import math
 
 import numpy as np
 from common import need, real, unit
-from expressions import product, quotient
 from inference import probability
 from scipy import linalg, special, stats
+from units import difference, product, quotient
 
 
 def design(a):
@@ -46,7 +46,11 @@ def design(a):
     need(len(values) < 32, "DESIGN_WIDTH")
     matrix = np.column_stack([np.ones(a.n), *values.values()])
     need(np.isfinite(matrix).all(), "NONFINITE")
-    return matrix, ["Intercept", *values.keys()], [a.unit, *[quotient(a.unit, u) for u in units.values()]]
+    return (
+        matrix,
+        ["Intercept", *values.keys()],
+        [a.unit, *[quotient(difference(a.unit), difference(u)) for u in units.values()]],
+    )
 
 
 def tail(t, df, robust):

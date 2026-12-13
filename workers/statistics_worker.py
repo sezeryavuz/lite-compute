@@ -10,8 +10,8 @@ import inference
 import linear
 import numpy as np
 from common import Reject, canonical, digest, exact_bits, need, real, unit
-from expressions import product
 from scipy import linalg, stats
+from units import difference, power_unit, product
 
 
 def matrix():
@@ -212,7 +212,13 @@ class Analysis:
                 variance=var,
                 sd=math.sqrt(var) if var is not None else None,
             )
-        return dict(groups=result, unit=self.unit, varianceUnit=self.unit + "^2", ddof=ddof)
+        return dict(
+            groups=result,
+            unit=self.unit,
+            spreadUnit=difference(self.unit),
+            varianceUnit=power_unit(difference(self.unit), 2),
+            ddof=ddof,
+        )
 
     def describe(self):
         result = self.moments()

@@ -8,13 +8,13 @@ from decimal import Decimal, localcontext
 
 import parquet_guard
 from common import MIB, Reject, identifier, need, unit
+from units import valid_unit
 
 csv.field_size_limit(MIB)
 MISSING = object()
 NUMBERS = ("int64", "decimal", "float64")
 TYPES = ("text", "id", "category", "ordered", "bool", "date", "timestamp", *NUMBERS)
 NUMBER = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE]([+-]?[0-9]{1,3}))?")
-UNITS = re.compile(r"[A-Za-zµμ°%0-9][A-Za-zµμ°%0-9./*^_-]{0,31}")
 
 
 REASONS = {"structural", "not_applicable", "failed_measurement", "left_censored", "right_censored"}
@@ -51,16 +51,27 @@ def schema_check(schema, limits):
             "Each missingness reason must identify a reviewed token.",
             column=c["id"],
         )
+        need(
+            (t in NUMBERS or not unit(c))
+            and (t == "decimal" or not c.get("scale"))
+            and (t in ("category", "ordered") or not c.get("levels") and not c.get("reference"))
+            and (t in ("date", "timestamp") or not c.get("format")),
+            "COLUMN_OPTIONS",
+            "Check fields specific to the declared column type.",
+            column=c["id"],
+        )
         if t in NUMBERS:
-            need(
-                UNITS.fullmatch(unit(c)), "UNIT", "Choose a unit or explicitly declare 1.", column=c["id"]
-            )
+            need(valid_unit(unit(c)), "UNIT", "Choose a unit or explicitly declare 1.", column=c["id"])
         if t == "decimal":
             need(0 <= c.get("scale", 0) <= 38)
         if t in ("category", "ordered"):
             levels = c.get("levels", [])
             need(
                 0 < len(levels) <= 10000
+                and all(
+                    isinstance(level, str) and len(level.encode()) <= MIB and "\0" not in level
+                    for level in levels
+                )
                 and len(levels) == len(set(levels))
                 and c.get("reference") in levels,
                 "LEVELS",

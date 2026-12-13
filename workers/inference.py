@@ -7,9 +7,9 @@ from itertools import combinations
 
 import numpy as np
 from common import need, real, unit
-from expressions import product
 from scipy import stats
 from scipy.stats.contingency import odds_ratio
+from units import difference, product, quotient
 
 
 def probability(out, p, logp=None):
@@ -37,7 +37,7 @@ def association(a):
         if a.kind == "covariance":
             out.update(
                 estimate=np.cov(x, y, ddof=1)[0, 1],
-                unit=product(unit(a.cols[ids[i]]), unit(a.cols[ids[j]])),
+                unit=product(difference(unit(a.cols[ids[i]])), difference(unit(a.cols[ids[j]]))),
                 divisor=a.n - 1,
             )
         else:
@@ -84,7 +84,13 @@ def independent_means(a):
     r = a.r
     paired = k in ("paired", "signed_rank")
     y = a.vector(a.y)
-    out = dict(unit=a.unit, alternative="two-sided", null=0, intervalType="marginal 95%")
+    out = dict(
+        unit=difference(a.unit),
+        locationUnit=a.unit,
+        alternative="two-sided",
+        null=0,
+        intervalType="marginal 95%",
+    )
     if k == "one":
         need(r["nullUnit"] == a.unit, "UNIT")
         null = real(r["null"])
@@ -457,7 +463,7 @@ def distribution(a):
     out_unit = (
         r.get("quantileUnit", "1")
         if op == "quantile"
-        else "1/" + a.unit
+        else quotient("1", difference(a.unit))
         if op == "density" and a.unit != "1"
         else "1"
     )

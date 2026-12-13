@@ -46,7 +46,7 @@ function treeEditor(ui,cols,root){
     const labels=kind==="if"?["Test","When true","When false"]:node.args?.length===1?["Operand"]:["Left","Right"];
     return '<div class="operand">'+flow(out)+(node.args||[]).map((child,i)=>build(child,labels[i],depth+1)).join("")+"</div>";
   }
-  return fieldset("Typed expression",'<p>Use matching units for comparisons and addition. Division, logs, roots and negative powers require explicit binary64 review. Missing inputs propagate.</p>'+
+  return fieldset("Typed expression",'<p>Use matching units for comparisons and addition. Division, logs, roots and negative powers require explicit binary64 review. Subtract two temperatures in the same scale to get a difference. Use deltaC or deltaK for temperature changes. Missing inputs propagate.</p>'+
     "<p>"+total+" of 64 nodes · maximum depth 8</p>"+build(root,"Operation",1));
 }
 function newStep(op){

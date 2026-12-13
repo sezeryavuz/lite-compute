@@ -60,7 +60,7 @@ function coefficientView(e){
 function descriptiveView(e,rows){
   const groups=Object.entries(e.groups);
   const ordered=Object.hasOwn(groups[0][1],"median");
-  const head='<h2>Descriptive statistics</h2><p>All measurements in '+esc(e.unit)+'. Variance in '+esc(e.varianceUnit)+
+  const head='<h2>Descriptive statistics</h2><p>Location in '+esc(e.unit)+'. Spread in '+esc(e.spreadUnit||e.unit)+'. Variance in '+esc(e.varianceUnit)+
     ' with '+(e.ddof===0?"population divisor n":"sample divisor n − 1")+'.</p>';
   const metrics=table(["Group","n","Sum","Mean","Minimum","Maximum","Variance","SD"],groups.map(([g,t])=>
     [g,t.n,fmt(t.sum),fmt(t.mean),fmt(t.min),fmt(t.max),fmt(t.variance),fmt(t.sd)]))+
@@ -92,7 +92,7 @@ function comparisonView(e,k,r){
   const title=e.direction||(k==="kruskal"?"Kruskal–Wallis":"One-way ANOVA");
   let text='<h2>'+esc(title)+'</h2>';
   if(e.direction){
-    const name={one:"Mean difference from "+fmt(e.reference)+" "+e.unit,paired:"Mean paired difference",
+    const name={one:"Mean difference from "+fmt(e.reference)+" "+(e.locationUnit||e.unit),paired:"Mean paired difference",
       signed_rank:"Signed rank-biserial correlation",mann_whitney:"Estimated probability · "+r.contrast?.join(" versus "),yuen:"Difference of 20% trimmed means"}[k]||"Difference of means";
     text+=metric(name,fmt(e.estimate)+(rank?"":" "+e.unit));
     if(e.interval)text+=band(e);

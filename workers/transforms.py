@@ -6,9 +6,11 @@ from decimal import Inexact, localcontext
 
 from common import Reject, digest, fields, need, unit
 from data_worker import materialize, sql_cols, string
-from expressions import compile_tree, convert_unit
+from expressions import compile_tree
+from precision import operands, projected
 from provenance import ancestor, annotations, combine, links, members
 from readers import NUMBERS, censored, schema_check
+from units import ABSOLUTE, convert_unit, difference, power_unit
 
 
 def read(cur):
@@ -35,7 +37,7 @@ def apply(q, db, source, right):
             "step": idx + 1,
             "op": step["op"],
             "before": n,
-            "version": "1.0.1",
+            "version": "1.1.0",
             "changed": [],
             "unitRule": "Retain declared units",
             "inputSchema": digest(schema),
@@ -136,10 +138,17 @@ def operation(db, source, right, q, step, cols, names, audit):
             for option in ("scale", "format", "reference", "levels"):
                 c.pop(option, None)
             c.update({k: v for k, v in step.items() if k not in ("op", "column", "floatReview")})
+            if step["type"] == "float64" and cols[key]["type"] != "float64":
+                need(step.get("floatReview") is True, "FLOAT_REVIEW")
             edit = lambda r: r[key]
         elif op == "recode":
             fields(step, ["op", "column", "mapping"], ["levels", "reference"])
             need(c["type"] in ("text", "category", "ordered", "id") and isinstance(step["mapping"], dict))
+            need(
+                ("levels" in step) == ("reference" in step)
+                and all(isinstance(v, str) for v in step["mapping"].values()),
+                "LEVELS",
+            )
             if "levels" in step:
                 c.update(type="category", levels=step["levels"], reference=step["reference"])
             edit = lambda r: step["mapping"].get(r[key], r[key])
@@ -150,10 +159,15 @@ def operation(db, source, right, q, step, cols, names, audit):
             c.update(type="decimal", unit=step["to"], scale=step["scale"])
             audit["unitRule"] = previous + " to " + step["to"]
             audit["unitColumn"] = step.get("unitColumn", "")
+            audit["conversion"] = {}
+            if "unitColumn" in step:
+                uc = step["unitColumn"]
+                need(uc in cols and cols[uc]["type"] in ("text", "category", "ordered"), "UNIT")
+                new[uc] = {"id": uc, "name": cols[uc]["name"], "type": "text"}
 
             def edit(r):
                 before = r[step["unitColumn"]] if "unitColumn" in step else previous
-                value = convert_unit(r[key], before, step["to"])
+                value = convert_unit(r[key], before, step["to"], audit["conversion"])
                 if "unitColumn" in step:
                     r[step["unitColumn"]] = step["to"]
                 return value
@@ -162,10 +176,23 @@ def operation(db, source, right, q, step, cols, names, audit):
             step, ["op", "expr"] + (["id", "name"] if op == "derive" else []), ["floatReview", "scale"]
         )
         t, u, edit, cost = compile_tree(step["expr"], cols, step.get("floatReview", False))
+        if step.get("floatReview"):
+            projected(db, " FROM " + base + " WHERE TRUE", params, cols, names, operands(step["expr"]))
         if op == "derive":
             key = step["id"]
             need(key not in cols)
-            new[key] = dict(id=key, name=step["name"], type=t, unit=u, scale=step.get("scale", 0))
+            new[key] = dict(id=key, name=step["name"], type=t)
+            if u:
+                new[key]["unit"] = u
+            if t == "decimal":
+                new[key]["scale"] = step.get("scale", 0)
+            if t in ("ordered", "category", "date", "timestamp"):
+                need(
+                    "column" in step["expr"],
+                    "TYPE",
+                    "Use a named source to retain its dictionary or date convention.",
+                )
+                new[key] = dict(cols[step["expr"]["column"]], id=key, name=step["name"])
             audit["unitRule"] = "Expression result in " + (u or t)
         else:
             need(t == "bool")
@@ -293,13 +320,26 @@ def operation(db, source, right, q, step, cols, names, audit):
                         ).fetchone(),
                         "MISSING_REQUIRED",
                     )
+            u = unit(cols[k])
+            if fn == "sum":
+                need(u not in ABSOLUTE, "ABSOLUTE_TEMPERATURE")
+            if fn in ("variance", "sd"):
+                u = difference(u)
             projections.append(funcs[fn] + "(" + names[k] + ")")
             new[j] = dict(
                 id=j,
                 name=j,
                 type="int64" if fn == "count" else "float64",
-                unit="1" if fn == "count" else unit(cols[k]) + ("^2" if fn == "variance" else ""),
+                unit="1" if fn == "count" else power_unit(u, 2) if fn == "variance" else u,
             )
+        projected(
+            db,
+            " FROM " + base + " WHERE TRUE",
+            params,
+            cols,
+            names,
+            [a["column"] for a in step["aggregates"] if a["fn"] != "count"],
+        )
         sql = "SELECT " + ",".join(projections + ["min(ordinal)", "count(*)"]) + " FROM " + base
         if keys:
             sql += " GROUP BY " + ",".join(keys)

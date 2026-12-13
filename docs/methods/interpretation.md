@@ -61,6 +61,8 @@ inspect the reasons for the individual inputs, follow the source version.
 New calculated nulls can have several contributing fields. Trace the
 inputs before assigning a cause.
 
+For arithmetic and scale conversions see [Quantities and calculations](units.md).
+
 ## Does the representation change the measurement?
 
 * Use decimal with an explicit scale for up to 38 digits. For example,

@@ -45,3 +45,48 @@ def check(db, path, cols):
             result[key] = n
     os.unlink(path)
     return result
+
+
+def projected(db, selection, params, cols, names, requested):
+    """Audit the exact fields that will be converted through decimal text."""
+    for i in dict.fromkeys(requested):
+        c = cols[i]
+        if c["type"] not in ("int64", "decimal"):
+            continue
+        f = names[i]
+        if (
+            c["type"] == "int64"
+            and not db.execute(
+                "SELECT 1"
+                + selection
+                + " AND ("
+                + f
+                + ">9007199254740992 OR "
+                + f
+                + " < -9007199254740992) LIMIT 1",
+                params,
+            ).fetchone()
+        ):
+            continue
+        before, after = db.execute(
+            "SELECT count(DISTINCT "
+            + f
+            + "),count(DISTINCT CAST(CAST("
+            + f
+            + " AS VARCHAR) AS DOUBLE))"
+            + selection,
+            params,
+        ).fetchone()
+        need(
+            before == after,
+            "COLLAPSED_VALUES",
+            "Binary64 merges distinct values. Rescale explicitly.",
+            column=i,
+        )
+
+
+def operands(node):
+    if "column" in node:
+        yield node["column"]
+    for branch in node.get("args", []):
+        yield from operands(branch)
