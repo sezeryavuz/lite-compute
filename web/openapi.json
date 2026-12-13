@@ -2781,6 +2781,58 @@
         }
       }
     },
+    "/exports/{id}/bundle": {
+      "get": {
+        "operationId": "bundle",
+        "summary": "Stream a length-prefixed offline bundle",
+        "x-required-grants": [
+          "export:result",
+          "run:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "After authorization stream manifest.json, each listed payload in manifest order and checksums.sha256. Verify the transport length and independent hashes before use.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          }
+        ]
+      }
+    },
     "/exports/{id}/manifest": {
       "get": {
         "operationId": "manifest",

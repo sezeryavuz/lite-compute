@@ -52,6 +52,7 @@ def original():
             ("manifest.json", lambda z: z["parts"][0].update(label="../source.csv")),
             ("manifest.json", lambda z: z["parts"][0].update(bytes=1)),
             ("manifest.json", lambda z: z["parts"].pop()),
+            ("manifest.json", lambda z: z["parts"].reverse()),
         ]:
             c.replay(v, rewrite(b, name, edit), bad="CORRUPT")
         inaccessible = rewrite(

@@ -168,6 +168,16 @@ def operations(c):
     c.get(base + "/compare?with=" + fresh["id"])
     correction = c.fit(c.upload(d, raw.replace(b"4,8", b"4,9"), schema, v["id"]), recipe)
     assert c.get(base + "/compare?with=" + correction["id"])["rowChanges"]["changed"] == 1
+    for mode in ("full", "recipe", "receipt"):
+        content, sums = c.export(r, mode)
+        intent = dict(mode=mode, audience="lab")
+        _, h = c.call("POST", base + "/exports/preview", intent)
+        approved = c.post(base + "/exports", intent, match=h["ETag"])
+        stream, headers = c.call("GET", "/exports/" + approved["id"] + "/bundle", raw=True)
+        content["checksums.sha256"] = sums.encode()
+        expected = b"".join(f"{k} {len(b)}\n".encode() + b for k, b in content.items())
+        assert stream == expected and int(headers["Content-Length"]) == len(expected)
+        assert headers["Content-Disposition"] == f'attachment; filename="{mode}.lcr"'
     _, h = c.call("POST", base + "/replays/preview")
     c.wait(c.post(base + "/replays", {}, match=h["ETag"]))
     spec = dict(grants=["run:read"], datasets=[d], expires=int(time.time()) + 120)

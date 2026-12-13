@@ -352,7 +352,10 @@ part and size before sending the identical request to
 `GET /exports/{id}/manifest`, each `/exports/{id}/parts/{label}` and
 `/exports/{id}/parts/checksums.sha256`. Verify bytes and lengths before
 decoding. No label is a local path. Never execute a part. Obtain a trusted
-digest independently of the transfer.
+digest independently of the transfer. The same credentials and source
+permissions apply to `GET /exports/{id}/bundle`, a streamed download with
+`Content-Type: application/octet-stream` and a fixed `Content-Length`. A
+withdrawal can interrupt delivery. Reject any incomplete stream.
 
 * `receipt` contains a limited `result.json` for reading only.
 * `recipe` carries `recipe.json`, `result.json` and `environment.json`.
@@ -361,13 +364,17 @@ digest independently of the transfer.
 * `full` adds the original sources and any separately stored typed diagnostic
   reference. Recheck permission for all rows, including excluded records.
 
-The browser writes a `.lcr` file with a sequence of ASCII headers and raw
+The bundle endpoint sends a `.lcr` file with a sequence of ASCII headers and raw
 payloads. Each header is a label, one space, a positive decimal byte count
 and LF, immediately followed by that many bytes. Order is `manifest.json`,
-its parts and `checksums.sha256`. The reader limits the file to 128 MiB,
-68 listed parts plus two control files and 1 MiB per JSON control document.
-Reject unknown or repeated labels, malformed lengths and changed bytes.
-Prefer streaming REST parts for larger files.
+its listed parts in order and `checksums.sha256`. For a full bundle, originals
+follow their version indices, then any diagnostic reference and the three
+recipe-mode files. A receipt has just one listed part. Allow up to 68 listed
+parts plus the manifest and checksums. The service limits new exports to
+1 MiB of combined control data including room for replay fields. Check each
+original and diagnostic file against `limits.source` and their total against
+`limits.saved` in `/storage`. Reject unknown, repeated or reordered labels,
+leading zeroes, changed bytes and trailing data.
 
 Map the decoded metadata to `manifest`, `plan`, `reference` and `environment`
 in the `Replay` schema. Include the exact checksum text in `checksums`.

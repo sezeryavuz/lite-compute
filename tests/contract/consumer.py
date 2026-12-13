@@ -78,11 +78,18 @@ def client_test(a):
     with ThreadPoolExecutor(20) as pool:
         ids = list(pool.map(lambda _: b.post(p, intent, match=h["ETag"], key=key)["id"], range(20)))
     assert len(set(ids)) == 1
+    summary = b.get("/exports/" + ids[0] + "/bundle", raw=True)
+    assert b"result.json" in summary and b"source-" not in summary and b"recipe.json" not in summary
+    full = dict(intent, mode="full")
+    _, tag = a.call("POST", p + "/preview", full)
+    approved = a.post(p, full, match=tag["ETag"])
+    b.get("/exports/" + approved["id"] + "/bundle", expected=403)
     b.post(p, dict(mode="full", audience="lab"), match=h["ETag"], key=key, expected=409)
     denied = a.dataset("Result restriction", dict(rights, results=False))
     a.post("/clients", dict(params, datasets=[denied]), expected=403)
     a.post("/datasets/" + d + "/revoke")
     b.get("/exports/" + ids[0] + "/manifest", expected=404)
+    b.get("/exports/" + ids[0] + "/bundle", expected=404)
     b.post(p, intent, match=h["ETag"], key=key, expected=410)
     read(spec, False)
     a.call("DELETE", "/clients/" + delegated["client"]["id"])

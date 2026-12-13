@@ -76,6 +76,7 @@ def exercise(root):
             _, h = c.call("POST", path + "/preview", claim)
             ex = c.post(path, claim, key=key, match=h["ETag"])
             assert c.post(path, claim, key=key, match=h["ETag"]) == ex
+            assert b"checksums.sha256" in c.get("/exports/" + ex["id"] + "/bundle", raw=True)
             assert usage()["staging"] == usage()["scratch"] == 0
             preview, h = c.call("GET", "/datasets/" + spare + "/deletion-preview")
             removal = dict(

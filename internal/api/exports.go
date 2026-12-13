@@ -31,7 +31,7 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 	m := manifest{Format: "litecompute@1", Mode: mode, Audience: audience}
 	parts := map[string]payload{}
 	denied := fmt.Errorf("rights")
-	if !c.p.has("run:read") || !s.allowed(c.p, r.ID) || audience == "" {
+	if !slices.Contains([]string{"receipt", "recipe", "full"}, mode) || !c.p.has("run:read") || !s.allowed(c.p, r.ID) || audience == "" {
 		return m, nil, denied
 	}
 	all, e := All(s.store.DB, r.ID)
@@ -103,6 +103,18 @@ func (s *Service) export(c *call) answer {
 	if e != nil {
 		return denied()
 	}
+	// A cross-library verification request must fit the metadata limit.
+	// Keep earlier named parts readable under their original contracts.
+	var metadata int64
+	for _, part := range m.Parts {
+		switch part.Label {
+		case "result.json", "recipe.json", "environment.json":
+			metadata += part.Bytes
+		}
+	}
+	if metadata+int64(len(Canon(m))+len(checks(m))+len(m.Parts)+512) > MiB {
+		return fail(422, "METADATA_LIMIT", "This export exceeds the replay metadata limit. Review the approved summaries or split the study.")
+	}
 	tag := s.ticket(c, m)
 	if strings.HasSuffix(c.r.URL.Path, "/preview") {
 		c.tag(tag)
@@ -157,6 +169,9 @@ func (s *Service) download(c *call) answer {
 	}
 	label := c.r.PathValue("label")
 	if label == "" {
+		if strings.HasSuffix(c.r.URL.Path, "/bundle") {
+			return s.bundle(ctx, c, m, parts)
+		}
 		return ok(m)
 	}
 	parts["checksums.sha256"] = payload{data: checks(m)}
@@ -234,6 +249,7 @@ func (s *Service) inspect(x Replay) answer {
 	}
 	expected := map[string][]byte{"recipe.json": Canon(x.Plan), "result.json": Canon(ref), "environment.json": Canon(x.Environment)}
 	originals := map[string]string{}
+	var order []string
 	referenced := make([]bool, len(x.Plan.Sources))
 	g := make(graph, len(x.Plan.Sources))
 	versions, present := x.Environment["implementations"]
@@ -279,6 +295,7 @@ func (s *Service) inspect(x Replay) answer {
 			g[i].Raw.SHA = z.Raw
 			if m.Mode == "full" {
 				originals[name] = z.Raw
+				order = append(order, name)
 			}
 		}
 	}
@@ -294,9 +311,17 @@ func (s *Service) inspect(x Replay) answer {
 	}
 	if m.Mode == "full" && ref.Hashes["diagnostics"] != Sum(nil) && g[len(g)-1].Table.Schema.Format != "csv@1.0.0" {
 		originals["diagnostics.jsonl"] = ref.Hashes["diagnostics"]
+		order = append(order, "diagnostics.jsonl")
+	}
+	order = append(order, "recipe.json", "result.json", "environment.json")
+	if len(order) != len(m.Parts) {
+		return corrupt
 	}
 	var size int64
-	for _, p := range m.Parts {
+	for i, p := range m.Parts {
+		if p.Label != order[i] {
+			return corrupt
+		}
 		if b, known := expected[p.Label]; known && Sum(b) == p.SHA && int64(len(b)) == p.Bytes {
 			delete(expected, p.Label)
 			continue

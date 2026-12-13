@@ -241,6 +241,7 @@ type payload struct {
 func (s *Service) exportRoutes() {
 	s.route("POST /runs/{id}/exports/preview", "export:result", s.export)
 	s.route("POST /runs/{id}/exports", "export:result", s.export)
+	s.route("GET /exports/{id}/bundle", "export:result", s.download)
 	s.route("GET /exports/{id}/manifest", "export:result", s.download)
 	s.route("GET /exports/{id}/parts/{label}", "export:result", s.download)
 	s.route("POST /replays/inspect", "run:create", s.replay)
