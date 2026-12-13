@@ -186,6 +186,9 @@ func (s *Service) compare(c *call) answer {
 	}
 	if comparable && v.Table.Typed != w.Table.Typed {
 		for _, source := range []*Version{&v, &w} {
+			if f := s.engine.CheckReader(source.Table.Schema.Format); f != nil {
+				return problem(f)
+			}
 			if f := source.CheckLimits(s.store.Limits); f != nil {
 				return problem(f)
 			}

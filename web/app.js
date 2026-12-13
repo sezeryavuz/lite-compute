@@ -22,6 +22,10 @@ const table = (headers,rows,flag=()=>false) => '<div class="scroll" tabindex="0"
   headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+
   rows.map((row,i)=>'<tr'+(flag(i)?' class="excluded"':"")+'>'+row.map(x=>'<td>'+esc(x??"missing")+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
 let csrf = "", previous, activeDataset, activeVersion;
+let components = new Set(), selectedMethods = new Set();
+const hasColumnar = () => components.has("columnar");
+const canRead = format => format==="csv@1.0.0"||hasColumnar();
+const columnarOff = '<p class="notice">Table processing is limited to exact CSV on this installation. Saved results and permitted exports remain available.</p>';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8",{fatal:true});
 const hash = async data => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),
@@ -95,6 +99,8 @@ bind("#pair",async e=>{
 async function enter(){
   const session=await get("/session");
   csrf=session.csrf;
+  components=new Set(session.components);
+  selectedMethods=new Set(session.methods);
   $("#profile").textContent="· "+session.profile;
   $("nav").hidden=false;
   await library();
@@ -153,7 +159,7 @@ async function prepare(d,v,initial){
   const motion=initial===motionRecipe;
   const recipe=initial||initialRecipe(d,v);
   show(heading("Version "+v.id.slice(0,8),d.title)+
-    '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table)+observationControl())+'</div><div>'+
+    '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table)+observationControl(v))+'</div><div>'+
     panel('<div id="formChoices"><h2>Analysis choices</h2>'+(motion?'<p>Exact line with a free intercept. Select times from 0 to 5 seconds, inclusive. This fit is descriptive.</p>':'')+
       '<div id="picker"><p role="status">Checking available methods…</p></div>'+
       '<div id="manual" hidden><p class="notice">Using the edited recipe below. The missing-value choice overrides its saved value. Returning to the form discards text edits.</p>'+button("backForm","Return to form")+'</div>'+
@@ -246,9 +252,10 @@ async function result(r,d,v){
     change=explainDifference(diff);
   }
   const title=fit?fixed(e.slope)+" "+e.slope.unit:d.title;
-  const canCorrect=fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
+  const available=selectedMethods.has(r.recipe.method);
+  const canCorrect=available&&fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
   const held=retiredMethod(r.recipe.method);
-  const actions=button("export","Export",true)+(held?"":button("verify","Replay here"))+button("again",held?"Review "+held.replacement:"Change choices")+
+  const actions=button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
     (canCorrect?button("correct","Correct record 5"):"");
   const x=v.table.schema.columns.find(c=>c.id===r.recipe.x);
   const y=v.table.schema.columns.find(c=>c.id===r.recipe.y);
@@ -257,12 +264,13 @@ async function result(r,d,v){
     '<div class="row"><p>Run '+esc(smallID(r.id))+' · '+esc(d.title)+' · '+dayStamp(r.created)+'</p><div class="actions">'+
       button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
     (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>'+details("Verification report",match):"")+
+    (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
     '<div id="comparison">'+change+'</div><div class="split"><div>'+
     panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
-      membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl()+
+      membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+
       details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(a));
   attachObservations(v,r);
@@ -279,7 +287,7 @@ async function result(r,d,v){
   previous=r;
   bind("#again",()=>prepare(d,v,held?{...r.recipe,method:held.replacement,floatReview:false}:r.recipe));
   bind("#export",()=>exportsFor(r,d,v));
-  if(!held)bind("#verify",async()=>{
+  if(available)bind("#verify",async()=>{
     const path="/runs/"+r.id+"/replays";
     const {data,tag}=await api(path+"/preview","POST");
     show(heading("Verification","Replay in this library")+

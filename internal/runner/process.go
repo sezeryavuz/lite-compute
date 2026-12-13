@@ -100,8 +100,9 @@ func (c *capped) Write(p []byte) (int, error) {
 }
 
 type Engine struct {
-	Binary  string
-	Runtime string
+	Components Components
+	Binary     string
+	Runtime    string
 }
 
 func (e Engine) Probe() error {
@@ -112,6 +113,9 @@ func (e Engine) Probe() error {
 	return nil
 }
 func (e Engine) Run(ctx context.Context, q Request, source, right, scratch string) Output {
+	if f := e.checkStage(q); f != nil {
+		return Output{Error: f}
+	}
 	failure := func(code string) Output {
 		return Output{Error: Fail(code, "Check isolation, runtime integrity and resource limits.")}
 	}

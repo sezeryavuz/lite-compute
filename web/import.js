@@ -2,6 +2,7 @@
 "use strict";
 
 const readerNames=[["csv","CSV"],["tsv","TSV"],["json","JSON array"],["jsonl","JSON Lines"],["parquet","Parquet"],["csv@1.0.0","Exact CSV · decimal millionths"]];
+const readers = () => readerNames.filter(([id])=>canRead(id));
 const types=[["text","Text"],["id","Identifier"],["bool","Boolean"],["int64","Signed integer"],["decimal","Exact decimal"],["float64","Binary64"],["category","Category"],["ordered","Ordered category"],["date","Date"],["timestamp","UTC timestamp"]];
 function inputText(id){
   return $("#"+id).value.trim();
@@ -39,7 +40,7 @@ function importTable(d=null,parent=null){
       (replacement?'<p>The original remains available. To change the citation or permissions, import a separate dataset.</p>':
         field("title","Study title")+field("description","Description, optional")+field("tags","Tags separated by commas, optional"))+
       '<div class="drop" id="drop">'+label("Select or drop one file",'<input type="file" id="file" accept=".csv,.tsv,.json,.jsonl,.parquet">')+
-        '<p id="fileStatus">No file selected.</p></div>'+select("reader","Reader",readerNames)+
+        '<p id="fileStatus">No file selected.</p></div>'+select("reader","Reader",readers())+
       '<p id="readerHelp"></p>')+
       panel('<h2>Before you continue</h2><p>Use a permitted, non-sensitive source. Only the bytes and chosen settings go to your own service. This screen does not contact data providers.</p>'+
         '<p id="availableSpace">Checking available storage…</p>')+'</div>'+
@@ -57,7 +58,8 @@ function importTable(d=null,parent=null){
       "Use UTF-8, up to 16 numeric columns, 50,000 observations, 8 MiB and no more than six decimal places. An empty field means missing.":
       "Use UTF-8 text with unique headers or a flat JSON or Parquet table. Review the delimiter, quoted fields, missing tokens and all units before freezing.";
   };
-  control.value=parent?.table.schema.format||"csv";
+  control.value=parent?.table.schema.format||readers()[0][0];
+  if(!hasColumnar())fileInput.accept=".csv";
   control.onchange=help;
   help();
   const choose=files=>{
@@ -65,7 +67,7 @@ function importTable(d=null,parent=null){
     $("#fileStatus").textContent=chosen?chosen.name+" · "+humanBytes(chosen.size):"Choose exactly one file.";
     if(!chosen)return;
     const ext=chosen.name.split(".").pop().toLowerCase();
-    if(readerNames.some(([k])=>k===ext)&&!(ext==="csv"&&control.value==="csv@1.0.0"))control.value=ext;
+    if(readers().some(([k])=>k===ext)&&!(ext==="csv"&&control.value==="csv@1.0.0"))control.value=ext;
     help();
   };
   fileInput.onchange=()=>choose(fileInput.files);
@@ -102,18 +104,26 @@ async function resumeDraft(d,id){
   const parent=u.parent?await get("/versions/"+u.parent):null;
   if(!loading.isConnected)return;
   if(u.dataset!==d.id||parent&&parent.dataset!==d.id)throw new Error("Check the draft and its source.");
+  const required=u.table?.schema.format||review?.schema.format||parent?.table.schema.format;
+  if(required&&!canRead(required)){
+    show(heading("Private draft",d.title)+panel(columnarOff+
+      details("Current review",{raw:u.raw,parent:u.parent,review,schema:u.table?.schema})+
+      button("backToStudy","Study history")));
+    bind("#backToStudy",()=>versions(d));
+    return;
+  }
   if(u.table){
     freezeReview(d,u,u.table.schema,initial.tag,null,parent);
     return;
   }
   const state=review?.state, fault=review?.error;
   const spec=review?.schema;
-  const selected=spec?.format||parent?.table.schema.format||"csv";
+  const selected=spec?.format||parent?.table.schema.format||readers()[0][0];
   const info=state==="failed"&&fault?fault.code+" · "+fault.message:state==="cancelled"?"The last review was cancelled.":"This draft has no frozen version.";
   show(heading("Private draft",d.title)+
     panel('<h2>'+humanBytes(u.raw.bytes)+' · '+esc(smallID(u.id))+'</h2><p>'+esc(info)+'</p>'+
       details("Source and current review",{raw:u.raw,parent:u.parent,review})+
-      select("resumeReader","Review format",readerNames)+
+      select("resumeReader","Review format",readers())+
       '<div class="actions">'+button("inspectAgain","Inspect this source",true)+button("backToStudy","Study history")+'</div>'));
   $("#resumeReader").value=selected;
   bind("#inspectAgain",()=>inspectDraft(d,u,$("#resumeReader").value,parent,spec));
@@ -138,7 +148,7 @@ async function inspectDraft(d,draft,format,parent=null,restore=null){
     }
   }catch(e){
     if(target.isConnected){
-      target.innerHTML=select("otherReader","Review format",readerNames)+button("inspectAgain","Inspect with this reader");
+      target.innerHTML=select("otherReader","Review format",readers())+button("inspectAgain","Inspect with this reader");
       $("#otherReader").value=format;
       bind("#inspectAgain",()=>inspectDraft(d,draft,inputText("otherReader"),parent));
     }

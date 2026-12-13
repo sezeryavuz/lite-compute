@@ -10,6 +10,13 @@ operation against an isolated service. Its provider traffic is synthetic.
 
 ## Find an eligible method
 
+An owner's `GET /api/v1/session` includes the active `components` and
+selectable `methods` under the [operator selection](operations/local.md#select-components-and-methods).
+Scoped clients can use the method catalogue with `methods:read`. An
+unavailable reader returns `READER`. An unavailable method or an attempt
+to cross exact and general table representations returns `METHOD`. A
+replay requiring an unavailable component returns `BLOCKED`.
+
 `GET /api/v1/methods?q=half%20credit` finds the Mann–Whitney
 procedure by its tie convention. Search also covers the question,
 assumptions, eligibility, dimensions, version and title. Supply the local

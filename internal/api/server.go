@@ -162,7 +162,24 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	}
 	s.mux.HandleFunc("POST /api/v1/session", s.login)
 	s.route("GET /session", "", func(c *call) answer {
-		return ok(Map{"csrf": c.p.CSRF, "owner": c.p.Owner, "expires": c.p.Expires, "profile": s.store.Limits.Profile})
+		reply := Map{"csrf": c.p.CSRF, "owner": c.p.Owner, "expires": c.p.Expires, "profile": s.store.Limits.Profile}
+		if c.p.Owner {
+			components := []string{"core"}
+			if s.engine.Columnar() {
+				components = append(components, "columnar")
+			}
+			if s.engine.Statistics() {
+				components = append(components, "statistics")
+			}
+			methods := []string{}
+			for _, d := range catalogue {
+				if s.available(d.key) == "" {
+					methods = append(methods, implementation(d.key))
+				}
+			}
+			reply["components"], reply["methods"] = components, methods
+		}
+		return ok(reply)
 	})
 	s.route("DELETE /session", "", func(c *call) answer {
 		s.providers.Disconnect(c.p.ID)

@@ -139,7 +139,13 @@ func (e Engine) Inventory() (Map, error) {
 }
 
 func (e Engine) ProbeRuntime(root string, limits Limits) error {
+	if !e.Columnar() {
+		return nil
+	}
 	for _, step := range []string{"probe", "stats-probe"} {
+		if step == "stats-probe" && !e.Statistics() {
+			continue
+		}
 		scratch, err := os.MkdirTemp(root, "lc-probe-")
 		if err != nil {
 			return errIntegrity

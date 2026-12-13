@@ -4,6 +4,7 @@ package api
 import (
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/runner"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,14 +57,32 @@ func implementation(key string) string {
 		return key + "@1.0.0"
 	}
 }
+func withheld(key string) bool {
+	return key == "tukey" || key == "games_howell"
+}
+
+// Eligible checks the operator's startup selection independently of whether
+// an analysis is appropriate for any particular dataset.
+func Eligible(e runner.Engine, id string) bool {
+	for _, d := range catalogue {
+		if implementation(d.key) == id {
+			return !withheld(d.key) && (d.section == "C0" || e.Statistics())
+		}
+	}
+	return false
+}
+
 func (s *Service) available(key string) string {
-	if key == "tukey" || key == "games_howell" {
+	if withheld(key) {
 		return "Independent numerical comparison unresolved"
 	}
 	if slices.Contains(s.disabled, implementation(key)) {
 		return "Disabled by operator"
 	}
 	if key != "ols1" && key != "summary" {
+		if !s.engine.Statistics() {
+			return "Statistics disabled by operator"
+		}
 		for _, path := range []string{"python/bin/python3", "workers/main.py", "runtime.lock.json"} {
 			if _, e := os.Stat(filepath.Join(s.engine.Runtime, path)); e != nil {
 				return "Bundled runtime unavailable"
@@ -122,7 +141,7 @@ func (s *Service) methods(c *call) answer {
 		for field, value := range d.guidance(s.store.Limits) {
 			m[field] = value
 		}
-		if d.key == "tukey" || d.key == "games_howell" {
+		if withheld(d.key) {
 			m["status"] = "withheld"
 		}
 		if exact {
@@ -149,10 +168,13 @@ func (s *Service) methods(c *call) answer {
 	off = min(len(methods), off)
 	return ok(Map{"items": methods[off:min(len(methods), off+limit)]})
 }
-func (s *Service) installed(recipe Map) bool {
+func (s *Service) installed(recipe Map, format string) bool {
+	if s.engine.CheckReader(format) != nil {
+		return false
+	}
 	for _, d := range catalogue {
 		if recipe["method"] == implementation(d.key) {
-			return s.available(d.key) == ""
+			return (d.section == "C0") == (format == "csv@1.0.0") && s.available(d.key) == ""
 		}
 	}
 	return false

@@ -87,6 +87,40 @@ Only initialize a different profile with a new library. The default is
 stored profile stays in force across restarts. The larger profile requires
 a separate host review. Leave provider switches off for offline use.
 
+### Select components and methods
+
+These startup flags apply only to this service process. Keep them in the
+operator's launch command for **every** restart. Omitting them selects
+all available implementations in the build. Independent numerical holds
+and retired versions remain unavailable.
+
+```sh
+./litecompute serve --data data --components=core
+./litecompute serve --data data --components=core,columnar
+./litecompute serve --data data --components=core,columnar,statistics \
+  --methods=summary@1.0.0,ols1@1.0.0,welch@1.0.1,linear@1.0.2
+```
+
+Use one command at a time. The first admits exact CSV, exact summaries
+and the exact straight line. The second also admits general table work
+such as JSON or Parquet validation, record pages, joins and unit conversions.
+The last includes numerical analysis and restricts it to the four listed
+methods across both readers. To exclude just one method from the full set,
+use `--disable=welch@1.0.1` in place of `--methods`.
+
+The lists require exact spellings with no spaces or duplicates. An
+unrecognized name, missing dependency, repeated option, empty list,
+unavailable version in `--methods` or conflicting selection stops startup.
+The service still checks the full installed runtime for integrity. It
+probes only selected execution paths. Provider access needs its own
+authorization. File transfers require the columnar reader.
+
+Older runs and their permitted exports remain inspectable. Replays
+and queued work must pass the current selection. On restart, a disallowed
+queued operation ends as interrupted. Review it after restoring the
+intended launch arguments. See the [interruption test](../../tests/contract/components.py)
+and [keyboard walkthrough](../../tests/contract/component_browser.py).
+
 ## Assemble and unpack a local archive
 
 There is no official signed release. To rehearse with your own unsigned

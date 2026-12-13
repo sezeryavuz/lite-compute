@@ -273,6 +273,9 @@ func (s *Service) inspect(x Replay) answer {
 		if !isDigest(z.Typed) || len(z.Inputs) > 2 || len(z.Inputs) == 0 && (z.Transform != nil || !isDigest(z.Raw)) || len(z.Inputs) > 0 && (z.Transform == nil || z.Raw != "") {
 			return corrupt
 		}
+		if s.engine.CheckReader(z.Schema.Format) != nil {
+			return fail(422, "BLOCKED", "The source reader is unavailable.")
+		}
 		if len(z.Schema.Columns) == 0 || len(z.Schema.Columns) > s.store.Limits.Columns {
 			return fail(422, "BLOCKED", "The source width is outside the current installation limits.")
 		}
@@ -346,7 +349,7 @@ func (s *Service) inspect(x Replay) answer {
 	if size > s.store.Limits.Saved {
 		return fail(422, "BLOCKED", "Originals exceed this library's total capacity.")
 	}
-	if !s.installed(x.Plan.Recipe) {
+	if !s.installed(x.Plan.Recipe, g[len(g)-1].Table.Schema.Format) {
 		return fail(422, "BLOCKED", "A required method version is unavailable.")
 	}
 	return ok(Map{"originalBytes": size, "sources": len(x.Plan.Sources), "environmentChanged": Digest(s.env) != ref.Environment})

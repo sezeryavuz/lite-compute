@@ -2,8 +2,11 @@
 "use strict";
 
 function studySample(id,title,description,action,art){
+  const required={motion:motionRecipe.method,assay:assayRecipe.method,factor:factorRecipe.method};
+  const method=required[id];
   return '<article class="story"><svg viewBox="0 0 126 58" aria-hidden="true">'+art+'</svg>'+
-    '<h3>'+esc(title)+'</h3><p>'+esc(description)+'</p>'+button(id,action)+'</article>';
+    '<h3>'+esc(title)+'</h3><p>'+esc(description)+'</p>'+
+    (selectedMethods.has(method)?button(id,action):'<p>'+esc(method)+' unavailable on this installation.</p>')+'</article>';
 }
 function samples(){
   const circle=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--teal)" stroke="var(--paper)" stroke-width="1.5"/>';
@@ -37,6 +40,7 @@ function rightsSummary(rights){
 
 async function library() {
   show('<div class="row"><div>'+heading("Research library","Your studies")+'</div>'+button("import","Import a table",true)+'</div>'+
+    (!hasColumnar()?columnarOff:!components.has("statistics")?'<p class="notice">Table preparation is enabled. Only exact CSV methods can run on this installation.</p>':"")+
     panel('<h2>Saved datasets</h2><form id="search"><div class="query">'+
       label("Search this library",'<input type="search" name="q" maxlength="512" placeholder="Titles, authors, IDs, columns or units">')+
       '<button>Search</button></div><details><summary>Filter local studies</summary>'+
@@ -48,9 +52,9 @@ async function library() {
       '</div><p>Compatibility uses the column types and units. Review the population and design before running.</p>'+
       '<div class="actions"><button>Apply filters</button>'+button("resetFilters","Clear filters")+'</div></details></form>'+
       '<div id="catalogue" aria-live="polite">Loading…</div>')+samples());
-  bind("#motion",()=>motion());
-  bind("#assay",()=>workedExample("Assay"));
-  bind("#factor",()=>workedExample("Factorial"));
+  if($("#motion"))bind("#motion",()=>motion());
+  if($("#assay"))bind("#assay",()=>workedExample("Assay"));
+  if($("#factor"))bind("#factor",()=>workedExample("Factorial"));
   bind("#import",()=>importTable());
   bind("#search",e=>{
     const query=new URLSearchParams();
@@ -131,7 +135,7 @@ async function versionPage(d,offset=0){
     '<p>'+v.rows.toLocaleString("en")+' rows · '+v.columns+' columns · '+dayStamp(v.created)+'</p>'+
     '<p>'+v.fields.map(c=>esc(c.name)+(c.unit?' ('+esc(c.unit)+')':"")).join(" · ")+(v.columns>5?" …":"")+'</p>'+
     '<details id="reviewV'+i+'"><summary>Column review and lineage</summary><pre></pre></details>'+
-    '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+(v.original?button("replace"+i,"New version"):"")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
+    '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+(v.original&&canRead(v.format)?button("replace"+i,"New version"):"")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
     pager("versions",offset,nextOffset!=null);
   rows.forEach((summary,i)=>{
     const review=$("#reviewV"+i);
@@ -148,7 +152,7 @@ async function versionPage(d,offset=0){
       if(review.isConnected)await prepare(d,v);
     });
     bind("#filterRuns"+i,()=>runPage(d,0,summary.id));
-    if(summary.original)bind("#replace"+i,async()=>{
+    if(summary.original&&canRead(summary.format))bind("#replace"+i,async()=>{
       const v=await load();
       if(review.isConnected)await importTable(d,v);
     });

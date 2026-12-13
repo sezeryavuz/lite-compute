@@ -66,6 +66,13 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 	defer q.mu.Unlock()
 	s := q.s
 	st := s.store
+	if f := s.engine.CheckReader(d.Validation.Schema.Format); f != nil {
+		return f
+	}
+	// A queued review may survive a change in operator policy.
+	if d.Raw.Bytes > st.Limits.Source || len(d.Validation.Schema.Columns) == 0 || len(d.Validation.Schema.Columns) > st.Limits.Columns {
+		return Fail("LIMIT", "Review this draft against the current limits.")
+	}
 	if !q.room(d.Validation.Schema.Format, d.Dataset) {
 		return queueFull
 	}

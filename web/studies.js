@@ -73,8 +73,8 @@ async function methodPicker(d,v,recipe,invalidate){
   const matching=items.filter(m=>(m.category==="C0")===exact);
   el.innerHTML=field("methodSearch","Find a method","","search")+
     label("Method",'<select id="method"></select>')+'<div id="assumptions" aria-live="polite"></div>'+
-    (exact?"":button("transform","Prepare table"))+'<div id="choices"></div>';
-  if(!exact)bind("#transform",()=>transformView(d,v,[]));
+    (exact||!hasColumnar()?"":button("transform","Prepare table"))+'<div id="choices"></div>';
+  if(!exact&&hasColumnar())bind("#transform",()=>transformView(d,v,[]));
   const selectMethod=$("#method");
   const drafts=new Map([[recipe.method,structuredClone(recipe)]]);
   let current=recipe.method;

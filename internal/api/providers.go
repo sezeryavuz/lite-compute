@@ -154,6 +154,9 @@ func (s *Service) remote(c *call) answer {
 		if !d.Rights.Fetch || d.Rights.Source != "Zenodo" || d.Rights.Version != x.DOI {
 			return denied()
 		}
+		if !s.engine.Columnar() {
+			return problem(Fail("READER", "File review and transfer require the columnar component."))
+		}
 	}
 	ctx, done := s.watchInput(c, dataset)
 	defer done()

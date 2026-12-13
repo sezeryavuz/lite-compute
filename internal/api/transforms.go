@@ -24,6 +24,9 @@ func (s *Service) transform(c *call) answer {
 	if !c.decode(&x) || len(x.Steps) < 1 || len(x.Steps) > 32 {
 		return invalid()
 	}
+	if f := s.engine.CheckReader(v.Table.Schema.Format); f != nil {
+		return problem(f)
+	}
 	if v.Material.ID == "" {
 		return fail(422, "EXACT_MODE", "Review the original as general CSV before transforming.")
 	}

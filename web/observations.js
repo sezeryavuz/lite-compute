@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
-function observationControl(){
+function observationControl(v){
+  if(!canRead(v.table.schema.format))return columnarOff;
   return '<details id="inspectRecords"><summary>Explore records and sources</summary>'+
     '<p>Jump to a record in this version. For prepared tables, follow a link to inspect its input records.</p>'+
     '<div id="observationWindow"></div></details>';
@@ -9,7 +10,10 @@ function observationControl(){
 
 function attachObservations(version,run=null){
   const box=$("#observationWindow"),toggle=$("#inspectRecords");
-  if(!box||!toggle)return;
+  if(!box||!toggle){
+    if(run&&$("#membership"))attachMembership(run,version,null);
+    return;
+  }
   const path=[];
   let request=0;
   const count=8;
@@ -123,7 +127,7 @@ function membershipControl(r,v){
   if(!r.membership&&v.table.schema.format!=="csv@1.0.0")
     return '<p>Recompute to save the complete record lists for this earlier run.</p>';
   return '<details id="membership"><summary>Inspect all population decisions</summary>'+
-    '<p>See record numbers in the input version. Select a number to inspect its values and trace the source.</p>'+
+    '<p>See record numbers in the input version.'+(canRead(v.table.schema.format)?' Select a number to inspect its values and trace the source.':'')+'</p>'+
     select("membershipKind","Record list",[["used","Used in the calculation"],["missing","Selected but incomplete"],
       ["outside","Outside selection"],["selected","All selected"]])+
     '<div id="memberRows"></div></details>';

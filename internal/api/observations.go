@@ -17,6 +17,9 @@ func (s *Service) records(c *call) answer {
 	if !s.get(c, c.id(), "version", &v) {
 		return hidden()
 	}
+	if f := s.engine.CheckReader(v.Table.Schema.Format); f != nil {
+		return problem(f)
+	}
 	w := Window{Offset: off, Limit: n, Total: v.Table.Rows}
 	lineage := "source"
 	if len(v.Inputs) > 0 {

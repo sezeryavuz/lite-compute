@@ -20,9 +20,6 @@ func (s *Service) localReplay(c *call) answer {
 	if !s.get(c, c.id(), "run", &r) {
 		return hidden()
 	}
-	if !s.installed(r.Recipe) {
-		return fail(422, "BLOCKED", "The original method is unavailable.")
-	}
 	g, e := s.lineage(c.p, r.Version)
 	if e != nil {
 		return problem(e)
@@ -31,6 +28,9 @@ func (s *Service) localReplay(c *call) answer {
 		return problem(f)
 	}
 	v := g[len(g)-1].Version
+	if !s.installed(r.Recipe, v.Table.Schema.Format) {
+		return fail(422, "BLOCKED", "The original method is unavailable.")
+	}
 	if !g.validRun(r) || !s.store.Valid(r.Detail) || r.Membership.ID != "" && !s.store.Valid(r.Membership) {
 		return fail(422, "CORRUPT", "Stored verification evidence differs.")
 	}

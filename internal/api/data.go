@@ -213,6 +213,9 @@ func (s *Service) draft(c *call) answer {
 	if !c.decode(&schema) || !KnownReader(schema.Format) || len(schema.Columns) == 0 || len(schema.Columns) > s.store.Limits.Columns {
 		return invalid()
 	}
+	if f := s.engine.CheckReader(schema.Format); f != nil {
+		return problem(f)
+	}
 	if u.Raw.Bytes > s.store.Limits.Source {
 		return problem(Fail("SOURCE_SIZE", "Check the current byte limit before validating this draft."))
 	}
@@ -343,6 +346,9 @@ func (s *Service) versions(c *call) answer {
 	return created(v)
 }
 func (s *Service) freeze(tx *sql.Tx, v Version) error {
+	if f := s.engine.CheckReader(v.Table.Schema.Format); f != nil {
+		return f
+	}
 	if f := v.CheckLimits(s.store.Limits); f != nil {
 		return f
 	}

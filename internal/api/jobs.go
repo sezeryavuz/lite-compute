@@ -92,6 +92,9 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 	if st.SpaceUnsafe() {
 		return storage()
 	}
+	if !q.s.installed(j.Recipe, v.Table.Schema.Format) {
+		return fail(422, "METHOD", "Choose an available implementation.")
+	}
 	if !q.room(v.Table.Schema.Format, v.Dataset) {
 		return busy()
 	}
@@ -273,7 +276,7 @@ func (q *queue) execute(t *task) {
 		q.checkTransition(err)
 		s.finished(kind, j.State, j.Error, err, begin)
 	}()
-	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || j.Reference == nil && !st.Valid(v.Input()) {
+	if !s.installed(j.Recipe, v.Table.Schema.Format) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || j.Reference == nil && !st.Valid(v.Input()) {
 		return
 	}
 	dir, e := t.claim.Scratch()
@@ -525,7 +528,7 @@ func (s *Service) analysis(c *call) answer {
 	if recipe["method"] == "tukey@1.0.0" || recipe["method"] == "games_howell@1.0.0" {
 		return fail(422, "REFERENCE_HOLD", "Unresolved post-hoc reference.")
 	}
-	if !s.installed(recipe) {
+	if !s.installed(recipe, v.Table.Schema.Format) {
 		return fail(422, "METHOD", "Choose an available implementation.")
 	}
 	if fault := v.CheckLimits(s.store.Limits); fault != nil {

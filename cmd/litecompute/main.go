@@ -15,9 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
-	"slices"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -76,7 +74,8 @@ func run() error {
 	init := fs.Bool("init", false, "create a new library")
 	profile := fs.String("profile", "", "laptop, small or large")
 	port := fs.Int("port", 8761, "loopback port, or zero for a free port")
-	disabled := fs.String("disable", "", "comma-separated versioned method IDs")
+	var choices selection
+	choices.bind(fs)
 	providerFile := fs.String("provider-limits", "", "non-secret JSON limits for public reads")
 	live := fs.Bool("zenodo", false, "permit separately confirmed public Zenodo operations")
 	sim := fs.Bool("simulate-providers", false, "synthetic in-process provider only")
@@ -94,10 +93,9 @@ func run() error {
 	bind := "127.0.0.1"
 	host := ""
 	verifier, library, gateway := "", "", ""
-	for _, method := range strings.Split(*disabled, ",") {
-		if method != "" && !slices.Contains(api.MethodInventory(), method) {
-			return errors.New("unknown versioned method")
-		}
+	disabled, e := choices.apply(&engine)
+	if e != nil {
+		return e
 	}
 	if *hosted {
 		*root = "/data"
@@ -166,7 +164,7 @@ func run() error {
 	}
 	auth, code := api.NewAccess(verifier)
 	auth.Gateway = gateway
-	app, e := api.New(st, engine, auth, host, env, *live, *sim, strings.Split(*disabled, ","), providerLimits)
+	app, e := api.New(st, engine, auth, host, env, *live, *sim, disabled, providerLimits)
 	if e != nil {
 		return errors.New("could not reconcile jobs")
 	}

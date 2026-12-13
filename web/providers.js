@@ -172,12 +172,12 @@ function showPublicRecords(records,searchId,headingText,next){
     (records.length?records.map((v,i)=>'<article><h3>'+esc(v.title)+'</h3><p>Record '+esc(v.recordId)+' · '+esc(v.versionDoi)+' · '+esc(v.license)+'</p>'+
       details("Version, sizes and checksums",v)+
       '<div class="actions">'+(searchId?button("lookup"+i,"Preview version "+v.recordId):"")+
-      v.files.map((f,j)=>button("hit-"+i+"-"+j,"Review "+f.key+" · "+humanBytes(f.size))).join("")+'</div></article>').join(""):
+      (hasColumnar()?v.files.map((f,j)=>button("hit-"+i+"-"+j,"Review "+f.key+" · "+humanBytes(f.size))).join(""):'<p>File transfers need the columnar component. You can still inspect the metadata above.</p>')+'</div></article>').join(""):
       '<p>No eligible public files on this page.</p>')+
     (next?button("next","Review next page"):""));
   records.forEach((v,i)=>{
     if(searchId)bind("#lookup"+i,()=>previewRemote({operation:"lookup",recordId:v.recordId,searchId}));
-    v.files.forEach((f,j)=>bind("#hit-"+i+"-"+j,()=>reviewFile(v,f,searchId)));
+    if(hasColumnar())v.files.forEach((f,j)=>bind("#hit-"+i+"-"+j,()=>reviewFile(v,f,searchId)));
   });
   if(next)bind("#next",()=>previewRemote(next));
   target.querySelector("h2").focus();

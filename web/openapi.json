@@ -5555,6 +5555,27 @@
           },
           "owner": {
             "type": "boolean"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "core",
+                "columnar",
+                "statistics"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 3,
+            "minItems": 1
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
           }
         },
         "additionalProperties": false,
