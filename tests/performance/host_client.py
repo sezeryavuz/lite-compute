@@ -185,6 +185,9 @@ def main(request):
         raise TimeoutError("readiness")
     c=access(request["code"])
     prior=request.get("prior",{})
+    if step=="benchmark":
+        from workloads import evaluate
+        return evaluate(c,prior)
     if step=="primary":
         return {"items":primary(c),"storage":c.get("/storage")}
     if step=="boundaries":
