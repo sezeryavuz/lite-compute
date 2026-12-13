@@ -202,6 +202,13 @@ The browser remembers a correction by sending the previous source version
 in `X-Parent-Version` on upload. When supplied, this also pins the required
 `parent` for freezing. Changing it needs a separate upload and operation key.
 
+A draft may include `reviewed`, the Unix second of the most recent
+synchronous schema submission or saved response. An asynchronous review
+uses `validation.created`. These timestamps record activity, including a
+failed review. They grant no approval and never replace the current ETag
+or eligibility checks. Reading a draft or polling its progress does not
+restart its timer. Check the list for the actual `expires` value.
+
 Error locations, when present, are positive and one-based. The exact
 `csv@1.0.0` reader numbers observations after the header and omits
 `error.records` on a header fault. Older failed drafts still open without

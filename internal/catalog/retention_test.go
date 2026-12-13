@@ -336,3 +336,90 @@ func TestSmallRetentionLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestTemporaryDeadlineReview(t *testing.T) {
+	s := openTest(t)
+	d, v, permanent := saveFixture(t, s, "permanent")
+	old, err := s.Save(bytes.NewBufferString("shared temporary"), MiB)
+	require(t, err)
+	live, err := s.Save(bytes.NewBufferString("recent review"), MiB)
+	require(t, err)
+	const hour = int64(3600)
+	now := Now()
+	change := deadlineReview{OldHours: 6, NewHours: 2}
+	var preview Cleanup
+	require(t, s.Tx(func(tx *sql.Tx) error {
+		// Two drafts reach their inactivity cutoffs at the same second.
+		// They share one temporary object. One also reaches a saved object.
+		for _, id := range []string{"first", "second"} {
+			if err := Put(tx, id, "draft", d, Map{}, now+4*hour); err != nil {
+				return err
+			}
+			if err := Attach(tx, id, "raw", old); err != nil {
+				return err
+			}
+		}
+		if err := Attach(tx, "first", "material", permanent); err != nil {
+			return err
+		}
+		if err := Put(tx, "link", "export", d, Map{}, now+4*hour, v); err != nil {
+			return err
+		}
+		// Old creation times must not cause the deletion of newly reviewed
+		// drafts when a previous policy was stricter than the current one.
+		for id, doc := range map[string]Map{
+			"sync":     {"reviewed": now - hour},
+			"queued":   {"validation": Map{"created": now - hour}},
+			"boundary": {"reviewed": now - 2*hour + 1},
+			"old":      {"reviewed": now - 3*hour},
+		} {
+			if err := Put(tx, id, "draft", d, doc, now+hour/2); err != nil {
+				return err
+			}
+			if err := Attach(tx, id, "raw", live); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec("UPDATE records SET created=? WHERE kind IN ('draft','export')", now-2*hour); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE records SET created=? WHERE id IN ('old','sync','queued','boundary')", now-4*hour); err != nil {
+			return err
+		}
+		return nil
+	}))
+	require(t, s.Tx(func(tx *sql.Tx) error {
+		var err error
+		preview, _, err = s.candidates(tx, now, false, &change)
+		return err
+	}))
+	if preview.Classes["draft"].Count != 3 || preview.Classes["export"].Count != 1 || preview.Classes["unreferenced"] != (Class{Count: 1, Bytes: old.Bytes}) || len(change.Changes) != 5 {
+		t.Fatalf("unexpected expiration projection %+v %+v", preview, change)
+	}
+	untouched, err := s.cleanupAt(true, "", false, now)
+	require(t, err)
+	if len(untouched.Classes) != 0 || !s.Valid(old) {
+		t.Fatal("policy preview changed data")
+	}
+	require(t, s.Tx(func(tx *sql.Tx) error {
+		for _, item := range change.Changes {
+			if item.ID == "sync" || item.ID == "queued" {
+				t.Fatal("renewed activity lost")
+			}
+			if _, err := tx.Exec("UPDATE records SET expires=? WHERE id=?", item.Next, item.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+	applied, err := s.cleanupAt(false, preview.Revision, false, now)
+	require(t, err)
+	if Digest(applied) != Digest(preview) || s.Valid(old) || !s.Valid(permanent) || !s.Valid(live) {
+		t.Fatal("estimated bytes or references differ")
+	}
+	next, err := s.cleanupAt(true, "", false, now+1)
+	require(t, err)
+	if next.Classes["draft"].Count != 1 || next.Classes["unreferenced"].Bytes != 0 {
+		t.Fatal("one-second boundary or shared live bytes lost")
+	}
+}

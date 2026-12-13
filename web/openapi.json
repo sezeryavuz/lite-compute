@@ -6192,6 +6192,10 @@
           "parent": {
             "$ref": "#/components/schemas/Identifier"
           },
+          "reviewed": {
+            "type": "integer",
+            "minimum": 0
+          },
           "raw": {
             "$ref": "#/components/schemas/FileObject"
           },

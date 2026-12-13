@@ -49,6 +49,7 @@ func (v *Validation) Active() bool {
 }
 
 type Draft struct {
+	Reviewed   int64       `json:"reviewed,omitzero"`
 	Parent     string      `json:"parent,omitempty"`
 	Validation *Validation `json:"validation,omitempty"`
 	ID         string      `json:"id"`

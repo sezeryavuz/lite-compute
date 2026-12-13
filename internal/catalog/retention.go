@@ -72,7 +72,69 @@ func (s *Store) cacheCandidates(w *sweep, c *Cleanup, now int64, name string, ho
 	return nil
 }
 
-func (s *Store) candidates(tx *sql.Tx, now int64, pressure bool) (Cleanup, sweep, error) {
+type temporaryChange struct {
+	ID             string
+	Previous, Next int64
+}
+
+type deadlineReview struct {
+	OldHours, NewHours int
+	Changes            []temporaryChange
+}
+
+// A longer default applies to future work only. A shorter default can
+// tighten a deadline but must never start the clock at a policy change.
+func (r *deadlineReview) adjust(id string, created, reviewed, expires int64) int64 {
+	if r.NewHours >= r.OldHours {
+		return expires
+	}
+	// Older synchronous reviews did not persist an activity timestamp.
+	// The old deadline bounds their last review from below.
+	activity := max(created, reviewed, expires-int64(r.OldHours)*3600)
+	limit := int64(r.NewHours) * 3600
+	if activity >= expires-limit {
+		return expires
+	}
+	next := activity + limit
+	r.Changes = append(r.Changes, temporaryChange{ID: id, Previous: expires, Next: next})
+	return next
+}
+
+func temporaryRecords(tx *sql.Tx, now int64, change *deadlineReview, c *Cleanup, w *sweep) (map[string]bool, error) {
+	var rows *sql.Rows
+	var err error
+	if change == nil {
+		rows, err = tx.Query("SELECT id,kind,0,0,expires FROM records WHERE kind IN ('draft','export') AND expires>0 AND expires<=? ORDER BY id", now)
+	} else {
+		rows, err = tx.Query(`SELECT id,kind,created,
+        CASE WHEN kind='draft' THEN coalesce(json_extract(CAST(doc AS TEXT),'$.validation.created'),
+            json_extract(CAST(doc AS TEXT),'$.reviewed'),0) ELSE 0 END,
+        expires FROM records WHERE kind IN ('draft','export') AND expires>0 ORDER BY id`)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	due := map[string]bool{}
+	for rows.Next() {
+		var id, kind string
+		var created, reviewed, expires int64
+		if rows.Scan(&id, &kind, &created, &reviewed, &expires) != nil {
+			return nil, ErrStorage
+		}
+		if change != nil && expires > now {
+			expires = change.adjust(id, created, reviewed, expires)
+		}
+		if expires <= now {
+			due[id] = true
+			c.add(kind, 0)
+			w.Records = append(w.Records, id)
+		}
+	}
+	return due, rows.Err()
+}
+
+func (s *Store) candidates(tx *sql.Tx, now int64, pressure bool, adjustment *deadlineReview) (Cleanup, sweep, error) {
 	c := Cleanup{Classes: map[string]Class{}, Protected: []string{"saved versions and results", "active work", "quota and retry windows", "access and deletion history", "unrecognized files"}}
 	w := sweep{}
 	if e := s.stagedCandidates(&w, &c, now); e != nil {
@@ -88,40 +150,28 @@ func (s *Store) candidates(tx *sql.Tx, now int64, pressure bool) (Cleanup, sweep
 	if e := s.cacheCandidates(&w, &c, now, "diagnostics", s.Limits.LogHours, 10*MiB); e != nil {
 		return c, w, e
 	}
-	rows, e := tx.Query("SELECT id, kind FROM records WHERE kind IN ('draft','export') AND expires>0 AND expires<=? ORDER BY id", now)
+	due, e := temporaryRecords(tx, now, adjustment, &c, &w)
 	if e != nil {
 		return c, w, e
 	}
-	for rows.Next() {
-		var id, kind string
-		if rows.Scan(&id, &kind) != nil {
-			rows.Close()
-			return c, w, ErrStorage
-		}
-		c.add(kind, 0)
-		w.Records = append(w.Records, id)
-	}
-	if e = rows.Err(); e != nil {
-		return c, w, e
-	}
-	rows.Close()
-	// Objects shared with a retained record stay live. A new file without a
-	// catalogue entry may belong to an unfinished commit, so allow one hour.
-	rows, e = tx.Query("SELECT id, EXISTS(SELECT 1 FROM parts JOIN records ON record=records.id WHERE object=objects.id AND NOT (kind IN ('draft','export') AND expires>0 AND expires<=?)) FROM objects", now)
+	// A single live use keeps a shared object. A new unregistered file can
+	// still belong to a writer. Leave those files alone during the grace period.
+	rows, e := tx.Query("SELECT objects.id, parts.record FROM objects LEFT JOIN parts ON parts.object=objects.id")
 	if e != nil {
 		return c, w, e
 	}
 	refs := map[string]bool{}
 	for rows.Next() {
 		var id string
-		var retained bool
-		if rows.Scan(&id, &retained) != nil {
+		var record sql.NullString
+		if rows.Scan(&id, &record) != nil {
 			rows.Close()
 			return c, w, ErrStorage
 		}
-		refs[id] = retained
+		refs[id] = refs[id] || record.Valid && !due[record.String]
 	}
 	if e = rows.Err(); e != nil {
+		rows.Close()
 		return c, w, e
 	}
 	rows.Close()
@@ -161,7 +211,7 @@ func (s *Store) cleanupAt(preview bool, revision string, pressure bool, now int6
 	var w sweep
 	e := s.Tx(func(tx *sql.Tx) error {
 		var e error
-		c, w, e = s.candidates(tx, now, pressure)
+		c, w, e = s.candidates(tx, now, pressure, nil)
 		if e != nil {
 			return e
 		}

@@ -46,6 +46,7 @@ func (s *Service) startValidation(c *call, d Draft, schema Schema) answer {
 	before := Digest(d)
 	d.Table = nil
 	d.Material = Object{}
+	d.Reviewed = 0
 	d.Validation = &Validation{ID: ID(), State: "queued", Schema: schema, Created: Now(), OwnerSubmitted: c.p.Owner}
 	if err := s.queue.addValidation(d, c.p, before, c.operation); err != nil {
 		if errors.Is(err, queueFull) {
@@ -99,7 +100,7 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 			if _, e := tx.Exec("DELETE FROM parts WHERE record=? AND role='material'", d.ID); e != nil {
 				return e
 			}
-			if _, e := tx.Exec("UPDATE records SET expires=? WHERE id=?", Now()+int64(st.Limits.DraftHours)*3600, d.ID); e != nil {
+			if _, e := tx.Exec("UPDATE records SET expires=? WHERE id=?", d.Validation.Created+int64(st.Limits.DraftHours)*3600, d.ID); e != nil {
 				return e
 			}
 			if e := Update(tx, d.ID, d); e != nil {

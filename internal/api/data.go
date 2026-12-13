@@ -262,7 +262,8 @@ func (s *Service) draft(c *call) answer {
 			if e := Attach(tx, u.ID, "material", u.Material); e != nil {
 				return e
 			}
-			if _, e := tx.Exec("UPDATE records SET expires=? WHERE id=?", Now()+int64(s.store.Limits.DraftHours)*3600, u.ID); e != nil {
+			u.Reviewed = Now()
+			if _, e := tx.Exec("UPDATE records SET expires=? WHERE id=?", u.Reviewed+int64(s.store.Limits.DraftHours)*3600, u.ID); e != nil {
 				return e
 			}
 			return Update(tx, u.ID, u)

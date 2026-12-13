@@ -55,13 +55,9 @@ func Policy(root string, patch []byte, confirmation, backup string) (Map, error)
 		return nil, e
 	}
 	x := s.Space()
-	// Recompute time-based eligibility against the old inactivity time.
 	now := Now()
-	change := int64(next.DraftHours-old.DraftHours) * 3600
-	var affected, excessV, excessN int
-	if s.DB.QueryRow("SELECT count(*) FROM records WHERE kind IN ('draft','export') AND expires+?<=?", min(0, change), now).Scan(&affected) != nil {
-		return nil, ErrStorage
-	}
+	change := deadlineReview{OldHours: old.DraftHours, NewHours: next.DraftHours}
+	var excessV, excessN int
 	// A cap on new work must never hide earlier data. Show both kinds of
 	// affected evidence before the owner accepts a narrower policy.
 	var oversizedVersions, oversizedReviews int
@@ -78,15 +74,18 @@ func Policy(root string, patch []byte, confirmation, backup string) (Map, error)
 	excessV = max(0, x.Versions-next.Versions)
 	excessN = max(0, x.Attempts-next.Attempts)
 	s.Limits = next
-	w := sweep{}
-	purge := Cleanup{Classes: map[string]Class{}}
-	if s.cacheCandidates(&w, &purge, now, "cache", 6, int64(next.CacheMiB)*MiB) != nil ||
-		s.cacheCandidates(&w, &purge, now, "diagnostics", next.LogHours, 10*MiB) != nil {
+	var purge Cleanup
+	if s.Tx(func(tx *sql.Tx) error {
+		var err error
+		purge, _, err = s.candidates(tx, now, false, &change)
+		return err
+	}) != nil {
 		return nil, ErrStorage
 	}
-	revision := Digest([]any{id, old, next, x.Saved, x.Drafts, x.Versions, x.Attempts, affected, oversizedVersions, oversizedReviews, w.Files})
+	affected := purge.Classes["draft"].Count + purge.Classes["export"].Count
+	revision := Digest([]any{id, old, next, x.Saved, x.Drafts, x.Versions, x.Attempts, affected, oversizedVersions, oversizedReviews, purge.Revision, change.Changes})
 	review := Map{"previous": old, "proposed": next, "revision": revision, "savedExcess": max(0, x.Saved-next.Saved), "versionExcess": excessV,
-		"attemptExcess": excessN, "oversizedVersions": oversizedVersions, "oversizedReviews": oversizedReviews, "eligibleArtifacts": affected, "reclaimable": purge.Classes, "usage": x, "savedRemoval": false,
+		"attemptExcess": excessN, "oversizedVersions": oversizedVersions, "oversizedReviews": oversizedReviews, "eligibleArtifacts": affected, "shortened": len(change.Changes), "reclaimable": purge.Classes, "usage": x, "savedRemoval": false,
 		"draftCutoff": now - int64(next.DraftHours)*3600, "diagnosticCutoff": now - int64(next.LogHours)*3600, "applied": false}
 	if confirmation == "" {
 		return review, nil
@@ -105,9 +104,13 @@ func Policy(root string, patch []byte, confirmation, backup string) (Map, error)
 		if _, e := tx.Exec("UPDATE settings SET value=? WHERE key='limits'", Canon(next)); e != nil {
 			return e
 		}
-		if change < 0 {
-			if _, e := tx.Exec("UPDATE records SET expires=expires+? WHERE kind IN ('draft','export') AND expires>0", change); e != nil {
-				return e
+		for _, item := range change.Changes {
+			result, err := tx.Exec("UPDATE records SET expires=? WHERE id=? AND kind IN ('draft','export') AND expires=?", item.Next, item.ID, item.Previous)
+			if err != nil {
+				return err
+			}
+			if affected, err := result.RowsAffected(); err != nil || affected != 1 {
+				return ErrConflict
 			}
 		}
 		_, e := tx.Exec("INSERT INTO events VALUES(?,?,?,?)", ID(), "policy", now, string(Canon(Map{"rollback": backup, "previous": old, "applied": next})))

@@ -225,6 +225,30 @@ recorded duration and that profile's default of six hours for temporary
 work or 72 hours for diagnostics. Provider limits have a
 [separate procedure](providers.md#free-use-controls).
 
+### Review temporary deadlines
+
+`shortened` counts active deadlines that would move earlier.
+`eligibleArtifacts` counts drafts and export handles that would be
+expired at review time. Read `reclaimable` for counts and file bytes.
+Only files without a surviving reference appear under `unreferenced`.
+Deleting a handle need not free any file bytes. Applying a policy updates
+deadlines and records the decision. Startup and normal cleanup reclaim
+expired objects. Recheck the preview if the deadline or eligible set changes.
+
+Raising the default does not extend an existing deadline. For example,
+a new two-hour draft keeps its deadline through a change to six hours
+and then four. A new draft created under the six-hour policy is capped
+at four hours from its most recent activity. The activity is the upload
+or the latest schema review. An export starts at creation. Earlier
+synchronous reviews may lack an activity timestamp. For those drafts the
+earlier deadline and creation time give a conservative lower bound on
+activity. Inspect the proposed expiry before accepting a reduction.
+
+Run `python3 tests/contract/retention_policy.py "$exe"` to test both
+directions, stale confirmation, a newly expired upload and a saved
+study replay after cleanup. `go test ./internal/catalog -run TestTemporaryDeadlineReview` exercises the one-second transition and
+shared files.
+
 ### What a lower limit affects
 
 The preview reports `oversizedVersions` and `oversizedReviews` when saved
