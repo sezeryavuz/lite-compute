@@ -266,26 +266,8 @@ def records(db, path, schema, quality, limits):
     )
     if fmt == "parquet":
         quality.update(parquet_guard.check(path, limits))
-        cur = db.execute("SELECT * FROM read_parquet(?, hive_partitioning=false)", [path])
-        need([c[0] for c in cur.description] == names, "HEADER", "Check physical column names.")
-        types = [str(c[1]) for c in cur.description]
-        quality["logicalTypes"] = types
-        need(
-            all(
-                "[" not in t
-                and "STRUCT" not in t
-                and "BLOB" not in t
-                and (not t.startswith("TIMESTAMP") or "WITH TIME ZONE" in t)
-                for t in types
-            ),
-            "PARQUET_TYPE",
-            "Use flat scalar values and unambiguous instants.",
-        )
-        i = 0
-        while rows := cur.fetchmany(512):
-            for r in rows:
-                i += 1
-                yield [v.isoformat() if isinstance(v, dt.datetime) else v for v in r], [i, i]
+        for i, row in enumerate(parquet_guard.values(db, path, quality, names), 1):
+            yield [v.isoformat() if isinstance(v, dt.datetime) else v for v in row], [i, i]
         return
     with open(path, "rb") as f:
         magic = f.read(4)

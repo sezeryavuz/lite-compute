@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Minimal independent unsigned test writer for flat required INT32 pages."""
+"""Minimal independent test writer for flat INT32 and UTF-8 pages."""
 
 import gzip
 import struct
@@ -62,28 +62,41 @@ def fixture(
     signedness=17,
     offset=0,
     broken=False,
+    text_bytes=None,
 ):
     root = group((4, 8, blob(b"table")), (5, 5, positive(1)))
+    storage, count = 1, 2
+    if text_bytes is not None:
+        storage, count, signedness, payload = 6, 32, 0, text_bytes
     column = group(
-        (1, 5, positive(1)), (3, 5, positive(0)), (4, 8, blob(b"x")), (6, 5, positive(signedness))
+        (1, 5, positive(storage)), (3, 5, positive(0)), (4, 8, blob(b"x")), (6, 5, positive(signedness))
     )
     body = struct.pack("<ii", -2, 4)
+    if text_bytes is not None:
+
+        def value(n):
+            return struct.pack("<I", n - 4) + b"x" * (n - 4)
+
+        size, remainder = divmod(text_bytes, count)
+        body = value(size) * (count - 1) + value(size + remainder)
     codec = 2 if compressed else 0
     content = gzip.compress(body, mtime=0) if compressed else body
     if broken:
         content = content[:-1]
     if v2:
         header = group(
-            (1, 5, positive(2)),
+            (1, 5, positive(count)),
             (2, 5, positive(nulls)),
-            (3, 5, positive(2)),
+            (3, 5, positive(count)),
             (4, 5, positive(0)),
             (5, 5, positive(def_bytes)),
             (6, 5, positive(0)),
             (7, 1 if compressed else 2, b""),
         )
     else:
-        header = group((1, 5, positive(2)), (2, 5, positive(0)), (3, 5, positive(3)), (4, 5, positive(3)))
+        header = group(
+            (1, 5, positive(count)), (2, 5, positive(0)), (3, 5, positive(3)), (4, 5, positive(3))
+        )
     page = group(
         (1, 5, positive(3 if v2 else 0)),
         (2, 5, positive(payload)),
@@ -102,11 +115,11 @@ def fixture(
     data = prefix + page + content
     decoded = len(prefix) + len(page) + payload + adjust
     meta = group(
-        (1, 5, positive(1)),
+        (1, 5, positive(storage)),
         (2, 9, b"\x25" + positive(0) + positive(3)),
         (3, 9, b"\x18" + blob(b"x")),
         (4, 5, positive(codec)),
-        (5, 6, positive(2)),
+        (5, 6, positive(count)),
         (6, 6, positive(decoded)),
         (7, 6, positive(len(data))),
         (9, 6, positive(4 + len(prefix) + offset)),
@@ -117,11 +130,11 @@ def fixture(
         (2, 6, positive(4)),
         (3, 12, meta),
     )
-    rows = group((1, 9, b"\x1c" + chunk), (2, 6, positive(decoded)), (3, 6, positive(2)))
+    rows = group((1, 9, b"\x1c" + chunk), (2, 6, positive(decoded)), (3, 6, positive(count)))
     footer = group(
         (1, 5, positive(1)),
         (2, 9, b"\x2c" + root + column),
-        (3, 6, positive(2)),
+        (3, 6, positive(count)),
         (4, 9, b"\x1c" + rows),
         *([(8, 12, b"\0")] if encrypted else []),
     )

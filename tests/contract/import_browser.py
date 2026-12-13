@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from client import service
+from parquet_files import fixture
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -168,6 +169,28 @@ def journey(browser, folder):
         page.get_by_text("Explore records and sources", exact=True).click()
         expect(page.locator("#observationWindow")).to_contain_text("failed measurement")
         fit()
+        press("Library")
+        press("Import a table")
+        page.locator("#file").set_input_files(
+            dict(
+                name="synthetic-dont-send.parquet",
+                mimeType="application/octet-stream",
+                buffer=fixture(v2=True, compressed=True),
+            )
+        )
+        expect(page.locator("#reader")).to_have_value("parquet")
+        rights("Signed integers")
+        check("confirm")
+        press("Create and inspect draft")
+        expect(page.locator("#columnChoices")).to_contain_text("INT32 · Signed 32-bit integer · required")
+        expect(page.locator("main")).to_contain_text("1 page checksum verified")
+        fit()
+        fill("col0-unit", "s")
+        accept()
+        expect(page.locator("main")).to_contain_text("in expanded values")
+        fit()
+        press("Freeze version")
+        expect(page.locator("#population")).to_contain_text("-2")
         press("Library")
         press("Import a table")
         choose(b"x\n" + b"1234567\n" * 290000, False)

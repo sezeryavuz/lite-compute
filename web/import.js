@@ -149,6 +149,25 @@ async function inspectDraft(d,draft,format,parent=null,restore=null){
 function tokenList(text){
   return text.split(/\r?\n/).filter(line=>line.length);
 }
+function sourcePages(q){
+  if(!q.physical)return "";
+  const count=(n,singular,plural)=>n+" "+(n===1?singular:plural);
+  const counts=[count(q.rowGroups,"row group","row groups"),count(q.pages,"page","pages"),
+    count(q.dictionaryPages,"dictionary","dictionaries"),count(q.checkedPages,"page checksum","page checksums")+" verified"].join(" · ");
+  return '<h3>Parquet storage</h3><p>'+esc(counts)+'</p><p>'+
+    (q.valueBytes===undefined?"Full validation checks expanded values, including reuse of dictionary entries.":
+      esc(humanBytes(q.valueBytes)+" in expanded values · "+humanBytes(q.expansionLimit)+" limit"))+'</p>';
+}
+function physicalColumn(q,i){
+  const c=q.physical?.[i];
+  if(!c)return "";
+  const kind=c.kind==="integer"?(c.signed?"Signed ":"Unsigned ")+c.bits+"-bit integer":
+    c.kind==="decimal"?"Decimal · precision "+c.precision+" · scale "+c.scale:
+    c.utc?"UTC instant · "+c.tick:c.kind;
+  const storage=["BOOLEAN","INT32","INT64","","FLOAT","DOUBLE","BYTE_ARRAY","FIXED_LEN_BYTE_ARRAY"][c.storage];
+  const warning=c.kind.startsWith("binary")?" Source values already have floating-point precision.":"";
+  return '<p class="examplesText">Stored as '+esc(storage+" · "+kind+" · "+(c.nullable?"nullable":"required")+warning)+'</p>';
+}
 function columnsReview(p,exact){
   const absent=new Set((p.quality.absent||[]).map(([row,col])=>row+"."+col));
   const visible=p.proposal.columns.slice(0,24);
@@ -194,7 +213,7 @@ function schemaReview(d,draft,peek,parent,restore){
   show(heading("Unvalidated draft · "+format,d.title)+
     panel('<h2>Review the first '+peek.sample.length+' records</h2>'+columnsReview(peek,exact)+
       '<p>Original · '+humanBytes(draft.raw.bytes)+' · '+fields.length+' columns. Angle brackets identify absent, null or empty cells.</p>'+
-      details("Source SHA-256 and parser observations",{sha256:draft.raw.sha256,...peek.quality}))+
+      sourcePages(peek.quality)+details("Source SHA-256 and parser observations",{sha256:draft.raw.sha256,...peek.quality}))+
     panel('<h2>Column decisions</h2><p>'+(reuse?"Matching columns start with the previous version’s interpretation.":"Suggested types use this sample only.")+
       ' Confirm each numeric unit, including 1 for dimensionless quantities. Use an identifier to preserve codes with leading zeros.</p>'+
       '<div id="columnChoices"></div>')+
@@ -213,7 +232,7 @@ function schemaReview(d,draft,peek,parent,restore){
       const i=offset+j, prefix="col"+i+"-";
       const examples=peek.sample.slice(0,3).map(row=>JSON.stringify(row[i])).join(" · ");
       const tokens=peek.quality.possibleTokens?.[i]||[];
-      return '<fieldset><legend>'+esc(i+1+" · "+f.name)+'</legend><p class="examplesText">'+esc(examples)+'</p>'+
+      return '<fieldset><legend>'+esc(i+1+" · "+f.name)+'</legend>'+physicalColumn(peek.quality,i)+'<p class="examplesText">'+esc(examples)+'</p>'+
         (tokens.length?'<p>Review possible missing tokens · <code>'+esc(tokens.map(k=>JSON.stringify(k)).join(", "))+'</code></p>':"")+
         '<div class="fields">'+(exact?'<p>Exact decimal · '+esc(f.id)+'</p>':
         field(prefix+"id","Stable ID",f.id)+select(prefix+"type","Type",types))+
@@ -309,7 +328,7 @@ function freezeReview(d,draft,spec,tag,peek,parent){
   show(heading("Validated draft",d.title)+
     panel('<h2>'+t.rows.toLocaleString("en")+' observations</h2>'+
       (t.sample.length?sample(t):"<p>The first record exceeds the display limit. Review the source before freezing.</p>")+
-      table(["ID","Name","Type","Unit","Quality counts"],rows)+
+      sourcePages(quality)+table(["ID","Name","Type","Unit","Quality counts"],rows)+
       warnings.map(w=>'<p class="notice">'+esc(w)+'</p>').join("")+
       details("All checks and hashes",{source:draft.raw.sha256,typed:t.typed,schema:t.schema,quality}))+
     panel('<h2>Save this interpretation?</h2><p>Changes to the file or its interpretation require a linked version and another validation.</p>'+

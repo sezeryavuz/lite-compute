@@ -141,3 +141,37 @@ Earlier readers split only at the row limit. For a large-field table
 that crossed the byte limit, preserve the old run. Expect a reader and
 possibly a typed digest difference after the upgrade. Compare records
 and units before attributing a change to the measurements.
+
+## Review Parquet before freezing
+
+Choose the local Parquet reader for a single flat file. Inspect the
+physical storage and nullability beside each suggested interpretation.
+Check integer width and sign, decimal precision and scale, and the unit
+of a UTC timestamp. The preview counts row groups, pages, dictionaries
+and optional page checksums. A missing checksum gives no assurance of
+integrity. Retain the original file and verify its source digest.
+
+The reader checks the [Parquet page and metadata format](https://github.com/apache/parquet-format/blob/master/src/main/thrift/parquet.thrift)
+inside the isolated data worker before opening value columns. It rejects
+external chunks, encryption, overlapping chunks, multiple dictionary
+pages per chunk, mismatched counts and lengths, ambiguous times,
+nested data and incompatible annotations. Limits include 10,000 row
+groups, a 16 MiB footer, 1 MiB per page header and 16 MiB each for
+encoded and uncompressed page bodies. Dictionary entries cannot exceed
+the row group count or two million. Each optional page CRC covers the
+stored body. Gzip verification accepts one complete member.
+
+Plain, Snappy, gzip, Brotli, Zstandard and raw LZ4 are covered. See the
+[codec definitions](https://parquet.apache.org/docs/file-format/data-pages/compression/)
+and the [locked decoder](https://github.com/duckdb/duckdb/blob/v2.0.1/extension/parquet/column_reader.cpp).
+Page decompression uses bounded destinations. The service charges
+uncompressed page sizes including headers, and separately checks logical
+values using fixed physical widths plus variable payloads on every row.
+Each measure must fit both the profile allowance and 100 times the original
+file size. Highly repetitive inputs can legitimately exceed that ratio.
+Export a smaller permitted table from the original source and review it
+again. The general typed payload limit also applies.
+
+Run `python3 tests/contract/parquet_pages.py ./litecompute` for plain
+and compressed checks, independent v1 and v2 page fixtures, a repeated
+dictionary, the 16 MiB boundary and malformed inputs.
