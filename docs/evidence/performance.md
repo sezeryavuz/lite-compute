@@ -25,7 +25,8 @@ inconsistent digest or excessive measurement fails the check. A cold series
 has 20 launches. Timed groups have one recorded warm-up and 30 new libraries.
 The summary excludes warm-ups from timing and includes them in resource maxima.
 P95 uses sorted position ⌈0.95 n⌉. The three individual large drills are
-reported separately.
+reported separately. Use the [failed observation check](#measured-worker-limits)
+to verify the rejection of a retained over-budget series.
 
 ```sh
 python3 -B tests/performance/report.py docs/evidence/cold-*.jsonl docs/evidence/run-*.jsonl docs/evidence/spill-*.jsonl
@@ -153,6 +154,55 @@ peak was 267,456,512 bytes for the near-limit input.
 | laptop | near-limit | 1.931 / 2.070 | 1.377 / 1.459 | 1.406 / 1.464 | 113.89 | 255.31 | — | 24.29 | 8.15 |
 | laptop | C | 4.325 / 5.076 | 3.459 / 4.139 | 3.989 / 4.299 | 269.33 | 199.94 | — | 39.70 | 24.01 |
 | laptop | C64 | 5.952 / 7.973 | 3.501 / 5.368 | 5.567 / 7.060 | 367.76 | 200.89 | — | 53.63 | 34.24 |
+
+## Measured worker limits
+
+The [Linux observations](run-linux-96218f9.jsonl) and the [macOS
+observations](exceeded-mac-96218f9.jsonl) cover
+`96218f98fa4c242e4ea2f2bf92891974b9721529` with harness `e90a908`.
+The macOS executable SHA-256 is
+`876babf26e8157f93b5025fc975af80d13739750f369ac8ed9b69e29b6a9ce5f`.
+The Linux image manifest SHA-256 is
+`3fd2a959a0cbd71ac5c0b4d66f3ad5bd58015cdcf40f19eebf077b77c8d50c1f`.
+The platforms ran concurrently on the host described above, with other local
+builds in progress. All 372 application journeys completed. Each included
+a new import, a full fit and a replay without a result cache.
+
+**The laptop timing check failed.** C fits in trials 12 and 29 took
+6.808153 and 8.061669 seconds. The first is the 29th ordered value of 30,
+above the 6 s p95 limit. The median was 3.933438 s. The 64-column laptop
+repeat and both small-service series met their respective limits.
+Keep both slow trials. The reporter must exit with status 1 on the Mac data.
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/run-linux-96218f9.jsonl
+python3 -B tests/performance/report.py docs/evidence/exceeded-mac-96218f9.jsonl
+```
+
+Read the columns as in the baseline. Worker is the highest sampled worker
+RSS in MiB, including Linux VmHWM samples. The raw macOS high-water field
+covers completed child processes of the test client and can include prior
+trials. Maximum worker usage relative to the declared allowance was 73.59%
+of 320 MiB on the laptop and 73.20% on the small host for the near-limit
+example. The other pool peaks were below 25% of 704 MiB. Both C variants used a
+three-column design. The largest small-service cgroup peak was 265.37 MiB
+including helpers and charged file cache. Neither the application-wide nor
+the temporary storage limits were exceeded in these samples.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Worker | Cgroup | Steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.071 / 0.280 | 0.033 / 0.097 | 0.059 / 0.188 | 23.73 | 99.30 | 68.79 | 49.23 | 0.02 | 0.00 |
+| small | B | 2.841 / 3.593 | 2.182 / 2.712 | 2.437 / 2.925 | 175.10 | 138.39 | 107.36 | 96.66 | 0.04 | 0.02 |
+| small | legacy | 1.399 / 2.034 | 1.033 / 1.626 | 1.080 / 1.452 | 94.72 | 228.16 | 199.02 | 218.81 | 18.53 | 8.15 |
+| small | near-limit | 2.209 / 2.467 | 1.555 / 1.793 | 1.651 / 3.677 | 142.44 | 262.43 | 234.23 | 265.37 | 24.24 | 8.15 |
+| small | C | 5.570 / 8.709 | 4.558 / 7.616 | 5.217 / 7.438 | 360.34 | 182.82 | 152.11 | 181.58 | 39.90 | 22.75 |
+| small | C64 | 7.247 / 9.725 | 4.524 / 7.014 | 7.174 / 10.015 | 471.51 | 184.04 | 152.22 | 196.03 | 53.83 | 33.27 |
+| laptop | A | 0.128 / 0.171 | 0.069 / 0.095 | 0.086 / 0.129 | 20.93 | 53.77 | 22.53 | — | 0.03 | 0.00 |
+| laptop | B | 2.954 / 3.325 | 2.197 / 2.442 | 2.427 / 2.658 | 180.39 | 157.78 | 126.09 | — | 0.09 | 0.02 |
+| laptop | legacy | 1.296 / 1.498 | 0.964 / 1.099 | 0.963 / 1.066 | 82.71 | 204.56 | 172.95 | — | 18.57 | 8.15 |
+| laptop | near-limit | 2.036 / 2.285 | 1.452 / 1.607 | 1.456 / 2.617 | 120.83 | 266.00 | 235.50 | — | 24.28 | 9.06 |
+| laptop | C | 4.828 / 9.045 | 3.933 / 6.808 | 4.433 / 8.774 | 301.04 | 201.86 | 170.64 | — | 39.77 | 24.29 |
+| laptop | C64 | 6.543 / 10.278 | 3.918 / 5.170 | 6.236 / 7.467 | 403.13 | 200.94 | 170.77 | — | 53.69 | 34.08 |
 
 ## Out-of-core operations
 

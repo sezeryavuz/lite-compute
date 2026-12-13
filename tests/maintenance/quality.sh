@@ -12,6 +12,7 @@ python3 -B tests/contract/motion.py ./litecompute
 go test ./internal/exact -run '^$' -fuzz '^FuzzParser$' -fuzztime=5s -parallel=2
 python3 tests/maintenance/events.py
 python3 tests/performance/guards.py
+python3 tests/performance/exceeded.py
 python3 tests/performance/report.py docs/evidence/cold-*.jsonl docs/evidence/run-*.jsonl docs/evidence/spill-*.jsonl >/dev/null
 python3 tests/maintenance/runbooks.py
 python3 tests/maintenance/repository.py

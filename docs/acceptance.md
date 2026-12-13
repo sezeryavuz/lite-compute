@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Small service allowance trials | 96218f9 | passed | `e90a908` harness, [Linux data](evidence/run-linux-96218f9.jsonl), 186 observations. C fit p95 7.615891 s, C64 7.014215 s. Worker, cgroup, disk and scratch within bounds. |
+| Laptop allowances | 96218f9 | passed | [186 native journeys](evidence/exceeded-mac-96218f9.jsonl). Every monitored memory, scratch and disk check passed. Near-limit input used at most 73.59% of its worker allowance. |
+| Laptop C latency under concurrent builds | 96218f9 | failed | [Timed observations](evidence/performance.md#measured-worker-limits), p95 6.808153 s against 6 s in C. `tests/performance/exceeded.py` requires rejection. All 30 C64 fits together passed the p95 test. |
+| Linux amd64 branch and draft | ca36f57 | passed | GitHub Actions 49174424820, 49174428116 and 49174436403. Source and offline package, disconnected rehearsal, scientific and browser contracts, and required check passed in each. |
 | Worker accounting checks | e90a908 | passed | `guards.py` verifies ceiling and first-byte excess on worker, scratch and cgroup, missing samples and p95. One warm-up and one timed pass per platform for A, B, legacy and C at 96218f9 on macOS and Linux arm64 checked capture. Longer trials measured separately. |
 | Resource preview in three profiles | 96218f9 | passed | `allocation` on macOS after reopen. Verified exact and general computation, scratch, buffer and deadline. `browser`, `choices_browser`, all 64 `interface` operations and `reduced_limits` passed. Browser Motion, Assay and Factorial took 3.276, 5.665 and 8.383 seconds. |
 | Large library preview | 88ceb69 | failed | `allocation` at 49a7ff2. The general worker limit was 1536 MiB. The preview showed 704 MiB and omitted the buffer and scratch limits. |
