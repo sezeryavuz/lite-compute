@@ -4,9 +4,9 @@ Use the Git revision of the test report for each result. A check on one machine
 does not establish a platform or release claim. The baseline is the README-only
 commit cd703f3. All release decisions remain open.
 
-| Check | Evidence | Baseline |
+| Check | Evidence | Status and revision |
 | --- | --- | --- |
-| Exact motion and two-directory replay | independent.py, nine hashes and fractions | untested |
+| Exact motion and two-directory replay | make test, independent.py and browser.py, two libraries, all nine hashes, invalid precision, constant predictor, twenty retries | passed 4ece2bdd5935d282a3c3d55042ccd572b1fcf5a3 on macOS arm64 |
 | Storage, formats and lineage | hostile inputs, B, D | untested |
 | Inference and diagnostics | R, StRD, counterexamples and C | untested |
 | HP1 scope and redaction | canary, browser, process | untested |

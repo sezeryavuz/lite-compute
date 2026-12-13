@@ -1,0 +1,13 @@
+LiteCompute
+
+Original software is provided under Apache-2.0. Original documentation and
+artwork are offered under CC-BY-4.0. Attribute LiteCompute contributors,
+identify changes and link https://creativecommons.org/licenses/by/4.0/.
+
+The synthetic examples in web/examples and the generated numeric fixtures
+in testdata are dedicated under CC0-1.0 where the contributors hold rights.
+See https://creativecommons.org/publicdomain/zero/1.0/.
+
+Third-party components, numerical references and imported research keep their
+own terms. Software licensing does not grant permission to distribute a
+source table, diagnostic record or research result. No endorsement is implied.
