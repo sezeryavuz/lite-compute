@@ -38,6 +38,11 @@ OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/science/orde
 OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/odds_fault.py
 python3 tests/contract/rare_events.py "$exe"
 python3 tests/contract/subnormal.py "$exe"
+python3 -IB tests/science/quantile_reference.py
+python3 -IB tests/science/count_bounds.py
+python3 tests/contract/quantiles.py "$exe"
+python3 tests/contract/count_limits.py "$exe"
+python3 tests/contract/binary_edges.py "$exe"
 python3 tests/contract/width.py "$exe"
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 "build/$target/python/bin/python3" -IB tests/science/posthoc.py

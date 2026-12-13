@@ -32,7 +32,7 @@ the explicit recalculation tests on earlier receipts.
 See [profiles and denominators](population.md) for missingness, counts and independent units.
 See [ranks and trimmed means](ranks.md) for ordered outcomes, ties and exact test size limits.
 
-See the [independent reference environments](secondary.md) for HC3, trimmed means and conditional odds, and [distributions](distributions.md) for small tails.
+See the [independent reference environments](secondary.md) for HC3, trimmed means and conditional odds, and [distributions](distributions.md) for small tails and exact [integer cutoffs](distributions.md#integer-cutoffs).
 
 ## Grouped calculations
 

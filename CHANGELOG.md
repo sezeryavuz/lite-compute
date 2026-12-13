@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+* Review [binomial and Poisson cutoffs](docs/methods/distributions.md#integer-cutoffs)
+  calculated before distribution 1.0.2. The new result shows the input
+  probability and count with enough digits to distinguish adjacent values.
+  Calculation stops if the cutoff cannot be resolved.
+* Accept reviewed subnormal measurements in the typed float reader. Exact
+  decimal and precision rules still apply.
+* Keep pending provider preference changes separate from a defaults review.
+  The owner sees whether another tab changed the limits during a save.
+
 * Recalculate very small [regression, Pearson and ANOVA probabilities](docs/methods/log-tests.md)
   with the new method versions. Earlier results remain readable. Check
   the logarithm before interpreting an extreme probability.

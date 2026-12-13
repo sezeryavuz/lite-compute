@@ -9,7 +9,7 @@
 
 **Development build for a single owner.** Use the [current checks and platform limits](docs/status.md) before installing. The build targets Apple silicon and Linux arm64 or amd64. The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns, with lower analysis limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion. Independent scientific, security and distribution reviews remain open.
 
-**Returning to an earlier result?** Check the [retired methods](docs/methods/compatibility.md#comparison-notes). In particular, Fisher 1.0.0 could omit one tail of a very small two-sided probability. [Review the example](docs/methods/small-probabilities.md) and check [log probabilities in earlier regression, Pearson and ANOVA results](docs/methods/log-tests.md) before reuse.
+**Returning to an earlier result?** Check the [retired methods](docs/methods/compatibility.md#comparison-notes). In particular, Fisher 1.0.0 could omit one tail of a very small two-sided probability. [Review the example](docs/methods/small-probabilities.md) and check [log probabilities in earlier regression, Pearson and ANOVA results](docs/methods/log-tests.md) before reuse. Recalculate [binomial and Poisson cutoffs](docs/methods/distributions.md#integer-cutoffs) from versions 1.0.0 and 1.0.1.
 
 ## Run your first study
 

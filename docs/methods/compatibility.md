@@ -49,8 +49,15 @@ load implementation code from an export.
 * [Rank and Fisher 1.0.1](small-probabilities.md) preserve small log
   probabilities and compare exact integer weights for Fisher. The 1.0.0
   contracts are retired. Recheck old small probabilities before reuse.
-* [Distribution 1.0.1](distributions.md) preserves log tails. Contract 1.0.0
-  can report an underflow as zero. It is unavailable for new runs and replays.
+* [Distribution 1.0.2](distributions.md#integer-cutoffs) checks discrete
+  cutoffs against the requested probability and preserves log tails.
+  Earlier versions can select the wrong count near a jump. In 1.0.0 a small
+  probability may also appear as zero. Neither earlier contract can run.
+* The typed float reader accepts reviewed subnormal values such as `5e-324`.
+  The [reader check](../../tests/contract/binary_edges.py) covers both signs,
+  all finite exponent fields, out-of-range inputs and loss of distinctions.
+  A fresh replay of an older typed input can identify the parser as the
+  first difference even if the new reader produces identical numbers.
 * [Large baselines and cancellation](translation.md) affect historical
   spread, association, comparison, ANOVA, dot product and regression
   calculations. The replacement regression and HC3 contracts at 1.0.2
