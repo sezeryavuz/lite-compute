@@ -109,7 +109,7 @@ def run():
                 check(begin, "validate", v["table"])
                 base = "/versions/" + v["id"]
                 recipe = dict(
-                    method="linear@1.0.2",
+                    method="linear@1.0.3",
                     response="x3",
                     predictors=["x0", "x2"],
                     floatReview=True,

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -47,16 +48,23 @@ var catalogue = []descriptor{
 	{"distribution", "M1", "Distribution probabilities and cutoffs", "response distribution operation parameters", "descriptive", "V", "Normal, Student t, chi-square, F, binomial or Poisson. Review support and tails."},
 }
 
-func implementation(key string) string {
+func methodPatch(key string) int {
 	switch key {
 	case "linear", "hc3":
-		return key + "@1.0.2"
-	case "describe", "covariance", "pearson", "one", "welch", "student", "yuen", "anova", "welch_anova", "dot", "distribution", "mann_whitney", "signed_rank", "fisher":
-		return key + "@1.0.1"
+		return 3
+	case "pearson", "anova", "welch_anova":
+		return 2
+	case "describe", "covariance", "one", "welch", "student", "yuen", "dot", "distribution", "mann_whitney", "signed_rank", "fisher":
+		return 1
 	default:
-		return key + "@1.0.0"
+		return 0
 	}
 }
+
+func implementation(key string) string {
+	return key + "@1.0." + strconv.Itoa(methodPatch(key))
+}
+
 func withheld(key string) bool {
 	return key == "tukey" || key == "games_howell"
 }
@@ -130,12 +138,9 @@ func (s *Service) methods(c *call) answer {
 		m := Map{"id": id, "schema": "/api/v1/openapi.json#/components/schemas/Recipe_" + d.key, "name": d.title, "category": d.section, "required": params, "design": d.design,
 			"cost": d.work, "precision": precision, "assumptions": d.assumptions, "blocked": reason, "available": reason == "",
 			"missingDefault": "stop", "status": "development", "version": vid}
-		retired := []string{}
-		if !strings.HasSuffix(id, "@1.0.0") {
-			retired = append(retired, d.key+"@1.0.0")
-		}
-		if strings.HasSuffix(id, "@1.0.2") {
-			retired = append(retired, d.key+"@1.0.1")
+		retired := make([]string, methodPatch(d.key))
+		for patch := range retired {
+			retired[patch] = d.key + "@1.0." + strconv.Itoa(patch)
 		}
 		m["retired"] = retired
 		for field, value := range d.guidance(s.store.Limits) {

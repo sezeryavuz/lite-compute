@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 from common import need, real, unit
-from inference import probability
+from inference import LOG_MIN_NORMAL, probability
 from reductions import exact_dot, origin
 from scipy import linalg, special, stats
 from units import difference, product, quotient
@@ -59,9 +59,10 @@ def tail(t, df, robust):
         logp = math.log(2) + stats.norm.logsf(abs(t))
     else:
         logp = math.log(2) + stats.t.logsf(abs(t), df)
-        if not math.isfinite(logp):
+        if not math.isfinite(logp) or logp < LOG_MIN_NORMAL:
             # I_z(df/2,1/2) is the two-tailed Student probability. Evaluate
-            # its log with the hypergeometric expansion for underflowed tails.
+            # its log directly for subnormal and underflowed tails.
+            logp = -math.inf
             z = df / (df + t * t)
             h = df / 2
             if 0 < z < 1:

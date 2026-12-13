@@ -325,7 +325,7 @@ def run():
     ready = start(initial, True)
     emit(dict(ready=ready, initialBytes=size(initial)))
     once("locked", *denied, mounts=bound(initial), ok=False)
-    study = trial("primary")
+    study = trial("primary", {"historical": baseline != updated})
     items = study["items"]
     emit(
         {
@@ -336,7 +336,7 @@ def run():
             "usage": study["storage"]["usage"],
         }
     )
-    if os.getenv("LC_HOSTED_FULL"):
+    if os.getenv("LC_HOSTED_FULL") and updated == baseline:
         emit({"boundaries": trial("boundaries")})
         emit({"dimensions": trial("dimensions")})
     emit({"overload": trial("overload", items)})
@@ -371,6 +371,10 @@ def run():
     emit({"updatedReadback": trial("verify", items)["readback"]})
     if updated != baseline:
         emit({"migrationReplays": trial("migrated", items)})
+        # Measure design limits with the candidate solver, never a retired one.
+        if os.getenv("LC_HOSTED_FULL"):
+            emit({"boundaries": trial("boundaries")})
+            emit({"dimensions": trial("dimensions")})
     assert trial("withdraw", spare)["revoked"]
     stop()
     t = now()

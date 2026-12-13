@@ -16,13 +16,10 @@ MODELS = {"linear", "hc3"}
 REVISED = {
     "describe",
     "covariance",
-    "pearson",
     "one",
     "welch",
     "student",
     "yuen",
-    "anova",
-    "welch_anova",
     "dot",
     "distribution",
     "mann_whitney",
@@ -33,6 +30,8 @@ REVISED = {
 
 def current_version(key):
     if key in MODELS:
+        return "1.0.3"
+    if key in {"pearson", "anova", "welch_anova"}:
         return "1.0.2"
     return "1.0.1" if key in REVISED else "1.0.0"
 

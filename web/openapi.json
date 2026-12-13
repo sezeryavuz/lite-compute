@@ -8317,7 +8317,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "pearson@1.0.1"
+            "const": "pearson@1.0.2"
           },
           "where": {
             "type": "array",
@@ -9225,7 +9225,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "welch_anova@1.0.1"
+            "const": "welch_anova@1.0.2"
           },
           "where": {
             "type": "array",
@@ -9285,7 +9285,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "anova@1.0.1"
+            "const": "anova@1.0.2"
           },
           "where": {
             "type": "array",
@@ -9469,7 +9469,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "linear@1.0.2"
+            "const": "linear@1.0.3"
           },
           "where": {
             "type": "array",
@@ -9561,7 +9561,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "hc3@1.0.2"
+            "const": "hc3@1.0.3"
           },
           "where": {
             "type": "array",

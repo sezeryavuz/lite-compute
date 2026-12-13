@@ -33,10 +33,14 @@ function retiredMethod(id){
       "Retired calculation. A small rank-test probability could lose its log value. Review a fresh calculation before interpreting it."};
   }
   const model=key==="linear"||key==="hc3";
-  if(model&&version==="1.0.0")return {replacement:key+"@1.0.2",
+  const tests=["pearson","anova","welch_anova"].includes(key);
+  const replacement=key+(model?"@1.0.3":tests?"@1.0.2":"@1.0.1");
+  if(model&&version==="1.0.2"||tests&&version==="1.0.1")
+    return {replacement,reason:"Retired calculation. A very small probability and its logarithm can lose precision. Review a fresh calculation before interpreting the tail."};
+  if(model&&version==="1.0.0")return {replacement,
     reason:"Retired solver. Diagnostic positions differed across systems for repeated residuals."};
-  if(model&&version==="1.0.1"||version==="1.0.0"&&["describe","covariance","pearson","one","welch","student","yuen","anova","welch_anova","dot"].includes(key)){
-    return {replacement:key+(model?"@1.0.2":"@1.0.1"),
+  if(model&&version==="1.0.1"||version==="1.0.0"&&(tests||["describe","covariance","one","welch","student","yuen","dot"].includes(key))){
+    return {replacement,
       reason:"Retired calculation. Rounding can obscure small differences on a large measurement baseline or lose cancelling products."};
   }
   return null;

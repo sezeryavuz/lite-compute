@@ -130,7 +130,7 @@ and retired versions remain unavailable.
 ./litecompute serve --data data --components=core
 ./litecompute serve --data data --components=core,columnar
 ./litecompute serve --data data --components=core,columnar,statistics \
-  --methods=summary@1.0.0,ols1@1.0.0,welch@1.0.1,linear@1.0.2
+  --methods=summary@1.0.0,ols1@1.0.0,welch@1.0.1,linear@1.0.3
 ```
 
 Use one command at a time. The first admits exact CSV, exact summaries

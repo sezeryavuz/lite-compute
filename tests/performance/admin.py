@@ -59,7 +59,7 @@ def run(folder, old, new):
     with service(primary_dir, profile="laptop", executable=old) as (host, code, proc):
         with Sample(proc.pid, primary_dir) as s:
             c = Client(host, code)
-            refs = primary(c)
+            refs = primary(c, historical=True)
             sources = padding(c)
             recording = c.get("/storage")
             result["prior"] = c.get("/runs/" + refs["A"]["run"])["environment"]["build"]

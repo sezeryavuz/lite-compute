@@ -83,7 +83,23 @@ def migrated(c, items):
         r = c.get("/runs/" + items[case]["run"])
         before = items[case]["hashes"]
         assert r["result"]["hashes"] == before
-        fresh = replay(r)
+        # The original Factorial version is intentionally retired. Preserve
+        # the earlier record and explicitly review this fixed synthetic
+        # recipe before calculating the replacement in the same library.
+        replaced = case == "C"
+        if replaced:
+            assert r["recipe"] == dict(models.recipe, method="linear@1.0.2")
+            denied = c.post("/runs/" + r["id"] + "/replays/preview", expected=422)
+            assert denied["error"]["code"] == "BLOCKED"
+            v = c.get("/versions/" + items[case]["version"])
+            c.replay(v, c.export(r), bad="BLOCKED")
+            revised = c.fit(v, models.recipe)
+            assert revised["id"] != r["id"] and revised["recipe"] == models.recipe
+            assert revised["result"]["estimates"] == r["result"]["estimates"]
+            assert c.get("/runs/" + r["id"]) == r
+            fresh = replay(revised)
+        else:
+            fresh = replay(r)
         after = fresh["result"]["hashes"]
         assert before.keys() == after.keys()
         assert fresh["result"]["estimates"] == r["result"]["estimates"]
@@ -93,18 +109,22 @@ def migrated(c, items):
         if case == "B":
             stages["transform"] = "transform"
         changes = {field for stage, field in stages.items() if prior[stage] != active[stage]}
-        assert changes == {k for k in before if before[k] != after[k]}
+        expected = changes | ({"recipe"} if replaced else set())
+        assert expected == {k for k in before if before[k] != after[k]}
         report = fresh["verification"]
-        assert set(report["differences"]) - {"environment"} == changes
-        assert report["state"] == ("different" if changes else "exact match")
+        delta = changes - {"method"} if replaced else changes
+        assert set(report["differences"]) - {"environment"} == delta
+        assert report["state"] == ("different" if delta else "exact match")
         repeated = replay(fresh)
         assert repeated["verification"]["state"] == "exact match"
         assert after == repeated["result"]["hashes"]
         evidence[case] = {"changedImplementations": sorted(changes), "seconds": round(now() - start, 5)}
+        if replaced:
+            evidence[case]["reviewedReplacement"] = True
     return evidence
 
 
-def primary(c):
+def primary(c, historical=False):
     items = {}
 
     def record(k, v, r, start, fit):
@@ -137,11 +157,13 @@ def primary(c):
     start = now()
     v = c.upload(c.dataset("Factorial"), raw, models.schema)
     fit = now()
-    r = c.fit(v, models.recipe)
+    regression = dict(models.recipe, method="linear@1.0.2") if historical else models.recipe
+    r = c.fit(v, regression)
     e = r["result"]["estimates"]
     assert r["result"]["counts"]["used"] == 120000
     close([x["estimate"] for x in e["coefficients"]] + [e["r2"]], [10, 2, -3, 13 / 14])
     record("C", v, r, start, fit)
+    items["C"]["regression"] = regression["method"]
     return items
 
 
@@ -191,10 +213,13 @@ def boundaries(c):
 
 def overload(c, items, crash):
     path = "/versions/" + items["C"]["version"]
-    _, h = c.call("POST", path + "/preview", models.recipe)
+    method = items["C"]["regression"]
+    assert method in {models.recipe["method"], "linear@1.0.2"}
+    regression = dict(models.recipe, method=method)
+    _, h = c.call("POST", path + "/preview", regression)
 
     def submit(key=None, expected=202):
-        return c.post(path + "/jobs", models.recipe, match=h["ETag"], key=key, expected=expected)
+        return c.post(path + "/jobs", regression, match=h["ETag"], key=key, expected=expected)
 
     key = uuid.uuid4().hex
     with concurrent.futures.ThreadPoolExecutor(20) as pool:
@@ -249,7 +274,7 @@ def main(request):
 
         return evaluate(c, prior)
     if step == "primary":
-        return {"items": primary(c), "storage": c.get("/storage")}
+        return {"items": primary(c, historical=prior["historical"]), "storage": c.get("/storage")}
     if step == "boundaries":
         return boundaries(c)
     if step == "dimensions":

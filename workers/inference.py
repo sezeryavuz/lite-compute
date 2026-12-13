@@ -2,6 +2,7 @@
 """Explicit effect directions and denominators for independent units and pairs."""
 
 import math
+import sys
 from bisect import bisect_left, bisect_right
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from itertools import combinations, repeat
@@ -15,14 +16,22 @@ from tails import log_gamma_tail, log_student_two_sided, log_survival_f, preserv
 from tallies import level_text
 from units import difference, product, quotient
 
+MIN_NORMAL = sys.float_info.min
+LOG_MIN_NORMAL = math.log(MIN_NORMAL)
+
 
 def probability(out, p, logp=None):
-    if p == 0:
-        out.update(p=None, tail="Below binary64 resolution")
-        if logp is not None and math.isfinite(logp):
-            out["logP"] = logp
+    need(0 <= p <= 1, "PROBABILITY")
+    if p < MIN_NORMAL:
+        # A subnormal p can be several orders of magnitude less precise
+        # than its direct log tail. Never take the log of its rounded value.
+        if logp is None or not math.isfinite(logp):
+            out.update(p=None, tail="Tail unresolved at this precision")
+        elif p == 0 and logp < LOG_MIN_NORMAL:
+            out.update(p=None, logP=logp, tail="Below binary64 resolution")
+        else:
+            return log_probability(out, logp)
     else:
-        need(0 < p <= 1, "PROBABILITY")
         out["p"] = p
         if p < 1e-8:
             out["logP"] = math.log(p)
@@ -32,7 +41,7 @@ def probability(out, p, logp=None):
 def log_probability(out, logp):
     """Avoid reporting a subnormal with misleading relative precision."""
     need(math.isfinite(logp) and logp <= 0, "PROBABILITY")
-    if logp < math.log(np.finfo(float).tiny):
+    if logp < LOG_MIN_NORMAL:
         out.update(p=None, logP=logp, tail="Below normal binary64 range")
     else:
         out.update(p=math.exp(logp), logP=logp)
@@ -89,7 +98,9 @@ def association(a):
                         )
                         t = float(estimate) * math.sqrt((a.n - 2) / ((1 - estimate) * (1 + estimate)))
                         out["statistic"] = t
-                        probability(out, p, log_student_two_sided(abs(t), a.n - 2) if p == 0 else None)
+                        probability(
+                            out, p, log_student_two_sided(abs(t), a.n - 2) if p < MIN_NORMAL else None
+                        )
                     else:
                         out.update(interval=None, reason="At least four nonperfect pairs required.")
         results.append(out)
@@ -313,7 +324,7 @@ def independent_means(a):
     )
     a.warnings.append("CHECK_INDEPENDENCE_NORMALITY_INFLUENCE")
     logp = math.log(2) + stats.t.logsf(abs(statistic), df)
-    if not math.isfinite(logp):
+    if not math.isfinite(logp) or logp < LOG_MIN_NORMAL:
         logp = log_student_two_sided(float(statistic), float(df))
     return probability(out, 2 * stats.t.sf(abs(statistic), df), logp)
 
@@ -446,7 +457,7 @@ def categorical(a, cells, groups, levels, out):
             cramerV=math.sqrt(chi / (a.n * min(m.shape[0] - 1, m.shape[1] - 1))),
         )
         logp = stats.chi2.logsf(chi, df)
-        if not math.isfinite(logp):
+        if not math.isfinite(logp) or logp < LOG_MIN_NORMAL:
             logp = log_gamma_tail(df / 2, chi / 2, True)
         return probability(out, p, logp)
     try:
@@ -491,7 +502,7 @@ def omnibus(a):
         h, p = stats.kruskal(*groups, nan_policy="raise")
         a.warnings.append("DISTRIBUTION_COMPARISON")
         logp = stats.chi2.logsf(h, k - 1)
-        if not math.isfinite(logp):
+        if not math.isfinite(logp) or logp < LOG_MIN_NORMAL:
             logp = log_gamma_tail((k - 1) / 2, h / 2, True)
         return probability(
             dict(
@@ -578,7 +589,7 @@ def omnibus(a):
         out.update(family="All pairs", simultaneous="95%", pairs=comparisons)
     a.warnings.append("CHECK_INDEPENDENCE_NORMALITY_INFLUENCE")
     logp = stats.f.logsf(statistic, k - 1, df)
-    if not math.isfinite(logp):
+    if not math.isfinite(logp) or logp < LOG_MIN_NORMAL:
         logp = log_survival_f(float(statistic), k - 1, float(df))
     return probability(out, p, logp)
 

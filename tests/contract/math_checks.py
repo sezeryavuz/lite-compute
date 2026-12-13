@@ -56,7 +56,7 @@ def negatives(c):
     v = c.upload(d, b"sample,x,z,y\n1,1,1,2\n2,2,2,3\n3,3,3,7\n4,4,4,5\n", schema)
     c.fit(v, recipe, error="RANK_LOSS")
     v = c.upload(d, b"sample,x,z,y\n1,1,1,2\n2,1,2,3\n3,1,3,7\n4,4,4,5\n", schema)
-    c.fit(v, {**recipe, "method": "hc3@1.0.2"}, error="LEVERAGE")
+    c.fit(v, {**recipe, "method": "hc3@1.0.3"}, error="LEVERAGE")
     v = c.upload(d, b"sample,x,z,y\n1,1,1,7\n2,2,2,7\n3,2,3,7\n4,4,4,7\n", schema)
     result = c.fit(v, recipe)["result"]
     assert result["estimates"]["r2"] is None and result["estimates"]["coefficients"][0]["se"] is None
