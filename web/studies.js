@@ -89,10 +89,12 @@ async function methodPicker(d,v,recipe,invalidate){
     if(!drafts.has(id)){
       const r=template(m,v);
       const old=drafts.get(current);
-      if(old?.where)r.where=structuredClone(old.where);
+      if(old?.where&&!["holm","bh"].includes(m.id.split("@")[0]))r.where=structuredClone(old.where);
       if(old?.design){
         r.design={...r.design,...structuredClone(old.design)};
         if(m.design!=="descriptive")r.design.independent=false;
+        if(m.design==="paired")r.design.visit=r.group;
+        else if(r.design.visit&&r.design.kind!=="paired")delete r.design.visit;
       }
       drafts.set(id,r);
     }

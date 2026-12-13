@@ -47,7 +47,7 @@ function controls(container,changed,refresh){
     const el=event.target,entry=bindings.get(el.id);
     if(!entry||el.disabled||((event.type==="click")!==(el.tagName==="BUTTON")))return;
     const next=entry.action(el.type==="checkbox"?el.checked:el.value);
-    changed();
+    changed(el.id);
     if(entry.redraw){
       const open=Array.from(container.querySelectorAll("details[open]>summary")).map(s=>s.textContent);
       refresh();
@@ -113,6 +113,7 @@ function designControls(ui,r,m,cols){
     else r.design[k]=v;
   }
   const paired=m.design==="paired";
+  const studyTypes=[["unknown","Unknown"],["observational","Observational"],["assigned","Assigned groups"]];
   const flags=[["replicate","Replicates"],["block","Blocks"],["cluster","Clustering"],["weight","Sampling weights"],
     ["ordered","Time or order dependence"],["dependent","Other dependence"],["censoring","Censored observations"]];
   const text=[["frame","Sampling frame"],["target","Target population"],["assignment","Assignment process"],
@@ -120,14 +121,20 @@ function designControls(ui,r,m,cols){
   const blocked=required&&((paired?"paired":"independent")!==d.kind||flags.some(([k])=>d[k]));
   const body=(required?"<p>Identify the sampling or assignment unit. "+(paired?"Choose a subject key and a visit column. Confirm independence across subjects.":"Choose one key per independent unit. Duplicate keys will stop the analysis.")+"</p>":
     "<p>Row descriptions carry no population inference. Choose a unit key to distinguish observations from units.</p>")+
-    flow(ui.choose("designKind","Study design",designs,d.kind||"unknown",v=>{change("kind",v);change("independent",false)},true)+
+    ui.choose("studyType","How were groups formed?",studyTypes,d.studyType||"unknown",v=>{change("studyType",v)})+
+    flow(ui.choose("designKind","Study design",designs,d.kind||"unknown",v=>{change("kind",v);change("independent",false);if(v!=="paired")change("visit","")},true)+
       ui.choose("unitKey","Sampling unit key",[["","Unidentified"],...numbered(cols)],d.unitKey,v=>{change("unitKey",v)}))+
     (required?ui.input("allocation","What is one unit?",d.allocation,v=>{change("allocation",v.trim())})+
-      (paired?ui.choose("visit","Visit column",numbered(cols),d.visit,v=>{change("visit",v)}):"")+
+      (paired||d.visit?ui.choose("visit","Visit column",[["","No visit"],...numbered(cols)],d.visit,v=>{change("visit",v)},true):"")+
       ui.toggle("independent","These sampling units are independent.",d.independent,on=>{change("independent",on)}):"")+
     (r.inference?ui.toggle("normalPairs","Bivariate normal sampling is justified.",d.bivariateNormal,on=>{change("bivariateNormal",on)}):"")+
     '<details><summary>Dependence and censoring</summary>'+flags.map(([k,title])=>ui.toggle("flag"+k,title,d[k],on=>{change(k,on)},true)).join("")+"</details>"+
     '<details><summary>Scope and possible bias</summary>'+text.map(([k,title])=>ui.input("design"+k,title,d[k],v=>{change(k,v)})).join("")+"</details>"+
+    (required?fieldset("Analysis intent",
+      ui.toggle("exploratory","This comparison was chosen after seeing the data.",r.exploratory,on=>{r.exploratory=on})+
+      ui.input("testFamily","Family of hypotheses, if applicable",r.family,v=>{
+        if(v.trim())r.family=v.trim();else delete r.family;
+      })+"<p>Use a named family for related ordinary tests. Adjust all raw probabilities together in Holm or Benjamini–Hochberg. Intervals here are marginal.</p>"):"")+
     (blocked?'<p class="notice">This design does not support the selected inference. You can still inspect a profile or frequency table.</p>':"");
   return required||m.id.startsWith("profile@")?fieldset("Sampling design",body):
     '<details><summary>Sampling design · '+esc(d.kind||"unknown")+"</summary>"+body+"</details>";
@@ -255,6 +262,7 @@ function needsFloat(m){
 }
 function allowedMissing(m){
   const k=m.id.split("@")[0];
+  if(["profile","holm","bh"].includes(k))return [null,k==="profile"?"Include missing records in the profile":"Require every probability"];
   if(["summary","describe","moments","frequency","wilson"].includes(k))return ["available_cases","Use available values"];
   if(m.design==="paired"||k==="ols1")return ["complete_pairs","Use complete pairs"];
   return ["complete_cases","Use common complete cases"];
@@ -264,19 +272,23 @@ function analysisChoices(m,v,r,invalidate){
   const root=$("#choices"),json=$("#recipe"),missing=$("#missing");
   const cols=v.table.schema.columns;
   const exact=m.category==="C0";
-  const changed=()=>{
+  const changed=id=>{
     invalidate();
+    const review=$("#designReview");
+    if(review&&id&&!id.startsWith("filter"))review.checked=false;
     json.value=JSON.stringify(r,null,2);
   };
   function render(){
     const ui=controls(root,changed,render);
+    const family=["holm","bh"].includes(m.id.split("@")[0]);
     root.innerHTML='<h3>Measurements</h3>'+variableControls(ui,r,m,cols)+
-      selectionControls(ui,r,cols,exact)+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
+      (family?"":selectionControls(ui,r,cols,exact))+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
       (m.design!=="descriptive"||r.inference?check("designReview","I reviewed the design and assumptions for this analysis."):"");
   }
   function load(){
     const [key,title]=allowedMissing(m);
-    missing.replaceChildren(new Option("Stop and show missing records","stop"),new Option(title,key));
+    missing.replaceChildren(new Option(key?"Stop and show missing records":title,"stop"));
+    if(key)missing.add(new Option(title,key));
     missing.value=r.missing||"stop";
     root.hidden=false;
     $("#manual").hidden=true;
@@ -320,6 +332,9 @@ function reviewSelection(r,v,policy,pop,estimate){
   });
   const terms=[["Predictor",r.x],["Response",r.y||r.response],["Group",r.group],["Unit key",r.design?.unitKey]]
     .filter(([,id])=>id).map(([title,id])=>[title,col(id)]);
+  if(r.design?.studyType)terms.push(["Group assignment",r.design.studyType]);
+  if(r.family)terms.push(["Hypothesis family",r.family]);
+  if(r.exploratory)terms.push(["Analysis intent","Exploratory"]);
   if(r.columns)terms.push(["Variables",r.columns.map(col).join(", ")]);
   if(r.predictors)terms.push(["Predictors",r.predictors.map(col).join(", ")]);
   if(r.contrast)terms.push(["Ordered levels",r.contrast.join(" then ")]);

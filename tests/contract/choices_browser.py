@@ -53,6 +53,8 @@ def journey(browser, root):
         press("dataset0")
         press("v0")
         expect(el("method")).to_have_value("profile@1.0.0")
+        expect(el("missing").locator("option")).to_have_count(1)
+        expect(el("missing")).to_contain_text("Include missing")
         el("methodSearch").fill("not-a-method")
         expect(el("preview")).to_be_hidden()
         el("methodSearch").fill("Tukey")
@@ -67,6 +69,7 @@ def journey(browser, root):
         select("filter0Op", "eq")
         el("filter0Value").fill("specimen")
         select("unitKey", "sample")
+        select("studyType", "assigned")
         select("designKind", "clustered")
         el("allocation").fill("specimen")
         el("independent").check()
@@ -77,6 +80,11 @@ def journey(browser, root):
         assert not jobs
         select("designKind", "independent")
         expect(el("independent")).not_to_be_checked()
+        el("exploratory").check()
+        el("testFamily").fill("Post hoc differences")
+        el("designReview").check()
+        el("allocation").fill("Independent specimen")
+        expect(el("designReview")).not_to_be_checked()
         el("independent").check()
         el("designReview").check()
         press("preview")
@@ -84,6 +92,7 @@ def journey(browser, root):
         select("missing", "complete_cases")
         press("preview")
         expect(el("population")).to_contain_text("10present9selected7used")
+        expect(el("execute")).to_contain_text("Exploratory")
         press("editSelection")
         el("filter0Value").fill("control")
         expect(el("run")).to_have_count(0)
@@ -95,6 +104,8 @@ def journey(browser, root):
         expect(page.locator(".big")).to_have_text("2 mg/L")
         assert jobs[0]["where"] == [dict(column="role", op="eq", value="specimen")]
         assert jobs[0]["design"]["unitKey"] == "sample"
+        assert jobs[0]["design"]["studyType"] == "assigned"
+        assert jobs[0]["exploratory"] and jobs[0]["family"] == "Post hoc differences"
         press("again")
         el("methodSearch").fill("Grouped moments")
         select("group", "arm")
@@ -115,6 +126,10 @@ def journey(browser, root):
             select("method", key)
             if el("preview").is_visible():
                 assert key == choices()["method"]
+                if key.startswith(("holm@", "bh@")):
+                    assert "where" not in choices()
+                    expect(el("addFilter")).to_have_count(0)
+                    expect(el("missing").locator("option")).to_have_count(1)
                 assert el("advanced").get_attribute("open") is None
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert not errors, errors
