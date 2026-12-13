@@ -22,6 +22,23 @@ support. Each worker has to pass the runtime checks. If `probe` fails, stop
 on that host and check the platform and [containment tests](../../internal/runner).
 There is no unconfined execution mode.
 
+### What happens if the coordinator dies
+
+The process that serves the browser creates each worker. Linux workers
+require the kernel's [parent-death signal](https://man7.org/linux/man-pages/man2/PR_SET_PDEATHSIG.2const.html)
+to be set to SIGKILL. The kernel watches the creating thread. The Go launcher
+[stays on that thread](https://pkg.go.dev/runtime#LockOSThread) until it
+has reaped the worker. See [SysProcAttr](https://pkg.go.dev/syscall#SysProcAttr).
+
+On macOS the coordinator holds the sole write end of a private pipe. The
+worker checks its parent and descriptor, then exits on end of file. A native
+library can delay the thread reading a pipe. The Python worker also arms
+[a terminating wall timer](https://docs.python.org/3.13/library/signal.html#signal.alarm)
+using the outer profile limit. Observed termination times depend on the
+stage and the operating system. A normal cancellation goes through the
+coordinator. See the [supervision test](../../tests/contract/supervision.py)
+for detached starts, abrupt exit, process observation and startup recovery.
+
 ## Build from a clean checkout
 
 Use Git, Python 3.12 or 3.13, a C toolchain, make, curl, tar, a POSIX shell
@@ -95,6 +112,45 @@ requires a separate channel. For an independently approved build, verify
 the expected signatures, digest, target and member list before extracting
 into a new directory. Keep the binary, worker files, runtime and notices
 together. The unpacked `litecompute` takes the same `serve` arguments.
+
+## Understand a refused write
+
+Open **Settings → Storage**. Saved use counts the catalogue plus objects
+attached to retained versions and analyses. Drafts and unlinked bytes reduce
+what you can write next. Removing cache files can improve free disk while
+leaving the saved percentage unchanged.
+
+Every queued output has a separate allowance. Workers that cannot run
+simultaneously reuse scratch after cleanup. The live estimate subtracts
+only observed file allocations from that projection. A long import checks
+free space as it streams. The service checks worker output during execution
+and again on exit. Changes to SQLite pointers share a transaction with a
+check of page growth and remaining disk. A change after the last check or
+an I/O error can still prevent a commit. Keep other writers off the volume.
+
+The standard profiles protect 8 MiB of the saved quota for controls.
+A lower custom quota uses the smaller of 8 MiB or 1/128 of the quota,
+rounded down to 4 KiB. Disk admission also keeps an 8 MiB control margin
+above the profile's free-space floor and allows for an active journal.
+These are margins in two independent calculations. They do not create
+extra capacity.
+
+* At 80% review future writes and outstanding reservations.
+* At 95% new work triggers a check for eligible temporary files and then
+  a fresh estimate. Check expiry, preview the cleanup and review exclusions.
+* At the ordinary write limit, read existing results or request a permitted
+  streaming export. Matching retries can reuse its manifest. Export metadata
+  cannot use the last eighth of the protected control allowance. Cancel work
+  or use the owner-only deletion preview to choose what to remove. Check the
+  dependent records and make sure your backup is usable before confirming.
+* If even control space is unavailable, stop new work. Check the underlying
+  filesystem and restore sufficient space outside the library. Never edit
+  catalogue files, ledgers or objects manually.
+
+Use `python3 tests/contract/pressure.py path/to/litecompute` with a complete
+installed runtime to exercise the transitions on disposable data. It uses
+the offline policy review, verifies the rollback snapshots and checks
+export and replay of unaffected results.
 
 ## Keep the research separate
 
