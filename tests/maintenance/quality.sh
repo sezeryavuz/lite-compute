@@ -36,6 +36,7 @@ python3 -IB tests/science/affine_limits.py
 python3 -IB tests/science/tiny.py
 python3 -IB tests/science/unit_scale.py
 python3 -IB tests/science/continuous.py
+python3 -IB tests/science/scaled_limits.py
 python3 -IB tests/science/quantile_reference.py
 python3 -IB tests/science/count_bounds.py
 python3 -IB tests/science/conditional.py | cmp - tests/science/conditional.tsv

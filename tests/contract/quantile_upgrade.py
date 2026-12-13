@@ -11,7 +11,7 @@ from quantiles import probabilities
 from review_record import review_record, review_screen
 
 OLD = "distribution@1.0.1"
-CURRENT = "distribution@1.0.3"
+CURRENT = "distribution@1.0.4"
 
 
 def saved(c, family):

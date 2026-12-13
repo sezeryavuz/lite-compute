@@ -10,6 +10,7 @@ from itertools import combinations, repeat
 
 import centering
 import numpy as np
+import scaled
 import student
 from centering import Sample, number, root
 from common import need, real, unit
@@ -738,7 +739,12 @@ def distribution(a):
         "pois": stats.poisson,
     }[family](*values)
     fn = {"density": "pmf" if discrete else "pdf", "cdf": "cdf", "survival": "sf", "quantile": "ppf"}[op]
-    if discrete and op == "quantile":
+    pending = scaled.pending(x, family, fn)
+    if np.any(pending):
+        y = np.zeros_like(x)
+        if not np.all(pending):
+            y[~pending] = getattr(dist, fn)(x[~pending])
+    elif discrete and op == "quantile":
         y = np.asarray(count_cutoffs(family, values, x), dtype=np.float64)
     elif family == "t" and op == "quantile":
         y = student.cutoffs(dist, values[0], x)
@@ -749,6 +755,9 @@ def distribution(a):
     else:
         y = getattr(dist, fn)(x)
     need(np.isfinite(y).all(), "NONFINITE", "Boundary density or quantile is undefined.")
+    if fn == "ppf" and family in ("chisq", "f"):
+        need(np.all(y >= 0), "NUMERICAL_FAILURE")
+        scaled.verify_cutoffs(y, x, family, values)
     out_unit = (
         r.get("quantileUnit", "1")
         if op == "quantile"
@@ -756,9 +765,11 @@ def distribution(a):
         if op == "density" and a.unit != "1"
         else "1"
     )
-    for i, v, z in zip(a.data["_id"], x, y):
+    for i, v, z, defer in zip(a.data["_id"], x, y, pending, strict=True):
         row = dict(record=i, input=v, value=z)
-        if (
+        if defer:
+            scaled.compute(row, family, fn, values)
+        elif (
             family == "t"
             and fn != "ppf"
             and (abs(v) >= student.WIDE or fn in ("sf", "cdf") and z < MIN_NORMAL)

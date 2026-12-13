@@ -106,7 +106,7 @@ def recipe_contract(schema):
     ):
         assert not recipe.is_valid({**family, **bad})
     normal = dict(
-        method="distribution@1.0.3",
+        method="distribution@1.0.4",
         response="p",
         parameters=dict(location=0, scale=1),
         distribution="norm",
