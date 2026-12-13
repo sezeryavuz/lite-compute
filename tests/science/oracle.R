@@ -266,3 +266,34 @@ emit("qPoisson",qpois(p,2.5))
 # for equal chances provide additional hand checks independent of R.
 emit("qPoissonLarge",qpois(p,1e6))
 emit("qBinomialLarge",qbinom(p,1e9,0.5))
+
+# Symmetric, dimensionless values for scale checks. Multiplication by
+# 2^m changes location and spread but leaves a variance ratio unchanged.
+a <- c(-4:-1,0,0,1:4)
+b <- 3 + 2*a
+for (method in c("one", "paired", "welch", "student")) {
+  t <- switch(method,one=t.test(b-1),paired=t.test(b,a,paired=TRUE),
+              welch=t.test(b,a), student=t.test(b,a,var.equal=TRUE))
+  emit(paste0("ratio",method),c(if(method=="one")mean(b)-1 else mean(b)-mean(a),
+       t$stderr,t$statistic,t$parameter,t$p.value,t$conf.int))
+}
+# For 20% trimming six central observations remain in each arm. Four
+# extreme observations are winsorized before estimating sampling variance.
+u <- sapply(list(b,a),function(z) sum((pmin(z[8],pmax(z[3],z))-mean(z))^2)/30)
+df <- sum(u)^2/sum(u^2/5)
+delta <- mean(b,trim=0.2)-mean(a,trim=0.2)
+se <- sqrt(sum(u))
+emit("ratioyuen",c(delta,se,delta/se,df,2*pt(-abs(delta/se),df),
+     delta+c(-1,1)*qt(.975,df)*se))
+v <- c(a,b)
+g <- factor(rep(c("A","B"),each=10))
+for (common in c(FALSE,TRUE)) {
+  f <- oneway.test(v~g,var.equal=common)
+  emit(if (common) "ratioanova" else "ratiowelch_anova",c(f$statistic,f$parameter,f$p.value))
+}
+x <- rep(c(-1,1),4)
+y <- 10+2*x+rep(c(-1,-1,1,1),2)
+r <- cor.test(x,y)
+emit("ratiopair",c(cov(x,y),r$estimate,r$statistic,r$p.value,r$conf.int))
+f <- lm(y~x)
+emit("ratiomodel",c(coef(f),deviance(f),summary(f)$r.squared,coef(summary(f))[2,2:4],confint(f)[2,]))
