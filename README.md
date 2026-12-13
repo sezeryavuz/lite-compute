@@ -88,7 +88,7 @@ One Go coordinator serves the embedded UI and [`/api/v1`](docs/api.md), validate
 * Import CSV, TSV, flat JSON, JSONL and flat Parquet. Review source rights, stable IDs, types, missing tokens and units. Prepare a derived table with typed expressions, grouping, joins or reshaping.
 * Search the [method catalogue](internal/api/methods.go) for summaries, association, group tests, linear models, family adjustments and distribution calculations. Repeated, clustered or weighted observations require an appropriate design. **Tukey/Kramer and Games–Howell are unavailable** during [numerical review](docs/methods/discrepancies.md).
 * [Provider settings](docs/operations/providers.md) open offline. Optional public discovery requires separate configuration and confirmation. The numerical runtimes are pinned build inputs. The reference suite and maintainer tools are separate downloads.
-* Review the [scientific checks](docs/methods/verification.md), [measured performance](docs/evidence/performance.md), [disconnected container rehearsal](docs/evidence/disconnected.md), [operator recovery procedure](docs/maintenance/release.md) and [standalone receipt client](examples/receipt_client.py). Simulation does not certify hosted operation.
+* Review the [scientific checks](docs/methods/verification.md), [measured performance](docs/evidence/performance.md), [disconnected container rehearsal](docs/evidence/disconnected.md), [hosting requirements and costs](docs/operations/hosting.md), [operator recovery procedure](docs/maintenance/release.md) and [standalone receipt client](examples/receipt_client.py). Simulation does not certify hosted operation.
 
 ## Stewardship
 

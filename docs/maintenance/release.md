@@ -43,6 +43,9 @@ signing environment and temporary minimum permissions. Sign checksums and
 provenance and verify those signatures offline. Keep publication and any
 deployment separate. No automated merge or release is defined here.
 
+See [host prerequisites and the manual deployment procedure](../operations/hosting.md)
+before considering any external rollout.
+
 ## Update a stopped local installation
 
 1. Verify the intended binary and migration path. Close access, drain the
