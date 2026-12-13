@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS control
+WORKDIR /src
+ENV GOTOOLCHAIN=local CGO_ENABLED=0
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY packaging/ packaging/
+COPY migrations/ migrations/
+COPY workers/ workers/
+COPY web/ web/
+ARG TARGETARCH
+ARG REVISION=development
+RUN --network=none echo "$REVISION" | grep -Eq '^([0-9a-f]{40}|development)$' && \
+    GOARCH=$TARGETARCH go build -mod=readonly -trimpath -buildvcs=false \
+    -ldflags "-s -w -X main.revision=$REVISION" -o /app/litecompute ./cmd/litecompute && \
+    GOARCH=$TARGETARCH sh packaging/go-notices.sh /app/licenses
+
+FROM --platform=$BUILDPLATFORM python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS numerical
+WORKDIR /input
+COPY packaging/ packaging/
+COPY LICENSE NOTICE ./
+ARG TARGETARCH
+RUN python3 -B packaging/runtime.py linux-$TARGETARCH && \
+    mv build/linux-$TARGETARCH /app && python3 -B packaging/notices.py /app
+COPY workers/*.py /app/workers/
+
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS system
+COPY packaging/system.sh /system.sh
+RUN --network=none sh /system.sh
+
+FROM scratch
+COPY --from=system /runtime/ /
+COPY --from=control /app/ /app/
+COPY --from=control /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=numerical /app/ /app/
+USER 65532:65532
+WORKDIR /app
+ENTRYPOINT ["/app/litecompute"]
+CMD ["serve", "--hosted"]
