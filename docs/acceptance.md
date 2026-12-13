@@ -8,6 +8,7 @@ remain under review. Unmeasured targets stay open.
 | --- | --- | --- | --- |
 | Exact motion | 4ece2bd | passed | Independent rational fit, nine digests, both corrections and exclusion masks in `tests/science/independent.py` and `tests/contract/motion.py` |
 | Browser | cf9f5a4 | passed | `tests/contract/browser.py` imported, inspected, fitted and replayed three examples in separate macOS arm64 libraries |
+| Exact full-table comparison | c3a8103 | passed | `motion.py` locates a one-millionth correction at record 258 beyond the sample. Last-row factorial comparison also passed in `models.py` |
 | Typed sources | d752921 | passed | `formats.py` and `transform.py` on macOS and Linux arm64. Five readers, 18 negative parser cases, grouping, joins, reshape, upstream withdrawal |
 | Descriptions and mathematics | 5521fd1 | passed | `domain.py` and `math_checks.py` with frozen references, including NumAcc4, six distribution families and four operations each |
 | Inference | 5521fd1 | passed | `comparisons.py` and `models.py` with R 4.6.2 vectors, all 120,000 factorial rows, last-row edit, rescaling, HC3, Norris, Longley and AtmWtAg |
@@ -19,13 +20,17 @@ remain under review. Unmeasured targets stay open.
 | Larger-than-buffer operations | f301b41 | passed | [30 laptop and three larger drills](evidence/performance.md), independent full hashes, early dense rejection and scratch checks on macOS arm64 |
 | Client disclosure | 4ef14fa | passed | `consumer.py` runs a standalone reader, checks scoped summaries, twenty retries, expired access and incompatible or unavailable endpoints |
 | Scoped clients | 37d75d2 | passed | `access.py` checked grants, cross-library reads, token separation, expiry, withdrawal, Welch and exact replay |
-| HP1 credential isolation | a30fe82 | untested in full | Simulated owner scoping and form clearing passed. Full cross-surface canary review pending |
-| HP2 lifecycle | a30fe82 | blocked | Simulated rotation, disconnect and restart passed. No verified separate key store, so persistent credentials are unavailable |
-| HP3 accounting | a30fe82 | passed for simulation | `go test -race ./internal/provider`, shared metadata and file windows, two 64 MiB streams, failed reads and tighter limits |
-| HP4 reconciliation | 4ef14fa | untested in full | Race, cooldown and restart checks passed. Repeated requests reuse target IDs or return a reconciliation response |
+| HP1 synthetic isolation | c891ab2 | passed | `canary.py`, `provider_browser.py`, `providers.py` on macOS. Field clearing on navigation, failure and submission. No observed disclosure to storage, console, local URLs, child commands, exports, backups or restores |
+| HP1 external surfaces | c891ab2 | untested | No external integrations, live credentials, external logs or crash collection exercised |
+| HP2 simulated lifecycle | c891ab2 | passed | Rotation, expiry, disconnect, prior generation rejection, restart and recovery. No real keys used |
+| HP2 persistence | c891ab2 | blocked | No verified separate key store. Persistence remains unavailable |
+| HP3 synthetic accounting | be650cc | passed | `go test -race ./internal/provider`, shared metadata and file windows, two 64 MiB streams, failed reads and tighter limits |
+| HP4 simulated contention | be650cc | passed | Concurrent final allowance, partial body deadline, rate signals, restart, 20 same-key transfers and changed-record rejection |
 | HP5 capacity | dc5764a | passed for tested cases | `go test -race ./internal/catalog` and `recovery.py`. Thresholds, expiry, stale previews, policy preservation, ledger protection and migration rollback |
+| Owner controls | b7d0265 | passed | `owner_browser.py` on macOS. Preview kept the catalogue identical. Receipt access was temporary, stale deletion refused and withdrawal enforced |
 | HP6 local simulation | a365502 | passed | [Disconnected single trial](evidence/hosted-a365502.jsonl), one slot, overloaded queue, cancellation, two replacements, incompatible migration and three restored replays |
 | Initial performance | f301b41 | passed | [Cold starts and timing distributions](evidence/performance.md) on development hardware. Predates full source rebuild |
+| Full rebuild performance | a365502 | passed | [372 observations](evidence/performance.md) across macOS arm64 and a disconnected arm64 Linux guest. Recorded warm-ups, all measured p95 limits and cgroup peaks |
 | Reference hardware | a365502 | untested | Remaining 8 GiB base M1, 8 GiB Intel laptop and four-core x86-64 larger workstation trials |
 | Administration at 1 GiB | a2c9c44 | passed | [Mac rehearsal](evidence/admin-a2c9c44.json) from a365502, independently checked 1,097,667,636 bytes, preserved withdrawals, reverified 11 versions and all three replays |
 | Native sandbox | f668efc | passed on tested hosts | Startup probes and `go test ./internal/runner` on macOS arm64, Linux arm64 probe in Docker. Native Linux amd64 still outstanding |

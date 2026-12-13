@@ -103,6 +103,36 @@ Use the raw files for CPU and memory details, freeze times and individual maxima
 | laptop | C | 4.651 / 6.670 | 3.712 / 4.248 | 3.457 / 4.459 | 252.19 | 194.72 | — | 46.31 | 26.47 |
 | laptop | C64 | 6.172 / 8.020 | 3.632 / 4.243 | 3.391 / 4.165 | 299.91 | 194.55 | — | 60.24 | 34.02 |
 
+## Repeat after the solver correction
+
+These [Linux](run-linux-a365502.jsonl) and [macOS](run-mac-a365502.jsonl)
+trials use `a365502865d3f4b7e1730a3c41b4c2b7fbaa3604`, including its full
+source rebuild. The Mac executable SHA-256 is
+`bfdefb9f24bcc27c8fdbc86ed0c62162a5bdc30839f14bedaf9fdaa08b10443d`.
+The Linux image manifest SHA-256 is
+`8c969fef4aff675b0136772142ee216f4fa8dc9c8d3646e1a278740eea367a7e`.
+Both series ran concurrently on the same physical host. The units, sampling
+conventions and limitations above still apply. All 372 observations completed
+with no contract failures, including 12 warm-ups. Every timed group was
+within the tested p95 bounds. A single laptop C64 fit took 6.083 s.
+The CPU column sums the 30 timed trials. The largest small-service cgroup
+peak was 267,456,512 bytes for the near-limit input.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Cgroup | Added steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.055 / 0.173 | 0.027 / 0.069 | 0.041 / 0.118 | 16.93 | 94.23 | 46.03 | 0.02 | 0.00 |
+| small | B | 2.455 / 2.683 | 1.931 / 2.141 | 2.157 / 2.442 | 150.62 | 137.10 | 95.21 | 0.03 | 0.02 |
+| small | legacy | 1.281 / 1.420 | 0.947 / 1.045 | 0.990 / 1.154 | 80.44 | 169.62 | 172.70 | 18.53 | 8.15 |
+| small | near-limit | 1.989 / 2.143 | 1.421 / 1.494 | 1.490 / 1.571 | 115.76 | 251.81 | 255.07 | 24.24 | 8.15 |
+| small | C | 4.840 / 5.275 | 3.896 / 4.253 | 4.673 / 4.967 | 297.82 | 182.66 | 182.08 | 39.84 | 22.72 |
+| small | C64 | 6.384 / 6.992 | 3.844 / 4.193 | 6.341 / 6.750 | 396.56 | 182.15 | 197.54 | 53.77 | 33.28 |
+| laptop | A | 0.116 / 0.183 | 0.065 / 0.098 | 0.076 / 0.089 | 17.76 | 50.70 | — | 0.07 | 0.00 |
+| laptop | B | 2.614 / 2.866 | 2.001 / 2.152 | 2.198 / 2.365 | 161.93 | 157.73 | — | 0.08 | 0.02 |
+| laptop | legacy | 1.230 / 1.320 | 0.914 / 0.997 | 0.930 / 0.974 | 77.62 | 214.67 | — | 18.57 | 8.15 |
+| laptop | near-limit | 1.931 / 2.070 | 1.377 / 1.459 | 1.406 / 1.464 | 113.89 | 255.31 | — | 24.29 | 8.15 |
+| laptop | C | 4.325 / 5.076 | 3.459 / 4.139 | 3.989 / 4.299 | 269.33 | 199.94 | — | 39.70 | 24.01 |
+| laptop | C64 | 5.952 / 7.973 | 3.501 / 5.368 | 5.567 / 7.060 | 367.76 | 200.89 | — | 53.63 | 34.24 |
+
 ## Out-of-core operations
 
 At `f301b41`, every import, filter, 100-key group and sort agreed with
