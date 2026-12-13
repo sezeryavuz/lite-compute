@@ -1,0 +1,194 @@
+{
+  "revision": "ba38ad6ff434731c121d56a73676da5e98dfdb90",
+  "environment": "Local Docker, arm64, Linux 7.3.7, one CPU, 1 GiB memory, no swap, 3,149,820 KiB initially free on ext4, synthetic inputs, network disabled",
+  "image": "sha256:301dc2b501b47872e8506cfe51dfc97646a441abeb5a89e4b071b68058599ab4",
+  "observations": [
+    {
+      "ready": 2.07195,
+      "initialBytes": 98304
+    },
+    {
+      "studies": {
+        "A": {
+          "elapsed": 0.04183,
+          "fit": 0.0233,
+          "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424"
+        },
+        "B": {
+          "elapsed": 2.42171,
+          "fit": 1.95568,
+          "core": "ee96e127bde0a85ee6748797fe6c9fe3b803236bf945252081af7ccd95e091ff"
+        },
+        "C": {
+          "elapsed": 5.54325,
+          "fit": 3.8706,
+          "core": "6de691ab9c30eb5a4375e0e5666c61ebf6529c80dd0f341d2da60ba74ea49b4a"
+        }
+      },
+      "usage": {
+        "attempts": 3,
+        "available": 1048274136,
+        "cache": 0,
+        "catalogue": 131072,
+        "detail": 23305901,
+        "diagnostics": 0,
+        "diskAvailable": 2663018496,
+        "drafts": 0,
+        "free": 3199889408,
+        "journal": 0,
+        "material": 386502,
+        "objects": 25336616,
+        "physical": 0,
+        "raw": 1644213,
+        "reserved": 0,
+        "saved": 25467688,
+        "scratch": 0,
+        "staging": 0,
+        "unreferenced": 0,
+        "versions": 4,
+        "warning": ""
+      }
+    },
+    {
+      "boundaries": {
+        "designRows": 125000,
+        "cells": 1000000,
+        "sourceWidth": 128
+      }
+    },
+    {
+      "overload": {
+        "ack": 0.00432,
+        "stopped": 0.00645,
+        "duplicates": 20,
+        "capacity": {
+          "active": 1,
+          "queued": 4,
+          "slotsUsed": 1
+        }
+      }
+    },
+    {
+      "resources": {
+        "rss": 231669760,
+        "memory": 245784576,
+        "cpuUs": 19117180,
+        "processes": 2,
+        "objects": 54202368,
+        "staging": 15269888,
+        "scratch": 30703616,
+        "catalog.sqlite": 184320,
+        "catalog.sqlite-journal": 16384,
+        "cgroupPeak": 247095296,
+        "duration": 21.57408,
+        "meanMemory": 84550282,
+        "meanCPU": 0.88401
+      }
+    },
+    {
+      "replacement1": 2.3001,
+      "recovered": {
+        "revalidated": 4
+      }
+    },
+    {
+      "verification": {
+        "A": 0.00105,
+        "B": 0.00097,
+        "C": 0.00123
+      }
+    },
+    {
+      "resources": {
+        "rss": 186867712,
+        "memory": 238858240,
+        "cpuUs": 17211066,
+        "processes": 2,
+        "objects": 147427328,
+        "staging": 23306240,
+        "scratch": 26886144,
+        "catalog.sqlite": 233472,
+        "catalog.sqlite-journal": 0,
+        "cgroupPeak": 239906816,
+        "duration": 17.62457,
+        "meanMemory": 118574715,
+        "meanCPU": 0.97426
+      }
+    },
+    {
+      "replacement2": 3.73542,
+      "backupSeconds": 0.79781,
+      "backupBytes": 147610625
+    },
+    {
+      "resources": {
+        "rss": 137682944,
+        "memory": 96657408,
+        "cpuUs": 2131892,
+        "processes": 2,
+        "objects": 147427328,
+        "staging": 0,
+        "scratch": 0,
+        "catalog.sqlite": 233472,
+        "catalog.sqlite-journal": 16384,
+        "cgroupPeak": 96657408,
+        "duration": 2.48133,
+        "meanMemory": 53003954,
+        "meanCPU": 0.84029
+      }
+    },
+    {
+      "rollbackSeconds": 3.64365,
+      "replays": {
+        "A": 0.04079,
+        "B": 1.86932,
+        "C": 3.92507
+      },
+      "usage": {
+        "attempts": 17,
+        "available": 902792009,
+        "cache": 0,
+        "catalogue": 270336,
+        "detail": 163982373,
+        "diagnostics": 0,
+        "diskAvailable": 2222137344,
+        "drafts": 0,
+        "free": 2759008256,
+        "journal": 0,
+        "material": 834786,
+        "objects": 170679479,
+        "physical": 0,
+        "raw": 5862320,
+        "reserved": 0,
+        "saved": 170949815,
+        "scratch": 0,
+        "staging": 0,
+        "unreferenced": 0,
+        "versions": 7,
+        "warning": ""
+      }
+    },
+    {
+      "resources": {
+        "rss": 184197120,
+        "memory": 161734656,
+        "cpuUs": 7987008,
+        "processes": 2,
+        "objects": 170737664,
+        "staging": 23306240,
+        "scratch": 26886144,
+        "catalog.sqlite": 270336,
+        "catalog.sqlite-journal": 0,
+        "cgroupPeak": 162783232,
+        "duration": 8.4597,
+        "meanMemory": 68827449,
+        "meanCPU": 0.93754
+      }
+    },
+    {
+      "status": "verified",
+      "executions": 4,
+      "memoryMeasured": true
+    }
+  ]
+}
