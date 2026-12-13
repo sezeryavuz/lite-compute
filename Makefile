@@ -4,14 +4,22 @@ TARGET := $(shell $(GO) env GOOS)-$(shell $(GO) env GOARCH)
 OUT := build/$(TARGET)
 REV := $(shell git rev-parse --verify HEAD 2>/dev/null || echo development)
 
-.PHONY: build check test ci runtime
+.PHONY: build check test ci runtime notices bundle
 build:
-	$(GO) build -trimpath -buildvcs=false -ldflags "-s -w -X main.revision=$(REV)" -o $(OUT)/litecompute ./cmd/litecompute
+	$(GO) build -mod=readonly -trimpath -buildvcs=false -ldflags "-s -w -X main.revision=$(REV)" -o $(OUT)/litecompute ./cmd/litecompute
 
 runtime:
 	test -f $(OUT)/runtime.lock.json || $(PYTHON) packaging/runtime.py $(TARGET)
+	cmp packaging/runtime.lock.json $(OUT)/runtime.lock.json
 	mkdir -p $(OUT)/workers
 	cp workers/*.py $(OUT)/workers/
+
+notices:
+	sh packaging/go-notices.sh $(OUT)/licenses
+	$(PYTHON) -B packaging/notices.py $(OUT)
+
+bundle: build runtime notices
+	$(PYTHON) -B packaging/bundle.py $(TARGET) $(REV)
 
 check:
 	test -z "$$(gofmt -l cmd internal migrations web packaging workers)"
