@@ -234,7 +234,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			send(w, ok(Map{"status": "ready"}))
 		}
 		return
-	case "/", "/app.css", "/app.js", "/studies.js", "/examples/motion.csv", "/examples/assay.csv":
+	case "/", "/app.css", "/app.js", "/studies.js", "/owner.js", "/examples/motion.csv", "/examples/assay.csv":
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = "index.html"
@@ -244,7 +244,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(404)
 			return
 		}
-		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "studies.js": "text/javascript", "app.css": "text/css"}[name]
+		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "studies.js": "text/javascript", "owner.js": "text/javascript", "app.css": "text/css"}[name]
 		if kind == "" {
 			kind = "text/plain"
 		}
@@ -331,6 +331,12 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			} else {
 				fp = Sum(c.body)
 			}
+		}
+		// A cleanup inspection must leave even the retry ledger untouched.
+		// This read-only POST accepts an operation key but always recomputes.
+		if path == "/storage/cleanup/preview" {
+			send(w, fn(c))
+			return
 		}
 		intent := Digest([]string{method, r.URL.Path, fp, r.Header.Get("If-Match"), r.Header.Get("X-Search-ID"), r.Header.Get("X-Confirmation")})
 		var old, target string

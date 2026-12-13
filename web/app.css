@@ -21,6 +21,10 @@ header{padding:26px 0}
 .brand{text-decoration:none;letter-spacing:-.055em;font-size:24px;font-weight:680}
 nav{gap:2px;box-shadow:0 0 0 1px var(--rule);padding:4px;background:var(--paper);border-radius:32px}
 nav button{background:transparent;min-height:38px}
+nav button[aria-current]{background:var(--tint)}
+main nav{width:fit-content;margin:18px 0 30px}
+meter{width:100%;height:20px;accent-color:var(--teal)}
+article+article,.actions+h3,button+h3,#sweep:not(:empty){margin-top:22px;border-top:1px solid var(--rule);padding-top:18px}
 a,button,.em{color:var(--teal)}
 button,input,textarea,select{font:inherit;color:inherit;max-width:100%}
 button{cursor:pointer;font-weight:590;background:var(--tint);color:var(--teal);border:0;border-radius:40px;

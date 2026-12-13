@@ -27,7 +27,7 @@ const decoder = new TextDecoder("utf-8",{fatal:true});
 const hash = async data => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),
   n=>n.toString(16).padStart(2,"0")).join("");
 function show(html) {
-  if($("#secret"))$("#secret").value="";
+  if(typeof clearFields==="function")clearFields();
   main.innerHTML=html;
   main.focus({preventScroll:true});
   window.scrollTo(0,0);
@@ -118,7 +118,8 @@ async function library(query="") {
 async function versions(dataset){
   const {items}=await get("/datasets/"+dataset.id+"/versions");
   show(heading("Library",dataset.title)+panel(details("Rights and citation",dataset.rights)+
-    (items.length?items.map((v,i)=>'<p>'+button("v"+i,"Open "+v.id.slice(0,8))+" · "+v.table.rows+" rows · "+esc(v.note)+'</p>').join(""):"No frozen versions yet.")));
+    (items.length?items.map((v,i)=>'<p>'+button("v"+i,"Open "+v.id.slice(0,8))+" · "+v.table.rows+" rows · "+esc(v.note)+'</p>').join(""):"No frozen versions yet."))+panel('<h2>Access and removal</h2>'+button("removeReview","Review withdrawal or deletion")));
+  bind("#removeReview",()=>deletionReview(dataset));
   items.forEach((v,i)=>bind("#v"+i,()=>prepare(dataset,v)));
 }
 const sampleRights={
@@ -416,7 +417,7 @@ function receive(){
 
 const zen="/settings/providers/zenodo", online="/providers/zenodo";
 async function settings(){
-  show(heading("Owner settings","Providers")+'<div id="providers">Reading local settings…</div>');
+  ownerSection("Providers",'<div id="providers">Reading local settings…</div>');
   const {data:p,tag}=await api("/settings/providers");
   const el=$("#providers");
   if(!el)return;
@@ -478,7 +479,6 @@ async function settings(){
     bind("#resetYes",async()=>{await post(zen+"/reset",{},preview.tag);await settings()});
   });
 }
-window.addEventListener("pagehide",()=>{if($("#secret"))$("#secret").value=""});
 async function previewRemote(action,dataset){
   const testing=action.operation==="test",searching=action.operation==="search";
   const preview=await post(testing?zen+"/tests/preview":online+"/previews",action);
