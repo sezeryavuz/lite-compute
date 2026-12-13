@@ -38,9 +38,12 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* [Mean contrasts, Pearson, covariance and one-way tests](centering.md) need
+  review after cancellation, large group separation, rescaling or a
+  near-perfect association. The version table lists all nine procedures.
 * [Coefficient, Pearson and ANOVA log probabilities](log-tests.md)
-  can lose precision near underflow. Regression and HC3 1.0.3 and
-  Pearson, ANOVA and Welch ANOVA 1.0.2 supersede the earlier versions.
+  can lose precision near underflow. Version 1.0.3 of all five methods
+  retains the corrections for very small tails.
 * [Units and interval quantities](units.md#exact-tables) need review on
   historical data. A slope with a compound predictor can have an ambiguous
   denominator in an earlier build. Exact values and source bytes survive.
@@ -60,7 +63,7 @@ load implementation code from an export.
   first difference even if the new reader produces identical numbers.
 * [Large baselines and cancellation](translation.md) affect historical
   spread, association, comparison, ANOVA, dot product and regression
-  calculations. The replacement regression and HC3 contracts at 1.0.2
+  calculations. The current regression and HC3 contracts at 1.0.3
   retain the [earlier solver corrections](factorial.md). Review every
   affected prepared table and run before reuse.
 * Typed interpretation now preserves reviewed missingness reasons and

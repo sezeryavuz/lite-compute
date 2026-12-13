@@ -38,6 +38,13 @@ OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/science/orde
 OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/odds_fault.py
 python3 tests/contract/rare_events.py "$exe"
 python3 tests/contract/subnormal.py "$exe"
+python3 -IB tests/science/centred_checks.py
+python3 -IB tests/science/unit_scale.py
+python3 tests/contract/unit_scale.py "$exe"
+python3 tests/contract/centres.py "$exe"
+python3 tests/contract/nearly_affine.py "$exe"
+python3 tests/contract/contrast_bounds.py "$exe"
+python3 tests/contract/digits_browser.py "$exe"
 python3 -IB tests/science/quantile_reference.py
 python3 -IB tests/science/count_bounds.py
 python3 tests/contract/quantiles.py "$exe"
@@ -55,6 +62,10 @@ container and compare to `tests/science/reference.tsv`. Do not overwrite
 the reference. Record the exact R build and platform.
 
 ## Reproduce a disputed result
+
+For [cancelled contrasts and near-perfect associations](../methods/centering.md),
+check both source orders. Use a separate copy of each prior binary and
+compare the archived export before and after requesting a reviewed run.
 
 Obtain authorization for the result and inputs. Work offline on a copy.
 Verify the checksum list against a separately trusted digest. Use the original

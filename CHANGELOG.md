@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Review [mean contrasts, covariance, Pearson and one-way tests](docs/methods/centering.md) after upgrading. Earlier calculations could lose small differences, depend on row order or stop at an intermediate power. Earlier records stay readable.
+* Show standardized differences and skewness alongside original-unit intervals. Distinguish adjacent probabilities. Position quartiles using offsets when the absolute values would round together.
+
 * Review [binomial and Poisson cutoffs](docs/methods/distributions.md#integer-cutoffs)
   calculated before distribution 1.0.2. The new result shows the input
   probability and count with enough digits to distinguish adjacent values.

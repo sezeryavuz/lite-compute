@@ -85,7 +85,10 @@ To investigate, preserve the earlier result, review the new method and
 submit a separate calculation. Keep the difference in implementation
 visible when comparing the runs.
 
-| Procedures | Withdrawn | Replacement under review |
+The table records the original corrections. For subsequent changes see
+[centred sums and contrasts](centering.md) and [log tests](log-tests.md).
+
+| Procedures | Withdrawn | First correction |
 | --- | --- | --- |
 | describe, covariance, pearson, one, welch, student, yuen, anova, welch_anova, dot | 1.0.0 | 1.0.1 |
 | linear, hc3 | 1.0.1 and the [earlier solver](factorial.md) | 1.0.2 |
@@ -98,9 +101,8 @@ observations. Other series retain the original working scale.
 Center the response and columns for regression and carry out residual,
 uncertainty and rank checks before restoring the original location.
 For an independent two-arm contrast the origins can differ. Combine
-the relative means and both origins with compensated summation. The
-one-sample calculation subtracts the reference in decimal arithmetic
-before forming a vector of differences. An inner product accumulates
+the relative means and both origins with exact fractions. One-sample
+and paired tests keep decimal differences through the moment calculation. An inner product accumulates
 exact products of the binary inputs with integer numerators and a common
 power-of-two denominator. Only the final dot product is rounded.
 
