@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Provider restrictions during restore | 1828cb0 | passed | `TestNewerProviderFeedbackSurvivesRestore`, nine invalid windows, three race-tested packages and `recovery`. `upgrade` with ea834f9 read the newer three-day pause, reproduced earlier outputs and preserved withdrawal. |
+| Missing provider restriction on restore | 231a17b | failed | Rebuilt with the restore test from 1828cb0. Newer controls lost a three-day provider signal after the first day. |
+| Overlapping provider responses | 1828cb0 | passed | `go test -race -count=1 ./internal/provider` plus ten offline contracts on macOS. Earlier and later windows, delay at 503, rollback during 429, delayed retries and canaries. [Rules](operations/providers.md#free-use-controls). |
+| Earlier dispatch after a response | 4cfe54a | failed | Go test overlay from 231a17b. Three overlapping limits expired early. A 503 delay was ignored. Long header times and one historical start failed the integer boundary checks. |
 | Rebuilt R probability file | 86f8085 | passed | R 4.6.2 in a disconnected container produced byte-identical `reference.tsv`. Independent decimal, centred-product and solver fault checks passed as did fresh API, verification, provider and runner race tests. |
 | Direct R extreme cutoff comparisons | 6bbe99a | failed | [Reference disagreement](methods/distributions.md#reference-discrepancies). Two Student values missed the stricter 1e−8 log check. Of 88 F values, 34 rounded to zero or missed the 1e−6 log bound. All direct values retained. |
 | Inverse beta cross-checks | 00a4d49 | passed | `reference.sh` reproduced the R 4.6.2 file offline. The alternative beta path and separate decimal integration agreed. Arithmetic and density checks reproduce the causes of the direct differences. |

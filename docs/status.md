@@ -68,6 +68,7 @@ history to verify the revision references and count outcomes.
 | HP2 persistent credentials | ebdd9ac | blocked | No verified independent key service. Persistence unavailable. |
 | HP3 installation accounting | 0e7a741 | passed | `go test -race ./internal/provider`. Metadata, transfers, bytes, lower limits and zero-cost paths. Rechecked file capacity before preflight. |
 | HP4 provider contention | 0e7a741 | passed | `provider_late`, `provider_quarantine` and `provider_access`. Stale confirmations, races, delays, partial reads and uncertain debits with synthetic services. |
+| Overlapping limits and recovery | 1828cb0 | passed | `overlap_test.go` and `provider_restore_test.go` on macOS. Lower allowance and later expiry through restart. `upgrade` verified a three-day pause in the restored ea834f9 build. |
 | Preference edits | de09218 | passed | `provider_edits`, `record_browser`, `provider_access`, `provider_browser` and `provider_settings`. Delayed saves, invalidated previews, concurrent edits and preserved usage on macOS. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
