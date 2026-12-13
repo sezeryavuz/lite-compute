@@ -60,11 +60,17 @@ function attachObservations(version,run=null){
         (page.nextOffset?button("laterRecords","Next records"):"")+'</div>'+
       (inputs.length?'<h3>How records were prepared</h3>'+
         table(["Step","Action","Before","After","Rule"],(v.table.quality.history||[]).map((a,i)=>[i+1,a.op,a.before,a.after,a.unitRule||"See recipe"]))+
+        (v.membership?'<details id="stepRecords"><summary>Inspect changes at each step</summary>'+
+          '<div id="stepDecisions"></div></details>':"")+
         details("Inputs, recipe and audit",{version:id,inputs,recipe:v.transform,history:v.table.quality.history})+
         (page.lineage==="unavailable"?'<p>Saved before row links were available. Review the input versions and rebuild separately.</p>':
           select("traceChoice","Trace record",rows.map(r=>[r.ordinal,"Record "+r.ordinal]))+
           '<div id="traceLinks"></div>'):"")+
       details("Record locations and clipping",{version:id,records:rows.map(({values,...info})=>info)});
+    if($("#stepRecords"))attachChanges(v,(source,ordinal)=>{
+      path.push([id,start]);
+      return draw(source,ordinal);
+    });
     const position=$("#recordNumber");
     position.min="1";
     position.max=String(page.total);
@@ -156,4 +162,41 @@ function attachMembership(run,version,go){
   const list=ordinalList(box,()=>"/runs/"+run.id+"/membership?kind="+encodeURIComponent(kind.value),version.id,"member",go);
   toggle.ontoggle=()=>toggle.open?list.display():list.clear();
   kind.onchange=()=>list.display();
+}
+
+function attachChanges(v,go){
+  const label={changed:"Changed",moved:"Moved",excluded:"Excluded",unmatched:"No lookup match",rightUnmatched:"Unused lookup"};
+  const choices=[];
+  for(const h of v.table.quality.history){
+    for(const [kind,entry] of Object.entries(h.maps||{})){
+      choices.push([h.step+"-"+kind,"Step "+h.step+" · "+h.op+" · "+label[kind]+" ("+entry.count+")"]);
+    }
+  }
+  if(!choices.length)return;
+  const area=$("#stepDecisions"),toggle=$("#stepRecords");
+  let active;
+  const switchList=()=>{
+    active?.clear();
+    const [step,kind]=$("#stepKind").value.split("-");
+    const right=kind==="rightUnmatched";
+    const origin=right?v.inputs[1]:step==="1"?v.inputs[0]:null;
+    $("#stepBasis").textContent=origin?
+      "Record numbers in "+(right?"the lookup":"the first input")+" · "+smallID(origin)+".":
+      "Record numbers in the intermediate table just before step "+step+
+      ". Rebuild steps 1 through "+(Number(step)-1)+" to inspect those values.";
+    const url="/versions/"+v.id+"/changes?step="+step+"&kind="+encodeURIComponent(kind);
+    active=ordinalList($("#stepRows"),()=>url,v.id,"stepSet",origin?n=>go(origin,n):null);
+    active.display();
+  };
+  toggle.ontoggle=()=>{
+    if(!toggle.open){
+      active?.clear();
+      area.replaceChildren();
+      return;
+    }
+    area.innerHTML=select("stepKind","Step and decision",choices)+
+      '<p id="stepBasis"></p><div id="stepRows"></div>';
+    $("#stepKind").onchange=switchList;
+    switchList();
+  };
 }

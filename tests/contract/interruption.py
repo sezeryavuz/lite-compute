@@ -40,7 +40,10 @@ cases = {
     "reject": stages("review-failed"),
     "version": ["version.write", "object.raw", "link.raw", "object.material", "link.material"]
     + stages("frozen"),
-    "derive": files + stages("version") + ["version.parent", "object.material", "link.material"],
+    "derive": files
+    + ["next." + point for point in files]
+    + stages("version")
+    + ["version.parent", "object.membership", "link.membership", "object.material", "link.material"],
     "analysis": stages("job")
     + ["job.parent"]
     + stages("running")

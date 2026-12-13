@@ -9,16 +9,17 @@ const evaluationLimit = 1_000_000_000
 // reservations cover only the proposed steps, which read frozen tables.
 // Keep the preview deterministic even if free disk changes before commit.
 type prepareCost struct {
-	Steps        int   `json:"steps"`
-	Joins        int   `json:"joins"`
-	Derived      int   `json:"derived"`
-	Upstream     int64 `json:"upstream"`
-	Evaluations  int64 `json:"evaluations"`
-	RowsWritten  int64 `json:"rowsWritten"`
-	PeakRows     int   `json:"peakRows"`
-	PeakColumns  int   `json:"peakColumns"`
-	SavedBytes   int64 `json:"savedBytes"`
-	ScratchBytes int64 `json:"scratchBytes"`
+	MembershipBytes int64 `json:"membershipBytes"`
+	Steps           int   `json:"steps"`
+	Joins           int   `json:"joins"`
+	Derived         int   `json:"derived"`
+	Upstream        int64 `json:"upstream"`
+	Evaluations     int64 `json:"evaluations"`
+	RowsWritten     int64 `json:"rowsWritten"`
+	PeakRows        int   `json:"peakRows"`
+	PeakColumns     int   `json:"peakColumns"`
+	SavedBytes      int64 `json:"savedBytes"`
+	ScratchBytes    int64 `json:"scratchBytes"`
 }
 
 func (b *prepareCost) add(op string) *Fault {
@@ -115,6 +116,13 @@ func (b *prepareCost) propose(l Limits, left, right Table, steps []Map, inputByt
 		op, _ := step["op"].(string)
 		if e := b.add(op); e != nil {
 			return e
+		}
+		for _, kind := range changesFor(op) {
+			n := rows
+			if kind == "rightUnmatched" {
+				n = right.Rows
+			}
+			b.MembershipBytes += int64(maskSize(n))
 		}
 		before, cost := rows, 1
 		cols, _ := step["columns"].([]any)

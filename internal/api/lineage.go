@@ -219,6 +219,20 @@ func (s *Service) rebuild(ctx context.Context, p Principal, g graph, dir string,
 			return "", Fail("DIFFERENT", "Rebuilt values, row order or schema differ at source "+strconv.Itoa(i+1)+".")
 		}
 		if q.Action == "transform" {
+			if n.Membership.ID != "" {
+				if !s.store.Valid(n.Membership) {
+					return "", Fail("CORRUPT", "Saved preparation decisions are unavailable.")
+				}
+				file, err := os.Open(filepath.Join(local, "membership"))
+				if err != nil {
+					return "", Fail("DIFFERENT", "Rebuilt preparation decisions are missing.")
+				}
+				digest, count, err := Hash(file)
+				file.Close()
+				if err != nil || count != n.Membership.Bytes || digest != n.Membership.SHA {
+					return "", Fail("DIFFERENT", "Rebuilt record decisions differ at source "+strconv.Itoa(i+1)+".")
+				}
+			}
 			cost := reportedCost(*t)
 			if cost == 0 || cost != reportedCost(n.Table) {
 				return "", Fail("DIFFERENT", "The replay transformation cost differs at source "+strconv.Itoa(i+1)+".")

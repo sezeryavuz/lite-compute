@@ -1492,6 +1492,86 @@
         }
       }
     },
+    "/versions/{id}/changes": {
+      "get": {
+        "operationId": "changes",
+        "summary": "Inspect an ordered preparation decision by its step input",
+        "x-required-grants": [
+          "data:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrdinalPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Each step has its own input ordinals. The lookup input is a second coordinate system. Offset counts matches.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "moved",
+                "changed",
+                "excluded",
+                "unmatched",
+                "rightUnmatched"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "/versions/{id}/records": {
       "get": {
         "operationId": "records",
@@ -6191,6 +6271,9 @@
           "material": {
             "$ref": "#/components/schemas/FileObject"
           },
+          "membership": {
+            "$ref": "#/components/schemas/FileObject"
+          },
           "table": {
             "$ref": "#/components/schemas/Table"
           },
@@ -7094,6 +7177,10 @@
       "PreparationEstimate": {
         "type": "object",
         "properties": {
+          "membershipBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
           "steps": {
             "type": "integer",
             "minimum": 1,
@@ -7151,7 +7238,8 @@
           "peakRows",
           "peakColumns",
           "savedBytes",
-          "scratchBytes"
+          "scratchBytes",
+          "membershipBytes"
         ]
       },
       "Prepared": {

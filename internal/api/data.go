@@ -338,6 +338,9 @@ func (s *Service) freeze(tx *sql.Tx, v Version) error {
 	if e := Attach(tx, v.ID, "raw", v.Raw); e != nil {
 		return e
 	}
+	if e := Attach(tx, v.ID, "membership", v.Membership); e != nil {
+		return e
+	}
 	return Attach(tx, v.ID, "material", v.Material)
 }
 func (s *Service) version(c *call) answer {

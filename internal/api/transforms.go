@@ -69,7 +69,7 @@ func (s *Service) transform(c *call) answer {
 		return storage()
 	}
 	projected := estimate.SavedBytes
-	release, e := s.store.Reserve(projected, estimate.ScratchBytes)
+	release, e := s.store.Reserve(projected+estimate.MembershipBytes, estimate.ScratchBytes)
 	if e != nil {
 		return problem(e)
 	}
@@ -115,6 +115,10 @@ func (s *Service) transform(c *call) answer {
 			item["author"] = author
 			item["inputs"] = inputs
 		}
+		mapSize, err := verifyChanges(dir, audit, x.Steps, r.Table.Rows, s.store.Limits.Rows, estimate.MembershipBytes)
+		if err != nil {
+			return storage()
+		}
 		preview := Map{"inputs": inputs, "recipe": q.Recipe, "before": v.Table.Rows, "table": o.Table, "note": x.Note, "estimate": estimate}
 		tag := s.ticket(c, preview)
 		if strings.HasSuffix(c.r.URL.Path, "/preview") {
@@ -133,7 +137,14 @@ func (s *Service) transform(c *call) answer {
 		if e != nil {
 			return problem(e)
 		}
-		w := Version{ID: ID(), Dataset: v.Dataset, Inputs: inputs, Transform: q.Recipe, Table: *o.Table, Material: obj, Note: x.Note, Created: Now()}
+		var membership Object
+		if mapSize != 0 {
+			membership, e = s.store.SaveFile(filepath.Join(dir, "membership"), mapSize)
+			if e != nil {
+				return problem(e)
+			}
+		}
+		w := Version{Membership: membership, ID: ID(), Dataset: v.Dataset, Inputs: inputs, Transform: q.Recipe, Table: *o.Table, Material: obj, Note: x.Note, Created: Now()}
 		if e = s.store.Tx(func(tx *sql.Tx) error {
 			if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
 				return ErrInvisible

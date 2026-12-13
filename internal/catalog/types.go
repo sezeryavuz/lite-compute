@@ -59,17 +59,18 @@ type Draft struct {
 	Origin     Map         `json:"origin,omitempty"`
 }
 type Version struct {
-	ID        string   `json:"id"`
-	Dataset   string   `json:"dataset"`
-	Parent    string   `json:"parent,omitempty"`
-	Inputs    []string `json:"inputs"`
-	Transform Map      `json:"transform,omitempty"`
-	Note      string   `json:"note"`
-	Created   int64    `json:"created"`
-	Raw       Object   `json:"raw"`
-	Material  Object   `json:"material"`
-	Table     Table    `json:"table"`
-	Origin    Map      `json:"origin,omitempty"`
+	Membership Object   `json:"membership,omitzero"`
+	ID         string   `json:"id"`
+	Dataset    string   `json:"dataset"`
+	Parent     string   `json:"parent,omitempty"`
+	Inputs     []string `json:"inputs"`
+	Transform  Map      `json:"transform,omitempty"`
+	Note       string   `json:"note"`
+	Created    int64    `json:"created"`
+	Raw        Object   `json:"raw"`
+	Material   Object   `json:"material"`
+	Table      Table    `json:"table"`
+	Origin     Map      `json:"origin,omitempty"`
 }
 
 func (v Version) Input() Object {

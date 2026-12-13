@@ -187,8 +187,31 @@ The same operation is available at `GET /versions/{id}/records`. It requires
   a separate version if a full mapping is needed. A new preparation records
   the submitting role, opaque client ID when applicable, pinned inputs,
   step order, unit rule, row counts and typed digest for each step. The
-  first 64 affected ordinals are examples. Reapply the recorded filter to
-  reconstruct the complete excluded set.
+  first 64 affected ordinals are examples. To page through a full list,
+  open **Inspect changes at each step** or request
+  `GET /versions/{id}/changes?step=1&kind=excluded&offset=0&limit=50`.
+  This requires row access on all ancestors. Inspect the step's `maps`
+  for available kinds, counts and digests.
+
+The record number is one-based in the input to that specific step.
+`rightUnmatched` uses the lookup version. Reapply earlier steps before
+using any intermediate ordinal. Only the first step and the lookup have
+direct links to a saved input. A moved row does not establish that a
+physical observation changed.
+
+| Kind | Meaning |
+| --- | --- |
+| `changed` | New derived value, recoded label, changed magnitude in a conversion, or non-null value given a new type or interpretation in a cast |
+| `moved` | Input position differs from position after the stable sort |
+| `excluded` | Filter predicate did not return true |
+| `unmatched` | No matching key on the right. An inner join excludes this record |
+| `rightUnmatched` | No matching left key for this lookup record |
+
+A null key never matches. When a duplicate prevents the requested join,
+the error identifies which input and gives the first and last ordinal of
+the first repeated key. The [step test](../tests/contract/changes.py)
+recreates the independent sets after reversing order and filtering.
+Older tables without maps require regeneration for full lists.
 
 See the [source and membership checks](../tests/contract/ancestry.py).
 
@@ -239,7 +262,7 @@ columns. One pivot can add up to 128 levels within the profile width.
   `peakRows` and `peakColumns` include both inputs and the intermediates.
   Filters, pivots and inner joins may keep every row. Saving a reviewed
   subset first makes its actual size available for later estimates.
-* `scratchBytes` reserves the profile scratch cap, including spills.
+* `membershipBytes` budgets the record maps separately, using one bit per\n  input row per applicable decision, padded to a byte boundary.\n* `scratchBytes` reserves the profile scratch cap, including spills.
   `savedBytes` caps the new materialization. The estimate uses the larger
   of eight times the input file sizes or 24 bytes per output row plus
   eight per cell, adds 4 MiB and respects the scratch and expansion

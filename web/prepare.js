@@ -195,6 +195,8 @@ function stepReview(data){
   return panel('<h2>After · '+t.rows+' rows</h2>'+
     table(["Step","Before","After","Changed","Changed records (first 64)"],audit.map(h=>[
       h.op,h.before,h.after,h.changedCount??"See lineage",(h.changed||[]).join(", ")]))+
+    audit.filter(h=>h.op==="sort").map(h=>'<p>'+h.movedCount+' records moved. Values are unchanged. '+esc(h.order)+'.</p>').join("")+
+    audit.filter(h=>h.op==="filter").map(h=>'<p>'+h.excludedCount+' records excluded at step '+h.step+'.</p>').join("")+
     audit.filter(h=>h.op==="join").map(h=>'<p>Unmatched left rows · '+h.unmatched+
       ' · Unmatched lookup rows · '+h.rightUnmatched+' · Null keys on left · '+h.leftNullKeys+' · Null keys on right · '+h.rightNullKeys+'</p>').join("")+
     audit.filter(h=>h.op==="group"&&h.missingByMeasure).map(h=>'<h3>Review the grouped measures</h3>'+
@@ -210,7 +212,7 @@ function stepReview(data){
     '<details><summary>How much space is reserved?</summary><p>The estimate allows up to '+fmt(budget.evaluations)+
     ' evaluations and '+fmt(budget.rowsWritten)+' rows written across the new steps. Peak dimensions include the inputs.</p>'+
     table(["Capacity","Reserved or estimated"],[["Peak rows",fmt(budget.peakRows)],["Peak columns",fmt(budget.peakColumns)],
-      ["Output cap",humanBytes(budget.savedBytes)],["Scratch including spills",humanBytes(budget.scratchBytes)]])+
+      ["Output cap",humanBytes(budget.savedBytes)],["Record lists",humanBytes(budget.membershipBytes)],["Scratch including spills",humanBytes(budget.scratchBytes)]])+
     '<p>A filter can retain every row. To use the smaller count for later steps, freeze the filtered version first.</p></details>'+
     details("Lineage and quality",t.quality)+details("Output schema",t.schema)+
     '<div class="actions">'+button("derive","Freeze prepared version",true)+button("extend","Keep steps and add another")+'</div>');

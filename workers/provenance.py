@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Map derived observations back to the ordered inputs of one recipe."""
 
+import hashlib
 import json
+from itertools import islice
 
 from common import MIB, canonical, need
 
@@ -92,3 +94,44 @@ def page(q, db, source, string):
             break
         items.append(item)
     return {"records": {"items": items}}
+
+
+class RecordSet:
+    """A single step's ordinal domain, independent of its output order."""
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.plane = bytearray((rows + 7) // 8)
+        self.count = 0
+
+    def add(self, ordinal):
+        index = ordinal - 1
+        mask = 1 << (index % 8)
+        need(0 <= index < self.rows and not self.plane[index // 8] & mask, "LINEAGE")
+        self.plane[index // 8] |= mask
+        self.count += 1
+
+    def examples(self):
+        if self.count:
+            for j, x in enumerate(self.plane):
+                while x:
+                    bit = x & -x
+                    yield 8 * j + bit.bit_length()
+                    x ^= bit
+
+    def finish(self, audit, kind, excluded=False):
+        sample = list(islice(self.examples(), 64))
+        with open("membership", "ab") as output:
+            offset = output.tell()
+            output.write(self.plane)
+        audit.setdefault("maps", {})[kind] = dict(
+            offset=offset, rows=self.rows, count=self.count, sha256=hashlib.sha256(self.plane).hexdigest()
+        )
+        audit[kind + "Count"] = self.count
+        audit[kind + "Sample"] = sample
+        if kind in ("unmatched", "rightUnmatched"):
+            audit[kind] = self.count
+        if kind in ("changed", "excluded"):
+            audit.update(changed=sample, changedCount=self.count)
+        if excluded:
+            audit.update(excluded=sample, excludedCount=self.count)

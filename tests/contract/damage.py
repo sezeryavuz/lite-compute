@@ -44,6 +44,7 @@ def main():
         raw = s["motion"]["raw"]
         job = s["run"]["job"]
         cases = [
+            ("DELETE FROM parts WHERE record=? AND role='membership'", s["derived"]["id"]),
             ("DELETE FROM parts WHERE record=? AND role='membership'", extra["id"]),
             (
                 "UPDATE parts SET object=? WHERE record=? AND role='membership'",

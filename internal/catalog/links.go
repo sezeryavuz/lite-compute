@@ -83,7 +83,7 @@ func (v recordLinks) checks(id, kind, dataset string, ordinal int64, parts map[s
 	if kind != "draft" && kind != "version" && (v.Table != nil || v.Raw.ID != "") || kind != "run" && v.Detail.ID != "" {
 		return false
 	}
-	if v.Membership.ID != "" && kind != "run" {
+	if v.Membership.ID != "" && kind != "run" && (kind != "version" || len(v.Inputs) == 0) {
 		return false
 	}
 	if v.Validation != nil && kind != "draft" {

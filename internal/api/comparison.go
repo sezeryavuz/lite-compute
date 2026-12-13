@@ -32,7 +32,7 @@ func (s *Service) compareGraph(p Principal, r Run, checked map[string]Object) ([
 	var ancestry []Map
 	var identities []string
 	for _, v := range g {
-		if !valid(v.Raw) || !valid(v.Material) {
+		if !valid(v.Raw) || !valid(v.Material) || !valid(v.Membership) {
 			return nil, "", ErrStorage
 		}
 		n := Map{"inputs": v.parents, "raw": v.Raw.SHA, "schema": Digest(v.Table.Schema), "typed": v.Table.Typed, "rows": v.Table.Rows}

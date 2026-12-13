@@ -9,15 +9,15 @@ from data_worker import materialize, sql_cols
 from expressions import compile_tree, tree
 from grouping import aggregate
 from precision import operands, projected
-from provenance import ancestor, annotations, combine, links
+from provenance import RecordSet, ancestor, annotations, combine, links
 from readers import NUMBERS, schema_check
 from units import convert_unit
 
 
 def read(cur):
-    while batch := cur.fetchmany(512):
-        for row in batch:
-            yield row
+    # A single field can occupy one MiB. Keep Python batches bounded
+    # even when each observation contains large text or pivot ancestry.
+    return iter(cur.fetchone, None)
 
 
 def apply(q, db, source, right):
@@ -29,6 +29,8 @@ def apply(q, db, source, right):
     need(bool(right) == any(t.get("op") == "join" for t in steps), "JOIN_INPUT")
     schema = deepcopy(q["schema"])
     history = []
+    with open("membership", "xb"):
+        pass
     work = 0
     for idx, step in enumerate(steps):
         cols = {c["id"]: c for c in schema["columns"]}
@@ -38,7 +40,7 @@ def apply(q, db, source, right):
             "step": idx + 1,
             "op": step["op"],
             "before": n,
-            "version": "1.1.0",
+            "version": "1.2.0",
             "changed": [],
             "unitRule": "Retain declared units",
             "inputSchema": digest(schema),
@@ -232,16 +234,22 @@ def operation(db, source, right, q, step, cols, names, audit):
             ).fetchone()[0]
             if unique:
                 dup = db.execute(
-                    "SELECT 1 FROM "
+                    "SELECT min(ordinal),max(ordinal) FROM "
                     + base
                     + " WHERE "
                     + where
                     + " GROUP BY "
                     + ",".join(ks)
-                    + " HAVING count(*)>1 LIMIT 1",
+                    + " HAVING count(*)>1 ORDER BY min(ordinal) LIMIT 1",
                     [path],
                 ).fetchone()
-                need(not dup, "DUPLICATE_KEY", "Duplicate keys could multiply or ambiguously match rows.")
+                name = "lookup" if side == "right" else "left"
+                need(
+                    not dup,
+                    "DUPLICATE_KEY",
+                    "Two records in the " + name + " input share a non-null join key.",
+                    records=list(dup) if dup else [],
+                )
         join = (
             " FROM "
             + base
@@ -251,15 +259,16 @@ def operation(db, source, right, q, step, cols, names, audit):
             + " AND ".join("l." + a + "=r." + b for a, b in zip(left, rhs))
         )
         params = [source, right]
-        audit["unmatched"] = db.execute(
-            "SELECT count(*)" + join + " WHERE r.ordinal IS NULL", params
-        ).fetchone()[0]
-        audit["rightUnmatched"] = db.execute(
-            "SELECT count(*)"
+        unmatched = RecordSet(audit["before"])
+        nr = db.execute("SELECT count(*) FROM " + base, [right]).fetchone()[0]
+        right_unmatched = RecordSet(nr)
+        orphaned = (
+            "SELECT r.ordinal"
             + join.replace(" l LEFT JOIN ", " l RIGHT JOIN ")
-            + " WHERE l.ordinal IS NULL",
-            params,
-        ).fetchone()[0]
+            + " WHERE l.ordinal IS NULL ORDER BY r.ordinal"
+        )
+        for (oid,) in read(db.execute(orphaned, params)):
+            right_unmatched.add(oid)
         audit["unitRule"] = "Identical key types, scales and units"
         fields_sql = ["l." + v for v in names.values()]
         relation = {}
@@ -272,8 +281,6 @@ def operation(db, source, right, q, step, cols, names, audit):
             new[target] = dict(c, id=target, name=step["prefix"] + c["name"])
             fields_sql.append("r." + rnames[k])
         sql = "SELECT l.ordinal,r.ordinal," + ",".join(fields_sql) + ",r.ancestry,l.ancestry" + join
-        if step["how"] == "inner":
-            sql += " WHERE r.ordinal IS NOT NULL"
         sql += " ORDER BY l.ordinal"
         cur = db.execute(sql, params)
 
@@ -281,6 +288,10 @@ def operation(db, source, right, q, step, cols, names, audit):
 
         def joined():
             for row in read(cur):
+                if row[1] is None:
+                    unmatched.add(row[0])
+                    if step["how"] == "inner":
+                        continue
                 origin = links(link(row))
                 if row[1] is not None:
                     origin["right"] = sorted(set(origin.get("right", [])) | {row[1]})
@@ -291,6 +302,8 @@ def operation(db, source, right, q, step, cols, names, audit):
                             dict(column=i, kind="absent", reason="structural")
                         )
                 yield row[2:-2], origin
+            unmatched.finish(audit, "unmatched", excluded=step["how"] == "inner")
+            right_unmatched.finish(audit, "rightUnmatched")
 
         return joined(), list(new.values()), len(fields_sql)
     elif op == "group":
@@ -411,11 +424,15 @@ def operation(db, source, right, q, step, cols, names, audit):
 
     def mapped():
         if op == "sort":
-            for row in read(db.execute(sql, params)):
+            moved = RecordSet(audit["before"])
+            for position, row in enumerate(read(db.execute(sql, params)), 1):
+                if row[0] != position:
+                    moved.add(row[0])
                 yield row[1:end], link(row)
+            moved.finish(audit, "moved")
             audit["changedCount"] = 0
             return
-        changed = 0
+        changed = RecordSet(audit["before"]) if edit else None
         for row in read(db.execute(sql, params)):
             r = dict(zip(old, row[1:end], strict=True))
             if edit:
@@ -426,15 +443,12 @@ def operation(db, source, right, q, step, cols, names, audit):
                         value = edit(r)
                     if op == "filter":
                         if value is not True:
-                            changed += 1
-                            if changed <= 64:
-                                audit["changed"].append(row[0])
+                            changed.add(row[0])
                             continue
                     else:
-                        if r.get(key) != value or op == "derive":
-                            changed += 1
-                            if changed <= 64:
-                                audit["changed"].append(row[0])
+                        retyped = op == "cast" and value is not None and cols[key] != new[key]
+                        if retyped or r.get(key) != value or op == "derive":
+                            changed.add(row[0])
                         r[key] = value
                 except (ArithmeticError, ValueError, TypeError, Reject) as exc:
                     raise Reject(
@@ -443,8 +457,9 @@ def operation(db, source, right, q, step, cols, names, audit):
                         records=[row[0]],
                     ) from exc
             yield [r[k] for k in new], link(row)
-        audit["changedCount"] = changed
-        if op == "filter":
-            audit.update(excludedCount=changed, excluded=audit["changed"])
+        if changed is not None:
+            changed.finish(audit, "excluded" if op == "filter" else "changed", excluded=op == "filter")
+        else:
+            audit["changedCount"] = 0
 
     return mapped(), list(new.values()), cost

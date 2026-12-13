@@ -176,6 +176,7 @@ def operations(c):
     second = c.upload(c.dataset("Independent specimens"), assay, assay_schema())
     table = c.transform(second, clean)
     c.get("/versions/" + table["id"] + "/records")
+    assert c.get("/versions/" + table["id"] + "/changes?step=2&kind=changed")["items"] == [5]
     assert c.fit(table, welch)["result"]["estimates"]["df"] > 4.99
     c.get("/storage")
     state, h = c.call("POST", "/storage/cleanup/preview")
