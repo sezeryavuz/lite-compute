@@ -18,6 +18,8 @@ runtime:
 notices:
 	sh packaging/go-notices.sh $(OUT)/licenses
 	$(PYTHON) -B packaging/notices.py $(OUT)
+	$(PYTHON) -B packaging/attribution.py $(OUT) go $(TARGET)
+	$(PYTHON) -B packaging/attribution.py $(OUT) $(TARGET)
 
 bundle: build runtime notices
 	$(PYTHON) -B packaging/bundle.py $(TARGET) $(REV)

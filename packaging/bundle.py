@@ -10,6 +10,7 @@ import sys
 import tarfile
 from pathlib import Path
 
+from attribution import inventory, verify_go, verify_wheels
 from runtime import sha, tree
 
 
@@ -38,6 +39,8 @@ def main(target, rev):
         sys.exit("Installed runtime changed")
     if not (root / "licenses/standalone/LICENSE.cpython.txt").is_file():
         sys.exit("Missing runtime license")
+    verify_go(root, target)
+    verify_wheels(root, target)
     for item in Path("workers").glob("*.py"):
         if sha(item) != sha(root / "workers" / item.name):
             sys.exit("Worker changed")
@@ -87,12 +90,22 @@ def main(target, rev):
     for dep in info["Deps"]:
         if not (root / "licenses" / (dep["Path"] + "@" + dep["Version"]) / "LICENSE").exists():
             sys.exit("Missing Go module attribution")
-        package(dep["Path"], dep["Version"], "https://pkg.go.dev/" + dep["Path"] + "@" + dep["Version"])[
-            "comment"
-        ] = "Go module checksum " + dep["Sum"]
+        package(
+            dep["Path"],
+            dep["Version"],
+            "https://pkg.go.dev/" + dep["Path"] + "@" + dep["Version"],
+            declared=inventory["modules"][dep["Path"] + "@" + dep["Version"]]["declared"],
+        )["comment"] = "Go module checksum " + dep["Sum"]
     for checksum, url in runtime:
         name, ver, *_ = url.split("/")[-1].replace("%2B", "+").split("-")
-        package(name, ver, url, checksum)
+        declared = {
+            "duckdb": "MIT",
+            "numpy": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+            "scipy": "BSD-3-Clause",
+        }.get(name, "NOASSERTION")
+        package(name, ver, url, checksum, declared)["comment"] = (
+            "See installed notices for bundled components and additional terms."
+        )
     sbom_path = dist / "sbom.spdx.json"
     sbom_path.write_bytes(canonical(sbom))
     archive = dist / ("litecompute-" + target + ".tar.gz")
@@ -105,6 +118,7 @@ def main(target, rev):
         "runtime.lock.json",
         "LICENSE",
         "NOTICE",
+        "THIRD_PARTY.md",
     ]:
         source = root / name
         if not source.exists():
@@ -163,6 +177,8 @@ def main(target, rev):
                 "packaging/runtime.tree.json",
                 "packaging/toolchain.json",
                 "packaging/runtime.py",
+                "packaging/licenses.json",
+                "packaging/attribution.py",
                 "Dockerfile",
             ]
         },

@@ -1,0 +1,88 @@
+{
+  "modules": {
+    "github.com/dustin/go-humanize@v1.1.0": {
+      "declared": "MIT",
+      "sha256": "a973b4498c13eb74baa2a8e5c351426a6826f2fcdd909916dbe53ee2e755fd71"
+    },
+    "github.com/google/uuid@v1.6.0": {
+      "declared": "BSD-3-Clause",
+      "sha256": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d"
+    },
+    "github.com/mattn/go-isatty@v0.0.24": {
+      "declared": "MIT",
+      "sha256": "08eab1118c80885fa1fa6a6dd7303f65a379fcb3733e063d20d1bbc2c76e6fa1"
+    },
+    "github.com/ncruces/go-strftime@v1.1.0": {
+      "declared": "MIT",
+      "sha256": "38ae43959daf953a393a585b2988672cb65a5a541aca0d0be5e72595a0a16883"
+    },
+    "github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec": {
+      "declared": "BSD-3-Clause",
+      "sha256": "dd26a7abddd02e2d0aba97805b31f248ef7835d9e10da289b22e3b8ab78b324d"
+    },
+    "golang.org/x/sys@v0.49.0": {
+      "declared": "BSD-3-Clause",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    "modernc.org/libc@v1.80.1": {
+      "declared": "BSD-3-Clause",
+      "sha256": "95ff867eb55a56935fa7492406cfa953fb7c13ca73f4c0a86ae05756b4605600"
+    },
+    "modernc.org/mathutil@v1.7.1": {
+      "declared": "BSD-3-Clause",
+      "sha256": "bfa9bf72a72ca009fd62a8f84fca3dca67e51d93af96352723646599898b6cf5"
+    },
+    "modernc.org/memory@v1.12.1": {
+      "declared": "BSD-3-Clause",
+      "sha256": "59895e669f48f168b6b858358f6005779cdf40a265f7828813061b56af67b496"
+    },
+    "modernc.org/sqlite@v1.64.0": {
+      "declared": "BSD-3-Clause",
+      "sha256": "c6fe05491a60ae13bcd223088d2705e36dede24e5587226231d2459ada5c4822"
+    }
+  },
+  "wheels": {
+    "darwin-arm64": {
+      "duckdb-2.0.1.dist-info": {
+        "files": 1,
+        "licenseTree": "88bca619f006b6264eb0893d23a13395c9d40d2341b4163f0274ea8827936d78"
+      },
+      "numpy-2.5.0.dist-info": {
+        "files": 17,
+        "licenseTree": "c25e915ec17c689afad8822cfcc1107cc6612cb6f13c99e66c36296bb939dbdb"
+      },
+      "scipy-1.18.0.dist-info": {
+        "files": 1,
+        "licenseTree": "fcedd0f3f98b487d4f19bcde60094760ff7222c0cb69b2bcfdbd68ef6083ef64"
+      }
+    },
+    "linux-amd64": {
+      "duckdb-2.0.1.dist-info": {
+        "files": 1,
+        "licenseTree": "88bca619f006b6264eb0893d23a13395c9d40d2341b4163f0274ea8827936d78"
+      },
+      "numpy-2.5.0.dist-info": {
+        "files": 17,
+        "licenseTree": "ca4229b3f7a93619c7cf1b23980681680073375118523787e1e659592e30b300"
+      },
+      "scipy-1.18.0.dist-info": {
+        "files": 1,
+        "licenseTree": "50010b45fe2cb552404e7f09b1c2e3c0854219edf85bcfa2dc1f4d42d52c9538"
+      }
+    },
+    "linux-arm64": {
+      "duckdb-2.0.1.dist-info": {
+        "files": 1,
+        "licenseTree": "88bca619f006b6264eb0893d23a13395c9d40d2341b4163f0274ea8827936d78"
+      },
+      "numpy-2.5.0.dist-info": {
+        "files": 17,
+        "licenseTree": "ca4229b3f7a93619c7cf1b23980681680073375118523787e1e659592e30b300"
+      },
+      "scipy-1.18.0.dist-info": {
+        "files": 1,
+        "licenseTree": "50010b45fe2cb552404e7f09b1c2e3c0854219edf85bcfa2dc1f4d42d52c9538"
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@
 !.dockerignore
 !LICENSE
 !NOTICE
+!THIRD_PARTY.md
 !go.mod
 !go.sum
 !cmd/litecompute/*.go
@@ -20,6 +21,8 @@
 !packaging/runtime.py
 !packaging/runtime.*.json
 !packaging/notices.py
+!packaging/licenses.json
+!packaging/attribution.py
 !packaging/go-notices.sh
 !packaging/system.sh
 **/*_test.go

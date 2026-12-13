@@ -24,5 +24,5 @@ with tarfile.open(archive, "r:gz") as source:
         if len(name.parts) == 2 and name.name.startswith("LICENSE") and item.isfile():
             (out / name.name).write_bytes(source.extractfile(item).read())
 assert (out / "LICENSE.cpython.txt").exists()
-for name in ["LICENSE", "NOTICE"]:
+for name in ["LICENSE", "NOTICE", "THIRD_PARTY.md"]:
     shutil.copyfile(name, target / name)
