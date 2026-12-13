@@ -6,6 +6,11 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Replay of nested arithmetic | 6b721c2 | passed | `trees.py`, `quantities.py`, `transform.py`, `prepare_browser.py` and `ancestry.py` on macOS arm64. Replayed 64 nodes and eight levels. Rejected 65 nodes, nine levels, missing and extra operands, and precision loss. Browser preview reached eight levels |
+| Bounded page readers | 48e13f3 | passed | `parquet_files.py` at f1b0c03 fixed four input variants. `parquet_pages.py` covered page versions 1 and 2, plain and gzip data, CRC, 16 MiB and one extra byte, dictionary expansion, six compression options and 16 invalid layouts. Inspected import at 320 px on macOS arm64 |
+| Bounded flat records | 696531a | passed | `text_bounds.py` on macOS arm64. Checked 5,000 nested levels, duplicate keys, escapes, 1 MiB and one extra byte, 128 vs 129 columns and clipped field proposals |
+| Full installation from a public checkout | 3f9a751 | passed | Fresh native macOS arm64 clone. Installed from verified inputs, started on loopback, reopened the library, ran the consumer, quality and studies suites and built and tested the offline archive |
+| Public workflow and family checks | 3f9a751 | passed | GitHub [branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49140381855) and [draft](https://github.com/sezeryavuz/lite-compute/actions/runs/49140384940) checks each passed four jobs. Zero workflow artifacts |
 | Typed byte limit | 3f9a751 | failed | The earlier reader honored the 8,192-row cut but missed all three byte cuts in `partitions.json`. Individual records were streamed. This affected partition identity on long fields |
 | Bounded partition identity | bcf975a | passed | `partition_reference.py` at ddb9930 fixed four independent targets. `partitions.py`, five formats, transformation, ancestry, replay and stage hashes passed on macOS arm64, including 8 MiB and one extra byte |
 | Complete families and individual intervals | 4eaf599 | passed | `families.py`, `family_browser.py` and `apispec.py` on macOS arm64. R Holm and BH comparisons with unsorted ties, ordinary inputs, six labelled intervals, 1,000 vs 1,001 tests, restricted receipts and replay. Three consecutive narrow runs and a fresh build passed after an initial development timeout |
