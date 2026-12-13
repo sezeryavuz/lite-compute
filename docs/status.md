@@ -19,6 +19,8 @@ history to verify the revision references and count outcomes.
 | --- | --- | --- | --- |
 | Motion and exact summaries | 960241c | passed | `motion` and `independent.py`. Both sets of rational values and all seven stable record positions. |
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
+| Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
+| Walkthrough images | c326230 | passed | `artwork.py` checked seven [captures](assets/README.md), four responsive variants and four invalid files. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Preparation and lineage | ebdd9ac | passed | `changes`. Complete membership for casts, joins, movement and exclusions. |
 | Cohorts and frequencies | 960241c | passed | `populations`. Distinct units, missing patterns, overflow, proportions and Wilson intervals. |
