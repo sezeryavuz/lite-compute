@@ -7,6 +7,27 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Rebuilt R probability file | 86f8085 | passed | R 4.6.2 in a disconnected container produced byte-identical `reference.tsv`. Independent decimal, centred-product and solver fault checks passed as did fresh API, verification, provider and runner race tests. |
+| Direct R extreme cutoff comparisons | 6bbe99a | failed | [Reference disagreement](methods/distributions.md#reference-discrepancies). Two Student values missed the stricter 1e−8 log check. Of 88 F values, 34 rounded to zero or missed the 1e−6 log bound. All direct values retained. |
+| Inverse beta cross-checks | 00a4d49 | passed | `reference.sh` reproduced the R 4.6.2 file offline. The alternative beta path and separate decimal integration agreed. Arithmetic and density checks reproduce the causes of the direct differences. |
+| Previous Student inverse and forward values | 96218f9 | failed | `inversion` at 9c0c2a8. Finite 4.5 df cutoffs refused and three Cauchy log probabilities lost. An input comparison also mixed exact integers with binary64, corrected at 6bbe99a. |
+| Extreme Student magnitudes | 96218f9 | failed | `wide_t` from 6bbe99a. 66 mismatches or refusals at finite inputs. The historical half-df case also returned the same cutoff at 1e−100 and 1e−90. |
+| Initial Student correction | 8d172fa | passed | `inversion`, `wide_t`, `quantiles`, `count_limits`, `tails` and `continuous_upgrade`. Distinct cutoff results, manual replacement and preserved history. |
+| Subnormal inverse target | 8d172fa | failed | `tiny_t` from f7298b8. Four solver refusals and three forward value or definedness failures. |
+| Numerical source test isolation | 8d172fa | failed | The initial `stages` run used the wrong source tree. A second test copy omitted the SQLite lock. The version check stopped in both cases. |
+| Exact archived source comparison | 8d172fa | passed | `stages`, `interface` and `math_checks` from the matching archive. Source hashes, 64 operations and six distribution families. |
+| Retirement inventory assertion | 8d172fa | failed | The browser expected 35 previous versions after a 36th was retired. At 3925a0c the check enumerates every mapping. |
+| Student endpoint and solver checks | d4360f4 | passed | `tiny_t`, `wide_t`, `inversion`, `quantiles`, `tails`, `count_limits` and `student_fault.py`. 236 cutoffs, 220 forward values, 16 subnormal or minimum-normal cutoffs and tails, 1,754 quantiles and 17 fault injections. |
+| Student and other historical methods | d4360f4 | passed | `continuous_upgrade` plus six earlier numerical two-build checks, `upgrade` and `retired_browser` on macOS. Preserved exports and explicit review at 320 px. |
+| Address exclusions | 00a4d49 | failed | Nine reserved, special platform or scoped candidates accepted by the address classifier in `TestDeliveryAddressSpace` from dcaccbe. No external connection. |
+| Preflight after exhaustion | 00a4d49 | failed | `TestNoRefreshAfterCapacitySpent` at dcaccbe. Two exhausted pools each allowed an unnecessary metadata attempt after review. The REST check at e89d133 also exposed the debit on d4360f4. |
+| Address scope and peer binding | 4f264dc | passed | Provider race tests on literal addresses, including mixed peers, scoped and mapped addresses. Local fixtures only. |
+| Atomic last transfer and byte | 0e7a741 | passed | `provider_late` at e89d133, access, quarantine, preference, browser and canary tests. Both stale transfers and repeats stopped before another preflight. |
+| Least squares projection | 0e7c184 | passed | `projection_upgrade` against 0e7a741. Same diagnostic files of 19,764,765 and 150,302 bytes, independent membership planes, recipe and result checks. `row_streams.py` rejects a one-byte excess. |
+| Extreme Pearson boundaries | 0e7c184 | failed | `affine_limits` from 9f0d593. Missing log tails or refused jobs in 31 of 45 tests. Six descriptive estimates also refused at extreme scales. |
+| Finite and wider Pearson statistics | 8bb6e19 | passed | `affine_limits`, `nearly_affine` and `subnormal` on macOS. 45 Pearson tests, six descriptions, two fresh replays and 14 controls. [Analytic bounds](methods/centering.md#beyond-a-finite-squared-statistic). |
+| Three Pearson upgrades | 8bb6e19 | passed | `affine_upgrade` at 74861de plus `centering_upgrade` and `subnormal_upgrade`. Manual historical result review through 1.0.3 and new 1.0.4 receipts. |
+| CI group coverage | a826191 | passed | `events.py` and `suites.py` offline. 63 study and browser scripts and 23 numerical contracts appear once each. Both groups propagate failure. The aggregate refuses a missing or substituted prerequisite. |
 | Docker spill interruption | 96218f9 | failed | [Warm-up and two attempts](evidence/performance.md#spill-memory-under-linux) with `e90a908`. The second timed run stopped at the cgroup check before saving the exact peak. |
 | Docker spill charge at upload | 96218f9 | failed | `ffad9f1` harness, [separate repeat](evidence/exceeded-spill-96218f9.jsonl). Peak 1,073,979,392 bytes with the generator and client inside one cgroup. Hashes matched and no OOM kill. |
 | Memory evidence integrity | ffad9f1 | passed | `tests/performance/guards.py` rejected seven missing, inconsistent, excess and OOM cases. First failing measurement retained before the assertion. |

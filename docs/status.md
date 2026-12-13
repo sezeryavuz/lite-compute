@@ -21,7 +21,7 @@ history to verify the revision references and count outcomes.
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
 | Visible precision | 88ceb69 | passed | `digits_browser` on macOS at 320 px. Shifted quartiles and their drawn positions, pooled d, paired dz, near-perfect correlations and adjacent probabilities. |
-| Historical calculations | 88ceb69 | passed | Six two-build `*_upgrade` tests on macOS. Previous findings remain readable. Review and rerun, preserved exports and keyboard access. |
+| Historical calculations | d4360f4 | passed | Seven numerical two-build checks, library upgrade and historical browser review on macOS. Pearson 1.0.4 has a separate comparison. |
 | Walkthrough images | 42f3144 | passed | `artwork.py` verified seven [captures](assets/README.md), four responsive variants and invalid files. New Assay and Factorial results and selection limits. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Binary input limits | 322808c | passed | `binary_edges` on macOS and Linux arm64. 2,055 values per text format and nine invalid cases, including rounding collisions. |
@@ -29,7 +29,7 @@ history to verify the revision references and count outcomes.
 | Cohorts and frequencies | 960241c | passed | `populations`. Distinct units, missing patterns, overflow, proportions and Wilson intervals. |
 | Centre and spread | 960241c | passed | `domain`, `reductions` and `translation`. Grouped results, NumAcc4, shifted inputs. |
 | Covariance and ranks | 960241c | passed | `matrix` and `ordinal`. Common rows, ties, Fisher intervals and constant columns. |
-| Nearly perfect associations | 965604e | passed | `nearly_affine` on macOS and Linux arm64. Twelve finite tests, two perfectly aligned controls and a separate decimal integral. |
+| Nearly perfect associations | 8bb6e19 | passed | `nearly_affine`, `affine_limits` and three historical upgrades on macOS. [Pearson 1.0.4](methods/centering.md#beyond-a-finite-squared-statistic) retains six formerly refused estimates and checks 45 log tails. |
 | Mean contrasts | 88ceb69 | passed | `comparisons`, `centres` and `contrast_bounds`. One-sample, Welch, pooled and paired. Assay uses seven of ten observations. |
 | Cancellation and units | 965604e | passed | `unit_scale` and `centres` on macOS and disconnected Linux arm64. 55 scale comparisons and 23 cancellation or separation checks. Additional differences have their own check. |
 | Per-unit subtraction | c7b7d03 | passed | `contrast_bounds` on macOS and Linux arm64. One-sample and paired differences, signed ranks and adjacent values. [Known prior failures](methods/centering.md#a-unit-left-out-of-the-total). |
@@ -41,12 +41,14 @@ history to verify the revision references and count outcomes.
 | Tukey and Kramer | 27ba249 | failed | Twelve interval limits and two probabilities missed the R tolerance across both cases. [Withheld](methods/discrepancies.md). |
 | Games–Howell | 27ba249 | failed | Six interval limits and two probabilities missed the R tolerance. [Withheld](methods/discrepancies.md). |
 | Least squares | 88ceb69 | passed | `models` and `thresholds` on macOS. 120,000 rows, last row change, scaling, Norris and Longley. Separate Linux arm64 thresholds at c7b7d03. |
+| Numerical projection | 0e7c184 | passed | `projection_upgrade` and `row_streams.py`. Verified membership and every diagnostic byte for two models, with the sampling key retained only in the data stage. |
 | HC3 intervals | 960241c | passed | `secondary` and `thresholds`. Two designs, leverage rejection and [independent references](methods/secondary.md). |
 | Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
 | Independent interval diagnostics | 27ba249 | passed | `range_check.py`. 48 values, mirrored contrasts, two-group t identities. The R holds remain in effect. |
 | Multiplicity | 960241c | passed | `families`. Planned family, Holm, Benjamini–Hochberg, marginal intervals. |
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
-| Distribution operations | 53a901e | passed | `math_checks` in the disconnected Linux arm64 guest. Six families and four operations. See the separate checks near discrete jumps. |
+| Distribution operations | d4360f4 | passed | `math_checks` and `tails` on macOS. Six families, four operations, including explicit support boundaries. See separate count and continuous checks. |
+| Student tails and cutoffs | d4360f4 | passed | `tiny_t`, `wide_t`, `inversion` and `student_fault.py`. [Closed-form and decimal checks](methods/distributions.md#extreme-student-cutoffs) and direct R discrepancies retained. |
 | Integer cutoffs and probabilities | 322808c | passed | [Discrete jumps and R grids](methods/distributions.md#integer-cutoffs). 1,754 targets, 1,302 direct sums, vector limits, tails and two archived studies. |
 | Design refusals | 960241c | passed | `design_rules`, `thresholds` and `populations`. Unsupported dependence, rank loss and missingness. |
 | Offline transfer | ebdd9ac | passed | `replay`. Recomputed from originals, same and differing inputs, mandatory diagnostics. |
@@ -60,11 +62,12 @@ history to verify the revision references and count outcomes.
 | Area | Revision | Status | Evidence |
 | --- | --- | --- | --- |
 | HP1 local isolation | ebdd9ac | passed | `canary`, `access`. Scope, worker, export, backup and recovery checks with synthetic values. |
+| Provider address limits | 4f264dc | passed | Provider address and connected peer tests with synthetic inputs. No live provider check. |
 | HP1 external surfaces | ebdd9ac | untested | No live bridge, remote log service, provider secret or deployed service. |
 | HP2 session lifecycle | 960241c | passed | `providers` and `provider_access`. Rotation, expiry, withdrawal, restart. Simulated credentials only. |
 | HP2 persistent credentials | ebdd9ac | blocked | No verified independent key service. Persistence unavailable. |
-| HP3 installation accounting | 960241c | passed | `go test -race ./internal/provider`. Metadata, transfers, bytes, lower limits and zero-cost paths. |
-| HP4 provider contention | 960241c | passed | Provider tests and `provider_access`. Races, delays, partial reads, repeated attempts, uncertain debits. |
+| HP3 installation accounting | 0e7a741 | passed | `go test -race ./internal/provider`. Metadata, transfers, bytes, lower limits and zero-cost paths. Rechecked file capacity before preflight. |
+| HP4 provider contention | 0e7a741 | passed | `provider_late`, `provider_quarantine` and `provider_access`. Stale confirmations, races, delays, partial reads and uncertain debits with synthetic services. |
 | Preference edits | de09218 | passed | `provider_edits`, `record_browser`, `provider_access`, `provider_browser` and `provider_settings`. Delayed saves, invalidated previews, concurrent edits and preserved usage on macOS. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
