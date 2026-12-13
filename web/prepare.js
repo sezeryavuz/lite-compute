@@ -274,31 +274,40 @@ function transformView(d,v,initial=[],after=null){
     joinBox.innerHTML=fieldset("Right input",field("findTitle","Search by study or creator")+
       button("findRight","Find studies")+'<div id="joinResults"></div>');
     const list=$("#joinResults");
-    bind("#findRight",async()=>{
-      const query=new URLSearchParams({q:$("#findTitle").value.trim(),limit:"50"});
-      const {items}=await get("/datasets?"+query);
+    async function findStudies(query,offset=0){
+      const params=new URLSearchParams({q:query,limit:"21",offset:String(offset)});
+      const {items}=await get("/datasets?"+params);
       if(!list.isConnected)return;
-      list.innerHTML=items.length?
-        select("rightStudy","Study",items.map(z=>[z.id,z.title+" · "+smallID(z.id)]))+
-        (items.length===50?"<p>First 50 matches. Refine the search to see others.</p>":"")+
-        button("listVersions","Find eligible versions")+'<div id="rightVersions"></div>':"<p>No matching study.</p>";
+      list.innerHTML=(items.length?
+        select("rightStudy","Study",items.slice(0,20).map(z=>[z.id,z.title+" · "+smallID(z.id)]))+
+        button("listVersions","Find eligible versions"):"<p>No matching study.</p>")+
+        pager("joinStudy",offset,items.length>20)+'<div id="rightVersions"></div>';
+      turnPage("joinStudy",offset,20,n=>findStudies(query,n));
       if(!items.length)return;
-      $("#rightStudy").onchange=()=>$("#rightVersions").replaceChildren();
-      bind("#listVersions",async()=>{
-        const study=$("#rightStudy").value,target=$("#rightVersions");
-        const {items}=await get("/datasets/"+study+"/versions?limit=200");
-        if(!target.isConnected||$("#rightStudy").value!==study)return;
-        const options=(items||[]).filter(w=>w.id!==v.id&&w.material.id);
-        target.innerHTML=options.length?select("right","Right version",options.map(w=>[
-          w.id,[w.note,dayStamp(w.created),smallID(w.id),w.table.rows+" rows"].filter(Boolean).join(" · ")]))+
-          button("useRight","Use right version"):"<p>No other typed version is available.</p>";
-        if(options.length)bind("#useRight",()=>{
-          right=options.find(w=>w.id===$("#right").value);
+      const current=$("#rightStudy");
+      current.onchange=()=>$("#rightVersions").replaceChildren();
+      async function showVersions(study,start=0){
+        const target=$("#rightVersions");
+        const {items:rows,nextOffset}=await get("/datasets/"+study+"/versions?view=summary&limit=20&offset="+start);
+        if(!target.isConnected||current.value!==study)return;
+        const options=rows.filter(w=>w.id!==v.id&&w.prepared);
+        target.innerHTML=(options.length?select("right","Right version",options.map(w=>[
+          w.id,[w.note,dayStamp(w.created),smallID(w.id),w.rows+" rows"].filter(Boolean).join(" · ")]))+
+          button("useRight","Use right version"):"<p>No other typed version is available on this page.</p>")+
+          pager("joinVersion",start,nextOffset!=null);
+        turnPage("joinVersion",start,20,n=>showVersions(study,n));
+        if(options.length)bind("#useRight",async()=>{
+          const field=$("#right"),selected=field.value;
+          const chosen=await get("/versions/"+selected);
+          if(!field.isConnected||field.value!==selected||current.value!==study)return;
+          right=chosen;
           render();
           $("#pair0key0").focus();
         });
-      });
-    });
+      }
+      bind("#listVersions",()=>showVersions(current.value));
+    }
+    bind("#findRight",()=>findStudies($("#findTitle").value.trim()));
   }
   bind("#returnTable",()=>prepare(d,v));
   newOp.onchange=()=>{

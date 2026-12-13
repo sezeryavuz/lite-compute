@@ -75,8 +75,19 @@ def main():
         assert find(b, offset=0, limit=1) == {first}
         assert find(b, offset=1, limit=1) == find(b, format="csv@1.0.0") == find(b, q="distance") == set()
         assert find(b, q="Transit") == {first}
+        summaries = "/datasets/" + first + "/versions?view=summary"
+        b.get(summaries, expected=403)
+        a.get(summaries + "&view=full", expected=422)
+        a.get(summaries + "extra", expected=422)
+        token = a.post(
+            "/clients", dict(grants=["data:read"], datasets=[first], expires=int(time.time()) + 120)
+        )["token"]
+        scoped = Client(a.host, bearer=token)
+        assert scoped.get(summaries)["items"][0]["id"] == v["id"]
+        scoped.get("/datasets/" + other + "/versions?view=summary", expected=404)
         a.post("/datasets/" + first + "/revoke")
         assert not find(b)
+        scoped.get(summaries, expected=404)
         print("Version-aware catalogue filters, post-authorization pages and metadata boundaries passed")
 
 

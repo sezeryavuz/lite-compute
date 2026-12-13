@@ -129,6 +129,22 @@ The server performs further checks on types, units, design and design size.
    and `GET /runs/{id}/compare?with={other}` to check the changed record.
    See [motion.py](../tests/contract/motion.py) for both versions.
 
+## Browse large collections
+
+`GET /datasets/{id}/versions?view=summary&limit=20` returns identifiers,
+the creation time, note, format, dimensions, names and units of up to five
+columns. `original` indicates an attached original. `prepared` means that a
+typed materialization is available, including an ordinary imported table.
+A summary omits all sample rows, full profiles and lineage details. The same
+access checks apply to all source datasets.
+
+Open `GET /versions/{id}` to examine a version or use the default `view=full`
+on the list. The list caps the combined encoded items at 4 MiB, allowing
+one larger individual record. Even if a page is shorter than requested,
+follow `nextOffset` when it appears. Use the same view and limit and set
+`offset` to that value. Lists run from newest to oldest. Save immutable
+version IDs for a study and refresh the list if the library changes.
+
 ## Account for a changed measurement
 
 Compare two authorized runs using `GET /runs/{id}/compare?with={other}`.

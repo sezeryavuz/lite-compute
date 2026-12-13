@@ -124,20 +124,34 @@ async function draftPage(d,offset=0){
 }
 async function versionPage(d,offset=0){
   const box=$("#versions");
-  const {items}=await get("/datasets/"+d.id+"/versions?limit=5&offset="+offset);
+  const {items:rows,nextOffset}=await get("/datasets/"+d.id+"/versions?view=summary&limit=4&offset="+offset);
   if(!box.isConnected)return;
-  const rows=items.slice(0,4);
   box.innerHTML=(rows.length?rows.map((v,i)=>'<article>'+
-    '<span class="tag">'+esc(v.table.schema.format)+'</span><h3>'+esc(v.note||"Untitled version")+'</h3>'+
-    '<p>'+sizeLabel(v)+' · '+dayStamp(v.created)+'</p>'+
-    '<p>'+v.table.schema.columns.slice(0,5).map(c=>esc(c.name)+(c.unit?' ('+esc(c.unit)+')':"")).join(" · ")+(v.table.schema.columns.length>5?" …":"")+'</p>'+
-    details("Column review and lineage",{version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,schema:v.table.schema,quality:v.table.quality})+
-    '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+(v.raw.id?button("replace"+i,"New version"):"")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
-    pager("versions",offset,items.length>4);
-  rows.forEach((v,i)=>{
-    bind("#v"+i,()=>prepare(d,v));
-    bind("#filterRuns"+i,()=>runPage(d,0,v.id));
-    if(v.raw.id)bind("#replace"+i,()=>importTable(d,v));
+    '<span class="tag">'+esc(v.format)+'</span><h3>'+esc(v.note||"Untitled version")+'</h3>'+
+    '<p>'+v.rows.toLocaleString("en")+' rows · '+v.columns+' columns · '+dayStamp(v.created)+'</p>'+
+    '<p>'+v.fields.map(c=>esc(c.name)+(c.unit?' ('+esc(c.unit)+')':"")).join(" · ")+(v.columns>5?" …":"")+'</p>'+
+    '<details id="reviewV'+i+'"><summary>Column review and lineage</summary><pre></pre></details>'+
+    '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+(v.original?button("replace"+i,"New version"):"")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
+    pager("versions",offset,nextOffset!=null);
+  rows.forEach((summary,i)=>{
+    const review=$("#reviewV"+i);
+    const load=()=>get("/versions/"+summary.id);
+    bind("#reviewV"+i,async()=>{
+      const body=review.querySelector("pre");
+      body.textContent=review.open?"Reading the current version…":"";
+      if(!review.open)return;
+      const v=await load();
+      if(review.isConnected&&review.open)body.textContent=JSON.stringify({version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,schema:v.table.schema,quality:v.table.quality},null,2);
+    },"toggle");
+    bind("#v"+i,async()=>{
+      const v=await load();
+      if(review.isConnected)await prepare(d,v);
+    });
+    bind("#filterRuns"+i,()=>runPage(d,0,summary.id));
+    if(summary.original)bind("#replace"+i,async()=>{
+      const v=await load();
+      if(review.isConnected)await importTable(d,v);
+    });
   });
   turnPage("versions",offset,4,n=>versionPage(d,n));
 }

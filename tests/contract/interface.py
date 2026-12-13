@@ -141,6 +141,9 @@ def operations(c):
     assert validation.cancel(c, job) == reviewed
     v = c.post("/datasets/" + d + "/versions", dict(draft=u["id"]), match=h["ETag"])
     c.get("/datasets/" + d + "/versions")
+    entry = c.get("/datasets/" + d + "/versions?view=summary")["items"][0]
+    assert entry["original"] and not entry["prepared"] and entry["id"] == v["id"]
+    assert "table" not in entry
     c.get("/versions/" + v["id"])
     c.get("/versions/" + v["id"] + "/records?limit=2&offset=1")
     r = c.fit(v, recipe)

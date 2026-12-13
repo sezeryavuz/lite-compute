@@ -245,40 +245,7 @@ func (s *Service) versions(c *call) answer {
 		return hidden()
 	}
 	if c.r.Method == "GET" {
-		off, n, yes := c.page()
-		if !yes {
-			return invalid()
-		}
-		rows, e := db.Query("SELECT id FROM records WHERE dataset=? AND kind='version' ORDER BY rowid DESC", id)
-		if e != nil {
-			return storage()
-		}
-		var ids []string
-		for rows.Next() {
-			var v string
-			if rows.Scan(&v) != nil {
-				rows.Close()
-				return storage()
-			}
-			ids = append(ids, v)
-		}
-		rows.Close()
-		var list []Version
-		for _, vid := range ids {
-			var v Version
-			if !s.get(c, vid, "version", &v) {
-				continue
-			}
-			if off > 0 {
-				off--
-				continue
-			}
-			list = append(list, v)
-			if len(list) == n {
-				break
-			}
-		}
-		return ok(Map{"items": list})
+		return s.versionPage(c, id)
 	}
 	var x struct {
 		Draft  string `json:"draft"`

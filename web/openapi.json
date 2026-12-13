@@ -810,6 +810,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
+        "description": "Full records by default. Use summary for selection without samples or detailed profiles. Continue with the returned nextOffset, even on a short page.",
         "parameters": [
           {
             "name": "id",
@@ -824,6 +825,17 @@
           },
           {
             "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "full",
+                "summary"
+              ]
+            }
           }
         ]
       },
@@ -6296,15 +6308,97 @@
           "material"
         ]
       },
+      "VersionSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "columns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "unit"
+              ]
+            },
+            "maxItems": 5
+          },
+          "original": {
+            "type": "boolean"
+          },
+          "prepared": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "dataset",
+          "created",
+          "note",
+          "format",
+          "rows",
+          "columns",
+          "fields",
+          "original",
+          "prepared"
+        ]
+      },
       "Versions": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Version"
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "$ref": "#/components/schemas/VersionSummary"
+                }
+              ]
             },
             "maxItems": 200
+          },
+          "nextOffset": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "additionalProperties": false,
