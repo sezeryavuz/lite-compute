@@ -1,0 +1,79 @@
+# Release operations · v1
+
+**Inputs** are a reviewed source commit, approved locks, synthetic tests and
+two disposable build roots. **Writes** are limited to isolated unsigned
+candidate output, test volumes and sanitized evidence. Never import release
+keys or grant a test job publication authority.
+
+## Review before building
+
+* Record the exact commit and tree, method and format versions, migration and
+  rollback notes, removed capabilities and residual risks. Check open issues
+  and independent scientific and security decisions against that digest.
+* Review the dependency diff and attribution. Resolve critical issues, changed
+  terms and transitive or bundled library changes independently. Use
+  `sh tests/maintenance/dependencies.sh` after [setup](implementation.md).
+  This checks Go reachability and PyPI wheel advisories. It does not establish
+  absence of other vulnerabilities. Review OS, compiler, interpreter, image
+  and embedded native dependencies separately.
+* Use `sh tests/maintenance/quality.sh` and `sh tests/maintenance/studies.sh`
+  in both clean checkouts. Compare the two SHA256SUMS files for the same
+  target. Compare archive members and inputs before accepting differences.
+  Inspect the SPDX inventory, licenses, sizes and unsigned provenance.
+  Keep release artifacts out of Git and untrusted CI storage.
+* On a dedicated Docker host, run `sh tests/maintenance/container.sh`.
+  Test prior-version input, denial, cancellation, failure during writes,
+  repeated startup, replacement, rollback, withdrawal and replay from
+  separately retained controls. Repeat native cold, browser and workload
+  measurements on the named hardware in [the evidence register](../acceptance.md).
+* **Stop** on missing, skipped or inconsistent mandatory results, unexplained
+  numerical differences, broken restoration, weak confinement, rights gaps,
+  an unverifiable commit or missing approval. Preserve the failed artifacts
+  offline with access controls. **Handoff** the two build reports, checksums,
+  logs stripped of private data, failure register and exact human decisions.
+
+## Independent decisions
+
+Only a human release maintainer can decide to proceed after separate qualified
+method, security and rights reviews. A later protected signed version tag on
+the reviewed commit can run read-only verification. A valid signature alone
+does not identify an authorized release signer. Check identity separately.
+Before any official distribution, use a separately reviewed, human-approved
+signing environment and temporary minimum permissions. Sign checksums and
+provenance and verify those signatures offline. Keep publication and any
+deployment separate. No automated merge or release is defined here.
+
+## Update a stopped local installation
+
+1. Verify the intended binary and migration path. Close access, drain the
+   queue, disconnect providers and stop the existing service.
+2. As the private library owner, run `"$old" backup --data "$library" --out "$snapshot"`.
+   Record the returned index digest in an independently trusted location.
+   Run `"$old" controls --data "$library" --out "$controls"` and protect its
+   digest independently. Use fresh destinations outside the library.
+3. Verify storage headroom. Start the reviewed binary on the existing library
+   without initialization. Check the library identity and readiness privately.
+4. Read old receipts and replay permitted synthetic checks. Verify withdrawals,
+   storage, ledger and provider disconnection. Reopen only after verification.
+
+## Restore a prior version
+
+1. Stop writes and drain. Preserve the failed directory. Reconcile any later
+   authorized writes and obtain current independent revocations and accounting.
+   Do not restore stale controls.
+2. Verify the previous binary, backup and separately stored digests. Choose
+   a fresh private location on a volume with sufficient space.
+3. Use the matching prior binary to restore the paired snapshot.
+
+```sh
+"$old" restore --data "$fresh" --from "$snapshot" --sha256 "$indexDigest" \
+  --controls "$controls" --controls-sha256 "$controlDigest"
+```
+
+4. Start on `"$fresh"` without initialization. Verify checksums, original
+   run IDs, authorization, withdrawal and fresh replay before reopening. Keep
+   the failed state until incident review permits disposal.
+
+Rehearse safely with `python3 tests/contract/recovery.py "$exe"`. The first
+schema has no published predecessor. A simulated incompatible upgrade does
+not replace migration testing from a real previous release.

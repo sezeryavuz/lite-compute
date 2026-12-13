@@ -1,0 +1,55 @@
+# Repository controls
+
+## Validation on a branch
+
+[Validation](../../.github/workflows/checks.yml) runs on development pushes,
+main pushes, pull requests and reusable calls. The three mandatory jobs
+use standard ephemeral Ubuntu runners. No path filters exempt workflow or
+dependency changes. Checkout actions are pinned to a reviewed full commit,
+with credential persistence off. No secret, cache, upload, release key,
+self-hosted runner or privileged PR event is needed. The result
+`LiteCompute required` checks all three outcomes including missing,
+cancelled and skipped jobs. See
+[GitHub workflow dependencies](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)
+and [secure use](https://docs.github.com/en/actions/reference/security/secure-use).
+
+Only the separate issue job has `issues: write`. It runs a fixed script from
+the default branch with no checkout. See [triage](triage.md). The tag workflow
+requires a platform-verified signed annotated tag and reruns validation
+read-only. It grants no signing or publication rights.
+
+## Administrator actions still required
+
+1. Verify a confidential security channel. Keep the default token read-only,
+   disable workflow approval of pull requests, keep first-time contributor
+   approval for untrusted runs and avoid sending secrets or write tokens
+   to forks. Review changes to workflows before approving a run.
+2. After a successful trial against the exact commit, confirm the check name
+   and GitHub Actions source in the checks UI. Select the aggregate only when
+   it is consistently emitted. Use a ruleset for main requiring a PR, current
+   checks, resolved conversations and protection against deletion and force
+   pushes. Test in evaluation mode if available.
+3. Use [code ownership](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
+   for routing. A sole maintainer cannot approve their own PR. Until a second
+   qualified person is available, avoid an impossible mandatory owner review
+   count. Require documented independent decisions for sensitive changes
+   before release. Keep an audited emergency recovery path with a human owner.
+4. Protect version tags against unauthorized creation, update and deletion.
+   Require independently reviewed signing and distribution controls before
+   enabling them. Leave deployment integrations and PR previews disconnected.
+
+These are recommendations. A workflow committed on a development branch
+does not enforce a repository rule or establish a successful hosted check.
+
+## Updating dependencies
+
+Review advisories before each candidate and at least monthly during active
+maintenance. Assign an owner and isolate each upgrade in a separate PR.
+Verify upstream source, release signature or authenticated digest, licenses,
+bundled libraries, target architecture, toolchain and transitive changes.
+Rebuild from fresh roots. Rerun numerical, security, replay, size and
+recovery checks, including unaffected methods. Changes to exact parsing,
+estimation or exclusion behaviour need a new contract, retained old evidence
+and a comparison note. Never accept new golden output automatically.
+Document the previous lock set and rollback path. No updater can merge or
+approve these decisions.
