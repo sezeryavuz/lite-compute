@@ -40,10 +40,11 @@ type Service struct {
 	stop         context.CancelFunc
 }
 type call struct {
-	w    http.ResponseWriter
-	r    *http.Request
-	p    Principal
-	body []byte
+	w         http.ResponseWriter
+	r         *http.Request
+	p         Principal
+	body      []byte
+	operation string
 }
 
 func (c *call) decode(v any) bool {
@@ -159,6 +160,8 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("POST /versions/{id}/jobs", "run:create", s.analysis)
 	s.route("GET /jobs/{id}", "run:read", s.job)
 	s.route("POST /jobs/{id}/cancel", "run:cancel", s.job)
+	s.route("GET /runs", "run:read", s.history)
+	s.route("GET /jobs", "run:read", s.history)
 	s.route("GET /runs/{id}", "run:read", s.run)
 	s.route("GET /runs/{id}/compare", "run:read", s.compare)
 	s.route("GET /runs/{id}/diagnostics", "data:read", s.details)
@@ -272,7 +275,7 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		mu.Lock()
 		defer mu.Unlock()
 		isFile := strings.HasSuffix(path, "/drafts")
-		var fp string
+		var fp, submission string
 		if isFile {
 			fp = r.Header.Get("X-Content-SHA256")
 			if len(fp) != 64 {
@@ -290,16 +293,21 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 				send(w, invalid())
 				return
 			}
-			fp = Sum(c.body)
 			if strings.Contains(path, "credentials") {
+				defer clear(c.body)
 				fp = r.Header.Get("Submission-Id")
-				if !validKey.MatchString(fp) {
+				if method != "DELETE" {
+					submission = fp
+				}
+				if method != "DELETE" && !validKey.MatchString(fp) {
 					send(w, invalid())
 					return
 				}
+			} else {
+				fp = Sum(c.body)
 			}
 		}
-		intent := Digest([]string{method, r.URL.Path, fp, r.Header.Get("If-Match")})
+		intent := Digest([]string{method, r.URL.Path, fp, r.Header.Get("If-Match"), r.Header.Get("X-Search-ID"), r.Header.Get("X-Confirmation")})
 		var old, target string
 		var status int
 		db := s.store.DB
@@ -314,36 +322,24 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 				send(w, fail(409, "CONFLICT", "Use a new operation key after reviewing changes."))
 				return
 			}
-			if status == 202 && target != "" {
-				c.r.SetPathValue("id", target)
-				c.r.Method = "GET"
-				if !p.has("run:read") {
-					send(w, denied())
-					return
-				}
-				a := s.job(c)
-				if a.status == 200 {
-					a.status = 202
-					w.Header().Set("Location", "/api/v1/jobs/"+target)
-				}
-				send(w, a)
-				return
-			}
-			send(w, answer{409, Map{"error": Fail("PREVIOUS_OPERATION", "Reconcile the prior attempt without resubmitting."), "previousStatus": status}})
+			send(w, s.prior(c, status, target))
 			return
 		}
 		if err != sql.ErrNoRows {
 			send(w, storage())
 			return
 		}
-		if _, err = db.Exec("INSERT INTO operations VALUES(?,?,0,'',?)", k, intent, Now()+7*86400); err != nil {
-			send(w, storage())
+		c.operation = k
+		if e := s.beginOperation(c, intent, submission); e != nil {
+			if errors.Is(e, catalog.ErrConflict) {
+				send(w, fail(409, "SUBMISSION_USED", "Enter a new submission ID for a distinct change."))
+			} else {
+				send(w, storage())
+			}
 			return
 		}
 		a := fn(c)
-		if j, yes := a.body.(catalog.Job); yes {
-			target = j.ID
-		}
+		target = targetOf(a)
 		if _, err = db.Exec("UPDATE operations SET status=?,target=? WHERE key=?", a.status, target, k); err != nil {
 			send(w, storage())
 			return
@@ -357,7 +353,7 @@ func (s *Service) allowed(p Principal, id string) bool {
 		return false
 	}
 	for _, d := range ds {
-		if !p.sees(d.ID) {
+		if !p.sees(d.ID) || !p.Owner && ((p.has("data:read") && !d.Rights.Rows) || (p.has("run:read") && !d.Rights.Results)) {
 			return false
 		}
 	}

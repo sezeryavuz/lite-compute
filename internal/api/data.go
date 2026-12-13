@@ -44,37 +44,39 @@ func (s *Service) datasets(c *call) answer {
 		return invalid()
 	}
 	q := c.r.URL.Query()
-	rows, e := db.Query(`SELECT d.doc, coalesce(group_concat(json_extract(cast(v.doc AS TEXT),'$.table.schema') || ' ' || json_extract(cast(v.doc AS TEXT),'$.note')),'')
- FROM datasets d LEFT JOIN records v ON d.id=v.dataset AND v.kind='version'
- WHERE d.revoked=0 AND (d.expires=0 OR d.expires>?) GROUP BY d.id ORDER BY d.created DESC,d.rowid DESC`, Now())
-	if e != nil {
-		return storage()
-	}
-	defer rows.Close()
 	var items []Dataset
-	for rows.Next() {
-		var b []byte
-		var extra string
-		var d Dataset
-		if rows.Scan(&b, &extra) != nil || Decode(b, &d) != nil {
-			return storage()
+	err := s.recent("", "", func(id string) bool {
+		d, err := Data(db, id)
+		if err != nil || !c.p.sees(d.ID) || !c.p.Owner && !d.Rights.Metadata || q.Has("tag") && !slices.Contains(d.Tags, q.Get("tag")) || q.Get("rights") == "originals" && !d.Rights.Originals {
+			return true
 		}
-		if !c.p.sees(d.ID) || q.Has("tag") && !slices.Contains(d.Tags, q.Get("tag")) || q.Get("format") != "" && !strings.Contains(extra, q.Get("format")) || q.Get("rights") == "originals" && !d.Rights.Originals {
-			continue
+		needle := strings.ToLower(q.Get("q"))
+		summary := strings.Contains(strings.ToLower(string(Canon(d))), needle)
+		matched := summary && q.Get("format") == ""
+		if !matched && c.p.has("data:read") {
+			_ = s.recent("version", id, func(key string) bool {
+				var v Version
+				if !s.get(c, key, "version", &v) {
+					return true
+				}
+				if format := q.Get("format"); format != "" && format != v.Table.Schema.Format {
+					return true
+				}
+				matched = summary || strings.Contains(strings.ToLower(v.Note+" "+string(Canon(v.Table.Schema))), needle)
+				return !matched
+			})
 		}
-		if !strings.Contains(strings.ToLower(string(b)+extra), strings.ToLower(q.Get("q"))) {
-			continue
+		if !matched {
+			return true
 		}
 		if offset > 0 {
 			offset--
-			continue
+			return true
 		}
 		items = append(items, d)
-		if len(items) == limit {
-			break
-		}
-	}
-	if rows.Err() != nil {
+		return len(items) < limit
+	})
+	if err != nil {
 		return storage()
 	}
 	return ok(Map{"items": items})
@@ -101,9 +103,9 @@ func (s *Service) upload(c *call) answer {
 		os.Remove(s.store.Path(raw))
 		return fail(422, "CHECKSUM", "Source digest or length differs.")
 	}
-	return s.newDraft(d, raw, nil)
+	return s.newDraft(c, d, raw, nil, 201)
 }
-func (s *Service) newDraft(d Dataset, raw Object, origin Map) answer {
+func (s *Service) newDraft(c *call, d Dataset, raw Object, origin Map, status int) answer {
 	u := Draft{ID: ID(), Dataset: d.ID, Raw: raw, Origin: origin}
 	e := s.store.Tx(func(tx *sql.Tx) error {
 		if _, e := Data(tx, d.ID); e != nil {
@@ -112,7 +114,10 @@ func (s *Service) newDraft(d Dataset, raw Object, origin Map) answer {
 		if e := Put(tx, u.ID, "draft", d.ID, u, Now()+int64(s.store.Limits.DraftHours)*3600); e != nil {
 			return e
 		}
-		return Attach(tx, u.ID, "raw", raw)
+		if e := Attach(tx, u.ID, "raw", raw); e != nil {
+			return e
+		}
+		return finishOperation(tx, c.operation, status, "draft:"+u.ID)
 	})
 	if e != nil {
 		return problem(e)
@@ -267,8 +272,10 @@ func (s *Service) versions(c *call) answer {
 		if e := s.freeze(tx, v); e != nil {
 			return e
 		}
-		_, e := tx.Exec("DELETE FROM records WHERE id=?", u.ID)
-		return e
+		if _, e := tx.Exec("DELETE FROM records WHERE id=?", u.ID); e != nil {
+			return e
+		}
+		return finishOperation(tx, c.operation, 201, "version:"+v.ID)
 	})
 	if e != nil {
 		return problem(e)

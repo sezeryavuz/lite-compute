@@ -146,7 +146,7 @@ func (s *Service) remote(c *call) answer {
 		if e != nil {
 			return hidden()
 		}
-		result := s.newDraft(d, *obj, data)
+		result := s.newDraft(c, d, *obj, data, 202)
 		if result.status == 201 {
 			draft := result.body.(catalog.Draft)
 			c.w.Header().Set("Location", "/api/v1/drafts/"+draft.ID)

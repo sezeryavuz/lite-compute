@@ -2,6 +2,7 @@ package api
 
 import (
 	"crypto/subtle"
+	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	"net/http"
 	"slices"
 	"strings"
@@ -107,11 +108,21 @@ func (s *Service) clients(c *call) answer {
 	}
 	if c.r.Method == "DELETE" {
 		s.auth.revoke(c.id())
+		s.queue.recheck()
 		return ok(Map{"revoked": true})
 	}
 	var p Principal
 	if !c.decode(&p) || p.Owner || p.ID != "" || p.Expires <= Now() || p.Expires > Now()+3600 || len(p.Datasets) > 50 {
 		return invalid()
+	}
+	for _, id := range p.Datasets {
+		d, e := catalog.Data(s.store.DB, id)
+		if e != nil {
+			return hidden()
+		}
+		if p.has("data:read") && !d.Rights.Rows || p.has("run:read") && !d.Rights.Results || p.has("catalog:read") && !d.Rights.Metadata {
+			return denied()
+		}
 	}
 	for _, g := range p.Grants {
 		if !slices.Contains([]string{"catalog:read", "methods:read", "data:read", "run:create", "run:read", "run:cancel", "export:result", "export:data"}, g) {

@@ -53,7 +53,7 @@ func (q *queue) release(format string) {
 	q.slots -= q.cost(format)
 	q.start()
 }
-func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool) answer {
+func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key string) answer {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	st := q.s.store
@@ -80,7 +80,10 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool) answer {
 			if _, e := All(tx, v.ID); e != nil {
 				return e
 			}
-			return Put(tx, j.ID, "job", v.Dataset, j, 0, v.ID)
+			if e := Put(tx, j.ID, "job", v.Dataset, j, 0, v.ID); e != nil {
+				return e
+			}
+			return finishOperation(tx, key, 202, "job:"+j.ID)
 		})
 		if e != nil {
 			release()
@@ -231,12 +234,12 @@ func (q *queue) recheck() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for _, t := range q.active {
-		if !q.s.allowed(t.principal, t.version.ID) {
+		if !q.s.auth.valid(t.principal) || !q.s.allowed(t.principal, t.version.ID) {
 			t.cancel()
 		}
 	}
 	for _, t := range q.pending {
-		if !q.s.allowed(t.principal, t.version.ID) {
+		if !q.s.auth.valid(t.principal) || !q.s.allowed(t.principal, t.version.ID) {
 			t.cancel()
 		}
 	}
@@ -259,9 +262,9 @@ func (s *Service) recoverJobs() error {
 	}
 	rows.Close()
 	for _, j := range jobs {
-		if j.State == "queued" {
+		if j.State == "queued" && j.OwnerSubmitted {
 			var v Version
-			if Get(db, j.Version, "version", &v) == nil && s.queue.enqueue(j, v, Principal{Owner: true, ID: "recovery"}, true).status == 202 {
+			if Get(db, j.Version, "version", &v) == nil && s.queue.enqueue(j, v, Principal{Owner: true, ID: "recovery"}, true, "").status == 202 {
 				continue
 			}
 		}
@@ -368,8 +371,8 @@ func (s *Service) analysis(c *call) answer {
 	})
 }
 func (s *Service) submit(c *call, v Version, recipe Map, ref *Reference) answer {
-	j := Job{ID: ID(), Dataset: v.Dataset, Version: v.ID, State: "queued", Recipe: recipe, Created: Now(), Reference: ref}
-	a := s.queue.enqueue(j, v, c.p, false)
+	j := Job{ID: ID(), OwnerSubmitted: c.p.Owner, Dataset: v.Dataset, Version: v.ID, State: "queued", Recipe: recipe, Created: Now(), Reference: ref}
+	a := s.queue.enqueue(j, v, c.p, false, c.operation)
 	if a.status == 202 {
 		c.w.Header().Set("Location", "/api/v1/jobs/"+j.ID)
 	}

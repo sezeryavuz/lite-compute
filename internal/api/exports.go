@@ -95,7 +95,11 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 		return m, nil, e
 	}
 	add("recipe.json", p)
-	add("result.json", Reference{Hashes: r.Result.Hashes, Environment: Digest(r.Environment), Estimates: r.Result.Estimates})
+	estimates := r.Result.Estimates
+	if mode == "recipe" {
+		estimates = summaryEstimates(r)
+	}
+	add("result.json", Reference{Hashes: r.Result.Hashes, Environment: Digest(r.Environment), Estimates: estimates})
 	add("environment.json", r.Environment)
 	return m, parts, nil
 }
@@ -128,7 +132,10 @@ func (s *Service) export(c *call) answer {
 		if _, e := All(tx, r.ID); e != nil {
 			return e
 		}
-		return Put(tx, ex.ID, "export", r.Dataset, ex, Now()+int64(s.store.Limits.DraftHours)*3600, r.ID)
+		if e := Put(tx, ex.ID, "export", r.Dataset, ex, Now()+int64(s.store.Limits.DraftHours)*3600, r.ID); e != nil {
+			return e
+		}
+		return finishOperation(tx, c.operation, 201, "export:"+ex.ID)
 	})
 	if e != nil {
 		return problem(e)

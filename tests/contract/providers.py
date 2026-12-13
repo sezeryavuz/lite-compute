@@ -21,11 +21,12 @@ def main():
             key=uuid.uuid4().hex
             test=dict(confirmation=preview["confirmation"])
             assert c.post(zen+"/tests",test,key=key)["reachable"]
-            c.post(zen+"/tests",test,key=key,expected=409)
+            assert c.post(zen+"/tests",test,key=key)["previousStatus"] == 200
             assert c.get(settings)["usage"]["metadata"]==1
             c.headers["Submission-Id"]=uuid.uuid4().hex
             grant=c.post(zen+"/credentials",dict(secret=canary))
             assert canary not in json.dumps(grant)
+            c.post(zen+"/credentials",dict(secret=canary+"X"),expected=409)
             c.headers["Submission-Id"]=uuid.uuid4().hex
             _,h=c.call("PUT",zen+"/credentials/"+grant["handle"],dict(secret=canary+"2"))
             assert "no-store" in h["Cache-Control"]

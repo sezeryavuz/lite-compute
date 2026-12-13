@@ -60,16 +60,17 @@ func (v Version) Input() Object {
 }
 
 type Job struct {
-	ID        string     `json:"id"`
-	Dataset   string     `json:"dataset"`
-	Version   string     `json:"version"`
-	State     string     `json:"state"`
-	Progress  int        `json:"progress"`
-	Created   int64      `json:"created"`
-	Recipe    Map        `json:"recipe"`
-	Run       string     `json:"run,omitempty"`
-	Error     *Fault     `json:"error,omitempty"`
-	Reference *Reference `json:"reference,omitempty"`
+	OwnerSubmitted bool       `json:"ownerSubmitted,omitzero"`
+	ID             string     `json:"id"`
+	Dataset        string     `json:"dataset"`
+	Version        string     `json:"version"`
+	State          string     `json:"state"`
+	Progress       int        `json:"progress"`
+	Created        int64      `json:"created"`
+	Recipe         Map        `json:"recipe"`
+	Run            string     `json:"run,omitempty"`
+	Error          *Fault     `json:"error,omitempty"`
+	Reference      *Reference `json:"reference,omitempty"`
 }
 type Reference struct {
 	Hashes      map[string]string `json:"hashes"`
