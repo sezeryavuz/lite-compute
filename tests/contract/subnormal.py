@@ -33,7 +33,7 @@ def run(c):
             or not math.isfinite(logp)
             or abs(logp - expected) > LOG_ERROR
             or (p is not None and (not 0 < p <= 1 or abs(math.log(p) - expected) > LOG_ERROR))
-            or (p is None and not result.get("tail"))
+            or (p is None and result.get("tail") != "Below normal binary64 range")
         ):
             failures.append((method, key, p, logp, expected))
         else:

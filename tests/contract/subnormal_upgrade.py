@@ -1,13 +1,14 @@
 """Audit all five historical near-underflow failures without reusing them."""
 
 # SPDX-License-Identifier: Apache-2.0
+import math
 import sys
 import tempfile
 from pathlib import Path
 
 from client import Client, service
 from comparisons import rows
-from domain import col, independent, references, source
+from domain import close, col, independent, references, source
 from review_record import review_record, review_screen
 
 PAIRS = dict(
@@ -77,7 +78,17 @@ def inspect(root, old, new):
             }
             assert changes - {"summary"} == {"recipe", "method", "core", "estimates"}, changes
             test = observe(updated["result"]["estimates"], key)
-            assert test["statistic"] == observe(run["result"]["estimates"], key)["statistic"]
+            prior = observe(run["result"]["estimates"], key)["statistic"]
+            # The new Pearson and F implementations compute centred
+            # products before rounding. Compare each build with R.
+            reference = references["edge" + key][0]
+            close(prior, reference)
+            close(test["statistic"], reference)
+            if key in ("Slope", "HC3"):
+                assert test["statistic"] == prior
+            if key == "Correlation":
+                assert test["statistic"] == 1.793 * math.sqrt(1022)
+            print(key, prior, test["statistic"], reference, flush=True)
             assert test["p"] is None and test["tail"] == "Below normal binary64 range"
             assert abs(test["logP"] - references["edge" + key][2]) <= 1e-6
             print(
