@@ -4,6 +4,7 @@
 import tempfile
 from pathlib import Path
 
+from ancestry import rows
 from client import Client, lab, service
 from domain import col, source
 
@@ -63,6 +64,43 @@ def pivots(c):
     assert w["table"]["sample"][0] == ["001", *map(str, range(128))]
     assert w["table"]["quality"]["evaluations"] == 128 * 128
     c.transform(v, [dict(step, levels=fields)], error="PIVOT_LIMIT")
+
+    v = source(
+        c,
+        [
+            ("03", "c", "0.06"),
+            ("01", "a", "NA"),
+            ("03", "a", "0.02"),
+            ("01", "b", "0.04"),
+            ("05", "b", "0.05"),
+        ],
+        [
+            col("id", "id"),
+            col("label", "text"),
+            col(
+                "x", "decimal", scale=2, unit="mm", nulls=["NA"], nullReasons={"NA": "failed_measurement"}
+            ),
+        ],
+    )
+    w = c.transform(v, [dict(step, levels=["b", "a", "c"])])
+    records = rows(c, w)["items"]
+    assert [r["values"] for r in records] == [
+        ["03", None, "0.02", "0.06"],
+        ["01", "0.04", None, None],
+        ["05", "0.05", None, None],
+    ]
+    assert [r["left"] for r in records] == [[1, 3], [2, 4], [5]]
+
+    def absent(k):
+        return dict(column=k, kind="absent", reason="structural")
+
+    assert [r["missing"] for r in records] == [
+        [absent(2)],
+        [dict(column=3, kind="sentinel", reason="failed_measurement"), absent(4)],
+        [absent(3), absent(4)],
+    ]
+    for labels in (["a", "b"], ["a", "b", "c", "d"]):
+        c.transform(v, [dict(step, levels=labels)], error="PIVOT_LEVELS")
 
 
 if __name__ == "__main__":
