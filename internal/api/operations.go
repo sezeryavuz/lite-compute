@@ -16,6 +16,9 @@ func targetOf(a answer) string {
 	case catalog.Job:
 		return "job:" + x.ID
 	case catalog.Draft:
+		if x.Validation != nil {
+			return "validation:" + x.ID + ":" + x.Validation.ID
+		}
 		return "draft:" + x.ID
 	case catalog.Version:
 		return "version:" + x.ID
@@ -77,9 +80,16 @@ func (s *Service) prior(c *call, status int, target string) answer {
 			return hidden()
 		}
 		return answer{status, d}
-	case "draft":
+	case "draft", "validation":
+		var job string
+		if kind == "validation" {
+			id, job, _ = strings.Cut(id, ":")
+		}
 		var d catalog.Draft
 		if !s.get(c, id, "draft", &d) {
+			return expired
+		}
+		if kind == "validation" && (d.Validation == nil || d.Validation.ID != job) {
 			return expired
 		}
 		c.tag(Digest(d))

@@ -322,6 +322,10 @@ func (s *Store) Path(o Object) string {
 	}
 	return filepath.Join(s.Root, "objects", o.ID)
 }
+
+// Quarantine stops admission after a failed terminal write. Recovery
+// requires a new exclusive integrity check before any work can resume.
+func (s *Store) Quarantine()       { s.quarantine.Store(true) }
 func (s *Store) SpaceUnsafe() bool { return s.quarantine.Load() }
 func (s *Store) Healthy() bool {
 	return !s.quarantine.Load() && s.DB.Ping() == nil && s.Free() >= s.Limits.Reserve

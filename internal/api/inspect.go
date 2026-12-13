@@ -2,8 +2,6 @@
 package api
 
 import (
-	"slices"
-
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
@@ -16,7 +14,7 @@ func (s *Service) draftInspection(c *call) answer {
 	var spec struct {
 		Format string `json:"format"`
 	}
-	if !c.decode(&spec) || !slices.Contains([]string{"csv@1.0.0", "csv", "tsv", "json", "jsonl", "parquet"}, spec.Format) {
+	if !c.decode(&spec) || !KnownReader(spec.Format) {
 		return invalid()
 	}
 	if !s.queue.acquire(spec.Format) {

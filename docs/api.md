@@ -98,6 +98,33 @@ The server performs further checks on types, units, design and design size.
    and `GET /runs/{id}/compare?with={other}` to check the changed record.
    See [motion.py](../tests/contract/motion.py) for both versions.
 
+## Resume or cancel an import
+
+Use `GET /datasets/{id}/drafts` to page through unexpired uploads. The list
+contains source digests, sizes, expiry times and review status. Open **Library**
+and select the study to see the same list under **Unfinished imports**.
+The browser remembers a correction by sending the previous source version
+in `X-Parent-Version` on upload. When supplied, this also pins the required
+`parent` for freezing. Changing it needs a separate upload and operation key.
+
+For a cancellable check, include `Prefer: respond-async` in the schema PUT.
+Keep the 202 response's `validation.id` and poll its draft `Location`.
+Queued reviews share the bounded queue and disk reservations with analyses.
+The service reports 0 for queued, 10 for started and 100 for a terminal
+outcome. These are stage markers. Only `succeeded` with a checked table and
+the same validation ID permits confirmation with the new ETag. A second
+review invalidates the first, even if the new data validation fails.
+
+Send `{"validation":"<validation id>"}` to
+`POST /drafts/{id}/validation/cancel`. Check the result. A completed
+review can win the race. A queued cancellation is final and a running
+cancellation goes through `cancelling` to `cancelled`. No version is created
+by validation. On restart, queued local owner work can resume after access
+and capacity checks. Interrupted checks fail visibly. Previously granted
+client authority cannot carry over. Review a failed draft and submit a new
+interpretation deliberately. See the [retry and cancellation
+test](../tests/contract/validation.py).
+
 ## Verify locally or transfer
 
 To recompute without exporting, send `{}` to

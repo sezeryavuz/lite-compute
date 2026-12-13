@@ -4,6 +4,8 @@ package catalog
 import (
 	"encoding/json/v2"
 	"slices"
+
+	"github.com/sezeryavuz/lite-compute/internal/model"
 )
 
 // Check redundant references before reclaiming any unreferenced file. A
@@ -32,17 +34,18 @@ type tableLink struct {
 }
 
 type recordLinks struct {
-	Table    *tableLink `json:"table"`
-	ID       string     `json:"id"`
-	Dataset  string     `json:"dataset"`
-	Inputs   []string   `json:"inputs"`
-	Version  string     `json:"version"`
-	State    string     `json:"state"`
-	Run      string     `json:"run"`
-	Job      string     `json:"job"`
-	Raw      Object     `json:"raw"`
-	Material Object     `json:"material"`
-	Detail   Object     `json:"detail"`
+	Validation *Validation `json:"validation"`
+	Table      *tableLink  `json:"table"`
+	ID         string      `json:"id"`
+	Dataset    string      `json:"dataset"`
+	Inputs     []string    `json:"inputs"`
+	Version    string      `json:"version"`
+	State      string      `json:"state"`
+	Run        string      `json:"run"`
+	Job        string      `json:"job"`
+	Raw        Object      `json:"raw"`
+	Material   Object      `json:"material"`
+	Detail     Object      `json:"detail"`
 }
 
 func (v recordLinks) checks(id, kind, dataset string, ordinal int64, parts map[string]Object, parents map[string]backLink) bool {
@@ -79,8 +82,33 @@ func (v recordLinks) checks(id, kind, dataset string, ordinal int64, parts map[s
 	if kind != "draft" && kind != "version" && (v.Table != nil || v.Raw.ID != "") || kind != "run" && v.Detail.ID != "" {
 		return false
 	}
+	if v.Validation != nil && kind != "draft" {
+		return false
+	}
 	switch kind {
 	case "draft":
+		if r := v.Validation; r != nil {
+			if !validID(r.ID) || !model.KnownReader(r.Schema.Format) || len(r.Schema.Columns) == 0 || r.Created < 1 ||
+				(r.State == "succeeded") != (v.Table != nil) || (r.State == "failed") != (r.Error != nil) {
+				return false
+			}
+			switch r.State {
+			case "queued":
+				if r.Progress != 0 {
+					return false
+				}
+			case "running", "cancelling":
+				if r.Progress < 1 || r.Progress >= 100 {
+					return false
+				}
+			case "succeeded", "cancelled", "failed":
+				if r.Progress != 100 || v.Table != nil && r.Schema.Format != v.Table.Schema.Format {
+					return false
+				}
+			default:
+				return false
+			}
+		}
 		if v.Raw.ID == "" {
 			return false
 		}
@@ -124,6 +152,10 @@ func (s *Store) verifyLinks() error {
 	for _, q := range []string{
 		`SELECT EXISTS(SELECT 1 FROM datasets WHERE id IS NOT json_extract(CAST(doc AS TEXT),'$.id') OR expires IS NOT json_extract(CAST(doc AS TEXT),'$.rights.expires'))`,
 		`SELECT EXISTS(SELECT 1 FROM events e JOIN datasets d ON d.id=e.target WHERE e.kind='deleted' OR e.kind='revoked' AND d.revoked!=1)`,
+		`SELECT EXISTS(SELECT 1 FROM records r
+     LEFT JOIN records p ON p.id=json_extract(CAST(r.doc AS TEXT),'$.parent')
+     WHERE r.kind IN ('draft','version') AND json_extract(CAST(r.doc AS TEXT),'$.parent') IS NOT NULL
+     AND (p.kind IS NOT 'version' OR p.dataset IS NOT r.dataset OR p.rowid >= r.rowid))`,
 		`SELECT EXISTS(SELECT 1 FROM records r
      LEFT JOIN records j ON j.id=json_extract(CAST(r.doc AS TEXT),'$.job')
      WHERE r.kind='run' AND (j.kind IS NOT 'job'

@@ -76,7 +76,7 @@ func (s *Store) identity() (string, error) {
 }
 func (s *Store) Drained() bool {
 	var n int
-	return s.DB.QueryRow(`SELECT (SELECT count(*) FROM records WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state') IN ('queued','running','cancelling'))+(SELECT count(*) FROM ledger WHERE state='pending')`).Scan(&n) == nil && n == 0
+	return s.DB.QueryRow(`SELECT (SELECT count(*) FROM records WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state') IN ('queued','running','cancelling'))+(SELECT count(*) FROM records WHERE kind='draft' AND json_extract(CAST(doc AS TEXT),'$.validation.state') IN ('queued','running','cancelling'))+(SELECT count(*) FROM ledger WHERE state='pending')`).Scan(&n) == nil && n == 0
 }
 func writePrivate(file string, b []byte) error {
 	f, e := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)

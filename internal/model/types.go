@@ -74,6 +74,15 @@ type Column struct {
 	Format    string   `json:"format,omitempty"`
 	Scale     int      `json:"scale,omitzero"`
 }
+
+func KnownReader(format string) bool {
+	switch format {
+	case "csv@1.0.0", "csv", "tsv", "json", "jsonl", "parquet":
+		return true
+	}
+	return false
+}
+
 type Schema struct {
 	Format      string   `json:"format"`
 	Columns     []Column `json:"columns"`

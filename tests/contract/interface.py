@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import jsonschema_rs
+import validation
 from client import Client, rights, service
 from comparisons import welch
 from motion import check, raw, recipe, schema
@@ -56,10 +57,10 @@ class Checked(Client):
             if verb == method and (m := pattern.fullmatch(url.path))
         ]
         name = operation["operationId"]
-        (success,) = [code for code in operation["responses"] if code.startswith("2")]
-        status = str(expected or success)
+        codes = [code for code in operation["responses"] if code.startswith("2")]
+        status = str(expected or codes[0])
         output = resolve(operation["responses"][status])
-        if status == success:
+        if status in codes:
             parameters = [resolve(entry) for entry in operation.get("parameters", [])]
             for argument, spec in zip(args, [p for p in parameters if p["in"] == "path"], strict=True):
                 validate(name, "path", spec["schema"], argument)
@@ -89,7 +90,7 @@ class Checked(Client):
                 validate(name, "response", rule, json.loads(data) if raw else data)
             else:
                 assert isinstance(data, bytes)
-        if status == success:
+        if status in codes:
             if "ETag" in output.get("headers", {}):
                 assert re.fullmatch(r'"[a-f0-9]{64}"', headers.get("ETag", "")), name
             if "Location" in output.get("headers", {}):
@@ -120,6 +121,11 @@ def operations(c):
     inspection = c.post(p + "/inspect", dict(format=schema["format"]))
     assert inspection["validated"] is False
     _, h = c.call("PUT", p + "/schema", schema)
+    listing = c.get("/datasets/" + d + "/drafts?limit=2")
+    assert listing["items"][0]["state"] == "succeeded"
+    job, _ = validation.submit(c, u, schema)
+    reviewed, h = validation.wait_for(c, job, "succeeded")
+    assert validation.cancel(c, job) == reviewed
     v = c.post("/datasets/" + d + "/versions", dict(draft=u["id"]), match=h["ETag"])
     c.get("/datasets/" + d + "/versions")
     c.get("/versions/" + v["id"])

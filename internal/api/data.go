@@ -4,7 +4,6 @@ package api
 import (
 	"database/sql"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -97,6 +96,13 @@ func (s *Service) upload(c *call) answer {
 	if e != nil || !c.p.sees(d.ID) || !c.p.permitted(d) {
 		return hidden()
 	}
+	parent := c.r.Header.Get("X-Parent-Version")
+	if parent != "" {
+		var v Version
+		if !s.get(c, parent, "version", &v) || v.Dataset != d.ID || v.Raw.ID == "" {
+			return hidden()
+		}
+	}
 	n := c.r.ContentLength
 	if n < 1 || n > s.store.Limits.Source {
 		return fail(413, "SOURCE_SIZE", "Supply an explicit file size within the profile limit.")
@@ -114,16 +120,22 @@ func (s *Service) upload(c *call) answer {
 		os.Remove(s.store.Path(raw))
 		return fail(422, "CHECKSUM", "Source digest or length differs.")
 	}
-	return s.newDraft(c, d, raw, nil, 201)
+	return s.newDraft(c, d, raw, nil, 201, parent)
 }
-func (s *Service) newDraft(c *call, d Dataset, raw Object, origin Map, status int) answer {
-	u := Draft{ID: ID(), Dataset: d.ID, Raw: raw, Origin: origin}
+func (s *Service) newDraft(c *call, d Dataset, raw Object, origin Map, status int, parent string) answer {
+	u := Draft{Parent: parent, ID: ID(), Dataset: d.ID, Raw: raw, Origin: origin}
 	e := s.store.Tx(func(tx *sql.Tx) error {
 		if !s.auth.valid(c.p) {
 			return ErrInvisible
 		}
 		if _, e := Data(tx, d.ID); e != nil {
 			return e
+		}
+		if parent != "" {
+			var v Version
+			if Get(tx, parent, "version", &v) != nil || v.Dataset != d.ID || v.Raw.ID == "" {
+				return ErrInvisible
+			}
 		}
 		if e := Put(tx, u.ID, "draft", d.ID, u, Now()+int64(s.store.Limits.DraftHours)*3600); e != nil {
 			return e
@@ -150,26 +162,34 @@ func (s *Service) draft(c *call) answer {
 		return ok(u)
 	}
 	var schema Schema
-	if !c.decode(&schema) || len(schema.Columns) > s.store.Limits.Columns {
+	if !c.decode(&schema) || !KnownReader(schema.Format) || len(schema.Columns) == 0 || len(schema.Columns) > s.store.Limits.Columns {
+		return invalid()
+	}
+	if u.Validation.Active() {
+		return fail(409, "VALIDATION_ACTIVE", "Cancel the active validation or wait for it to finish.")
+	}
+	switch c.r.Header.Get("Prefer") {
+	case "respond-async":
+		return s.startValidation(c, u, schema)
+	case "":
+	default:
 		return invalid()
 	}
 	if !s.queue.acquire(schema.Format) {
 		return busy()
 	}
 	defer s.queue.release(schema.Format)
-	if !s.store.Valid(u.Raw) {
-		return storage()
-	}
 	// Revoke the previous review even when the replacement fails validation.
 	before := Digest(u)
 	u.Table = nil
 	u.Material = Object{}
+	u.Validation = nil
 	save := func() error {
 		return s.store.Tx(func(tx *sql.Tx) error {
 			if _, e := Data(tx, u.Dataset); e != nil {
 				return e
 			}
-			if !s.auth.valid(c.p) {
+			if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
 				return ErrInvisible
 			}
 			var current Draft
@@ -192,30 +212,22 @@ func (s *Service) draft(c *call) answer {
 		return problem(e)
 	}
 	before = Digest(u)
-	projected := int64(2 * MiB)
-	if schema.Format != "csv@1.0.0" {
-		projected += min(s.store.Limits.Expanded, s.store.Limits.Scratch, 3*u.Raw.Bytes)
-	}
+	projected := s.validationBytes(u, schema)
 	release, e := s.store.Reserve(projected, projected)
 	if e != nil {
 		return problem(e)
 	}
 	defer release()
-	return s.work(c.r.Context(), Request{Action: "validate", Schema: schema}, s.store.Path(u.Raw), "", func(o Output, dir string) answer {
-		u.Table = o.Table
-		if schema.Format != "csv@1.0.0" {
-			obj, e := s.store.SaveFile(filepath.Join(dir, "table.parquet"), projected)
-			if e != nil {
-				return problem(e)
-			}
-			u.Material = obj
-		}
-		if e := save(); e != nil {
-			return problem(e)
-		}
-		c.tag(Digest(u))
-		return ok(u)
-	})
+	result := s.checkDraft(c.r.Context(), u, schema, projected)
+	if result.status != 200 {
+		return result
+	}
+	u = result.body.(Draft)
+	if e := save(); e != nil {
+		return problem(e)
+	}
+	c.tag(Digest(u))
+	return ok(u)
 }
 func (s *Service) versions(c *call) answer {
 	id := c.id()
@@ -281,12 +293,12 @@ func (s *Service) versions(c *call) answer {
 		if Get(tx, x.Draft, "draft", &u) != nil || u.Dataset != id {
 			return ErrInvisible
 		}
-		if u.Table == nil || !c.match(Digest(u)) {
+		if (u.Parent != "" && u.Parent != x.Parent) || u.Table == nil || u.Validation != nil && u.Validation.State != "succeeded" || !c.match(Digest(u)) {
 			return ErrConflict
 		}
 		if x.Parent != "" {
 			var p Version
-			if Get(tx, x.Parent, "version", &p) != nil || p.Dataset != id {
+			if Get(tx, x.Parent, "version", &p) != nil || p.Dataset != id || p.Raw.ID == "" {
 				return ErrInvisible
 			}
 		}

@@ -31,13 +31,32 @@ type Dataset struct {
 	Rights      Rights   `json:"rights"`
 	Created     int64    `json:"created,omitzero"`
 }
+
+// A validation belongs to one interpretation of one temporary draft.
+// Replacing a completed review invalidates its approval and operation target.
+type Validation struct {
+	ID             string `json:"id"`
+	State          string `json:"state"`
+	Created        int64  `json:"created"`
+	OwnerSubmitted bool   `json:"ownerSubmitted,omitzero"`
+	Schema         Schema `json:"schema"`
+	Progress       int    `json:"progress"`
+	Error          *Fault `json:"error,omitempty"`
+}
+
+func (v *Validation) Active() bool {
+	return v != nil && (v.State == "queued" || v.State == "running" || v.State == "cancelling")
+}
+
 type Draft struct {
-	ID       string `json:"id"`
-	Dataset  string `json:"dataset"`
-	Raw      Object `json:"raw"`
-	Material Object `json:"material"`
-	Table    *Table `json:"table,omitempty"`
-	Origin   Map    `json:"origin,omitempty"`
+	Parent     string      `json:"parent,omitempty"`
+	Validation *Validation `json:"validation,omitempty"`
+	ID         string      `json:"id"`
+	Dataset    string      `json:"dataset"`
+	Raw        Object      `json:"raw"`
+	Material   Object      `json:"material"`
+	Table      *Table      `json:"table,omitempty"`
+	Origin     Map         `json:"origin,omitempty"`
 }
 type Version struct {
 	ID        string   `json:"id"`

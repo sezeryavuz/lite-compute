@@ -4,6 +4,7 @@ package api
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 )
 
 type task struct {
+	draft     *Draft
 	job       Job
 	version   Version
 	principal Principal
@@ -31,6 +33,25 @@ type queue struct {
 	active  map[string]*task
 	slots   int
 	last    string
+}
+
+func (t *task) id() string {
+	if t.draft != nil {
+		return t.draft.Validation.ID
+	}
+	return t.job.ID
+}
+func (t *task) source() string {
+	if t.draft != nil {
+		return t.draft.ID
+	}
+	return t.version.ID
+}
+func (t *task) format() string {
+	if t.draft != nil {
+		return t.draft.Validation.Schema.Format
+	}
+	return t.version.Table.Schema.Format
 }
 
 func newQueue(s *Service) *queue { return &queue{s: s, active: map[string]*task{}} }
@@ -59,6 +80,9 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	st := q.s.store
+	if st.SpaceUnsafe() {
+		return storage()
+	}
 	if len(q.pending) >= st.Limits.Queue {
 		return busy()
 	}
@@ -76,6 +100,9 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 	}
 	if !recovering {
 		e = st.Tx(func(tx *sql.Tx) error {
+			if !q.s.auth.valid(p) {
+				return ErrInvisible
+			}
 			var n int
 			if tx.QueryRow("SELECT COUNT(*) FROM records WHERE kind='job'").Scan(&n) != nil {
 				return ErrStorage
@@ -97,12 +124,12 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 		}
 	}
 	ctx, cancel := context.WithCancel(q.s.ctx)
-	q.pending = append(q.pending, &task{j, v, p, ctx, cancel, release})
+	q.pending = append(q.pending, &task{job: j, version: v, principal: p, ctx: ctx, cancel: cancel, release: release})
 	q.start()
 	return answer{202, j}
 }
 func (q *queue) start() {
-	for len(q.pending) > 0 && q.s.ctx.Err() == nil {
+	for len(q.pending) > 0 && q.s.ctx.Err() == nil && !q.s.store.SpaceUnsafe() {
 		i := 0
 		for j, t := range q.pending {
 			if t.principal.ID != q.last {
@@ -111,26 +138,38 @@ func (q *queue) start() {
 			}
 		}
 		t := q.pending[i]
-		slots := q.cost(t.version.Table.Schema.Format)
+		slots := q.cost(t.format())
 		if q.slots+slots > q.s.store.Limits.Slots {
 			return
 		}
 		q.pending = slices.Delete(q.pending, i, i+1)
 		q.slots += slots
 		q.last = t.principal.ID
-		q.active[t.job.ID] = t
+		q.active[t.id()] = t
 		q.wait.Go(func() {
 			defer func() {
 				q.mu.Lock()
 				defer q.mu.Unlock()
-				delete(q.active, t.job.ID)
+				delete(q.active, t.id())
 				t.cancel()
 				t.release()
 				q.slots -= slots
 				q.start()
 			}()
-			q.execute(t)
+			if t.draft != nil {
+				q.validate(t)
+			} else {
+				q.execute(t)
+			}
 		})
+	}
+}
+
+// Obsolete or deleted work cannot publish. A failed terminal write must
+// disable admission until the durable state can be checked exclusively.
+func (q *queue) checkTransition(err error) {
+	if err != nil && !errors.Is(err, ErrConflict) && !errors.Is(err, ErrInvisible) {
+		q.s.store.Quarantine()
 	}
 }
 func (q *queue) execute(t *task) {
@@ -139,7 +178,10 @@ func (q *queue) execute(t *task) {
 	j := t.job
 	v := t.version
 	e := st.Tx(func(tx *sql.Tx) error {
-		if Get(tx, j.ID, "job", &j) != nil || j.State != "queued" {
+		if e := Get(tx, j.ID, "job", &j); e != nil {
+			return e
+		}
+		if j.State != "queued" {
 			return ErrConflict
 		}
 		j.State = "running"
@@ -147,16 +189,17 @@ func (q *queue) execute(t *task) {
 		return Update(tx, j.ID, j)
 	})
 	if e != nil {
+		q.checkTransition(e)
 		return
 	}
 	var r Run
 	failure := Fail("INTERRUPTED", "Execution interrupted. Review before starting a new attempt.")
 	defer func() {
 		_ = recover()
-		_ = st.Tx(func(tx *sql.Tx) error {
+		err := st.Tx(func(tx *sql.Tx) error {
 			var current Job
-			if Get(tx, j.ID, "job", &current) != nil {
-				return ErrStorage
+			if e := Get(tx, j.ID, "job", &current); e != nil {
+				return e
 			}
 			switch current.State {
 			case "cancelled", "failed", "succeeded":
@@ -185,6 +228,7 @@ func (q *queue) execute(t *task) {
 			j.Progress = 100
 			return Update(tx, j.ID, j)
 		})
+		q.checkTransition(err)
 	}()
 	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || j.Reference == nil && !st.Valid(v.Input()) {
 		return
@@ -278,16 +322,31 @@ func (a *Access) valid(p Principal) bool {
 	}
 	return false
 }
+func (q *queue) cancelLocked(id string) {
+	if t := q.active[id]; t != nil {
+		t.cancel()
+	}
+	for i, t := range q.pending {
+		if t.id() == id {
+			t.cancel()
+			t.release()
+			q.pending = slices.Delete(q.pending, i, i+1)
+			q.start()
+			break
+		}
+	}
+}
+
 func (q *queue) recheck() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for _, t := range q.active {
-		if !q.s.auth.valid(t.principal) || !q.s.allowed(t.principal, t.version.ID) {
+		if !q.s.auth.valid(t.principal) || !q.s.allowed(t.principal, t.source()) {
 			t.cancel()
 		}
 	}
 	for _, t := range q.pending {
-		if !q.s.auth.valid(t.principal) || !q.s.allowed(t.principal, t.version.ID) {
+		if !q.s.auth.valid(t.principal) || !q.s.allowed(t.principal, t.source()) {
 			t.cancel()
 		}
 	}
@@ -308,7 +367,9 @@ func (s *Service) recoverJobs() error {
 		}
 		jobs = append(jobs, j)
 	}
-	rows.Close()
+	if rows.Err() != nil || rows.Close() != nil {
+		return ErrStorage
+	}
 	for _, j := range jobs {
 		if j.State == "queued" && j.OwnerSubmitted {
 			var v Version
@@ -356,17 +417,7 @@ func (s *Service) job(c *call) answer {
 		if e != nil {
 			return problem(e)
 		}
-		if t := q.active[j.ID]; t != nil {
-			t.cancel()
-		}
-		for i, t := range q.pending {
-			if t.job.ID == j.ID {
-				t.cancel()
-				t.release()
-				q.pending = slices.Delete(q.pending, i, i+1)
-				break
-			}
-		}
+		q.cancelLocked(j.ID)
 	}
 	if !c.p.has("data:read") {
 		j.Recipe = nil

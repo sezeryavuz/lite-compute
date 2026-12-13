@@ -161,10 +161,12 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /datasets", "catalog:read", s.datasets)
 	s.route("POST /datasets", "dataset:create", s.datasets)
 	s.route("GET /datasets/{id}/versions", "data:read", s.versions)
+	s.route("GET /datasets/{id}/drafts", "data:read", s.draftPage)
 	s.route("POST /datasets/{id}/drafts", "data:write", s.upload)
 	s.route("GET /drafts/{id}", "data:read", s.draft)
 	s.route("POST /drafts/{id}/inspect", "data:write", s.draftInspection)
 	s.route("PUT /drafts/{id}/schema", "data:write", s.draft)
+	s.route("POST /drafts/{id}/validation/cancel", "data:write", s.cancelValidation)
 	s.route("POST /datasets/{id}/versions", "data:write", s.versions)
 	s.route("GET /versions/{id}", "data:read", s.version)
 	s.route("POST /versions/{id}/preview", "data:read", s.analysis)
@@ -194,6 +196,10 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.providerRoutes()
 	s.queue = newQueue(s)
 	if e := s.recoverJobs(); e != nil {
+		s.Close()
+		return nil, e
+	}
+	if e := s.recoverValidations(); e != nil {
 		s.Close()
 		return nil, e
 	}
@@ -315,7 +321,7 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		var fp, submission string
 		if isFile {
 			fp = r.Header.Get("X-Content-SHA256")
-			if len(fp) != 64 {
+			if len(fp) != 64 || len(r.Header.Values("X-Content-SHA256")) != 1 || len(r.Header.Values("X-Parent-Version")) > 1 {
 				send(w, invalid())
 				return
 			}
@@ -359,6 +365,16 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			return
 		}
 		intent := Digest([]string{method, r.URL.Path, fp, r.Header.Get("If-Match"), r.Header.Get("X-Search-ID"), r.Header.Get("X-Confirmation")})
+		if isFile && r.Header.Get("X-Parent-Version") != "" {
+			intent = Digest([]string{intent, r.Header.Get("X-Parent-Version")})
+		}
+		if path == "/drafts/{id}/schema" && len(r.Header.Values("Prefer")) > 1 {
+			send(w, invalid())
+			return
+		}
+		if path == "/drafts/{id}/schema" && r.Header.Get("Prefer") != "" {
+			intent = Digest([]string{intent, r.Header.Get("Prefer")})
+		}
 		var old, target string
 		var status int
 		db := s.store.DB

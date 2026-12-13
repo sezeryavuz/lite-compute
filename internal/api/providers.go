@@ -157,7 +157,7 @@ func (s *Service) remote(c *call) answer {
 			os.Remove(s.store.Path(*obj))
 			return hidden()
 		}
-		result := s.newDraft(c, d, *obj, data, 202)
+		result := s.newDraft(c, d, *obj, data, 202, "")
 		if result.status >= 400 {
 			// Remove only a failed draft with no committed reference.
 			var refs int

@@ -918,6 +918,59 @@
       }
     },
     "/datasets/{id}/drafts": {
+      "get": {
+        "operationId": "drafts",
+        "summary": "List unexpired draft summaries without samples or schemas",
+        "x-required-grants": [
+          "data:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      },
       "post": {
         "operationId": "upload",
         "summary": "Upload one byte stream without a filename",
@@ -1008,6 +1061,15 @@
           },
           {
             "$ref": "#/components/parameters/Digest"
+          },
+          {
+            "name": "X-Parent-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "description": "Optional earlier source version in the same dataset. Repeat its ID when freezing this correction."
           }
         ],
         "requestBody": {
@@ -1248,9 +1310,160 @@
           },
           "413": {
             "$ref": "#/components/responses/Error413"
+          },
+          "202": {
+            "description": "Validation accepted. A terminal response may be returned to a retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "Preference-Applied": {
+                "schema": {
+                  "enum": [
+                    "respond-async"
+                  ]
+                }
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            }
           }
         },
-        "description": "Wait for the validation result. Use its ETag to freeze the accepted interpretation.",
+        "description": "Without a preference, wait for the result. With respond-async, poll for the same validation ID until succeeded. Use the resulting ETag to freeze the accepted interpretation.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          },
+          {
+            "$ref": "#/components/parameters/Intent"
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "enum": [
+                "respond-async"
+              ]
+            },
+            "description": "Queue a cancellable review and poll the draft location."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schema"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/drafts/{id}/validation/cancel": {
+      "post": {
+        "operationId": "cancelValidation",
+        "summary": "Cancel only the identified validation",
+        "x-required-grants": [
+          "data:write",
+          "data:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Draft"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AlreadyApplied"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Quoted review revision"
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "enum": [
+                    "true"
+                  ]
+                },
+                "description": "Present only on a recognized repeat."
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          }
+        },
         "parameters": [
           {
             "name": "id",
@@ -1272,7 +1485,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Schema"
+                "$ref": "#/components/schemas/CancelValidation"
               }
             }
           }
@@ -5625,6 +5838,43 @@
           "quality"
         ]
       },
+      "Validation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "schema": {
+            "$ref": "#/components/schemas/Schema"
+          },
+          "ownerSubmitted": {
+            "type": "boolean"
+          },
+          "error": {
+            "$ref": "#/components/schemas/Fault"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state",
+          "created",
+          "progress",
+          "schema"
+        ]
+      },
       "Draft": {
         "type": "object",
         "properties": {
@@ -5632,6 +5882,9 @@
             "$ref": "#/components/schemas/Identifier"
           },
           "dataset": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "parent": {
             "$ref": "#/components/schemas/Identifier"
           },
           "raw": {
@@ -5646,6 +5899,9 @@
           "origin": {
             "type": "object",
             "additionalProperties": true
+          },
+          "validation": {
+            "$ref": "#/components/schemas/Validation"
           }
         },
         "additionalProperties": false,
@@ -5654,6 +5910,85 @@
           "dataset",
           "raw",
           "material"
+        ]
+      },
+      "DraftList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/Identifier"
+                },
+                "state": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/State"
+                    },
+                    {
+                      "enum": [
+                        "uploaded"
+                      ]
+                    }
+                  ]
+                },
+                "format": {
+                  "$ref": "#/components/schemas/Format"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "$ref": "#/components/schemas/Digest"
+                },
+                "created": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expires": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "parent": {
+                  "$ref": "#/components/schemas/Identifier"
+                },
+                "validation": {
+                  "$ref": "#/components/schemas/Identifier"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "state",
+                "bytes",
+                "sha256",
+                "created",
+                "expires"
+              ]
+            },
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ]
+      },
+      "CancelValidation": {
+        "type": "object",
+        "properties": {
+          "validation": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "Exact current validation ID to cancel."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "validation"
         ]
       },
       "Freeze": {

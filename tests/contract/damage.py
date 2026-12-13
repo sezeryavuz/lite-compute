@@ -12,6 +12,9 @@ from pathlib import Path
 
 from client import Client, service
 from interruption import audit, seed
+from motion import raw as source
+from motion import schema
+from validation import submit, wait_for
 
 
 def main():
@@ -23,6 +26,11 @@ def main():
         with service(original, fresh=False) as (host, code, _):
             c = Client(host, code)
             c.export(s["run"])
+            c.headers["X-Parent-Version"] = s["motion"]["id"]
+            draft = c.post("/datasets/" + s["motion"]["dataset"] + "/drafts", source)
+            del c.headers["X-Parent-Version"]
+            pending, _ = submit(c, draft, schema)
+            wait_for(c, pending, "succeeded")
             assert c.get("/storage")["healthy"]
         with service(original, fresh=False) as (host, code, _):
             assert Client(host, code).get("/versions/" + s["derived"]["id"]) == s["derived"]
@@ -69,6 +77,21 @@ def main():
                 s["draft"]["id"],
             ),
         ]
+        for field, replacement in [
+            ("validation.state", "running"),
+            ("validation.id", "invalid"),
+            ("validation.progress", 0),
+            ("validation.schema.format", "tsv"),
+            ("parent", s["assay"]["id"]),
+        ]:
+            cases.append(
+                (
+                    "UPDATE records SET doc=CAST(json_set(CAST(doc AS TEXT),?,?) AS BLOB) WHERE id=?",
+                    "$." + field,
+                    replacement,
+                    draft["id"],
+                )
+            )
         for case, (sql, *values) in enumerate(cases):
             path = shutil.copytree(original, folder / str(case))
             with closing(sqlite3.connect(path / "catalog.sqlite")) as db:
