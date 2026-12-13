@@ -307,3 +307,25 @@ function describeWork(m){
     '<p>Review selection and missing values before the run. The preview reports the population and resource limits.</p></details>'+
     (m.blocked?'<p class="notice">'+esc(m.blocked)+'</p>':"");
 }
+
+function reviewSelection(r,v,policy,pop,estimate){
+  const col=id=>v.table.schema.columns.find(c=>c.id===id)?.name||id;
+  const filters=(r.where||[]).map(f=>{
+    const op=filterTypes.find(([k])=>k===f.op)?.[1]||f.op;
+    if(f.op==="between")return col(f.column)+" from "+f.bounds[0]+" to "+f.bounds[1]+(f.unit?" "+f.unit:"")+", inclusive";
+    const val=f.value??"";
+    return [col(f.column),op.toLowerCase(),val,f.unit].filter(s=>s!==""&&s!=null).join(" ");
+  });
+  const terms=[["Predictor",r.x],["Response",r.y||r.response],["Group",r.group],["Unit key",r.design?.unitKey]]
+    .filter(([,id])=>id).map(([title,id])=>[title,col(id)]);
+  if(r.columns)terms.push(["Variables",r.columns.map(col).join(", ")]);
+  if(r.predictors)terms.push(["Predictors",r.predictors.map(col).join(", ")]);
+  if(r.contrast)terms.push(["Ordered levels",r.contrast.join(" then ")]);
+  return '<h2>'+esc($("#method").selectedOptions[0].textContent)+'</h2>'+
+    (terms.length?table(["Role","Column or level"],terms):"")+
+    '<h3>Selection</h3><p>'+esc(filters.join(" and ")||"All records")+'</p>'+
+    '<h3>Missing required values</h3><p>'+esc(policy)+'</p>'+
+    '<p>'+esc(pop.counts.used)+' of '+esc(pop.counts.total)+' records contribute. Review the counts and exclusions before running.</p>'+
+    (pop.exclusions.byGroup?details("Counts by group",pop.exclusions.byGroup):"")+
+    '<p class="cost">'+esc(r.method)+' · up to '+estimate.memoryMiB+' MiB · '+estimate.deadlineSeconds+' s limit</p>';
+}

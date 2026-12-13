@@ -147,19 +147,19 @@ async function prepare(d,v,initial){
   const recipe=initial||initialRecipe(d,v);
   show(heading("Version "+v.id.slice(0,8),d.title)+
     '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table))+'</div><div>'+
-    panel('<h2>Analysis choices</h2>'+(motion?'<p>Exact line with a free intercept. Select times from 0 to 5 seconds, inclusive. This fit is descriptive.</p>':'')+
+    panel('<div id="formChoices"><h2>Analysis choices</h2>'+(motion?'<p>Exact line with a free intercept. Select times from 0 to 5 seconds, inclusive. This fit is descriptive.</p>':'')+
       '<div id="picker"><p role="status">Checking available methods…</p></div>'+
       '<div id="manual" hidden><p class="notice">Using the edited recipe below. The missing-value choice overrides its saved value. Returning to the form discards text edits.</p>'+button("backForm","Return to form")+'</div>'+
       select("missing","Missing required values",[["stop","Stop and show missing records"],["complete_pairs","Use complete pairs"],["available_cases","Use available values"],["complete_cases","Use common complete cases"]])+
       '<details id="advanced"><summary>Inspect or edit recipe</summary>'+editor("recipe","Versioned calculation",recipe)+'</details>'+
-      button("preview","Preview selection",true)+'<div id="execute"></div>')+'</div></div>');
+      button("preview","Preview selection",true)+'</div><div id="execute"></div>')+'</div></div>');
   const missing=$("#missing"),preview=$("#preview");
   missing.disabled=preview.disabled=true;
   let revision=0;
-  const population=$("#population"),execute=$("#execute");
+  const population=$("#population"),execute=$("#execute"),form=$("#formChoices");
   function revoke(){
-    revision++;execute.replaceChildren();
-    if(population.querySelector(".counts"))population.innerHTML=sample(v.table);
+    revision++;execute.replaceChildren();form.hidden=false;
+    if(population.querySelector(".counts,.notice"))population.innerHTML=sample(v.table);
   }
   await methodPicker(d,v,recipe,revoke);
   if(!missing.isConnected)return;
@@ -175,12 +175,22 @@ async function prepare(d,v,initial){
     r.missing=missing.value;
     if(!$("#choices").hidden&&$("#designReview")&&!$("#designReview").checked)throw new Error("Confirm the study design first.");
     const path="/versions/"+v.id;
-    const {data,tag}=await api(path+"/preview","POST",r);
+    const {data,tag}=await api(path+"/preview","POST",r).catch(err=>{
+      if(population.isConnected&&generation===revision&&err.fault?.code==="MISSING_REQUIRED"){
+        const ids=err.fault.records||[];
+        population.innerHTML='<p class="notice">Missing required values. Review the highlighted records and choose how to proceed.</p>'+
+          table(["Record",...v.table.schema.columns.map(c=>c.name)],v.table.sample.map((row,i)=>[i+1,...row]),i=>ids.includes(i+1));
+      }
+      throw err;
+    });
     if(!population.isConnected||generation!==revision)return;
     const pop=data.population, ex=pop.exclusions;
     population.innerHTML=counts(pop.counts)+sample(v.table,n=>ex.outside?.includes(n)?"Outside selection":ex.missing?.includes(n)?"Missing":"Used");
-    execute.innerHTML='<p>'+esc(r.method)+' · up to '+data.estimate.memoryMiB+' MiB · '+data.estimate.deadlineSeconds+' s limit</p>'+
-      details("Planned computation",data.recipe)+button("run","Run analysis",true);
+    form.hidden=true;
+    execute.innerHTML=reviewSelection(r,v,missing.selectedOptions[0].textContent,pop,data.estimate)+
+      details("Planned computation",data.recipe)+'<div class="actions">'+button("run","Run analysis",true)+button("editSelection","Edit selection")+"</div>";
+    main.focus({preventScroll:true});window.scrollTo(0,0);
+    bind("#editSelection",()=>{revoke();$("#method").focus()});
     bind("#run",async()=>wait(await post(path+"/jobs",r,tag),d,v));
   });
 }
@@ -211,7 +221,7 @@ function linePlot(r){
   const e=r.result.estimates;
   return '<figure><svg role="img" viewBox="0 0 480 275" aria-label="Observed values and fitted line">'+
   '<path d="M44 14V238H465" fill="none" stroke="currentColor"/>'+
-  '<text x="10" y="22" fill="currentColor">'+esc(e.unit)+'</text>'+
+  '<text x="55" y="15" fill="currentColor">'+esc(e.unit)+'</text>'+
   '<text x="460" y="260" fill="currentColor">'+esc(e.xUnit)+'</text>'+
   '<polyline points="'+coord(start)+' '+coord(end)+'" stroke="var(--accent)" stroke-width="3" fill="none"/>'+
   rows.map((p,i)=>'<circle cx="'+x(xs[i])+'" cy="'+y(numeric(p.y))+'" r="7" fill="var(--teal)" stroke="var(--paper)" stroke-width="2"/>'+

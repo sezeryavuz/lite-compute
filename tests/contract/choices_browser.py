@@ -84,6 +84,7 @@ def journey(browser, root):
         select("missing", "complete_cases")
         press("preview")
         expect(el("population")).to_contain_text("10present9selected7used")
+        press("editSelection")
         el("filter0Value").fill("control")
         expect(el("run")).to_have_count(0)
         expect(el("population").locator(".counts")).to_have_count(0)
