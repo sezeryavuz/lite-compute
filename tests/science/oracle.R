@@ -94,3 +94,29 @@ emit("lowerBinomial",pbinom(10,1000,.9,log.p=TRUE))
 emit("densityPoisson",dpois(200,1,log=TRUE))
 emit("densityBinomial",dbinom(900,1000,.01,log=TRUE))
 emit("pBeyond",pnorm(38.5,lower.tail=FALSE,log.p=TRUE))
+
+# Subtract the exact common datum before fitting. The observation-level
+# challenge adds 2^52 to these integers. The contrasts below are invariant.
+z <- c(0,1,2,5,2,5,7,8)
+x <- 0:7
+k <- cor.test(x,z)
+emit("shiftAssoc",c(cov(x,z),k$estimate,k$p.value,k$conf.int))
+emit("shiftOrder",c(IQR(z),mad(z,constant=1),var(z),sd(z)))
+a <- c(0,1,2,3,5,8,13,19,20,30)
+b <- c(5,6,8,9,13,14,17,18,19,21,22,29)
+for (kind in c("Welch","Student","One")) {
+  t <- switch(kind, Welch=t.test(b,a), Student=t.test(b,a,var.equal=TRUE),
+              One=t.test(z-.5,mu=0))
+  emit(paste0("shift",kind),c(if(kind=="One")mean(z)-.5 else mean(b)-mean(a),
+      t$statistic,t$parameter,t$stderr,t$p.value,t$conf.int))
+}
+s <- c(a,b)
+g <- factor(rep(c("A","B"),c(length(a),length(b))))
+for (common in c(TRUE,FALSE)) {
+  fit <- oneway.test(s~g,var.equal=common)
+  emit(if(common)"shiftF" else "shiftWelchF",c(fit$statistic,fit$parameter,fit$p.value))
+}
+fit <- lm(z~x)
+hc3 <- sum(((x-mean(x))/sum((x-mean(x))^2)*residuals(fit)/(1-hatvalues(fit)))^2)
+emit("shiftLinear",c(coef(fit)[2],deviance(fit),summary(fit)$r.squared,
+     summary(fit)$coefficients[2,2],sqrt(hc3),residuals(fit)))
