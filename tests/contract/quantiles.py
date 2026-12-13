@@ -78,7 +78,20 @@ def run(c):
     for family, params, targets, expected in discrete():
         v = probabilities(c, targets)
         compare(family, params, targets, compute(c, v, family, params), expected)
-    assert observations == 54 + 1673
+    v = probabilities(c, grid)
+    for name, params, key in [
+        ("binom", dict(n=10**9, probability=0.5), "qBinomialLarge"),
+        ("pois", dict(mean=10**6), "qPoissonLarge"),
+    ]:
+        compare(name, params, grid, compute(c, v, name, params), references[key])
+    # An odd number of fair tosses has exactly half its mass below
+    # the centre. Both central masses exceed 1/(n+1).
+    near = [math.nextafter(0.5, 0), 0.5, math.nextafter(0.5, 1)]
+    v = probabilities(c, near)
+    for chance, answer in [(0, [0] * 3), (1, [999999999] * 3), (0.5, [499999999] * 2 + [500000000])]:
+        params = dict(n=999999999, probability=chance)
+        compare("binom", params, near, compute(c, v, "binom", params), answer)
+    assert observations == 54 + 1673 + 18 + 9
     assert not failures, failures
     print(observations, "quantiles matched independent targets")
 

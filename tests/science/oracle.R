@@ -261,3 +261,8 @@ emit("qChi",qchisq(p,df=2))
 emit("qRatio",qf(p,df1=2,df2=2))
 emit("qBinomial",qbinom(p,19,0.25))
 emit("qPoisson",qpois(p,2.5))
+
+# Large interior probabilities. Fixed modes and exact half-mass splits
+# for equal chances provide additional hand checks independent of R.
+emit("qPoissonLarge",qpois(p,1e6))
+emit("qBinomialLarge",qbinom(p,1e9,0.5))
