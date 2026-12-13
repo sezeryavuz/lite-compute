@@ -5,6 +5,7 @@ set -eu
 case ${1-core} in
     core) input=tests/science/oracle.R ;;
     range) input=tests/science/range_adaptive.R ;;
+    limits) input=tests/science/limits.R ;;
     range-builtins) input=tests/science/range_builtin.R ;;
     *) exit 2 ;;
 esac
