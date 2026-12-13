@@ -130,6 +130,7 @@ def execute(q,db,source,right):
             quality={}
             rows = records(db,source,schema,quality,q["limits"])
             return materialize(q,db,rows,schema,quality)
+        if q["action"]=="compare":return compare(q,db,source,right)
         if q["action"]=="transform":
             import transforms
             rows,output,quality=transforms.apply(q,db,source,right)
@@ -144,3 +145,38 @@ def execute(q,db,source,right):
         raise Reject("RESOURCE_LIMIT","Review memory, scratch and input sizes.") from None
     except Exception:
         raise Reject("TABLE","Check table encoding, types, value ranges and resource limits.") from None
+
+def compare(q,db,source,right):
+    """Compare every permitted value. Use a unit key only after proving uniqueness."""
+    cols=q["schema"]["columns"]
+    other=q["right"]["columns"]
+    left={c["id"]:f for c,f in zip(cols,sql_cols(cols))}
+    rhs={c["id"]:f for c,f in zip(other,sql_cols(other))}
+    shared=[k for k in left if k in rhs]
+    key=q["recipe"].get("key")
+    if key not in shared:key=None
+    if key:
+        for col,path in [(left[key],source),(rhs[key],right)]:
+            if not db.execute("SELECT count(*)=count(DISTINCT "+col+") FROM read_parquet(?)",[path]).fetchone()[0]:
+                key=None
+                break
+    i,j=(left[key],rhs[key]) if key else ("ordinal","ordinal")
+    diff=" OR ".join("CAST(l."+left[k]+" AS VARCHAR) IS DISTINCT FROM CAST(r."+rhs[k]+" AS VARCHAR)" for k in shared)
+    projection=",".join("l."+left[k]+",r."+rhs[k] for k in shared)
+    sql=("SELECT l.ordinal,r.ordinal"+(","+projection if projection else "")+
+         " FROM read_parquet(?) l FULL JOIN read_parquet(?) r ON l."+i+"=r."+j+
+         " WHERE l.ordinal IS DISTINCT FROM r.ordinal"+(" OR "+diff if diff else "")+
+         " ORDER BY coalesce(l.ordinal,r.ordinal) LIMIT 65")
+    rows=db.execute(sql,[source,right]).fetchall()
+    edits=[]
+    for row in rows[:64]:
+        if row[0]!=row[1]:
+            edits.append(dict(record=row[0],otherRecord=row[1],column="ordinal",before=row[0],after=row[1]))
+        for m,k in enumerate(shared):
+            x,y=row[2+2*m:4+2*m]
+            if x!=y:
+                edits.append(dict(record=row[0],otherRecord=row[1],column=k,before=string(x),after=string(y)))
+            if len(edits)>=64:break
+        if len(edits)>=64:break
+    return {"result":{"counts":{"total":0,"selected":0,"used":0},"hashes":{"used":digest([])},
+                      "estimates":{"edits":edits,"key":key,"truncated":len(rows)>64 or len(edits)>=64}}}

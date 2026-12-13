@@ -112,6 +112,30 @@ func (s *Service) compare(c *call) answer {
 	response := Map{"first": first, "differences": changes, "before": a.Result.Estimates, "after": b.Result.Estimates,
 		"recipes": []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
+	if v.Material.ID != "" && w.Material.ID != "" && v.Table.Typed != w.Table.Typed {
+		if !s.queue.acquire("parquet") {
+			return busy()
+		}
+		defer s.queue.release("parquet")
+		if !s.store.Valid(v.Material) || !s.store.Valid(w.Material) {
+			return storage()
+		}
+		left, _ := a.Recipe["design"].(Map)
+		right, _ := b.Recipe["design"].(Map)
+		key, _ := left["unitKey"].(string)
+		if key != right["unitKey"] {
+			key = ""
+		}
+		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key}}
+		return s.work(c.r.Context(), q, s.store.Path(v.Material), s.store.Path(w.Material), func(out Output, _ string) answer {
+			if !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
+				return hidden()
+			}
+			response["rowChanges"] = out.Result.Estimates
+			response["basis"] = "Compared every row by unique unit key when present, otherwise by ordinal. Up to 64 changes shown."
+			return ok(response)
+		})
+	}
 	return ok(response)
 }
 func receipt(r Run) Map {

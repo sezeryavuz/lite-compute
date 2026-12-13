@@ -95,8 +95,12 @@ async function library(query="") {
   show('<div class="row"><div>'+heading("Research library","Your studies")+'</div>'+button("import","Import a table",true)+'</div>'+
     '<div class="split"><div>'+panel('<h2>Saved datasets</h2><form class="actions" id="search"><label>Search this library<input type="search" name="term" value="'+esc(query)+'"></label><button>Search</button></form><div id="catalogue">Loading…</div>')+'</div><div>'+
     panel('<h2>Motion study</h2><p>Start with seven measurements. Fit a line, inspect a missing pair and correct one reading.</p>'+button("motion","Open Motion sample",true))+
+    panel('<h2>Group comparison</h2><p>Review units and missing values across two assay arms.</p>'+button("assay","Open Assay sample"))+
+    panel('<h2>Factorial regression</h2><p>Estimate three coefficients from 120,000 observations.</p>'+button("factor","Open Factorial sample"))+
     '</div></div>');
   bind("#motion",()=>motion());
+  bind("#assay",()=>workedExample("Assay"));
+  bind("#factor",()=>workedExample("Factorial"));
   bind("#import",()=>importTable());
   bind("#search",e=>library(e.target.elements.term.value),"submit");
   const list=$("#catalogue");
@@ -165,6 +169,7 @@ async function validateDraft(d,draft,schema,parent=null){
     button("freeze","Freeze version",true))+'</div>');
   bind("#freeze",async()=>{
     const v=await post("/datasets/"+d.id+"/versions",{draft:u.id,parent:parent?.id||"",note:parent?"Record 5 corrected":"Original observations"},tag);
+    if(d.title==="Assay"&&v.table.schema.columns[2]?.unit==="mixed")return transformView(d,v,assaySteps);
     await prepare(d,v);
   });
 }
@@ -174,13 +179,16 @@ function counts(c){
 async function prepare(d,v,initial){
   activeDataset=d;activeVersion=v;
   const motion=v.table.schema.format==="csv@1.0.0"&&v.table.schema.columns[0].name==="time";
-  const recipe=initial||(motion?motionRecipe:{method:"summary@1.0.0",y:v.table.schema.columns[0].id,missing:"stop"});
+  const recipe=initial||initialRecipe(d,v);
   show(heading("Version "+v.id.slice(0,8),d.title)+
     '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table))+'</div><div>'+
     panel('<h2>Analysis choices</h2>'+(motion?'<p>Exact line with a free intercept. Select times from 0 to 5 seconds, inclusive. This fit is descriptive.</p>':'')+
+      '<div id="picker"></div>'+
+      (recipe.design?.independent?check("designReview","I reviewed the independent sampling unit, design and binary64 conversion."):"")+
       select("missing","Missing required values",[["stop","Stop and show missing records"],["complete_pairs","Use complete pairs"],["available_cases","Use available values"],["complete_cases","Use common complete cases"]])+
       '<details id="advanced"><summary>Inspect or edit recipe</summary>'+editor("recipe","Versioned calculation",recipe)+'</details>'+
       button("preview","Preview selection",true)+'<div id="execute"></div>')+'</div></div>');
+  await methodPicker(d,v,recipe);
   $("#missing").value=recipe.missing||"stop";
   if(!motion)$("#advanced").open=true;
   const revoke=()=>{$("#execute").replaceChildren()};
@@ -188,6 +196,7 @@ async function prepare(d,v,initial){
   bind("#preview",async()=>{
     revoke();
     const r=JSON.parse($("#recipe").value);r.missing=$("#missing").value;
+    if($("#designReview")&&!$("#designReview").checked)throw new Error("Confirm the study design first.");
     const path="/versions/"+v.id;
     const {data,tag}=await api(path+"/preview","POST",r);
     const pop=data.population, ex=pop.exclusions;
@@ -249,7 +258,7 @@ async function result(r,d,v){
   show('<div class="row"><div>'+heading(r.recipe.method+" · "+v.id.slice(0,8),title)+'</div><div class="actions">'+actions+'</div></div>'+
     (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"")+
     change+'<div class="split"><div>'+
-    panel((fit?'<h2>Distance by time</h2>'+linePlot(r)+'<p>Intercept '+fmt(e.intercept.value)+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':'<h2>Estimates</h2><pre>'+pretty(e)+'</pre>')+
+    panel((fit?'<h2>Distance by time</h2>'+linePlot(r)+'<p>Intercept '+fmt(e.intercept.value)+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+
       (a.exclusions.missing?.length?'<p>Missing required values at record '+esc(a.exclusions.missing.join(", "))+'.</p>':"")+
@@ -335,18 +344,36 @@ function receive(){
     }
     if(sums!==decoder.decode(files.get("checksums.sha256"))||files.size!==m.parts.length+2)throw new Error("Digest mismatch.");
     const plan=readPart(files,"recipe");
-    if(plan.sources.length!==1)throw new Error("Rebuild multi-source workflows with the REST client.");
+    if(plan.sources.length>64||!plan.sources.length)throw new Error("Check the source graph.");
     const source=plan.sources[0];
     $("#transfer").innerHTML=details("Source rights and recipe",plan)+check("permit","I reviewed the rights and approve local retention, processing and replay.")+button("recompute","Import and replay",true);
     bind("#recompute",async()=>{
       if(!$("#permit").checked)throw new Error("Confirm rights first.");
-      const d=await post("/datasets",{title:"Replay",rights:source.rights});
-      const bytes=files.get("source-01."+source.schema.format.split("@")[0]);
-      const u=await post("/datasets/"+d.id+"/drafts",bytes);
-      const {data,tag}=await api("/drafts/"+u.id+"/schema","PUT",source.schema);
-      if(data.table.typed!==source.typed)throw new Error("Typed values differ.");
-      const v=await post("/datasets/"+d.id+"/versions",{draft:u.id},tag);
-      await recompute(files,d,v);
+      const rebuilt=[];
+      for(const [i,item] of plan.sources.entries()){
+        let d,v;
+        if(item.transform){
+          const parents=item.inputs.map(index=>rebuilt[index]);
+          if(!parents[0]||parents.length>2)throw new Error("Incomplete source graph.");
+          d=parents[0].d;
+          const path="/versions/"+parents[0].v.id+"/transforms";
+          const req={...item.transform,right:parents[1]?.v.id||"",note:"Rebuilt for replay"};
+          const {tag}=await api(path+"/preview","POST",req);
+          v=await post(path,req,tag);
+        }else{
+          const name="source-"+String(i+1).padStart(2,"0")+"."+item.schema.format.split("@")[0];
+          const bytes=files.get(name);
+          if(!bytes||await hash(bytes)!==item.sha256)throw new Error("Original source missing or corrupt.");
+          d=await post("/datasets",{title:"Replay",rights:item.rights});
+          const u=await post("/datasets/"+d.id+"/drafts",bytes);
+          const {data,tag}=await api("/drafts/"+u.id+"/schema","PUT",item.schema);
+          if(data.table.typed!==item.typed)throw new Error("Typed values differ.");
+          v=await post("/datasets/"+d.id+"/versions",{draft:u.id},tag);
+        }
+        rebuilt.push({d,v});
+      }
+      const last=rebuilt.at(-1);
+      await recompute(files,last.d,last.v);
     });
   });
 }

@@ -18,3 +18,13 @@ commit cd703f3. All release decisions remain open.
 | Packaging and recovery | builds, SBOM, restore | untested |
 | Independent science, security and release | human review per revision | blocked |
 | Optional components | require cleared core and individual references | blocked |
+
+## Development observations
+
+| Check | Revision | Status | Evidence |
+| --- | --- | --- | --- |
+| Format parity, transformations and parent revocation | d752921 | passed | macOS and Linux arm64, five readers, 18 parser controls and transformation suite |
+| Shared windows and simulated transfers | a30fe82 | passed | provider race suite, credential interruption, two 64 MiB streams and REST restart |
+| Numeric comparisons | 5521fd1 | passed | eight REST scripts on macOS arm64, R 4.6.2 and four hashed StRD files. C replay 4.73 s |
+| Tukey and Games–Howell | 5521fd1 | failed | [Nine differences](methods/discrepancies.md) in the separate reference check. Both API holds passed |
+| Disk spill | ece519e with the spill harness from 5521fd1 | untested for release | One exploratory 390,000,070-byte run. 76.49 s validation, 0.50 s grouping, 54.99 s sorting, 308,483,539 peak scratch bytes, 1,147,072 spill bytes, zero remaining scratch entries |

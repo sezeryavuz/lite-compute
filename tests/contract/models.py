@@ -49,6 +49,9 @@ def factorial_study(c):
                 assert before["result"]["hashes"][k]==result["hashes"][k]
             diff=c.get("/runs/"+before["id"]+"/compare?with="+r["id"])
             assert diff["first"]=="raw"
+            change=diff["rowChanges"]
+            assert change["key"]=="sample" and change["edits"][0]["record"]==120000
+            assert change["edits"][0]["column"]=="y"
         else:
             close(e["sse"],120000*scale**2)
             close(e["tss"],1680000*scale**2)

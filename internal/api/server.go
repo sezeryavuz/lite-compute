@@ -212,7 +212,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			send(w, ok(Map{"status": "ready"}))
 		}
 		return
-	case "/", "/app.css", "/app.js", "/examples/motion.csv", "/examples/assay.csv":
+	case "/", "/app.css", "/app.js", "/studies.js", "/examples/motion.csv", "/examples/assay.csv":
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = "index.html"
@@ -222,7 +222,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(404)
 			return
 		}
-		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "app.css": "text/css"}[name]
+		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "studies.js": "text/javascript", "app.css": "text/css"}[name]
 		if kind == "" {
 			kind = "text/plain"
 		}
