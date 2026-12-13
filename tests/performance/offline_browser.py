@@ -49,6 +49,9 @@ class Gateway(BaseHTTPRequestHandler):
                 "Origin",
                 "Content-Type",
                 "If-Match",
+                "Prefer",
+                "X-Parent-Version",
+                "Submission-Id",
                 "Idempotency-Key",
                 "X-Content-SHA256",
                 "X-CSRF-Token",
@@ -61,6 +64,9 @@ class Gateway(BaseHTTPRequestHandler):
             client.request(self.command, self.path, body, headers)
             r = client.getresponse()
             out = r.read()
+            if self.command == "PUT" and self.path.endswith("/schema"):
+                assert headers.get("Prefer") == "respond-async" and r.status == 202
+                observations["validations"] = observations.get("validations", 0) + 1
             observations["requests"] += 1
             observations["sentBytes"] += len(out)
             observations["receivedBytes"] += n
@@ -306,6 +312,7 @@ def run(d, folder, code, replay):
     d.click("#exit")
     d.element("#pair")
     assert len(observations["runs"]) == 3 and not observations["errors"]
+    assert observations.get("validations", 0) == 3
     assert (
         observations["runs"][0]["core"]
         == "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424"

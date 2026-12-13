@@ -82,6 +82,11 @@ month. Recheck the exact candidate on the target kernel.
   network boundary. Configure the single exact DNS name in `LC_HOST` and
   the verified private peer IP in `LC_GATEWAY_IP`. The gateway must remove
   incoming forwarded headers and set one `X-Forwarded-Proto: https`.
+  Preserve the original Host, Origin, cookies, request body, content type,
+  `Prefer: respond-async`, `X-CSRF-Token`, `If-Match`, `Idempotency-Key`,
+  `Submission-Id`, `X-Content-SHA256` and `X-Parent-Version`. Preserve
+  response cookies, status and entity tags. Check that a schema submission
+  returns HTTP 202 through the gateway and its job can be polled.
   Reject direct connections, unexpected hosts, origin mismatches and
   redirects. If the trusted peer cannot be pinned, stop. The hosted listener
   uses `0.0.0.0` and the injected `PORT`. Local startup stays on loopback.

@@ -113,3 +113,26 @@ checks. Browser time through the original fits was 4.407, 3.994 and 6.812
 seconds. The unsigned archive occupied 97,037,215 bytes and expanded to
 295,102,550 bytes. These are single trial results from CI. Repeated
 reference hardware measurements and distribution review remain open.
+
+## Rerun on the updated numerical runtime
+
+The [service](hosted-559e6dc.jsonl) and [browser](browser-559e6dc.jsonl)
+series used the same image throughout both replacements and rollback.
+Revision `559e6dcbe4f74095f64a4c613e2d5e038475c439` produced local arm64
+image `sha256:dae6cd3f7f2ae457be2270e5c4db0411a68b8427f66b308f687f217483390659`.
+This isolates restart and storage recovery from method retirement. REST
+readiness took 0.619 s. Cancellation took 0.080 s to acknowledge and 0.096 s
+to stop during the retry test. All four waiting jobs were revalidated.
+Replacement took 1.150 and 2.111 s including a 126,753,626 byte backup in
+the second interval. Recovery took 2.655 s. Measured peak and average
+cgroup memory were 239,403,008 and 91,826,416 bytes. The service and workers
+used 42.490 CPU-seconds during 48.128 s of observation.
+
+The first gateway dropped the asynchronous validation preference and the
+driver timed out waiting for a version preview. With the header preserved,
+three schema jobs per browser session returned HTTP 202. End-to-end
+A, B and C times were 0.831, 3.292 and 5.989 s. After restore the fresh
+replays took 0.595, 2.954 and 6.185 s, matching every original digest.
+Gateway response payloads totaled 22,226,063 and 814,642 bytes across the
+two sessions. The service peaked at 166,998,016 bytes in this separate
+experiment. Peak driver and browser RSS was 1,099,644,928 bytes.
