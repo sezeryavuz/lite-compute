@@ -218,7 +218,7 @@ func (s *Service) inspect(x Replay) answer {
 	if ref.Hashes[field] != Digest(ref.Estimates) || ref.Hashes["warnings"] != Digest(ref.Warnings) || ref.Hashes["counts"] != Digest(ref.Counts) || ref.Hashes["recipe"] != Digest(x.Plan.Recipe) {
 		return corrupt
 	}
-	if !ref.Summary && Digest(summaryEstimates(Run{Result: Result{Estimates: ref.Estimates}})) != ref.Hashes["summary"] {
+	if !ref.Summary && Digest(summaryEstimates(Run{Result: Result{Estimates: ref.Estimates, Hashes: ref.Hashes}})) != ref.Hashes["summary"] {
 		return corrupt
 	}
 	expected := map[string][]byte{"recipe.json": Canon(x.Plan), "result.json": Canon(ref), "environment.json": Canon(x.Environment)}

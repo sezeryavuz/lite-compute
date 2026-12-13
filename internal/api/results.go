@@ -205,17 +205,6 @@ func (s *Service) compare(c *call) answer {
 	return ok(response)
 }
 
-// Only values on this allowlist can travel with a result-only grant.
-// Exclude sample arrays, user labels, individual predictions and hypotheses.
-func summaryEstimates(r Run) Map {
-	out := Map{}
-	for _, k := range []string{"slope", "intercept", "n", "mean", "sum", "sse", "r2", "adjustedR2", "rmse", "residualDf", "residualSD", "unit", "estimate", "statistic", "se", "df", "df1", "df2", "p", "interval", "etaSquared", "cramersV", "events", "denominator", "records", "duplicates", "distinctUnits", "eligible", "unknown", "size", "value"} {
-		if v, ok := r.Result.Estimates[k]; ok {
-			out[k] = v
-		}
-	}
-	return out
-}
 func receipt(r Run) Map {
 	return Map{"run": r.ID, "method": r.Recipe["method"], "counts": r.Result.Counts, "estimates": summaryEstimates(r), "warnings": r.Result.Warnings, "reproducible": false}
 }

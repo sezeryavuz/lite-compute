@@ -135,7 +135,7 @@ class Client:
         assert sums == "".join(f"{sha(data)}  {label}\n" for label, data in files.items())
         return files, sums
 
-    def replay(self, v, bundle, bad=None):
+    def replay(self, v, bundle, bad=None, *, expected="exact match"):
         files, sums = bundle
         req = {"version": v["id"], "checksums": sums}
         for k, name in zip(
@@ -149,7 +149,7 @@ class Client:
             return
         job = self.post("/replays", req, match=h["ETag"], expected=202)
         r = self.wait(job)
-        assert r["verification"]["state"] == "exact match", r["verification"]
+        assert r["verification"]["state"] == expected, r["verification"]
         assert r["verification"]["cache"] is False
         return r
 

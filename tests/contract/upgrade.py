@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from aggregate_grants import study
 from client import Client, service
 from comparisons import welch
 from motion import raw, recipe, schema
@@ -33,12 +34,21 @@ def trial(data, older, candidate):
         assert "implementation" not in original["table"]["quality"]
         versions = [a, original, b]
         ar, br = c.fit(a, recipe), c.fit(b, welch)
-        runs = [ar, br]
+        v, chi = study(c)
+        versions.append(v)
+        runs = [ar, br, chi]
         archived = c.export(br)
+        compact = c.export(chi, "recipe")
+        full = c.export(chi)
     with service(data, False, executable=candidate) as (host, code, _):
         c = Client(host, code)
         check(c, runs, versions)
         assert c.export(br) == archived
+        assert c.export(chi, "recipe") == compact and c.export(chi) == full
+        revised = c.replay(v, full, expected="different")["verification"]
+        assert revised["first"] == "parser"
+        assert set(revised["differences"]) == {"parser", "method", "environment", "summary"}
+        assert c.replay(v, compact, expected="different")["verification"] == revised
         same = again(c, ar)
         assert same["verification"]["state"] == "exact match"
         assert same["verification"]["environmentChanged"]
@@ -57,6 +67,7 @@ def trial(data, older, candidate):
         c = Client(host, code)
         check(c, runs, versions)
         assert c.export(br) == archived
+        assert c.export(chi, "recipe") == compact and c.export(chi) == full
         for r in runs:
             assert again(c, r)["verification"]["state"] == "exact match"
     print("Two builds, original records preserved, change to reader disclosed, rollback replays exact")
