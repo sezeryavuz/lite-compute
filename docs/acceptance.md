@@ -6,6 +6,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Complete families and individual intervals | 4eaf599 | passed | `families.py`, `family_browser.py` and `apispec.py` on macOS arm64. R Holm and BH comparisons with unsorted ties, ordinary inputs, six labelled intervals, 1,000 vs 1,001 tests, restricted receipts and replay. Three consecutive narrow runs and a fresh build passed after an initial development timeout |
+| Descriptive projection review | 4eaf599 | passed | `design_rules.py` rejected adjacent large integers collapsing to one binary64 value for a norm and a description, even when their measure also names the descriptive key |
+| Refreshed walkthrough | 4eaf599 | passed | Rebuilt on Apple silicon. `make check`, `motion.py` and `browser.py` with [local captures](assets/README.md). Fresh exact replays of four exports. Assay took 18.522 s end to end while other tests ran. This run verifies functionality only |
+| Clean build after origin correction | 559e6dc | passed | Local standalone clone on macOS arm64, fresh tool and dependency acquisition, `quality.sh` and `studies.sh` with hash-checked references, browser, offline archive and interruption tests. No tracked changes after execution |
 | Restored service on the new numerical build | 559e6dc | passed | [Disconnected Linux service](evidence/disconnected.md). One active plus four waiting, 20 duplicates, 0.096 s cancellation, two replacements and restored hashes. Peak 239,403,008 bytes |
 | Gateway stripped validation preference | 559e6dc | failed | Browser timed out before freezing the first example in the isolated VM. Synchronous schema validation could not supply the requested job ticket |
 | Gateway and service after restore | c1f52b4 | passed | Fixed header forwarding around unchanged 559e6dc service. Six HTTP 202 validations across two browser sessions and exact replays for all three cases |
