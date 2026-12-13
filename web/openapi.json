@@ -7060,103 +7060,117 @@
           "bivariateNormal": {
             "type": "boolean"
           },
-          "assignment": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+          "studyType": {
+            "enum": [
+              "unknown",
+              "observational",
+              "assigned"
             ]
           },
           "replicate": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             ]
           },
           "block": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             ]
           },
           "cluster": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             ]
           },
           "weight": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             ]
           },
           "censoring": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
-            ]
-          },
-          "frame": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
-            ]
-          },
-          "target": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             ]
           },
           "dependent": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             ]
           },
           "ordered": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             ]
+          },
+          "assignment": {
+            "type": "string"
+          },
+          "frame": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
           },
           "confounders": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
-            ]
+            "type": "string"
           },
           "bias": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
-            ]
+            "type": "string"
           },
           "influence": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
-            ]
+            "type": "string"
           },
           "extrapolation": {
-            "type": [
-              "string",
-              "boolean",
-              "array"
-            ]
+            "type": "string"
           }
         },
         "additionalProperties": false,
@@ -7347,10 +7361,7 @@
             "maxItems": 32
           },
           "missing": {
-            "enum": [
-              "stop",
-              "complete_cases"
-            ],
+            "const": "stop",
             "default": "stop"
           },
           "design": {
@@ -7456,7 +7467,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "type": "boolean"
@@ -7491,6 +7502,62 @@
         ],
         "title": "Wilson proportion interval",
         "description": "Binary event on independent trials."
+      },
+      "IndependentDesign": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Design"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "independent"
+              },
+              "independent": {
+                "const": true
+              },
+              "unitKey": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "allocation": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "visit": {
+                "const": ""
+              },
+              "replicate": {
+                "const": false
+              },
+              "block": {
+                "const": false
+              },
+              "cluster": {
+                "const": false
+              },
+              "weight": {
+                "const": false
+              },
+              "censoring": {
+                "const": false
+              },
+              "dependent": {
+                "const": false
+              },
+              "ordered": {
+                "const": false
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "independent",
+              "unitKey",
+              "allocation"
+            ]
+          }
+        ]
       },
       "Recipe_moments": {
         "type": "object",
@@ -7656,13 +7723,7 @@
             "minItems": 2
           },
           "inference": {
-            "type": "boolean"
-          },
-          "confidence": {
-            "enum": [
-              "0.95",
-              0.95
-            ]
+            "const": false
           }
         },
         "additionalProperties": false,
@@ -7732,6 +7793,69 @@
           "columns",
           "floatReview"
         ],
+        "dependentSchemas": {
+          "confidence": {
+            "type": "object",
+            "properties": {
+              "inference": {
+                "const": true
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "inference"
+            ]
+          }
+        },
+        "if": {
+          "type": "object",
+          "properties": {
+            "inference": {
+              "const": true
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "inference"
+          ]
+        },
+        "then": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "uniqueItems": true,
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "design": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/IndependentDesign"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "bivariateNormal": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": true,
+                  "required": [
+                    "bivariateNormal"
+                  ]
+                }
+              ]
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "design"
+          ]
+        },
         "title": "Pearson correlation",
         "description": "Inspect linearity and outliers. Fisher intervals require independent bivariate normal pairs."
       },
@@ -7778,13 +7902,7 @@
             "minItems": 2
           },
           "inference": {
-            "type": "boolean"
-          },
-          "confidence": {
-            "enum": [
-              "0.95",
-              0.95
-            ]
+            "const": false
           }
         },
         "additionalProperties": false,
@@ -7817,7 +7935,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -7850,9 +7968,6 @@
               "0.95",
               0.95
             ]
-          },
-          "commonVariance": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -7888,7 +8003,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -7925,7 +8040,7 @@
             ]
           },
           "commonVariance": {
-            "type": "boolean"
+            "const": false
           }
         },
         "additionalProperties": false,
@@ -7961,7 +8076,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8035,7 +8150,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/PairedDesign"
           },
           "floatReview": {
             "const": true
@@ -8070,9 +8185,6 @@
               "0.95",
               0.95
             ]
-          },
-          "commonVariance": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -8086,6 +8198,63 @@
         ],
         "title": "Paired t",
         "description": "Two specified visits per unit. Check normality of differences."
+      },
+      "PairedDesign": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Design"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "paired"
+              },
+              "independent": {
+                "const": true
+              },
+              "unitKey": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "allocation": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "visit": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "replicate": {
+                "const": false
+              },
+              "block": {
+                "const": false
+              },
+              "cluster": {
+                "const": false
+              },
+              "weight": {
+                "const": false
+              },
+              "censoring": {
+                "const": false
+              },
+              "dependent": {
+                "const": false
+              },
+              "ordered": {
+                "const": false
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "independent",
+              "unitKey",
+              "allocation",
+              "visit"
+            ]
+          }
+        ]
       },
       "Recipe_yuen": {
         "type": "object",
@@ -8108,7 +8277,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8143,9 +8312,6 @@
               "0.95",
               0.95
             ]
-          },
-          "commonVariance": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -8181,7 +8347,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8210,15 +8376,6 @@
           },
           "alternative": {
             "const": "two-sided"
-          },
-          "confidence": {
-            "enum": [
-              "0.95",
-              0.95
-            ]
-          },
-          "commonVariance": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -8254,7 +8411,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/PairedDesign"
           },
           "floatReview": {
             "const": true
@@ -8291,15 +8448,6 @@
           },
           "alternative": {
             "const": "two-sided"
-          },
-          "confidence": {
-            "enum": [
-              "0.95",
-              0.95
-            ]
-          },
-          "commonVariance": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -8337,7 +8485,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8355,17 +8503,8 @@
           "group": {
             "$ref": "#/components/schemas/ColumnId"
           },
-          "alternative": {
-            "const": "two-sided"
-          },
-          "confidence": {
-            "enum": [
-              "0.95",
-              0.95
-            ]
-          },
           "commonVariance": {
-            "type": "boolean"
+            "const": false
           }
         },
         "additionalProperties": false,
@@ -8400,7 +8539,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "type": "boolean"
@@ -8450,7 +8589,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "type": "boolean"
@@ -8525,7 +8664,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8543,9 +8682,6 @@
           "group": {
             "$ref": "#/components/schemas/ColumnId"
           },
-          "alternative": {
-            "const": "two-sided"
-          },
           "confidence": {
             "enum": [
               "0.95",
@@ -8553,7 +8689,7 @@
             ]
           },
           "commonVariance": {
-            "type": "boolean"
+            "const": false
           }
         },
         "additionalProperties": false,
@@ -8588,7 +8724,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8608,9 +8744,6 @@
           },
           "commonVariance": {
             "const": true
-          },
-          "alternative": {
-            "const": "two-sided"
           },
           "confidence": {
             "enum": [
@@ -8652,7 +8785,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8672,9 +8805,6 @@
           },
           "commonVariance": {
             "const": true
-          },
-          "alternative": {
-            "const": "two-sided"
           },
           "confidence": {
             "enum": [
@@ -8717,7 +8847,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8735,9 +8865,6 @@
           "group": {
             "$ref": "#/components/schemas/ColumnId"
           },
-          "alternative": {
-            "const": "two-sided"
-          },
           "confidence": {
             "enum": [
               "0.95",
@@ -8745,7 +8872,7 @@
             ]
           },
           "commonVariance": {
-            "type": "boolean"
+            "const": false
           }
         },
         "additionalProperties": false,
@@ -8781,7 +8908,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8873,7 +9000,7 @@
             "default": "stop"
           },
           "design": {
-            "$ref": "#/components/schemas/Design"
+            "$ref": "#/components/schemas/IndependentDesign"
           },
           "floatReview": {
             "const": true
@@ -8955,13 +9082,10 @@
             "items": {
               "$ref": "#/components/schemas/Filter"
             },
-            "maxItems": 32
+            "maxItems": 0
           },
           "missing": {
-            "enum": [
-              "stop",
-              "complete_cases"
-            ],
+            "const": "stop",
             "default": "stop"
           },
           "design": {
@@ -9024,13 +9148,10 @@
             "items": {
               "$ref": "#/components/schemas/Filter"
             },
-            "maxItems": 32
+            "maxItems": 0
           },
           "missing": {
-            "enum": [
-              "stop",
-              "complete_cases"
-            ],
+            "const": "stop",
             "default": "stop"
           },
           "design": {
@@ -9255,6 +9376,187 @@
           "operation",
           "parameters",
           "floatReview"
+        ],
+        "dependentSchemas": {
+          "quantileUnit": {
+            "type": "object",
+            "properties": {
+              "distribution": {
+                "const": "norm"
+              },
+              "operation": {
+                "const": "quantile"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "distribution": {
+                "const": "norm"
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "scale": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "location",
+                  "scale"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "distribution": {
+                "const": "t"
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "df": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "df"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "distribution": {
+                "const": "chisq"
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "df": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "df"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "distribution": {
+                "const": "f"
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "df1": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "df2": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "df1",
+                  "df2"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "distribution": {
+                "const": "pois"
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "mean": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "mean"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "distribution": {
+                "const": "binom"
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "n": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "probability": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "n",
+                  "probability"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
         ],
         "title": "Distribution probabilities and cutoffs",
         "description": "Normal, Student t, chi-square, F, binomial or Poisson. Review support and tails."

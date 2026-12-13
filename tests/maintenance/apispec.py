@@ -48,6 +48,62 @@ def routes():
     return actual
 
 
+def recipe_contract(schema):
+    # Public schemas and the data-stage validator must accept the same field sets.
+    sys.path.insert(0, str(Path("workers").resolve()))
+    from options import BASE, FLAGS, NOTES, PARAMS
+
+    assert {key[7:] for key in schema if key.startswith("Recipe_")} == set(PARAMS) | {"ols1", "summary"}
+    assert set(schema["Design"]["properties"]) == FLAGS | NOTES | {
+        "kind",
+        "studyType",
+        "allocation",
+        "independent",
+        "unitKey",
+        "visit",
+        "bivariateNormal",
+    }
+    for key, extra in PARAMS.items():
+        properties = schema["Recipe_" + key]["properties"]
+        assert set(properties) == BASE | extra, (key, set(properties) ^ (BASE | extra))
+
+    recipe = jsonschema_rs.Draft202012Validator(
+        {"components": {"schemas": schema}, **schema["Recipe"]}, offline=True
+    )
+    welch = schema["Recipe"]["examples"][1]
+    for bad in (
+        dict(symmetry=True),
+        dict(commonVariance=True),
+        dict(alternative="less"),
+        dict(exploratory=1),
+    ):
+        assert not recipe.is_valid({**welch, **bad})
+    for bad in (
+        dict(dependent=True),
+        dict(assignment=False),
+        dict(visit="time"),
+        dict(studyType="sample"),
+        dict(allocation=" "),
+    ):
+        assert not recipe.is_valid(dict(welch, design={**welch["design"], **bad}))
+    normal = dict(
+        method="distribution@1.0.1",
+        response="p",
+        parameters=dict(location=0, scale=1),
+        distribution="norm",
+        operation="quantile",
+        floatReview=True,
+        quantileUnit="s",
+    )
+    recipe.validate(normal)
+    for bad in (
+        dict(parameters=dict(mean=0)),
+        dict(operation="cdf"),
+        dict(distribution="pois", parameters=dict(mean=1)),
+    ):
+        assert not recipe.is_valid({**normal, **bad})
+
+
 def validate():
     verify()
     doc = json.loads(Path("web/openapi.json").read_text())
@@ -64,6 +120,7 @@ def validate():
         checker = jsonschema_rs.Draft202012Validator(local, offline=True)
         for example in rule.get("examples", []):
             checker.validate(example)
+    recipe_contract(schema)
     paths = doc["paths"]
     names = set()
     missing = routes()

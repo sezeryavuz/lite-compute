@@ -6,164 +6,43 @@ import json
 from collections import Counter, defaultdict
 from decimal import Decimal
 
-from common import canonical, fields, need, unit
+from common import canonical, fields, identifier, need, unit
 from data_worker import sql_cols, string
+from options import (
+    ASSOCIATIONS,
+    COMPARISONS,
+    INFERENCE,
+    MODELS,
+    PAIRED,
+    PARAMS,
+    check_input,
+    method_options,
+    model_terms,
+)
 from precision import projected
 from readers import NUMBERS, censored, convert
 from tallies import Frequencies, Profile, level_text
 from units import multiplicative
 
-COMPARISONS = {
-    "welch",
-    "student",
-    "paired",
-    "one",
-    "yuen",
-    "mann_whitney",
-    "signed_rank",
-    "kruskal",
-    "anova",
-    "welch_anova",
-    "tukey",
-    "games_howell",
-}
-MODELS = {"linear", "hc3"}
-ASSOCIATIONS = {"covariance", "pearson", "spearman"}
-INFERENCE = COMPARISONS | MODELS | {"chi_square", "fisher", "wilson"}
-PAIRED = {"paired", "signed_rank"}
-BASE = {"method", "design", "missing", "where", "floatReview", "family", "exploratory"}
-TAILS = {"alternative", "confidence"}
-PARAMS = {
-    "profile": {"columns", "group"},
-    "frequency": {"response", "group"},
-    "wilson": {"response", "event", "confidence"},
-    "describe": {"response", "group", "ddof", "quantiles"},
-    "moments": {"response", "group", "ddof"},
-    "dot": {"x", "y"},
-    "norm": {"x"},
-    "fisher": {"response", "group", "event", "contrast", "fixedMargins", "confidence"},
-    "chi_square": {"response", "group"},
-}
-for k in ASSOCIATIONS:
-    PARAMS[k] = {"columns", "inference", "confidence"}
-for k in COMPARISONS:
-    PARAMS[k] = {
-        "response",
-        "group",
-        "contrast",
-        "symmetry",
-        "commonVariance",
-        "null",
-        "nullUnit",
-        "precision",
-    } | TAILS
-for k in MODELS:
-    PARAMS[k] = {"response", "predictors", "squares", "interactions", "references", "confidence"}
-for k in ("holm", "bh"):
-    PARAMS[k] = {"columns", "dependence", "hypotheses"}
-PARAMS["distribution"] = {"distribution", "response", "operation", "parameters", "quantileUnit"}
-
-
-def design(r, k, cols):
-    d = r.get("design", {"kind": "unknown"})
-    fields(
-        d,
-        ["kind"],
-        [
-            "unitKey",
-            "allocation",
-            "independent",
-            "assignment",
-            "replicate",
-            "block",
-            "cluster",
-            "weight",
-            "censoring",
-            "frame",
-            "target",
-            "dependent",
-            "visit",
-            "ordered",
-            "confounders",
-            "bias",
-            "influence",
-            "extrapolation",
-            "bivariateNormal",
-        ],
-    )
-    need(
-        d["kind"]
-        in (
-            "unknown",
-            "independent",
-            "paired",
-            "repeated",
-            "clustered",
-            "weighted",
-            "series",
-            "descriptive",
-        )
-    )
-    if d.get("unitKey"):
-        need(d["unitKey"] in cols, "UNIT_KEY")
-    if d.get("censoring"):
-        need(
-            k in ("profile", "frequency"), "CENSORED", "A censoring model or reviewed subset is required."
-        )
-    if k not in INFERENCE and not r.get("inference"):
-        return
-    need(
-        d["kind"] == ("paired" if k in PAIRED else "independent")
-        and d.get("independent") is True
-        and d.get("allocation")
-        and d.get("unitKey")
-        and not any(
-            d.get(t) for t in ("replicate", "block", "cluster", "weight", "dependent", "ordered")
-        ),
-        "DESIGN",
-        "Confirm independent sampling or assignment units. Dependence requires another design.",
-    )
-    if k in PAIRED:
-        need(
-            d.get("visit") == r.get("group") and d.get("visit"),
-            "VISITS",
-            "Choose two ordered visits and a subject key.",
-        )
-    else:
-        need(not d.get("visit"), "DESIGN", "Do not treat visits as independent units.")
-    if k in {"student", "tukey", "anova"}:
-        need(
-            r.get("commonVariance") is True,
-            "VARIANCE",
-            "Justify a common variance before using this method.",
-        )
-    if k == "signed_rank":
-        need(
-            r.get("symmetry") is True and type(r.get("precision")) is int and 0 <= r["precision"] <= 15,
-            "SYMMETRY",
-        )
-    if k == "fisher":
-        need(r.get("fixedMargins") is True, "MARGINS", "Confirm fixed margins and group direction.")
-    if k == "pearson" and r.get("inference"):
-        need(
-            d.get("bivariateNormal") is True,
-            "NORMALITY",
-            "Confirm bivariate normal sampling for the interval.",
-        )
-
 
 def columns(r, k, cols):
-    fields(r, ["method"], BASE | PARAMS[k])
-    need(
-        r.get("alternative", "two-sided") == "two-sided" and str(r.get("confidence", "0.95")) == "0.95",
-        "CONVENTION",
-    )
-    design(r, k, cols)
+    method_options(r, k, cols)
     key = r.get("design", {}).get("unitKey")
     ids = []
     if k in ASSOCIATIONS | {"profile", "holm", "bh"}:
-        ids = r["columns"].copy()
-        need(type(ids) is list and ids and len(set(ids)) == len(ids))
+        requested = r.get("columns")
+        need(
+            type(requested) is list
+            and requested
+            and all(identifier(v) for v in requested)
+            and len(set(requested)) == len(requested),
+            "COLUMNS",
+        )
+        ids = requested.copy()
+        if k in {"holm", "bh"}:
+            need(len(ids) == 1, "FAMILY")
+        if r.get("inference"):
+            need(len(ids) == 2, "FAMILY", "Request inference for one prespecified pair.")
         if k in ASSOCIATIONS:
             need(2 <= len(ids) <= 16, "WIDTH")
     elif k in ("dot", "norm"):
@@ -171,14 +50,16 @@ def columns(r, k, cols):
     else:
         ids = [r["response"]]
     if k in MODELS:
-        predictors = r["predictors"]
+        predictors = r.get("predictors")
         need(
             isinstance(predictors, list)
             and 1 <= len(predictors) <= 31
+            and all(identifier(p) and p in cols for p in predictors)
             and len(set(predictors)) == len(predictors)
             and r["response"] not in predictors,
             "WIDTH",
         )
+        model_terms(r, cols)
         ids += predictors
     group = r.get("group")
     if k in COMPARISONS - {"one"} or k in ("chi_square", "fisher"):
@@ -187,6 +68,7 @@ def columns(r, k, cols):
         need(
             isinstance(r.get("contrast"), list)
             and len(r["contrast"]) == 2
+            and all(type(level) is str and level.strip() for level in r["contrast"])
             and len(set(r["contrast"])) == 2,
             "DIRECTION",
         )
@@ -210,8 +92,17 @@ def columns(r, k, cols):
     if k in ("dot", "norm"):
         multiplicative(*(unit(cols[i]) for i in ids))
     if group:
-        need(group in cols and unit(cols[group]) != "mixed", "GROUP")
+        need(
+            group in cols and unit(cols[group]) != "mixed" and (k == "profile" or group not in ids),
+            "GROUP",
+        )
         ids.append(group)
+    if k in INFERENCE or r.get("inference"):
+        need(
+            key not in ids,
+            "UNIT_KEY",
+            "Use a unit key separate from the response, group and model terms.",
+        )
     if key and key not in ids and (k in INFERENCE or k == "profile" or r.get("inference")):
         ids.append(key)
     need(
@@ -229,7 +120,7 @@ def predicates(items, cols, names):
     for f in items:
         fields(f, ["column", "op"], ["bounds", "value", "unit"])
         i, op = f["column"], f["op"]
-        need(i in cols, "COLUMNS")
+        need(identifier(i) and i in cols, "COLUMNS")
         name = names[i]
         if op in ("isNull", "notNull"):
             fields(f, ["column", "op"])
@@ -308,7 +199,7 @@ def project(q, db, source):
         if k in PAIRED
         else "complete_cases"
     )
-    need(missing in ("stop", allowed), "MISSING_POLICY")
+    need(missing == "stop" or k not in ("profile", "holm", "bh") and missing == allowed, "MISSING_POLICY")
     d = r.get("design", {})
     unitkey = d.get("unitKey")
     paired = k in PAIRED
@@ -338,7 +229,9 @@ def project(q, db, source):
         ident = names[unitkey]
         match = ident + ("," + names[group] if paired else "")
         duplicate = db.execute(
-            "SELECT min(ordinal),max(ordinal)"
+            "SELECT min(ordinal),max(ordinal),"
+            + ident
+            + " IS NULL"
             + selection
             + " GROUP BY "
             + match
@@ -348,11 +241,18 @@ def project(q, db, source):
             params,
         ).fetchone()
         need(
+            not duplicate or not duplicate[2],
+            "UNIT_KEY",
+            "A sampling key is missing. Review the source.",
+            column=unitkey,
+            records=duplicate[:2] if duplicate else [],
+        )
+        need(
             not duplicate,
             "DUPLICATE_VISIT" if paired else "REPEATED_UNIT",
             "Check the sampling key or choose a paired or repeated design.",
             column=unitkey,
-            records=duplicate or [],
+            records=duplicate[:2] if duplicate else [],
         )
     if k not in ("profile", "frequency", "chi_square", "fisher", "wilson"):
         need(
@@ -409,6 +309,8 @@ def project(q, db, source):
                 )
             if k == "distribution":
                 need(used <= 10000, "EVALUATION_LIMIT")
+            if k in ("holm", "bh", "distribution"):
+                check_input(k, r, row[1], row[0])
             if k == "fisher":
                 need(used <= 100000, "FISHER_LIMIT")
             used_hash.update(row[0].to_bytes(8, "big"))
@@ -478,12 +380,33 @@ def project(q, db, source):
     need(
         not missing_ids or missing == allowed,
         "MISSING_REQUIRED",
-        "Review missing values and select " + allowed + ".",
+        "Every test must have a resolved probability."
+        if k in ("holm", "bh")
+        else "Review missing values and select " + allowed + ".",
         records=missing_ids,
     )
     need(used or k == "frequency", "EMPTY", "No observations remain after exclusions.")
+    if k in ("holm", "bh"):
+        need(
+            len(r["hypotheses"]) == n == used and unit(cols[ids[0]]) == "1",
+            "FAMILY",
+            "The raw probabilities must cover every declared hypothesis.",
+        )
+    if k in ASSOCIATIONS:
+        need(used >= 2, "INSUFFICIENT", "Two paired observations are required.")
+    if k in MODELS:
+        need(used > width, "RESIDUAL_DF", "More independent units than design columns are required.")
     if r.get("contrast"):
         need(labels == set(r["contrast"]), "DIRECTION", "Contrast and observed levels differ.")
+    if k in COMPARISONS:
+        observed = [n["used"] for g, n in counts.items() if g is not None]
+        minimum = 10 if k == "yuen" else 5 if k == "kruskal" else 2
+        groups = 3 if k == "kruskal" else 1 if k == "one" else 2
+        need(
+            len(observed) >= groups and min(observed) >= minimum,
+            "TRIM_SIZE" if k == "yuen" else "GROUP_SIZE",
+            "Too few eligible observations or groups for this comparison.",
+        )
     report = None
     if k == "profile":
         report = tally.finish(db, selection, params, names, used, counts)
