@@ -18,7 +18,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -37,7 +36,7 @@ type Service struct {
 	mux          *http.ServeMux
 	env          Map
 	queue        *queue
-	dedup        [64]sync.Mutex
+	dedup        operationLocks
 	ctx          context.Context
 	stop         context.CancelFunc
 }
@@ -310,9 +309,11 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			scope = "owner"
 		}
 		k := Sum([]byte(scope + "\x00" + key))
-		mu := &s.dedup[k[0]%64]
-		mu.Lock()
-		defer mu.Unlock()
+		unlock, ok := s.dedup.take(r.Context(), k)
+		if !ok {
+			return
+		}
+		defer unlock()
 		// A concurrent creation may have added the new dataset to this
 		// principal while this request waited for its operation key.
 		refreshed, valid := s.auth.authorize(r)

@@ -2,12 +2,49 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"strings"
+	"sync"
 
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
+
+// Wait only for an outstanding request with exactly the same scoped
+// key. An unrelated upload or preview cannot delay a cancellation.
+type operationLocks struct {
+	mu     sync.Mutex
+	active map[string]chan struct{}
+}
+
+func (g *operationLocks) take(ctx context.Context, key string) (func(), bool) {
+	for ctx.Err() == nil {
+		g.mu.Lock()
+		if g.active == nil {
+			g.active = make(map[string]chan struct{})
+		}
+		ready, found := g.active[key]
+		if !found {
+			ready = make(chan struct{})
+			g.active[key] = ready
+			g.mu.Unlock()
+			return func() {
+				g.mu.Lock()
+				delete(g.active, key)
+				close(ready)
+				g.mu.Unlock()
+			}, true
+		}
+		g.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, false
+		case <-ready:
+		}
+	}
+	return nil, false
+}
 
 // Operations retain only opaque target IDs or terminal codes. Never persist
 // response bodies, confirmations, credentials, URLs or request parameters.
