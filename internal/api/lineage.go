@@ -46,6 +46,10 @@ func (s *Service) lineage(p Principal, id string) (graph, error) {
 		if len(n.Inputs) > 2 || (len(n.Inputs) == 0) != (n.Raw.ID != "") || (len(n.Inputs) > 0) != (n.Transform != nil) {
 			return 0, ErrStorage
 		}
+		// Preserve implementation identity, source provenance and the measured
+		// work for replay. Samples and individual column reports stay on disk.
+		n.Table.Sample = nil
+		n.Table.Quality = Map{"implementation": n.pinned(), "evaluations": n.Table.Quality["evaluations"]}
 		for _, parent := range n.Inputs {
 			i, e := visit(parent)
 			if e != nil {

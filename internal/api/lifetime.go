@@ -58,16 +58,34 @@ func (s *Service) lifetime(parent context.Context, p Principal, records ...strin
 type liveRead struct {
 	principal Principal
 	records   []string
+	dataset   string
 	cancel    context.CancelFunc
 }
 
 // Track synchronous work and open downloads as well as queued jobs.
 func (s *Service) watch(c *call, records ...string) (context.Context, func()) {
+	return s.watchInput(c, "", records...)
+}
+
+// An incoming file has no record yet. Track its dataset under the queue
+// lock so a withdrawal cannot miss a writer waiting for the next byte.
+func (s *Service) watchInput(c *call, dataset string, records ...string) (context.Context, func()) {
 	q := s.queue
 	q.mu.Lock()
 	ctx, cancel := s.lifetime(c.r.Context(), c.p, records...)
+	if dataset != "" {
+		d, e := Data(s.store.DB, dataset)
+		if e != nil || !c.p.sees(dataset) || !c.p.permitted(d) {
+			cancel()
+		} else if d.Rights.Expires > 0 && d.Rights.Expires < 1<<34 {
+			parent := cancel
+			child, stop := context.WithDeadline(ctx, time.Unix(d.Rights.Expires, 0))
+			ctx = child
+			cancel = func() { stop(); parent() }
+		}
+	}
 	end := context.AfterFunc(s.ctx, cancel)
-	active := &liveRead{c.p, records, cancel}
+	active := &liveRead{principal: c.p, records: records, dataset: dataset, cancel: cancel}
 	q.reads[active] = true
 	q.mu.Unlock()
 	return ctx, func() {

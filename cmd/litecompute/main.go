@@ -136,6 +136,9 @@ func run() error {
 		return errors.New("cannot open library. Check --init, private permissions, lock, profile, schema and integrity")
 	}
 	defer st.Close()
+	if st.Limits.Profile == "small" {
+		debug.SetMemoryLimit(160 * MiB)
+	}
 	if engine.ProbeRuntime(filepath.Join(st.Root, "scratch")) != nil {
 		return errors.New("numerical worker isolation unavailable")
 	}
@@ -177,12 +180,15 @@ func run() error {
 	closed := make(chan struct{})
 	go func() {
 		<-ctx.Done()
+		app.Stop()
 		deadline, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = server.Shutdown(deadline)
+		if server.Shutdown(deadline) != nil {
+			_ = server.Close()
+		}
 		close(closed)
 	}()
-	e = server.Serve(ln)
+	e = server.Serve(limitConnections(ln, 64*st.Limits.Slots))
 	if e == http.ErrServerClosed {
 		<-closed
 		return nil

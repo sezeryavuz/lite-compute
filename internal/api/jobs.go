@@ -389,6 +389,13 @@ func (q *queue) recheck() {
 			reader.cancel()
 			continue
 		}
+		if reader.dataset != "" {
+			d, e := Data(q.s.store.DB, reader.dataset)
+			if e != nil || !reader.principal.sees(reader.dataset) || !reader.principal.permitted(d) {
+				reader.cancel()
+				continue
+			}
+		}
 		for _, id := range reader.records {
 			if !q.s.allowed(reader.principal, id) {
 				reader.cancel()

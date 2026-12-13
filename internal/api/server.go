@@ -36,6 +36,7 @@ type Service struct {
 	env          Map
 	queue        *queue
 	dedup        operationLocks
+	requests     requestBudget
 	ctx          context.Context
 	stop         context.CancelFunc
 }
@@ -138,7 +139,7 @@ func send(w http.ResponseWriter, a answer) {
 }
 func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map, live, sim bool, disabled []string, ceiling provider.Allowance) (*Service, error) {
 	ctx, stop := context.WithCancel(context.Background())
-	s := &Service{disabled: disabled, ticketKey: ID(), store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
+	s := &Service{requests: newBudget(st.Limits.Slots), disabled: disabled, ticketKey: ID(), store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
 	s.origin = "http://" + host
 	if auth.hosted {
 		s.origin = "https://" + host
@@ -208,7 +209,8 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.queue.wait.Go(s.expiry)
 	return s, nil
 }
-func (s *Service) Close() { s.providers.Close(); s.stop(); s.queue.wait.Wait() }
+func (s *Service) Stop()  { s.stop() }
+func (s *Service) Close() { s.Stop(); s.providers.Close(); s.queue.wait.Wait() }
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		if recover() != nil {
@@ -295,11 +297,16 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		}
 		c := &call{w: w, r: r, p: p}
 		if method == "GET" && !(strings.Contains(path, "/providers/zenodo/records/") && r.Header.Get("X-Confirmation") != "") {
+			release := s.requests.admit(w, method, path)
+			if release == nil {
+				return
+			}
+			defer release()
 			send(w, fn(c))
 			return
 		}
 		key := r.Header.Get("Idempotency-Key")
-		if !validKey.MatchString(key) {
+		if len(r.Header.Values("Idempotency-Key")) != 1 || !validKey.MatchString(key) {
 			send(w, fail(422, "OPERATION_KEY", "Supply a unique Idempotency-Key of 16–100 characters."))
 			return
 		}
@@ -321,6 +328,13 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			return
 		}
 		c.p = refreshed
+		// Duplicate waiters take turns before competing for an HTTP slot.
+		// In particular, a retry burst cannot starve unrelated requests.
+		release := s.requests.admit(w, method, path)
+		if release == nil {
+			return
+		}
+		defer release()
 		isFile := strings.HasSuffix(path, "/drafts")
 		var fp, submission string
 		if isFile {

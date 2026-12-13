@@ -163,15 +163,7 @@ func (s *Service) remote(c *call) answer {
 			return problem(err)
 		}
 		defer hold.Release()
-		result := s.newDraft(c, hold, d, *obj, data, 202, "")
-		if result.status >= 400 {
-			// Remove only a failed draft with no committed reference.
-			var refs int
-			if s.store.DB.QueryRow("SELECT count(*) FROM parts WHERE object=?", obj.ID).Scan(&refs) == nil && refs == 0 {
-				os.Remove(s.store.Path(*obj))
-			}
-		}
-		return result
+		return s.attachUpload(c, hold, d, *obj, data, 202, "")
 	}
 	data["budget"] = p.Status(c.p.ID)
 	return ok(data)

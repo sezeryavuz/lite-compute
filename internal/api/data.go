@@ -2,7 +2,9 @@
 package api
 
 import (
+	"context"
 	"database/sql"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -113,7 +115,27 @@ func (s *Service) upload(c *call) answer {
 		return problem(e)
 	}
 	defer hold.Release()
+	ctx, done := s.watchInput(c, d.ID)
+	defer done()
+	if ctx.Err() != nil {
+		return hidden()
+	}
+	controller := http.NewResponseController(c.w)
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(interrupted)
+		_ = controller.SetReadDeadline(time.Now())
+	})
 	raw, e := hold.Save(c.r.Body, n)
+	if !stop() {
+		<-interrupted
+	}
+	if ctx.Err() != nil {
+		if e == nil {
+			os.Remove(s.store.Path(raw))
+		}
+		return hidden()
+	}
 	if e != nil {
 		return problem(e)
 	}
@@ -121,12 +143,25 @@ func (s *Service) upload(c *call) answer {
 		os.Remove(s.store.Path(raw))
 		return fail(422, "CHECKSUM", "Source digest or length differs.")
 	}
-	return s.newDraft(c, hold, d, raw, nil, 201, parent)
+	return s.attachUpload(c, hold, d, raw, nil, 201, parent)
 }
+func (s *Service) attachUpload(c *call, hold *Reservation, d Dataset, raw Object, origin Map, status int, parent string) answer {
+	a := s.newDraft(c, hold, d, raw, origin, status, parent)
+	if a.status >= 400 {
+		// A commit error can have an ambiguous outcome. Only discard the
+		// newly generated object if no committed pointer references it.
+		var count int
+		if s.store.DB.QueryRow("SELECT count(*) FROM parts WHERE object=?", raw.ID).Scan(&count) == nil && count == 0 {
+			os.Remove(s.store.Path(raw))
+		}
+	}
+	return a
+}
+
 func (s *Service) newDraft(c *call, hold *Reservation, d Dataset, raw Object, origin Map, status int, parent string) answer {
 	u := Draft{Parent: parent, ID: ID(), Dataset: d.ID, Raw: raw, Origin: origin}
 	e := hold.Publish(func(tx *sql.Tx) error {
-		if !s.auth.valid(c.p) {
+		if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
 			return ErrInvisible
 		}
 		if _, e := Data(tx, d.ID); e != nil {
