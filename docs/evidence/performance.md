@@ -272,3 +272,18 @@ versions and the later withdrawal checked out. Sampled preparation peaks
 were 334,430,208 bytes for the service tree, 151,027,712 for scratch and
 134,217,728 for staging. This was one scripted trial on macOS arm64 under
 concurrent test load.
+
+## Historical mean and model receipts
+
+The [965604e drill](admin-965604e.json) started from the same format 1
+build and one GiB of uploads. The earlier library held 1,097,901,536
+saved bytes. Backup with verification took 6.206 s. Migration took
+6.208 s and the candidate became ready in 17.397 s after shutdown.
+The [two retired contracts](disconnected.md#reviewing-changed-tests-during-replacement)
+required explicit replacement for B and C. The check retained each old
+receipt and verified the expected differences including the B estimate
+hashes. After rollback in 8.594 s, all eleven identities, the withdrawal
+and the original A–C replays matched. The entire update and rollback
+drill with replays took 73.999 s. Sampled preparation peaks were
+339,886,080 bytes of process tree RSS, 151,031,808 bytes of scratch
+and 134,217,728 bytes of staging. Other synthetic tests ran concurrently.

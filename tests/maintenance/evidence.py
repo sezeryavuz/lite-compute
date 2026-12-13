@@ -45,6 +45,50 @@ def host_trial(path, browser=False):
     return {key: value for row in rows for key, value in row.items() if key != "resources"}
 
 
+def check_replacements(replays):
+    assert set(replays) == {"A", "B", "C"}
+    if not replays["B"].get("reviewedReplacement"):
+        return
+    assert replays["C"]["reviewedReplacement"] is True
+    assert not replays["A"].get("reviewedReplacement")
+    assert replays["A"]["changedImplementations"] == []
+    assert replays["B"]["changedImplementations"] == ["method", "parser", "transform"]
+    assert replays["C"]["changedImplementations"] == ["method", "parser"]
+    assert replays["B"]["differentHashes"] == [
+        "core",
+        "estimates",
+        "method",
+        "parser",
+        "recipe",
+        "summary",
+        "transform",
+    ]
+    assert replays["C"]["differentHashes"] == ["method", "parser", "recipe"]
+
+
+def check_admin(directory):
+    observed = []
+    for path in sorted(directory.glob("admin-*.json")):
+        trial = json.loads(path.read_bytes())
+        revision = path.stem.split("-")[-1]
+        assert re.fullmatch("[0-9a-f]{7,40}", revision)
+        assert trial["candidate"].startswith(revision)
+        for key in ("prior", "candidate"):
+            assert re.fullmatch("[0-9a-f]{40}", trial[key])
+        assert trial["candidate"] != trial["prior"]
+        assert trial["sourceBytes"] == 2**30 and trial["versionChecks"] == 11
+        assert trial["withdrawalPreserved"] is True
+        assert 0 < trial["seconds"]["backupAndChecks"] <= 600
+        assert 0 < trial["seconds"]["updateAndRollback"] <= 1800
+        assert set(trial["restoredReplays"]) == set("ABC")
+        if "migrated" in trial:
+            assert trial["migrated"] is True
+            check_replacements(trial["updatedReplays"])
+        observed.append(revision)
+    assert observed
+    return observed
+
+
 def check_recovery(directory):
     observed = []
     for service in sorted(directory.glob("hosted-current-*.jsonl")):
@@ -69,6 +113,8 @@ def check_recovery(directory):
             assert set(s["studies"]) == set(s["replays"]) == {"A", "B", "C"}
             if before == "hosted-":
                 assert s["migration"]["applied"] and b["migration"]["applied"]
+                if "migrationReplays" in s:
+                    check_replacements(s["migrationReplays"])
             for step in ("browser", "replay"):
                 runs = b[step]["runs"]
                 assert b[step]["errors"] == [] and len(runs) == 3
@@ -91,6 +137,7 @@ if __name__ == "__main__":
     rows = register(data)
     current = register(Path("docs/status.md").read_text())
     assert current["HP6 small service"][0] in observed
+    assert current["One GiB administration"][0] in check_admin(Path("docs/evidence"))
     for area in (
         "Motion and exact summaries",
         "Tukey and Kramer",

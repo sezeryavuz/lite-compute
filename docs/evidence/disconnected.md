@@ -331,3 +331,37 @@ replayed A, B and C after rollback in 0.732, 3.300 and 6.440 s, retaining
 the original digests. No browser errors occurred. All four trials ran once
 on the disconnected guest. None of the three studies used discrete distribution
 cutoffs, which need [separate checks](../methods/distributions.md).
+
+## Reviewing changed tests during replacement
+
+In the [965604e rehearsal](hosted-current-965604e.jsonl) A, B and C
+took 0.063, 3.160 and 5.741 s. The C fit alone took 4.684 s. The service
+returned the same job on 20 submissions. With one active job and four
+waiting, cancellation took 0.007 s to acknowledge and 0.012 s to stop.
+A new coordinator revalidated the four waiting jobs. Replacements took
+0.980 and 2.430 s. Backup took 0.862 s for 140,394,630 bytes. After a
+2.609 s rollback all three results matched. The service used 71.076 CPU
+seconds in 76.644 s, averaging 103,256,159 bytes with a 237,223,936-byte
+cgroup peak. Maximum sampled RSS across processes was 232,566,784 bytes.
+Sampled scratch and staging peaks were 27,131,904 and 20,545,536 bytes.
+The [browser rehearsal](browser-current-965604e.jsonl) matched all three
+core hashes. The service peaked at 165,859,328 bytes. Browser and driver
+RSS peaked separately at 1,086,046,208 bytes.
+
+The [migration from 559e6dc](hosted-965604e.jsonl) checked 101,506,861 bytes
+and preserved A. The candidate refused replay of both outdated B and C
+contracts. The harness explicitly requested replacements. The Welch
+degrees of freedom for B moved from 4.999999999999999 to 5. Both satisfy
+the analytic reference, but the new estimate, core and summary hashes
+are different. C retained its estimates. Replaying the new runs again
+matched. The case also verified 125,000 accepted design rows and the
+rejection of one more, 32 terms, 16 matrix columns, 150,000 vector rows
+and a million cells. Peak cgroup charge was 261,107,712 bytes including
+workers. After a 2.530 s rollback, all older core hashes matched again.
+[Browser rollback](browser-upgrade-965604e.jsonl) took 1.393 s. The three
+replays took 1.011, 3.951 and 7.142 s and reported no browser errors.
+
+Each observation here is a single disconnected Linux arm64 trial. No
+deployed service, paid provider or external ingress was involved. The
+[one-sample and paired calculation issue](../methods/centering.md#a-unit-left-out-of-the-total)
+on this intermediate build affects separate methods from A, B and C.
