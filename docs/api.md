@@ -376,6 +376,16 @@ original and diagnostic file against `limits.source` and their total against
 `limits.saved` in `/storage`. Reject unknown, repeated or reordered labels,
 leading zeroes, changed bytes and trailing data.
 
+In **Replay**, choose the bundle and enter an independently received
+manifest digest if available. The reader checks canonical JSON and hashes
+file slices before authorizing storage. A receipt opens for local reading.
+A recipe requires a matching file for each original. Check the source
+rights and authorize local processing. If an input is missing or different
+the browser stops before creating any dataset. A later failure during
+rebuilding may leave independently saved inputs or drafts. Inspect the
+library before retrying. A full bundle uses the same validation and
+approval steps with embedded inputs.
+
 Map the decoded metadata to `manifest`, `plan`, `reference` and `environment`
 in the `Replay` schema. Include the exact checksum text in `checksums`.
 `POST /replays/inspect` checks structure before import. Rebuild any missing

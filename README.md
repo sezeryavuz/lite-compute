@@ -73,11 +73,11 @@ In **Assay**, review the category correction and the conversion from µg/L to mg
 
 ![A receipt travels as a summary. A recipe requires matching inputs. A full package includes instructions and all original rows](docs/assets/sharing.svg)
 
-* **Receipt** provides an approved summary for reading.
-* **Recipe** includes the steps, digests, environment and reference summaries. The recipient needs independently authorized matching inputs. Use the [REST replay interface](docs/api.md) for this mode.
+* **Receipt** provides an approved summary. Open it in **Replay** for reading only.
+* **Recipe** includes the steps, digests, environment and reference summaries. In **Replay**, supply independently authorized matching files. All original digests must match before a new import begins.
 * **Full** includes originals, even excluded rows, and available diagnostic records. Review the [file list](docs/assets/export.png). In a fresh library choose **Replay**, inspect the bundle, check its origin and confirm permission before importing.
 
-Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dark layout](docs/assets/narrow.png). A checksum records content identity. Confirm the sender independently. Even an aggregate or a difference across runs can disclose sensitive information.
+Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dark layout](docs/assets/narrow.png). Exchange the manifest SHA-256 through a trusted channel, then enter it before inspection. [REST clients](docs/api.md) can stream the same file or retrieve individual parts. Even an aggregate or a difference across runs can disclose sensitive information.
 
 ## What runs locally
 
