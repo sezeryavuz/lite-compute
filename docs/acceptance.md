@@ -6,6 +6,17 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Distribution 1.0.1 | 4e209b4 | passed | `tails.py` compared 14 log tails or densities to frozen R targets, verified five genuine boundary zeros and refused 1.0.0. Historical discrepancy retained below |
+| Restricted aggregate projection | 4e209b4 | passed | `aggregate_grants.py` checked Cramér's V by absolute phi, withheld category names, cells and diagnostics, refused broader scopes and replayed both reproducible modes |
+| Withdrawn distribution tails | 0f787bf | failed | `tails.py` against 1.0.0 produced zero for two nonzero discrete tails and missing logs for two continuous cases. [Reproduction](methods/distributions.md) |
+| Tail upgrade interface | 4e209b4 | passed | `retired_browser.py` with ea834f9 and 4e209b4 on macOS arm64. Warning, blocked rerun, explicit manual replacement, correct new log value and preserved history at 320 pixels |
+| Expanded reference set | 4e209b4 | passed | `secondary.py` matched WRS2, sandwich, factor and interaction models, four conditional fits and Pearson residuals. [Independent calculations and precision caveat](methods/secondary.md) |
+| Additional scientific oracles | 0f787bf | passed | Isolated R 4.6.2 and [statsmodels comparison](../tests/science/check_hc3.py). Maximum absolute difference below 7.2e-15. Independent 80-digit conditional inversion matched R with explicit root accuracy |
+| Population summaries | ebaec2f | passed | `populations.py` checked [group counts](methods/population.md), pattern overflow, 10,000 versus 10,001 categories, unknown units, Wilson boundaries, zero denominators and minimum chi-square expectation |
+| Ordinal comparisons | ebaec2f | passed | `ordinal.py` checked declared ordering, reversals, average ranks, rounded paired differences, all 70 allocations of an eight-record U example and four algorithm boundaries. See [conventions](methods/ranks.md) |
+| Grouped moments | 3433545 | passed | `accumulator.py` against fractions and `reductions.py` against R. Fractional MAD, both divisors, two orders and rejection of dense work over the vector limit |
+| Clean Apple silicon build | ebaec2f | passed | Separate clone, verified inputs, `quality.sh` and `studies.sh`, including 108 interruption points, canaries, all 61 documented REST operations and seven browser suites. This build predates the log-tail correction |
+| Ubuntu checks after process sampling fix | 6fd5d6d | passed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49132715077) and [draft request](https://github.com/sezeryavuz/lite-compute/actions/runs/49132720578) each finished with four successful jobs, no retained artifacts |
 | Implementation hashes | 9fde264 | passed | `stages.py` independently hashed source bytes, rejected damaged pins and identified reader, preparation and numerical changes on macOS arm64 |
 | Previous development build | 9fde264 | passed | `upgrade.py` opened records from ea834f9, checked unchanged exports, classified the new reader and verified both old replays after rollback |
 | Units and precision | 9fde264 | passed | `quantities.py` checked temperature differences, compound dimensions, precision, underflow and artificial ties. `interpretation.py` checked censoring, carried reasons and source offsets |
