@@ -185,6 +185,11 @@ func (s *Service) compare(c *call) answer {
 		response["basis"] = "All typed row digests match. Source spelling, units and selections are checked separately."
 	}
 	if comparable && v.Table.Typed != w.Table.Typed {
+		for _, source := range []*Version{&v, &w} {
+			if f := source.CheckLimits(s.store.Limits); f != nil {
+				return problem(f)
+			}
+		}
 		left, _ := a.Recipe["design"].(Map)
 		right, _ := b.Recipe["design"].(Map)
 		key, _ := left["unitKey"].(string)

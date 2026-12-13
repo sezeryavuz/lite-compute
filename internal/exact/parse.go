@@ -48,12 +48,19 @@ func at(code, msg, id string, n int) *Fault {
 	return problem
 }
 func parse(r io.Reader, s Schema) (*data, *Table, *Fault) {
+	return parseBounded(r, s, Profiles["laptop"])
+}
+
+func parseBounded(r io.Reader, s Schema, l Limits) (*data, *Table, *Fault) {
 	raw, e := io.ReadAll(io.LimitReader(r, 8*MiB+1))
 	if e != nil || len(raw) > 8*MiB {
 		return nil, nil, Fail("SOURCE_SIZE", "Exact CSV is limited to 8 MiB.")
 	}
 	if s.Format != "csv@1.0.0" || len(s.Columns) > 16 || len(s.Columns) == 0 || s.MissingKeys || s.FloatReview || !utf8.Valid(raw) || bytes.HasPrefix(raw, []byte{0xef, 0xbb, 0xbf}) || bytes.Contains(raw, []byte{0}) {
 		return nil, nil, Fail("EXACT_SCHEMA", "Use UTF-8 without a BOM and 1–16 decimal columns.")
+	}
+	if l.Columns > 0 && len(s.Columns) > l.Columns {
+		return nil, nil, Fail("WIDTH", "Check the current column limit.")
 	}
 	d := &data{cols: s.Columns}
 	t := &Table{Schema: s, Quality: Map{}}
@@ -64,6 +71,9 @@ func parse(r io.Reader, s Schema) (*data, *Table, *Fault) {
 		raw = rest
 		if lf {
 			row = bytes.TrimSuffix(row, []byte{'\r'})
+		}
+		if l.Rows > 0 && i > l.Rows {
+			return nil, nil, Fail("ROWS", "Reduce the input to the current row limit.")
 		}
 		if i > 50000 || len(row) == 0 || len(row) > 65536 || bytes.IndexByte(row, '\r') >= 0 {
 			return nil, nil, at("RECORD", "Check blank lines, line endings and exact limits.", "", i)

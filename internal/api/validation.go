@@ -66,7 +66,7 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 	defer q.mu.Unlock()
 	s := q.s
 	st := s.store
-	if len(q.pending) >= st.Limits.Queue {
+	if !q.room(d.Validation.Schema.Format, d.Dataset) {
 		return queueFull
 	}
 	if !s.auth.valid(p) || !s.allowed(p, d.ID) {

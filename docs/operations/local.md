@@ -159,6 +159,28 @@ recorded duration and that profile's default of six hours for temporary
 work or 72 hours for diagnostics. Provider limits have a
 [separate procedure](providers.md#free-use-controls).
 
+### What a lower limit affects
+
+The preview reports `oversizedVersions` and `oversizedReviews` when saved
+inputs or temporary drafts exceed the proposed source size, expanded size,
+row count or width. Each affected version or draft counts once even if it
+exceeds several limits. A previous review cannot authorize a new version
+above those bounds. Jobs, transforms and replays recheck their inputs and
+the picker shows why a method is unavailable. Existing versions, results,
+membership lists and authorized exports remain in place. Reading a page
+uses the saved width and original ordinals within the supported profile.
+Resource and access checks still apply. No table is silently truncated.
+
+`queue` counts waiting work. Zero still allows immediate dispatch to a free
+slot when the dataset has no writer. `buffer` is the DuckDB buffer limit
+in MiB. The worker checks its actual setting before reading inputs. Look
+for `table.quality.bufferMiB` after a general import and `duckdbBufferMiB`
+in a run environment. The separate process, scratch and service limits
+still apply. Very low allowances can make even a small calculation fail.
+
+Run `python3 tests/contract/reduced_limits.py "$exe"` with a built executable
+to rehearse the laptop example, successive reductions and a fresh replay.
+
 ## Understand a refused write
 
 Open **Settings → Storage**. Saved use counts the catalogue plus objects

@@ -92,8 +92,11 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 	if st.SpaceUnsafe() {
 		return storage()
 	}
-	if len(q.pending) >= st.Limits.Queue {
+	if !q.room(v.Table.Schema.Format, v.Dataset) {
 		return busy()
+	}
+	if fault := v.CheckLimits(st.Limits); fault != nil {
+		return problem(fault)
 	}
 	estimate := int64(min(v.Table.Rows, st.Limits.V))*512 + 2*MiB
 	if v.Table.Schema.Format == "csv@1.0.0" {
@@ -108,6 +111,9 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 		g, err := q.s.lineage(p, v.ID)
 		if err != nil {
 			return problem(err)
+		}
+		if fault := g.checkLimits(st.Limits); fault != nil {
+			return problem(fault)
 		}
 		var cost prepareCost
 		if f := cost.inherit(g); f != nil {
@@ -521,6 +527,9 @@ func (s *Service) analysis(c *call) answer {
 	}
 	if !s.installed(recipe) {
 		return fail(422, "METHOD", "Choose an available implementation.")
+	}
+	if fault := v.CheckLimits(s.store.Limits); fault != nil {
+		return problem(fault)
 	}
 	tag := s.ticket(c, []any{v, recipe, s.env})
 	if strings.HasSuffix(c.r.URL.Path, "/jobs") {

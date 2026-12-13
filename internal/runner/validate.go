@@ -120,7 +120,7 @@ func validOutput(q Request, o Output) bool {
 			len(t.Sample) > min(t.Rows, 12) || len(t.Schema.Columns) == 0 || len(t.Schema.Columns) > q.Limits.Columns {
 			return false
 		}
-		if q.Schema.Format != "csv@1.0.0" && !validPartitions(t, q.Limits) {
+		if q.Schema.Format != "csv@1.0.0" && (!validPartitions(t, q.Limits) || t.Quality["bufferMiB"] != float64(q.Limits.Buffer)) {
 			return false
 		}
 		if q.Action == "validate" && Digest(t.Schema) != Digest(q.Schema) {

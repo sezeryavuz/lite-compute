@@ -25,7 +25,7 @@ type spec struct {
 }
 
 func Execute(q Request, r io.Reader, detail io.Writer) Output {
-	d, t, e := parse(r, q.Schema)
+	d, t, e := parseBounded(r, q.Schema, q.Limits)
 	if e != nil {
 		return Output{Error: e}
 	}

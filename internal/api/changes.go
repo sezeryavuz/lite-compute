@@ -134,7 +134,7 @@ func (s *Service) changes(c *call) answer {
 		return storage()
 	}
 	defer f.Close()
-	b, e := p.read(f, v.Membership.Bytes, s.store.Limits.Rows)
+	b, e := p.read(f, v.Membership.Bytes, Profiles[s.store.Limits.Profile].Rows)
 	if e != nil {
 		return storage()
 	}

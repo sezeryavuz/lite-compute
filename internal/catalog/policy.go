@@ -62,6 +62,19 @@ func Policy(root string, patch []byte, confirmation, backup string) (Map, error)
 	if s.DB.QueryRow("SELECT count(*) FROM records WHERE kind IN ('draft','export') AND expires+?<=?", min(0, change), now).Scan(&affected) != nil {
 		return nil, ErrStorage
 	}
+	// A cap on new work must never hide earlier data. Show both kinds of
+	// affected evidence before the owner accepts a narrower policy.
+	var oversizedVersions, oversizedReviews int
+	if e := s.DB.QueryRow(`SELECT count(*) FILTER(WHERE kind='version'),
+        count(*) FILTER(WHERE kind='draft') FROM records
+        WHERE kind IN ('version','draft') AND (expires=0 OR expires>?)
+        AND (json_extract(CAST(doc AS TEXT),'$.raw.bytes')>?
+          OR json_extract(CAST(doc AS TEXT),'$.table.rows')>?
+          OR json_array_length(CAST(doc AS TEXT),'$.table.schema.columns')>?
+          OR json_extract(CAST(doc AS TEXT),'$.table.quality.decoded')>?)`,
+		now, next.Source, next.Rows, next.Columns, next.Expanded).Scan(&oversizedVersions, &oversizedReviews); e != nil {
+		return nil, ErrStorage
+	}
 	excessV = max(0, x.Versions-next.Versions)
 	excessN = max(0, x.Attempts-next.Attempts)
 	s.Limits = next
@@ -71,9 +84,9 @@ func Policy(root string, patch []byte, confirmation, backup string) (Map, error)
 		s.cacheCandidates(&w, &purge, now, "diagnostics", next.LogHours, 10*MiB) != nil {
 		return nil, ErrStorage
 	}
-	revision := Digest([]any{id, old, next, x.Saved, x.Drafts, x.Versions, x.Attempts, affected, w.Files})
+	revision := Digest([]any{id, old, next, x.Saved, x.Drafts, x.Versions, x.Attempts, affected, oversizedVersions, oversizedReviews, w.Files})
 	review := Map{"previous": old, "proposed": next, "revision": revision, "savedExcess": max(0, x.Saved-next.Saved), "versionExcess": excessV,
-		"attemptExcess": excessN, "eligibleArtifacts": affected, "reclaimable": purge.Classes, "usage": x, "savedRemoval": false,
+		"attemptExcess": excessN, "oversizedVersions": oversizedVersions, "oversizedReviews": oversizedReviews, "eligibleArtifacts": affected, "reclaimable": purge.Classes, "usage": x, "savedRemoval": false,
 		"draftCutoff": now - int64(next.DraftHours)*3600, "diagnosticCutoff": now - int64(next.LogHours)*3600, "applied": false}
 	if confirmation == "" {
 		return review, nil

@@ -66,9 +66,12 @@ func validField(c Column, v any, clipped bool) bool {
 }
 
 func validRecords(q Request, o Output) bool {
+	// The saved row count and provenance were fixed at import. Lowering
+	// limits for new tables does not renumber or truncate retained records.
+	ceiling := Profiles[q.Limits.Profile]
 	w := q.Window
 	if w == nil || o.Table != nil || o.Result != nil || o.Comparison != nil || o.Inspection != nil || o.Error != nil ||
-		w.Offset < 0 || w.Total < 1 || w.Total > q.Limits.Rows || w.Limit < 1 || w.Limit > 200 || len(w.Inputs) > 2 ||
+		w.Offset < 0 || w.Total < 1 || w.Total > ceiling.Rows || w.Limit < 1 || w.Limit > 200 || len(w.Inputs) > 2 ||
 		len(o.Records.Items) < 1 || len(o.Records.Items) > min(w.Limit, w.Total-w.Offset) {
 		return false
 	}
@@ -104,7 +107,7 @@ func validRecords(q Request, o Output) bool {
 			return false
 		}
 		if len(w.Inputs) == 0 {
-			if len(row.Span) != 2 || row.Span[0] < 1 || row.Span[1] < row.Span[0] || int64(row.Span[1]) > q.Limits.Source {
+			if len(row.Span) != 2 || row.Span[0] < 1 || row.Span[1] < row.Span[0] || int64(row.Span[1]) > ceiling.Source {
 				return false
 			}
 		} else if len(row.Span) > 0 {
@@ -120,7 +123,7 @@ func validRecords(q Request, o Output) bool {
 			return false
 		}
 		for _, g := range row.Groups {
-			if g.Step < 1 || g.Step > 32 || g.Count < 1 || g.Count > q.Limits.Rows || g.First < 1 || g.First > q.Limits.Rows || !digestOK(g.Membership) || !digestOK(g.KeyDigest) {
+			if g.Step < 1 || g.Step > 32 || g.Count < 1 || g.Count > ceiling.Rows || g.First < 1 || g.First > ceiling.Rows || !digestOK(g.Membership) || !digestOK(g.KeyDigest) {
 				return false
 			}
 		}

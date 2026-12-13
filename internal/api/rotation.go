@@ -10,6 +10,14 @@ func (t *task) dataset() string {
 	return t.version.Dataset
 }
 
+// The queue limit counts only waiting work. A zero limit still permits
+// immediate dispatch to a free slot with no earlier waiter or writer.
+// The caller owns q.mu until the new task has been offered and started.
+func (q *queue) room(format, dataset string) bool {
+	limit := q.s.store.Limits
+	return len(q.pending) < limit.Queue || len(q.pending) == 0 && !q.writers[dataset] && q.slots+q.cost(format) <= limit.Slots
+}
+
 // All operations on the rotation and writer set hold q.mu. One turn
 // belongs to a principal regardless of the number of requests queued.
 // A newly waiting principal joins behind existing waiters but before

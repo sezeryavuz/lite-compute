@@ -27,6 +27,9 @@ func (s *Service) localReplay(c *call) answer {
 	if e != nil {
 		return problem(e)
 	}
+	if f := g.checkLimits(s.store.Limits); f != nil {
+		return problem(f)
+	}
 	v := g[len(g)-1].Version
 	if !g.validRun(r) || !s.store.Valid(r.Detail) || r.Membership.ID != "" && !s.store.Valid(r.Membership) {
 		return fail(422, "CORRUPT", "Stored verification evidence differs.")

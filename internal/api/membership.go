@@ -213,7 +213,7 @@ func (s *Service) members(c *call) answer {
 		return invalid()
 	}
 	n := r.Result.Counts.Total
-	if n < 1 || n > s.store.Limits.Rows {
+	if n < 1 || n > Profiles[s.store.Limits.Profile].Rows {
 		return storage()
 	}
 	m := maskSize(n)

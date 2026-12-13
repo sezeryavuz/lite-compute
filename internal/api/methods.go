@@ -84,10 +84,17 @@ func (s *Service) methods(c *call) answer {
 	if vid != "" && (!c.p.has("data:read") || !s.get(c, vid, "version", &v)) {
 		return hidden()
 	}
+	var policy *Fault
+	if vid != "" {
+		policy = v.CheckLimits(s.store.Limits)
+	}
 	for _, d := range catalogue {
 		id := implementation(d.key)
 		exact := d.section == "C0"
 		reason := s.available(d.key)
+		if reason == "" && policy != nil {
+			reason = policy.Message
+		}
 		if reason == "" && vid != "" {
 			reason = compatibility(d, v.Table.Schema)
 		}

@@ -17,6 +17,9 @@ func (s *Service) draftInspection(c *call) answer {
 	if !c.decode(&spec) || !KnownReader(spec.Format) {
 		return invalid()
 	}
+	if u.Raw.Bytes > s.store.Limits.Source {
+		return problem(Fail("SOURCE_SIZE", "Check the current byte limit before inspecting this draft."))
+	}
 	if !s.queue.acquire(spec.Format, "") {
 		return busy()
 	}

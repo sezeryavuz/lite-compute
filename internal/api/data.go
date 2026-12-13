@@ -201,6 +201,9 @@ func (s *Service) draft(c *call) answer {
 	if !c.decode(&schema) || !KnownReader(schema.Format) || len(schema.Columns) == 0 || len(schema.Columns) > s.store.Limits.Columns {
 		return invalid()
 	}
+	if u.Raw.Bytes > s.store.Limits.Source {
+		return problem(Fail("SOURCE_SIZE", "Check the current byte limit before validating this draft."))
+	}
 	if u.Validation.Active() {
 		return fail(409, "VALIDATION_ACTIVE", "Cancel the active validation or wait for it to finish.")
 	}
@@ -328,6 +331,9 @@ func (s *Service) versions(c *call) answer {
 	return created(v)
 }
 func (s *Service) freeze(tx *sql.Tx, v Version) error {
+	if f := v.CheckLimits(s.store.Limits); f != nil {
+		return f
+	}
 	var count int
 	if tx.QueryRow("SELECT count(*) FROM records WHERE kind='version'").Scan(&count) != nil {
 		return ErrStorage

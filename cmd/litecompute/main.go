@@ -66,7 +66,7 @@ func run() error {
 		if _, e = engine.Inventory(); e != nil {
 			return errors.New("runtime integrity unavailable")
 		}
-		return engine.ProbeRuntime("")
+		return engine.ProbeRuntime("", Profiles["small"])
 	}
 	if os.Args[1] != "serve" {
 		return errors.New("unknown command")
@@ -139,7 +139,7 @@ func run() error {
 	if st.Limits.Profile == "small" {
 		debug.SetMemoryLimit(160 * MiB)
 	}
-	if engine.ProbeRuntime(filepath.Join(st.Root, "scratch")) != nil {
+	if engine.ProbeRuntime(filepath.Join(st.Root, "scratch"), st.Limits) != nil {
 		return errors.New("numerical worker isolation unavailable")
 	}
 	input, e := os.Open(binary)
@@ -155,7 +155,7 @@ func run() error {
 	if e = st.DB.QueryRow("SELECT sqlite_version() || ' ' || sqlite_source_id()").Scan(&sqlite); e != nil {
 		return errors.New("cannot identify SQLite")
 	}
-	env := Map{"implementations": runner.Implementations(), "runtime": inventory, "build": revision, "binary": sum, "os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version(), "sqlite": sqlite, "threads": 1, "seed": nil, "timezone": "UTC", "timeData": "fixed UTC, TZif v1, no transitions or leap seconds", "locale": "C", "tolerances": verification.Policy()}
+	env := Map{"implementations": runner.Implementations(), "runtime": inventory, "duckdbBufferMiB": st.Limits.Buffer, "build": revision, "binary": sum, "os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version(), "sqlite": sqlite, "threads": 1, "seed": nil, "timezone": "UTC", "timeData": "fixed UTC, TZif v1, no transitions or leap seconds", "locale": "C", "tolerances": verification.Policy()}
 	ln, e := net.Listen("tcp", net.JoinHostPort(bind, strconv.Itoa(*port)))
 	if e != nil {
 		return errors.New("port unavailable")

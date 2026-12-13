@@ -46,6 +46,12 @@ func (s *Service) transform(c *call) answer {
 		size += r.Input().Bytes
 		right = s.store.Path(r.Input())
 	}
+	if f := v.CheckLimits(s.store.Limits); f != nil {
+		return problem(f)
+	}
+	if f := r.CheckLimits(s.store.Limits); f != nil {
+		return problem(f)
+	}
 	var estimate prepareCost
 	var branches []graph
 	for _, id := range inputs {

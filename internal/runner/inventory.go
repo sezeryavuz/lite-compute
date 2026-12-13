@@ -138,13 +138,13 @@ func (e Engine) Inventory() (Map, error) {
 		"threadLimits": Map{"blas": 1, "duckdb": 1, "omp": 1}}, nil
 }
 
-func (e Engine) ProbeRuntime(root string) error {
+func (e Engine) ProbeRuntime(root string, limits Limits) error {
 	for _, step := range []string{"probe", "stats-probe"} {
 		scratch, err := os.MkdirTemp(root, "lc-probe-")
 		if err != nil {
 			return errIntegrity
 		}
-		r := e.Run(context.Background(), Request{Action: step, Schema: Schema{Format: "csv"}, Limits: Profiles["small"]}, "", "", scratch)
+		r := e.Run(context.Background(), Request{Action: step, Schema: Schema{Format: "csv"}, Limits: limits}, "", "", scratch)
 		if err = os.RemoveAll(scratch); err != nil {
 			return errors.New("cannot remove probe directory")
 		}

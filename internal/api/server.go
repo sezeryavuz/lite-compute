@@ -466,6 +466,16 @@ func (s *Service) work(ctx context.Context, claim *catalog.Reservation, q Reques
 	defer claim.Clear()
 	q.Limits = s.store.Limits
 	q.Limits.Scratch = claim.ScratchLimit()
+	if q.Action == "records" {
+		// A record page reads an existing immutable schema. Check that
+		// exact width against the profile's supported maximum. New-table
+		// restrictions apply to creation and computation only.
+		width := len(q.Schema.Columns)
+		if width < 1 || width > Profiles[q.Limits.Profile].Columns {
+			return storage()
+		}
+		q.Limits.Columns = width
+	}
 	o := s.engine.Run(ctx, q, input, right, dir)
 	if o.Error != nil {
 		return problem(o.Error)

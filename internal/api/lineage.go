@@ -21,6 +21,15 @@ type node struct {
 }
 type graph []node
 
+func (g graph) checkLimits(l Limits) *Fault {
+	for _, n := range g {
+		if f := n.CheckLimits(l); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
 func (s *Service) lineage(p Principal, id string) (graph, error) {
 	if !s.allowed(p, id) {
 		return nil, ErrInvisible
@@ -49,7 +58,7 @@ func (s *Service) lineage(p Principal, id string) (graph, error) {
 		// Preserve implementation identity, source provenance and the measured
 		// work for replay. Samples and individual column reports stay on disk.
 		n.Table.Sample = nil
-		n.Table.Quality = Map{"implementation": n.pinned(), "evaluations": n.Table.Quality["evaluations"]}
+		n.Table.Quality = Map{"implementation": n.pinned(), "evaluations": n.Table.Quality["evaluations"], "decoded": n.Table.Quality["decoded"]}
 		for _, parent := range n.Inputs {
 			i, e := visit(parent)
 			if e != nil {

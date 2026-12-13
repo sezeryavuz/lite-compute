@@ -14,7 +14,7 @@ import (
 
 // Inspect returns raw spellings and a proposal. It grants no validation
 // ticket and cannot be used as an input to an analysis.
-func Inspect(r io.Reader) Output {
+func Inspect(r io.Reader, l Limits) Output {
 	b, e := io.ReadAll(io.LimitReader(r, 8*MiB+1))
 	if e != nil || len(b) > 8*MiB {
 		return Output{Error: Fail("SOURCE_SIZE", "Exact CSV is limited to 8 MiB.")}
@@ -37,6 +37,9 @@ func Inspect(r io.Reader) Output {
 		fields, err := reader.Read()
 		if err != nil || len(fields) == 0 || len(fields) > 16 {
 			return Output{Error: at("CSV", "Review exact CSV quoting and width.", "", i)}
+		}
+		if len(fields) > l.Columns {
+			return Output{Error: Fail("WIDTH", "Check the current column limit.")}
 		}
 		sample := []any{}
 		seen := map[string]bool{}

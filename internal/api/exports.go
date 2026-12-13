@@ -363,6 +363,9 @@ func (s *Service) replay(c *call) answer {
 	if e != nil {
 		return incomplete
 	}
+	if f := g.checkLimits(s.store.Limits); f != nil {
+		return problem(f)
+	}
 	if len(g) != len(x.Plan.Sources) {
 		return different
 	}

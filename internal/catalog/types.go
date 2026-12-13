@@ -147,3 +147,21 @@ func All(q Query, record string) ([]Dataset, error) {
 	}
 	return list, nil
 }
+
+// CheckLimits guards a new publication or computation. Retained records,
+// receipts and authorized exports remain readable after a narrower policy.
+func (v *Version) CheckLimits(l Limits) *Fault {
+	if v.Raw.Bytes > l.Source {
+		return Fail("SOURCE_SIZE", "Use a smaller source or review the recorded source allowance.")
+	}
+	if v.Table.Rows > l.Rows {
+		return Fail("ROWS", "This table exceeds the current row limit. Review the recorded policy before processing it again.")
+	}
+	if len(v.Table.Schema.Columns) > l.Columns {
+		return Fail("WIDTH", "This table exceeds the current column limit. Check the installation policy.")
+	}
+	if expanded, ok := v.Table.Quality["decoded"].(float64); ok && expanded > float64(l.Expanded) {
+		return Fail("EXPANSION", "This table exceeds the current expanded byte limit. Check the installation policy.")
+	}
+	return nil
+}

@@ -32,6 +32,9 @@ def main():
     scratch_bytes = int(os.environ.pop("LC_SCRATCH_BYTES"))
     if not 0 < scratch_bytes <= {"large": 8192, "small": 512, "laptop": 1024}[profile] << 20:
         raise RuntimeError("invalid scratch limit")
+    buffer_mib = int(os.environ.pop("LC_BUFFER_MIB"))
+    if not 0 < buffer_mib <= (768 if large else 192):
+        raise RuntimeError("invalid buffer limit")
     if stage == "stats-probe":
         # Verify the stats confinement path. Inventory verification covers
         # every numerical library, which loads only for an actual analysis.
@@ -61,7 +64,7 @@ def main():
                 "allow_community_extensions": "false",
                 "allow_persistent_secrets": "false",
                 "preserve_insertion_order": "true",
-                "memory_limit": "768MiB" if large else "192MiB",
+                "memory_limit": f"{buffer_mib}MiB",
                 "temp_directory": os.path.join(os.getcwd(), "spill"),
                 "max_temp_directory_size": f"{scratch_bytes}B",
             }
@@ -78,6 +81,9 @@ def main():
             "autoinstall_known_extensions",
         ):
             need(db.execute("SELECT current_setting(?)", [setting]).fetchone() == (False,))
+        actual = db.execute("SELECT current_setting('memory_limit')").fetchone()[0]
+        if actual != f"{buffer_mib}.0 MiB":
+            raise RuntimeError("unexpected buffer allowance")
         instant = db.execute("SELECT TIMESTAMPTZ '2024-02-29T23:59:59.123456-06:00'").fetchone()[0]
         need(instant.tzinfo == utc and instant.isoformat() == "2024-03-01T05:59:59.123456+00:00", "CLOCK")
     if stage == "probe":
@@ -96,7 +102,11 @@ def main():
         return {}
     q = json.loads(sys.stdin.buffer.read(2 << 20))
     try:
-        return worker.execute(q, db, source, right)
+        need(q["limits"]["buffer"] == buffer_mib, "RESOURCE_LIMIT")
+        result = worker.execute(q, db, source, right)
+        if db and "table" in result:
+            result["table"]["quality"]["bufferMiB"] = buffer_mib
+        return result
     finally:
         if db:
             db.close()

@@ -90,3 +90,27 @@ func TestDatasetAndJobSlots(t *testing.T) {
 	take(t, q, "b2")
 	take(t, q, "a2")
 }
+
+func TestNoWaitingRoom(t *testing.T) {
+	q := rotationQueue("laptop")
+	q.s.store.Limits.Queue = 0
+	if !q.room("csv", "a") || !q.room("csv@1.0.0", "a") {
+		t.Fatal("idle work rejected")
+	}
+	if !q.acquire("csv@1.0.0", "a") {
+		t.Fatal("first slot")
+	}
+	if q.room("csv@1.0.0", "a") || q.room("csv", "b") || !q.room("csv@1.0.0", "b") {
+		t.Fatal("accepted a waiting task or rejected immediate work")
+	}
+	if !q.acquire("csv@1.0.0", "b") || q.room("csv@1.0.0", "c") {
+		t.Fatal("no free slot")
+	}
+	q.release("csv@1.0.0", "b")
+	q.release("csv@1.0.0", "a")
+	q.s.store.Limits.Queue = 1
+	q.offer(queuedTask("a1", "a"))
+	if q.room("csv", "c") {
+		t.Fatal("jumped a full queue")
+	}
+}
