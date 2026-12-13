@@ -159,7 +159,9 @@ def journey(browser, folder):
         press("Edit interpretation")
         expect(page.locator("#col1-reason0")).to_have_value("failed_measurement")
         accept()
-        expect(page.locator("main")).to_contain_text("sentinel 1")
+        expect(
+            page.get_by_role("cell", name="1 missing token · Failed measurement", exact=True)
+        ).to_be_visible()
         press("Freeze version")
         expect(page.locator("#method")).to_have_value("profile@1.0.0")
         expect(page.locator("#population")).to_contain_text("001")
