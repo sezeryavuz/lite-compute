@@ -18,6 +18,7 @@ from pathlib import Path
 from client import Client, rights, service
 from motion import check, raw, recipe, schema
 from transform import assay, assay_schema, clean
+from validation import wait_for
 
 files = "staged written synced closed renamed object-dir staging-dir".split()
 
@@ -30,6 +31,12 @@ cases = {
     "dataset": stages("intent") + stages("dataset"),
     "draft": files + stages("draft") + ["object.raw", "link.raw"],
     "validate": stages("cleared") + files + ["object.material", "link.material"] + stages("validated"),
+    "review": stages("review-queued")
+    + stages("review-running")
+    + files
+    + ["object.material", "link.material"]
+    + stages("review-succeeded"),
+    "reject": stages("review-failed"),
     "version": ["version.write", "object.raw", "link.raw", "object.material", "link.material"]
     + stages("frozen"),
     "derive": files + stages("version") + ["version.parent", "object.material", "link.material"],
@@ -66,6 +73,12 @@ def prepare(c, s, action):
         return "POST", "/datasets", dict(title="Second", rights=rights), None
     if action == "draft":
         return "POST", base + "/drafts", assay, None
+    if action in ("review", "reject"):
+        c.headers["Prefer"] = "respond-async"
+        spec = assay_schema()
+        if action == "reject":
+            spec = dict(spec, columns=spec["columns"][:1])
+        return "PUT", "/drafts/" + s["draft"]["id"] + "/schema", spec, None
     if action == "validate":
         return "PUT", "/drafts/" + s["draft"]["id"] + "/schema", assay_schema(), None
     if action == "version":
@@ -106,7 +119,7 @@ def interrupt(binary, directory, prepared, action, point, key):
             try:
                 response, _ = c.call(*request, key=key)
                 # A background worker can reach its cut after the 202 response.
-                assert action == "analysis" and response["id"]
+                assert action in ("analysis", "review", "reject") and response["id"]
             except (http.client.RemoteDisconnected, ConnectionError, http.client.IncompleteRead):
                 pass
             result = child.wait(20)
@@ -199,6 +212,30 @@ def inspect(c, s, action, point, request, key):
     expanded = point in ("version.visible", "frozen.visible")
     versions = c.get(path)["items"]
     assert len(versions) == 2 + expanded
+    if action in ("review", "reject"):
+        c.headers["Prefer"] = "respond-async"
+        if point in ("review-queued.write", "review-queued.commit"):
+            c.call(*request, key=key, expected=409)
+            assert c.get("/drafts/" + s["draft"]["id"]) == s["draft"]
+            return
+        reply, h = c.call(*request, key=key, expected=202)
+        assert h["Idempotency-Replayed"] == "true"
+        complete = point in (
+            "review-queued.visible",
+            "review-running.write",
+            "review-running.commit",
+            "review-succeeded.visible",
+        )
+        row, _ = wait_for(c, reply, "succeeded" if complete else "failed")
+        if complete:
+            assert row["table"] == s["draft"]["table"]
+            assert row["material"]["id"] != s["draft"]["material"]["id"]
+        else:
+            assert not row.get("table") and not row["material"]["id"]
+            assert (row["validation"]["error"]["code"] == "INTERRUPTED") == (
+                point != "review-failed.visible"
+            )
+        return
     if action == "validate":
         row = c.get("/drafts/" + s["draft"]["id"])
         if point in ("cleared.write", "cleared.commit"):

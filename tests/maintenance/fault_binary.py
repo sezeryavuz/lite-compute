@@ -84,7 +84,8 @@ def replacements():
             switch row := v.(type) {
             case Job: TrialMark(tx, row.State)
             case Draft:
-                if row.Table == nil {TrialMark(tx,"cleared")} else {TrialMark(tx,"validated")}
+                if row.Validation!=nil {TrialMark(tx, "review-"+row.Validation.State)
+                } else if row.Table == nil {TrialMark(tx,"cleared")} else {TrialMark(tx,"validated")}
             }
             n, e := r.RowsAffected()""",
         ),

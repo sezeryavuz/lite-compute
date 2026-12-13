@@ -115,6 +115,10 @@ The stock build reopens it. An independent reader checks SQLite pages,
 foreign keys, linked payloads, hashes, successful job and run pointers,
 staging and scratch reclamation. Look for a whole old or new state.
 A request with an uncertain response cannot silently start new work.
+For an asynchronous review, interrupt the enqueue, worker admission, new
+materialization, rejection and success transitions. Check that only an
+intact queued owner review may restart. A failed interpretation must have
+no approved table or materialized object.
 The separate damage test removes or redirects links in a copy and
 requires startup refusal before reclamation. Never run on a real library.
 A process exit leaves the kernel and disk powered. Test actual device
