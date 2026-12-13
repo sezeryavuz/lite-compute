@@ -9,7 +9,7 @@ and sharing boundary. Every SVG is editable source. There are no external
 references, borrowed icons, embedded scripts or remote fonts.
 
 The PNG files are unedited viewport or full-page captures of the embedded
-interface at source revision `2b65241`. A temporary Chromium profile ran
+interface at source revision `4eaf599`. A temporary Chromium profile ran
 [the browser contract](../../tests/contract/browser.py) on macOS arm64 with
 the small profile and the CC0 Motion, Assay and Factorial demonstrations.
 Short study and run IDs come from these disposable libraries. Their bytes
