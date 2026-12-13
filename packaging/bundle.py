@@ -174,6 +174,8 @@ def main(target, rev):
                 "go.mod",
                 "go.sum",
                 "packaging/runtime.lock.json",
+                "packaging/sqlite-darwin-arm64.txt",
+                "packaging/sqlite-linux.txt",
                 "packaging/runtime.tree.json",
                 "packaging/toolchain.json",
                 "packaging/runtime.py",

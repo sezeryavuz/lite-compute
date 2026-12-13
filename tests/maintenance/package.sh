@@ -9,5 +9,12 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 (cd "$root" && shasum -a 256 -c SHA256SUMS)
 tar -xzf "$root/litecompute-$target.tar.gz" -C "$tmp"
 "$tmp/litecompute/litecompute" probe
+case "$target" in
+    darwin-arm64) inventory=packaging/sqlite-darwin-arm64.txt ;;
+    linux-amd64|linux-arm64) inventory=packaging/sqlite-linux.txt ;;
+    *) exit 1 ;;
+esac
+"$tmp/litecompute/litecompute" sqlite-info > "$tmp/inventory"
+cmp "$inventory" "$tmp/inventory"
 python3 tests/contract/motion.py "$tmp/litecompute/litecompute"
 test -z "$(git status --porcelain)"

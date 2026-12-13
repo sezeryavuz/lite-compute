@@ -9,3 +9,9 @@ var Lock []byte
 
 //go:embed runtime.tree.json
 var Trees []byte
+
+//go:embed sqlite-darwin-arm64.txt
+var SQLiteDarwin string
+
+//go:embed sqlite-linux.txt
+var SQLiteLinux string

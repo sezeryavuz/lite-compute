@@ -22,6 +22,24 @@ support. Each worker has to pass the runtime checks. If `probe` fails, stop
 on that host and check the platform and [containment tests](../../internal/runner).
 There is no unconfined execution mode.
 
+### Check the catalogue build
+
+Run `./litecompute sqlite-info` without a library. It prints the linked
+SQLite source ID, version and ordered compile options. Compare the output
+byte for byte with the [Linux](../../packaging/sqlite-linux.txt) or
+[macOS](../../packaging/sqlite-darwin-arm64.txt) inventory. The Linux
+arm64 and amd64 probes produced the same inventory. The macOS compiler
+and mutex entries differ.
+
+The coordinator checks the Go driver version, module digest and absence
+of a replacement module. It reads the engine information on a new
+in-memory connection before any library or maintenance command. A
+mismatch stops startup. Keep the existing library intact and verify
+the installation. Each new result includes the engine identity, driver,
+compile options and SHA-256 of this report in its environment. These
+checks identify the selected build. Authenticating the binary itself
+still requires a trusted checksum and independent release review.
+
 ### What happens if the coordinator dies
 
 The process that serves the browser creates each worker. Linux workers

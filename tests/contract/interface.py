@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import jsonschema_rs
 import validation
-from client import Client, rights, service
+from client import Client, rights, service, sha
 from comparisons import welch
 from motion import check, raw, recipe, schema
 from transform import assay, assay_schema, clean
@@ -148,6 +148,15 @@ def operations(c):
     c.get("/versions/" + v["id"] + "/records?limit=2&offset=1")
     r = c.fit(v, recipe)
     check(v, r, 0)
+    env = r["environment"]
+    lock = {"linux": "sqlite-linux.txt", "darwin": "sqlite-darwin-arm64.txt"}[env["os"]]
+    observed = (Path(__file__).resolve().parents[2] / "packaging" / lock).read_bytes()
+    label, *options = observed.decode().splitlines()
+    source, version = label.rsplit(" ", 1)
+    assert env["sqlite"] == version + " " + source
+    assert env["sqliteBuild"] == dict(
+        driver="modernc.org/sqlite v1.64.0", options=options, sha256=sha(observed)
+    )
     base = "/runs/" + r["id"]
     c.get(base + "/diagnostics?limit=5")
     assert c.get(base + "/membership?kind=missing")["items"] == [6]

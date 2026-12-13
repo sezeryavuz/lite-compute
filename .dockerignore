@@ -19,6 +19,8 @@
 !workers/*.py
 !workers/*.go
 !packaging/lock.go
+!packaging/sqlite-darwin-arm64.txt
+!packaging/sqlite-linux.txt
 !packaging/runtime.py
 !packaging/runtime.*.json
 !packaging/notices.py

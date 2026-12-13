@@ -46,7 +46,17 @@ func run() error {
 	if len(os.Args) < 2 {
 		return errors.New("use litecompute serve [--init] --data DIRECTORY")
 	}
+	database, e := catalog.VerifySQLite()
+	if e != nil {
+		return e
+	}
 	switch os.Args[1] {
+	case "sqlite-info":
+		if len(os.Args) != 2 {
+			return errors.New("sqlite-info takes no arguments")
+		}
+		_, e := fmt.Print(database.Text())
+		return e
 	case "policy":
 		return policy(os.Args[2:])
 	case "backup", "controls", "restore", "verify-backup", "migrate":
@@ -149,11 +159,9 @@ func run() error {
 	if e != nil {
 		return errors.New("cannot digest binary")
 	}
-	var sqlite string
-	if e = st.DB.QueryRow("SELECT sqlite_version() || ' ' || sqlite_source_id()").Scan(&sqlite); e != nil {
-		return errors.New("cannot identify SQLite")
-	}
+	sqlite := database.Version + " " + database.Source
 	env := Map{"implementations": runner.Implementations(), "runtime": inventory, "duckdbBufferMiB": st.Limits.Buffer, "build": revision, "binary": sum, "os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version(), "sqlite": sqlite, "threads": 1, "seed": nil, "timezone": "UTC", "timeData": "fixed UTC, TZif v1, no transitions or leap seconds", "locale": "C", "tolerances": verification.Policy()}
+	env["sqliteBuild"] = Map{"driver": database.Driver, "options": database.Options, "sha256": Sum([]byte(database.Text()))}
 	ln, e := net.Listen("tcp", net.JoinHostPort(bind, strconv.Itoa(*port)))
 	if e != nil {
 		return errors.New("port unavailable")
