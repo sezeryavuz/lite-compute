@@ -259,6 +259,18 @@ def size(volume):
 
 
 def run():
+    global image
+    updated = image
+    baseline = os.getenv("LC_PRIOR_IMAGE", updated)
+    assert baseline.startswith("lite-compute-dev:")
+    image = baseline
+    if baseline != updated:
+        builds = [
+            docker("image", "inspect", "-f", "{{.Id}}", i).removeprefix("sha256:")
+            for i in [baseline, updated]
+        ]
+        assert len(set(builds)) == 2 and all(len(i) == 64 for i in builds)
+        emit(dict(images=builds))
     initial = volume("library")
     saved = volume("saved")
     recovered = volume("recovered")
@@ -311,6 +323,7 @@ def run():
     env["LC_LIBRARY_ID"] = base64.b32encode(secrets.token_bytes(16)).decode().strip("=")
     once("wrong-id", *denied, mounts=bound(initial), ok=False)
     env["LC_LIBRARY_ID"] = library
+    image = updated
     start(initial)
     emit(
         {
@@ -319,6 +332,7 @@ def run():
             "backupBytes": backup_size,
         }
     )
+    emit({"updatedReadback": trial("verify", items)["readback"]})
     assert trial("withdraw", spare)["revoked"]
     stop()
     t = now()
@@ -327,6 +341,7 @@ def run():
     # Simulate a newer incompatible migration on the disposable copy.
     migration = "import sqlite3; db=sqlite3.connect('/data/catalog.sqlite'); db.execute('PRAGMA user_version=999'); db.close()"
     once("incompatible", "-I", "-B", "-c", migration, mounts=bound(initial), python=True)
+    image = baseline
     once("rollback-refusal", *denied, mounts=bound(initial), ok=False)
     once(
         "restore",

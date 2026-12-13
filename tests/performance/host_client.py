@@ -205,6 +205,8 @@ def main(request):
         raise TimeoutError("readiness")
     c = access(request["code"])
     prior = request.get("prior", {})
+    if step == "provider-balance":
+        return {"offline": True}  # access() already asserts no requests or transfers.
     if step == "benchmark":
         from workloads import evaluate
 
