@@ -6,6 +6,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Restored service on the new numerical build | 559e6dc | passed | [Disconnected Linux service](evidence/disconnected.md). One active plus four waiting, 20 duplicates, 0.096 s cancellation, two replacements and restored hashes. Peak 239,403,008 bytes |
+| Gateway stripped validation preference | 559e6dc | failed | Browser timed out before freezing the first example in the isolated VM. Synchronous schema validation could not supply the requested job ticket |
+| Gateway and service after restore | c1f52b4 | passed | Fixed header forwarding around unchanged 559e6dc service. Six HTTP 202 validations across two browser sessions and exact replays for all three cases |
+| Pair plots and matrix coordinates | f6d9f2f | passed | `matrix.py` and `matrix_browser.py` on macOS arm64. Checked every pair, 144 full-population ranks, 16 versus 17 columns, common exclusions, replay and 320 px keyboard inspection |
 | Cross-platform replay after baseline correction | 559e6dc | passed | [Three transfers](evidence/exchange.md). Mac to disconnected Linux arm64. Motion exact. Assay and Factorial within tolerance. All 120,000 diagnostics compared |
 | Linux arm64 numerical revision | 559e6dc | passed | Restaged exact checkout on dedicated test volume. `translation.py`, `thresholds.py`, `design_rules.py` and `secondary.py` passed in the disconnected image at 1 GiB and one CPU. The guest reports no swap-limit capability |
 | Insufficient space at first boot | 559e6dc | passed | Disconnected Linux arm64 trial refused to initialize the small profile with 3,034,516 KiB available. The launch harness expected success and stopped |
