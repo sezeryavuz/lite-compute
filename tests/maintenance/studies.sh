@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+. tests/maintenance/env.sh
+export LC_STRD="$PWD/build/standards"
+python3 tests/science/acquire.py
+for suite in motion formats transform providers domain comparisons models math_checks recovery consumer; do
+    python3 "tests/contract/$suite.py" "$exe"
+done
+for test in browser provider_browser; do
+    python3 "tests/contract/$test.py" "$exe"
+done

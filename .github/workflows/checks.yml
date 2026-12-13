@@ -1,29 +1,73 @@
 name: Validation
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [main, 'codex/**']
   workflow_call:
 permissions:
   contents: read
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
 jobs:
-  verify:
-    name: Verify
+  quality:
+    name: Source and offline package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Acquire pinned build and check inputs
+        run: |
+          python3 -B packaging/install.py
+          sh tests/maintenance/tools.sh
+          sh tests/maintenance/go-tools.sh
+      - name: Review dependencies
+        run: sh tests/maintenance/dependencies.sh
+      - name: Lint, race, fuzz, audit and unpack
+        run: sh tests/maintenance/quality.sh
+  studies:
+    name: Scientific and browser contracts
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: python3 tests/science/independent.py
-      - run: make ci
+      - name: Acquire build inputs and hash-checked external references
+        run: |
+          python3 -B packaging/install.py
+          sh tests/maintenance/tools.sh
+          python3 -B tests/science/acquire.py
+      - name: Exercise synthetic studies, access control and recovery
+        run: sh tests/maintenance/studies.sh
+  container:
+    name: Disconnected container rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Exercise a one-core, one-GiB service without external networking
+        run: sh tests/maintenance/container.sh
   required:
     name: LiteCompute required
     if: always()
-    needs: [verify]
+    needs: [quality, studies, container]
+    permissions: {}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - env:
-          VERIFY: ${{ needs.verify.result }}
-        run: test "$VERIFY" = success
+      - name: Require every result
+        env:
+          OUTCOMES: ${{ toJSON(needs) }}
+        run: |
+          python3 -I -S - <<'PY'
+          import json, os
+          jobs = json.loads(os.environ["OUTCOMES"])
+          expected = {"quality", "studies", "container"}
+          if set(jobs) != expected or any(jobs[name].get("result") != "success" for name in expected):
+              raise SystemExit("One or more required checks did not succeed")
+          PY

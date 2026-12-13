@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+. tests/maintenance/env.sh
+ruff check --no-cache workers packaging tests examples
+ruff format --no-cache --check workers packaging tests examples
+for file in web/*.js; do node --check "$file"; done
+make check
+go test ./internal/exact -run '^$' -fuzz '^FuzzParser$' -fuzztime=5s -parallel=2
+python3 tests/maintenance/events.py
+python3 tests/maintenance/repository.py
+python3 tests/science/legacy.py | cmp - testdata/legacy.json
+python3 tests/science/spill_reference.py | cmp - testdata/spill.json
+make bundle
+sh tests/maintenance/package.sh
