@@ -10,6 +10,7 @@ from itertools import combinations, repeat
 
 import centering
 import numpy as np
+import student
 from centering import Sample, number, root
 from common import need, real, unit
 from discrete import quantiles as count_cutoffs
@@ -715,6 +716,12 @@ def distribution(a):
     fn = {"density": "pmf" if discrete else "pdf", "cdf": "cdf", "survival": "sf", "quantile": "ppf"}[op]
     if discrete and op == "quantile":
         y = np.asarray(count_cutoffs(family, values, x), dtype=np.float64)
+    elif family == "t" and op == "quantile":
+        y = student.cutoffs(dist, values[0], x)
+    elif family == "t":
+        normal = np.abs(x) < student.WIDE
+        y = np.zeros_like(x)
+        y[normal] = getattr(dist, fn)(x[normal])
     else:
         y = getattr(dist, fn)(x)
     need(np.isfinite(y).all(), "NONFINITE", "Boundary density or quantile is undefined.")
@@ -727,7 +734,10 @@ def distribution(a):
     )
     for i, v, z in zip(a.data["_id"], x, y):
         row = dict(record=i, input=v, value=z)
-        preserve(row, family, fn, values, dist)
+        if family == "t" and fn != "ppf" and abs(v) >= student.WIDE:
+            student.wide_result(row, fn, values[0])
+        else:
+            preserve(row, family, fn, values, dist)
         a.point(row)
     return dict(
         distribution=family,

@@ -44,7 +44,7 @@ var methodGuide = map[string]guidance{
 	"bh":           {"How can a family control its false discovery rate?", "Adjusted probabilities are dimensionless. Intervals remain marginal.", "Include every raw probability. Explicitly justify independent or suitable positive dependence.", "contract/math_checks.py contract/design_rules.py contract/families.py"},
 	"dot":          {"What is the sum of aligned products?", "Product of the two vector units.", "Use two columns from the same ordered table. Absolute temperatures require an explicit transformation.", "contract/domain.py contract/quantities.py"},
 	"norm":         {"How long is this vector?", "Euclidean length has the vector unit.", "At least one finite value. Absolute temperatures require an explicit transformation.", "contract/domain.py contract/quantities.py"},
-	"distribution": {"What is the probability, density, mass or quantile?", "Normal quantiles use the stated unit. Densities use reciprocal units. Other probabilities are dimensionless.", "Use interior probabilities for quantiles and integer counts for discrete distributions. Inspect log values for extreme tails.", "contract/math_checks.py contract/tails.py contract/quantiles.py"},
+	"distribution": {"What is the probability, density, mass or quantile?", "Normal quantiles use the stated unit. Densities use reciprocal units. Other probabilities are dimensionless.", "Use interior probabilities for quantiles and integer counts for discrete distributions. Inspect log values for extreme tails.", "contract/math_checks.py contract/tails.py contract/quantiles.py contract/inversion.py contract/wide_t.py"},
 }
 
 func (d descriptor) guidance(l Limits) Map {

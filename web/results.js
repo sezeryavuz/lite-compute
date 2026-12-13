@@ -28,9 +28,11 @@ function previousQuantityWarning(e,k){
   return "";
 }
 function retiredMethod(id){
-  if(id==="distribution@1.0.1")return {replacement:"distribution@1.0.2",
+  if(id==="distribution@1.0.2")return {replacement:"distribution@1.0.3",
+    reason:"Retired calculation. Extreme Student t cutoffs could coincide at different probabilities. Large inputs could lose a tail or density. Check a fresh calculation."};
+  if(id==="distribution@1.0.1")return {replacement:"distribution@1.0.3",
     reason:"Retired calculation. Near a jump in the binomial or Poisson distribution, a cutoff can be off by a count. Review a new calculation."};
-  if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.2",
+  if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.3",
     reason:"Retired calculation. A tiny probability may have been displayed as zero or without a reliable log value."};
   const [key,version]=id.split("@");
   if(version==="1.0.0"&&["mann_whitney","signed_rank","fisher"].includes(key)){

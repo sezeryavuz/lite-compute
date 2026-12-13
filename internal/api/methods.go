@@ -50,9 +50,9 @@ var catalogue = []descriptor{
 
 func methodPatch(key string) int {
 	switch key {
-	case "linear", "hc3", "pearson", "anova", "welch_anova", "one":
+	case "linear", "hc3", "pearson", "anova", "welch_anova", "one", "distribution":
 		return 3
-	case "distribution", "covariance", "paired", "welch", "student", "yuen":
+	case "covariance", "paired", "welch", "student", "yuen":
 		return 2
 	case "describe", "dot", "mann_whitney", "signed_rank", "fisher":
 		return 1
