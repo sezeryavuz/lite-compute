@@ -142,3 +142,10 @@ input[type=file]::file-selector-button{background:var(--paper);color:var(--teal)
 .counts.large b{font-size:clamp(1.4rem,2.1vw,1.75rem)}
 .measure+.big{margin-top:6px}
 .scroll+h3,figure+h3{margin-top:18px}
+.operand{border-left:2px solid var(--teal);padding-left:12px;margin:10px 0}
+.operand .operand{border-color:var(--accent)}
+.operand .operand .operand{border-color:var(--rule)}
+.operand .operand .operand .operand{padding-left:4px}
+#operation textarea{min-height:6rem}
+#changes h3,#ordered{margin:12px 0}
+@media(max-width:480px){.operand{padding-left:5px}#operation fieldset{padding:8px}}

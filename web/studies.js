@@ -35,25 +35,6 @@ async function workedExample(kind){
   bind("#review",()=>ingest(kind,bytes,schema,sampleRights));
 }
 
-function transformView(d,v,steps,after){
-  show(heading("Derived version","Prepare observations")+
-    '<div class="split"><div>'+panel('<h2>Before · '+v.table.rows+' rows</h2>'+sample(v.table))+'</div>'+
-    panel('<h2>Review steps</h2><p>Changes create a new version. The original remains available.</p>'+
-      editor("steps","Ordered transformations",steps)+field("right","Right version ID for a join")+
-      button("reviewSteps","Preview changes",true))+'</div><div id="changes"></div>');
-  bind("#reviewSteps",async()=>{
-    const path="/versions/"+v.id+"/transforms";
-    const req={steps:JSON.parse($("#steps").value),right:$("#right").value,note:"Reviewed preparation"};
-    const {data,tag}=await api(path+"/preview","POST",req);
-    const t=data.table;
-    $("#changes").innerHTML=panel('<h2>After · '+t.rows+' rows</h2>'+
-      table(["Step","Before","After","Changed records (first 64)"],t.quality.history.map(h=>[h.op,h.before,h.after,h.changed.join(", ")]))+
-      sample(t)+details("Lineage and quality",t.quality)+button("derive","Freeze prepared version",true));
-    $("#derive").focus();
-    bind("#derive",async()=>prepare(d,await post(path,req,tag),after));
-  });
-  for(const key of ["#right","#steps"])$(key).oninput=()=>$("#changes").replaceChildren();
-}
 function initialRecipe(d,v) {
   const cols=v.table.schema.columns;
   if(v.table.schema.format==="csv@1.0.0")
