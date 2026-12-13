@@ -18,8 +18,8 @@ def run(c):
 
     def check(method, key, result):
         t, df, expected = references["edge" + key]
-        assert method not in seen
-        seen.add(method)
+        assert (method, key) not in seen
+        seen.add((method, key))
         close(result["statistic"], t)
         if "df2" in result:
             assert result["df1"] == 2
@@ -35,7 +35,7 @@ def run(c):
             or (p is not None and (not 0 < p <= 1 or abs(math.log(p) - expected) > LOG_ERROR))
             or (p is None and not result.get("tail"))
         ):
-            failures.append((method, p, logp, expected))
+            failures.append((method, key, p, logp, expected))
         else:
             print(method, "log p agrees with R", flush=True)
 
@@ -65,6 +65,25 @@ def run(c):
         check(kind, "Two", fit(c, v, kind, commonVariance=kind == "student", **both))
     check("yuen", "Trim", fit(c, two(425, 4646), "yuen", **both))
 
+    # Keep representable unit differences while changing degrees of freedom.
+    small = [334 * 10**12 + e for e in [0] + [-1, 1] * 11]
+    v = source(c, enumerate(small), [ID, Y])
+    check("one", "SmallMean", fit(c, v, "one", null="0", nullUnit="1", **common))
+    v = source(
+        c,
+        [(i, "A", i + y) for i, y in enumerate(small)]
+        + [(i, "B", i) for i in reversed(range(len(small)))],
+        [ID, col("g", "text"), Y],
+    )
+    check("paired", "SmallMean", fit(c, v, "paired", **paired))
+    for arm, delta, methods in [(6, 683, ("welch", "student")), (9, 837, ("yuen",))]:
+        v = rows(
+            c, [("A", delta * 10**12 + x) for x in [-1, 1] * arm] + [("B", x) for x in [-1, 1] * arm]
+        )
+        for k in methods:
+            args = dict(both, commonVariance=k == "student") if k != "yuen" else both
+            check(k, "SmallTrim" if k == "yuen" else "SmallTwo", fit(c, v, k, **args))
+
     for kind, slope in [("linear", 1793), ("hc3", 1200)]:
         records = [
             (i, x, slope * x + e)
@@ -92,8 +111,8 @@ def run(c):
     check("chi_square", "Table", fit(c, v, "chi_square", **groups))
     v = rows(c, [("A", 1), ("B", 2), ("C", 3)] * 493)
     check("kruskal", "K", fit(c, v, "kruskal", **groups))
-    assert len(seen) == 12 and not failures, failures
-    print("Twelve log probabilities agree at the binary64 boundary")
+    assert len(seen) == 17 and not failures, failures
+    print("Seventeen log probabilities agree at the binary64 boundary")
 
 
 if __name__ == "__main__":

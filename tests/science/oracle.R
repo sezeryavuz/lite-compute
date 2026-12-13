@@ -244,3 +244,9 @@ emit("edgeTable",c(r$statistic,1,pchisq(r$statistic,1,lower.tail=FALSE,log.p=TRU
 h <- rep(1:3,each=493)
 r <- kruskal.test(h~factor(h))
 emit("edgeK",c(r$statistic,2,pchisq(r$statistic,2,lower.tail=FALSE,log.p=TRUE)))
+
+# Same tail region, this time with 22 degrees of freedom. Use centered
+# sums of squares directly. t.test rejects nearly constant observations.
+edgeT("edgeSmallMean",334e12*sqrt(23),22)
+edgeT("edgeSmallTwo",683e12*sqrt(11/2),22)
+edgeT("edgeSmallTrim",837e12*sqrt(12*11/36),22)

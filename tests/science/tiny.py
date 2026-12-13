@@ -67,10 +67,15 @@ def student(df, t2):
 def subnormal(values):
     def check(key, statistic, df, logp):
         first, second, ref = values[key]
-        assert abs(first - statistic) < D("1e-10") and abs(df - second) < D("1e-10"), key
+        assert abs(first - statistic) < D("1e-10") + D("1e-15") * abs(statistic) and abs(df - second) < D(
+            "1e-10"
+        ), key
         assert -744 < logp < -735 and abs(logp - ref) <= ORACLE_ERROR, key
 
     for key, v, t2 in [
+        ("SmallMean", 22, D("334e12") ** 2 * 23),
+        ("SmallTwo", 22, D("683e12") ** 2 * 11 / 2),
+        ("SmallTrim", 22, D("837e12") ** 2 * 11 / 3),
         ("Mean", 1024, D("1.789") ** 2 * 1025),
         ("Two", 1022, D("3.585") ** 2 * 511 / 2),
         ("Trim", 1018, D("4.646") ** 2 * 509 * 510 / 1700),
@@ -88,7 +93,7 @@ def subnormal(values):
     check("edgeHC3", z, 0, normal(z * z))
     check("edgeTable", 1472, 1, normal(D(1472)))
     check("edgeK", 1478, 2, -739)
-    print("Ten near-underflow R values match decimal series and analytic tails")
+    print("Thirteen near-underflow R values match decimal series and analytic tails")
 
 
 def verify():
