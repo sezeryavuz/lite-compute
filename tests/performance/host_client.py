@@ -67,6 +67,43 @@ def check(c, items, replay=False):
     return timings
 
 
+def migrated(c, items):
+    """Changing code may change its identifier. All data and result hashes must survive."""
+
+    def replay(run):
+        path = "/runs/" + run["id"] + "/replays"
+        _, h = c.call("POST", path + "/preview")
+        out = c.wait(c.post(path, {}, match=h["ETag"]))
+        assert out["verification"]["cache"] is False
+        return out
+
+    evidence = {}
+    for case in ("A", "B", "C"):
+        start = now()
+        r = c.get("/runs/" + items[case]["run"])
+        before = items[case]["hashes"]
+        assert r["result"]["hashes"] == before
+        fresh = replay(r)
+        after = fresh["result"]["hashes"]
+        assert before.keys() == after.keys()
+        assert fresh["result"]["estimates"] == r["result"]["estimates"]
+        prior = r["environment"]["implementations"]
+        active = fresh["environment"]["implementations"]
+        stages = {} if case == "A" else {"parser": "parser", "analysis": "method"}
+        if case == "B":
+            stages["transform"] = "transform"
+        changes = {field for stage, field in stages.items() if prior[stage] != active[stage]}
+        assert changes == {k for k in before if before[k] != after[k]}
+        report = fresh["verification"]
+        assert set(report["differences"]) - {"environment"} == changes
+        assert report["state"] == ("different" if changes else "exact match")
+        repeated = replay(fresh)
+        assert repeated["verification"]["state"] == "exact match"
+        assert after == repeated["result"]["hashes"]
+        evidence[case] = {"changedImplementations": sorted(changes), "seconds": round(now() - start, 5)}
+    return evidence
+
+
 def primary(c):
     items = {}
 
@@ -235,6 +272,8 @@ def main(request):
         c.get("/versions/" + prior["spare"]["version"], expected=404)
         c.get("/session")
         return {"replay": check(c, prior["items"], True), "storage": c.get("/storage")}
+    if step == "migrated":
+        return migrated(c, prior)
     if step == "verify":
         return {"readback": check(c, prior), "storage": c.get("/storage")}
     raise ValueError("unknown operation")

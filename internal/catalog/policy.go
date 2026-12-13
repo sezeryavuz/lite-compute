@@ -34,6 +34,9 @@ func Policy(root string, patch []byte, confirmation, backup string) (Map, error)
 		return nil, e
 	}
 	defer s.Close()
+	if s.schema != currentVersion {
+		return nil, ErrMigration
+	}
 	if !s.Drained() {
 		return nil, ErrConflict
 	}

@@ -55,6 +55,14 @@ func maintenance(operation string, args []string) error {
 	if e != nil {
 		return errors.New("invalid destination")
 	}
+	if operation == "migrate" {
+		result, err := catalog.Migrate(*root, dest, revision, api.MethodInventory())
+		if err != nil {
+			return errors.New("migration refused. Preserve the library and snapshot, then check the prior format, lock, drain and disk space")
+		}
+		fmt.Println(string(model.Canon(result)))
+		return nil
+	}
 	if _, err := os.Lstat(dest); !errors.Is(err, os.ErrNotExist) {
 		return errors.New("use a fresh destination")
 	}

@@ -1,16 +1,50 @@
 # SPDX-License-Identifier: Apache-2.0
 """A two-build drill. Both executables must be reviewed independently."""
 
+import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from aggregate_grants import study
-from client import Client, service
+from client import Client, service, sha
 from comparisons import welch
 from domain import col, source
 from motion import raw, recipe, schema
 from transform import assay, assay_schema, clean
+
+
+def admin(exe, base, *args, ok=True):
+    p = subprocess.run(
+        [exe, *args],
+        env={"PATH": "/usr/bin:/bin", "HOME": str(base)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert (p.returncode == 0) == ok, (args[0], p.returncode)
+    return p.stdout.strip()
+
+
+def migrate(data, older, candidate):
+    base = data.parent
+    snap = base / "migration-backup"
+    args = ["migrate", "--data", data, "--out", snap]
+    admin(candidate, base, "backup", "--data", data, "--out", base / "implicit", ok=False)
+    result = json.loads(admin(candidate, base, *args))
+    assert result["applied"] and (result["previous"], result["schema"]) == (1, 2)
+    digest = result["snapshot"]
+    assert digest == sha((snap / "index.json").read_bytes())
+    for exe in [older, candidate]:
+        assert (
+            int(admin(exe, base, "verify-backup", "--from", snap, "--sha256", digest))
+            == result["verifiedBytes"]
+        )
+    assert json.loads(admin(candidate, base, *args)) == dict(applied=False, previous=2, schema=2)
+    # Both directions must fail closed on a mismatched format.
+    admin(older, base, "backup", "--data", data, "--out", base / "incompatible", ok=False)
+    return snap, digest
 
 
 def again(c, r):
@@ -54,6 +88,11 @@ def trial(data, older, candidate):
         archived = c.export(br)
         compact = c.export(chi, "recipe")
         full = c.export(chi)
+        spare = c.dataset("Withdrawal across rollback")
+        admin(
+            candidate, data.parent, "migrate", "--data", data, "--out", data.parent / "locked", ok=False
+        )
+    snapshot, digest = migrate(data, older, candidate)
     with service(data, False, executable=candidate) as (host, code, _):
         c = Client(host, code)
         check(c, runs, versions)
@@ -89,14 +128,41 @@ def trial(data, older, candidate):
         assert repeated["environment"]["recomputedInputs"] is True
         assert again(c, repeated)["verification"]["state"] == "exact match"
         check(c, runs, versions)
-    with service(data, False, executable=older) as (host, code, _):
+        c.post("/datasets/" + spare + "/revoke")
+    base = data.parent
+    restored = base / "prior"
+    controls = base / "controls"
+    guard = admin(candidate, base, "controls", "--data", data, "--out", controls)
+    admin(
+        older,
+        base,
+        "restore",
+        "--data",
+        restored,
+        "--from",
+        snapshot,
+        "--sha256",
+        digest,
+        "--controls",
+        controls,
+        "--controls-sha256",
+        guard,
+    )
+    with service(restored, False, executable=older) as (host, code, _):
         c = Client(host, code)
         check(c, runs, versions)
         assert c.export(br) == archived
         assert c.export(chi, "recipe") == compact and c.export(chi) == full
+        c.get("/datasets/" + spare + "/versions", expected=404)
         for r in runs:
             assert again(c, r)["verification"]["state"] == "exact match"
-    print("Two builds, original records preserved, change to reader disclosed, rollback replays exact")
+    with service(data, False, executable=candidate) as (host, code, _):
+        c = Client(host, code)
+        check(c, [current, repeated], versions)
+        assert c.get("/runs/" + current["id"] + "/membership?kind=missing")["items"] == [4, 9]
+    print(
+        "Two builds, old records preserved, reader change disclosed, rollback replays exact, newer library retained"
+    )
 
 
 if __name__ == "__main__":

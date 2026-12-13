@@ -235,14 +235,14 @@ func TestPolicyAndMigrationRollback(t *testing.T) {
 	sum, e := s.Backup(path, "test", nil)
 	require(t, e)
 	// Both a mid-step fault and a failed end-of-step check must roll back.
-	for _, sqlText := range []string{"ALTER TABLE records ADD COLUMN change INT; UPDATE absent SET a=1;", "CREATE TABLE interrupted(id TEXT);", "PRAGMA user_version=2; DELETE FROM settings; SELECT * FROM absent;"} {
-		e = s.Tx(func(tx *sql.Tx) error { return migration(tx, 1, sqlText) })
+	for _, sqlText := range []string{"ALTER TABLE records ADD COLUMN change INT; UPDATE absent SET a=1;", "CREATE TABLE interrupted(id TEXT);", "PRAGMA user_version=3; DELETE FROM settings; SELECT * FROM absent;"} {
+		e = s.Tx(func(tx *sql.Tx) error { return migration(tx, currentVersion, sqlText) })
 		if e == nil {
 			t.Fatal("failed migration accepted")
 		}
 		var v int
 		require(t, s.DB.QueryRow("PRAGMA user_version").Scan(&v))
-		if v != 1 || !s.Valid(o) {
+		if v != currentVersion || !s.Valid(o) {
 			t.Fatal("previous state not intact")
 		}
 	}

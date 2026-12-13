@@ -46,6 +46,11 @@ launcher only selects an existing binary in `build/`.
 
 ## Start and reopen
 
+**Upgrading a development library** requires an offline [format check
+and migration](../maintenance/release.md#migrate-a-format-1-library).
+Keep the previous binary and a verified recoverable backup before
+upgrading. Initialization only works for a new, empty library.
+
 ```sh
 ./litecompute serve --init --data data
 ```

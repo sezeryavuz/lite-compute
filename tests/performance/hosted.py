@@ -324,6 +324,37 @@ def run():
     once("wrong-id", *denied, mounts=bound(initial), ok=False)
     env["LC_LIBRARY_ID"] = library
     image = updated
+    if updated != baseline:
+        stage = now()
+        receipt = json.loads(
+            once("migrate", "migrate", "--data", "/data", "--out", "/saved/pre-upgrade", mounts=both)
+        )
+        assert receipt["schema"] == 2
+        if receipt["applied"]:
+            assert receipt["previous"] == 1
+            assert (
+                int(
+                    once(
+                        "verify-upgrade",
+                        "verify-backup",
+                        "--from",
+                        "/saved/pre-upgrade",
+                        "--sha256",
+                        receipt["snapshot"],
+                        mounts=both,
+                    )
+                )
+                == receipt["verifiedBytes"]
+            )
+        emit(
+            dict(
+                migration={
+                    "applied": receipt["applied"],
+                    "seconds": round(now() - stage, 5),
+                    "verifiedBytes": receipt.get("verifiedBytes", 0),
+                }
+            )
+        )
     start(initial)
     emit(
         {
@@ -333,6 +364,8 @@ def run():
         }
     )
     emit({"updatedReadback": trial("verify", items)["readback"]})
+    if updated != baseline:
+        emit({"migrationReplays": trial("migrated", items)})
     assert trial("withdraw", spare)["revoked"]
     stop()
     t = now()

@@ -133,6 +133,28 @@ def replacements():
             ),
         ),
     )
+    upgrade = base / "upgrade.go"
+    yield (
+        upgrade,
+        transform(
+            upgrade.read_text(),
+            ("digest, e := s.Backup", 'trialCut("migration.begin"); digest, e := s.Backup'),
+            ("size, e := VerifySnapshot", 'trialCut("migration.backup"); size, e := VerifySnapshot'),
+            ("x := s.Space()", 'trialCut("migration.verified"); x := s.Space()'),
+            (
+                "return applyMembership(tx, digest)",
+                'TrialMark(tx,"migration");return applyMembership(tx, digest)',
+            ),
+            (
+                'if _, err := tx.Exec("INSERT INTO migration_history',
+                'trialCut("migration.ddl"); if _, err := tx.Exec("INSERT INTO migration_history',
+            ),
+            (
+                'if _, err := tx.Exec("UPDATE settings',
+                'trialCut("migration.ledger"); if _, err := tx.Exec("UPDATE settings',
+            ),
+        ),
+    )
     operations = api / "operations.go"
     yield (
         operations,
@@ -182,6 +204,10 @@ def build(binary):
 if __name__ == "__main__":
     executable = Path(sys.argv[1]).resolve(strict=True)
     with build(executable) as alternate:
+        subprocess.run(
+            [sys.executable, "-B", "tests/contract/migration.py", str(executable), str(alternate)],
+            check=True,
+        )
         subprocess.run(
             [sys.executable, "-B", "tests/contract/interruption.py", str(executable), str(alternate)],
             check=True,

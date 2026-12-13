@@ -24,6 +24,7 @@ var ErrInvisible = errors.New("object unavailable")
 var ErrConflict = errors.New("revision changed")
 
 type Store struct {
+	schema             int
 	DB                 *sql.DB
 	Root               string
 	Limits             Limits
@@ -115,7 +116,10 @@ func open(root, profile string, init, restoring, inspect bool, library string) (
 				return e
 			}
 			_, e := tx.Exec("INSERT INTO settings VALUES('limits',?),('schema',?),('library',?),('policyVersion',?)", Canon(s.Limits), []byte(Sum([]byte(migrations.Initial))), []byte(library), []byte("1"))
-			return e
+			if e != nil {
+				return e
+			}
+			return applyMembership(tx, "")
 		}); err != nil {
 			return nil, err
 		}
@@ -128,12 +132,12 @@ func open(root, profile string, init, restoring, inspect bool, library string) (
 			return nil, err
 		}
 	}
-	var v int
-	var b, sum []byte
-	if s.DB.QueryRow("PRAGMA user_version").Scan(&v) != nil || v != 1 ||
-		s.DB.QueryRow("SELECT value FROM settings WHERE key='schema'").Scan(&sum) != nil || string(sum) != Sum([]byte(migrations.Initial)) ||
-		s.DB.QueryRow("SELECT value FROM settings WHERE key='limits'").Scan(&b) != nil || Decode(b, &s.Limits) != nil || !validPolicy(s.Limits) {
+	var b []byte
+	if s.checkSchema() != nil || s.DB.QueryRow("SELECT value FROM settings WHERE key='limits'").Scan(&b) != nil || Decode(b, &s.Limits) != nil || !validPolicy(s.Limits) {
 		return nil, errors.New("unsupported schema or policy, preserve library for recovery")
+	}
+	if s.schema != currentVersion && !inspect {
+		return nil, ErrMigration
 	}
 	if library != "" {
 		id, e := s.identity()

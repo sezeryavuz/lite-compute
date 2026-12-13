@@ -60,10 +60,44 @@ before considering any external rollout.
 
    Run `"$old" controls --data "$library" --out "$controls"` and protect its
    digest independently. Use fresh destinations outside the library.
-3. Verify storage headroom. Start the reviewed binary on the existing library
-   without initialization. Check the library identity and readiness privately.
+3. Verify storage headroom and rehearse restoration with the prior binary.
+   For a format 1 library, follow the migration below. Start the reviewed
+   binary on the existing library without initialization. Check the
+   library identity and readiness privately.
 4. Read old receipts and replay permitted synthetic checks. Verify withdrawals,
    storage, ledger and provider disconnection. Reopen only after verification.
+
+## Migrate a format 1 library
+
+Format 2 records private row membership alongside version and run objects.
+The earlier reader cannot verify the extra relationship. It must use the
+original format 1 snapshot for rollback. New libraries start at format 2.
+A service start never changes a format 1 library.
+
+After completing the backup and restore drill above, choose another
+fresh, private destination outside the library. Allow room for a second
+snapshot, temporary catalogue copies, the rollback journal and the
+protected reserve. Use a stopped service and the new binary.
+
+```sh
+"$new" migrate --data "$library" --out "$migrationSnapshot"
+```
+
+The command takes the instance lock, checks the old checksum and drain,
+creates and verifies a pre-migration snapshot, then records the ordered
+SQL checksums and schema marker in one transaction. Preserve the returned
+`snapshot` digest independently. Both builds can verify these backup bytes.
+The command reports `applied: false` if the library is already current.
+It retains old results, permissions, limits and usage. Older runs without
+record lists remain inspectable. Fresh eligible runs save their lists.
+
+On interruption, preserve the library and any partial snapshot. Check
+format and integrity with the reviewed executable. A retry with a new
+snapshot path either upgrades format 1 or verifies format 2. A failed
+checksum, disagreement with the migration history or unknown format
+requires offline investigation. Never edit the marker or delete history.
+The interruption suite exercises eight cut points on the migration and
+verifies repeated startup and policy retention.
 
 ## Restore a prior version
 
@@ -93,9 +127,9 @@ rights. Revocations and deletion records can outlive individual backups.
 Old copies, file system snapshots and storage media can delay physical
 erasure. An operator cannot recall exports that have already left the system.
 
-Rehearse safely with `python3 tests/contract/recovery.py "$exe"`. The first
-schema has no published predecessor. A simulated incompatible upgrade does
-not replace migration testing from a real previous release.
+Rehearse safely with `python3 tests/contract/recovery.py "$exe"`. The development
+formats have no published predecessor. Repeat these checks against the
+actual previous release before distributing an upgrade.
 
 To check the transition from the earlier development format at
 `ea834f9`, install that reviewed revision and the candidate in separate
@@ -103,7 +137,7 @@ directories. With their absolute executable paths run
 `python3 -B tests/contract/upgrade.py "$old" "$exe"`. The test creates
 only disposable synthetic data. It checks byte-identical prior exports,
 an environment-only difference on the exact study, a changed typed
-reader, a second replay and rollback to the prior binary. Use the
+reader, a second replay and rollback with the prior binary, its matching\nsnapshot and an independent withdrawal. Use the
 backup procedure above for real data.
 
 ## Interrupt commits locally

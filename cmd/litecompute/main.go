@@ -51,7 +51,7 @@ func run() error {
 	switch os.Args[1] {
 	case "policy":
 		return policy(os.Args[2:])
-	case "backup", "controls", "restore", "verify-backup":
+	case "backup", "controls", "restore", "verify-backup", "migrate":
 		return maintenance(os.Args[1], os.Args[2:])
 	}
 	binary, e := os.Executable()
@@ -129,6 +129,9 @@ func run() error {
 		return errors.New("runtime integrity unavailable. Verify the complete installation")
 	}
 	st, e := catalog.OpenBound(*root, *profile, *init, library)
+	if errors.Is(e, catalog.ErrMigration) {
+		return e
+	}
 	if e != nil {
 		return errors.New("cannot open library. Check --init, private permissions, lock, profile, schema and integrity")
 	}

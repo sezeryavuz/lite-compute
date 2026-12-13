@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
-	"github.com/sezeryavuz/lite-compute/migrations"
 	"golang.org/x/sys/unix"
 )
 
@@ -193,7 +192,7 @@ func (s *Store) Backup(dst, build string, methods []string) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	m := Snapshot{Format: "litecompute-backup@1", Library: id, Time: Now(), Build: build, Methods: methods, Schema: Sum([]byte(migrations.Initial)), Limits: s.Limits}
+	m := Snapshot{Format: "litecompute-backup@1", Library: id, Time: Now(), Build: build, Methods: methods, Schema: schemaHash(s.schema), Limits: s.Limits}
 	dir, e := filepath.EvalSymlinks(filepath.Dir(dst))
 	if e != nil {
 		return "", e
@@ -333,7 +332,7 @@ func (s *Store) reconcile(c Controls) error {
 func Restore(root, from, indexSHA, controls, controlsSHA string) error {
 	m, n, e := inspectSnapshot(from, indexSHA)
 	var c Controls
-	if e != nil || readTrusted(controls, controlsSHA, &c) != nil || c.Library != m.Library || c.Time < m.Time || c.Time > Now()+60 {
+	if e != nil || m.Schema != schemaHash(currentVersion) || readTrusted(controls, controlsSHA, &c) != nil || c.Library != m.Library || c.Time < m.Time || c.Time > Now()+60 {
 		return ErrStorage
 	}
 	if e := os.Mkdir(root, 0700); e != nil && !errors.Is(e, os.ErrExist) {

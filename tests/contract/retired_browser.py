@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from client import Client, service
 from domain import col, source
 from playwright.sync_api import expect, sync_playwright
+from upgrade import migrate
 
 
 def check(library, older, current):
@@ -27,6 +28,7 @@ def check(library, older, current):
         old = c.fit(v, recipe)
         assert old["result"]["diagnostics"][0]["value"] == 0
 
+    migrate(library, older, current)
     with service(library, False, executable=current) as (host, code, _), sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--disable-background-networking"])
         try:

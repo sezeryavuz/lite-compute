@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "contract"))
 from client import service, sha
-from host_client import Client, check, primary
+from host_client import Client, check, migrated, primary
 from sample import Sample, allocated, usage
 
 now = time.monotonic
@@ -95,14 +95,19 @@ def run(folder, old, new):
     seconds["independentRead"] = now() - t
     seconds["backupAndChecks"] = now() - initial
 
-    def validate(c):
+    def validate(c, newer=False):
         assert recording["limits"] == c.get("/storage")["limits"]
         assert c.get("/settings/providers")["connected"] is False
         for vid, original, typed in sources:
             v = c.get("/versions/" + vid)
             assert v["raw"]["sha256"] == original and v["table"]["typed"] == typed
-        return check(c, refs, True)
+        return migrated(c, refs) if newer else check(c, refs, True)
 
+    start = now()
+    change = json.loads(cmd(new, "migrate", "--data", primary_dir, "--out", folder / "migration"))
+    assert change["schema"] == 2
+    result["migrated"] = change["applied"]
+    seconds["migration"] = now() - start
     with service(primary_dir, False, executable=new) as (host, code, _):
         seconds["updateToReady"] = now() - initial
         c = Client(host, code)
@@ -113,7 +118,7 @@ def run(folder, old, new):
             )["id"]
         )["environment"]["build"]
         assert result["candidate"] != result["prior"]
-        result["updatedReplays"] = validate(c)
+        result["updatedReplays"] = validate(c, True)
         assert spare in [x["id"] for x in c.get("/datasets")["items"]]
         c.post("/datasets/" + spare + "/revoke")
         rollback = now()

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* **Library format 2** adds private record memberships. Existing format 1
+  development libraries require a [stopped migration](docs/maintenance/release.md#migrate-a-format-1-library).
+  Rollback requires the matching prior binary and snapshot.
+* Inspect full run selections, exclusions and incomplete records in
+  source order. Check estimated work across all inputs before preparing a
+  new version. Bound digests by canonical bytes as well as record count.
+
 * Added an offline browser and REST workflow for versioned tables, explicit
   exclusions, methods, receipts and fresh replay.
 * Added exact decimal summaries and regression, general typed tables,

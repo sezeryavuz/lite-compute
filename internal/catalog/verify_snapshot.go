@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
-	"github.com/sezeryavuz/lite-compute/migrations"
 )
 
 func validID(id string) bool {
@@ -30,7 +29,7 @@ func inspectSnapshot(folder, checksum string) (Snapshot, int64, error) {
 	if e != nil || len(contents) != 3 {
 		return bad()
 	}
-	if readTrusted(filepath.Join(folder, "index.json"), checksum, &m) != nil || m.Format != "litecompute-backup@1" || m.Schema != Sum([]byte(migrations.Initial)) || !validID(m.Library) || !validPolicy(m.Limits) || m.Catalogue.ID != "catalog.sqlite" || m.Catalogue.Bytes <= 0 || m.Catalogue.Bytes > 1<<40 || m.Time <= 0 || m.Time > Now()+60 {
+	if readTrusted(filepath.Join(folder, "index.json"), checksum, &m) != nil || m.Format != "litecompute-backup@1" || !checkedInputs() || (m.Schema != previousSchema && m.Schema != schemaHash(currentVersion)) || !validID(m.Library) || !validPolicy(m.Limits) || m.Catalogue.ID != "catalog.sqlite" || m.Catalogue.Bytes <= 0 || m.Catalogue.Bytes > 1<<40 || m.Time <= 0 || m.Time > Now()+60 {
 		return bad()
 	}
 	// Require exactly the listed objects. Check the count before joining names
