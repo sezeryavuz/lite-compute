@@ -734,8 +734,12 @@ def distribution(a):
     )
     for i, v, z in zip(a.data["_id"], x, y):
         row = dict(record=i, input=v, value=z)
-        if family == "t" and fn != "ppf" and abs(v) >= student.WIDE:
-            student.wide_result(row, fn, values[0])
+        if (
+            family == "t"
+            and fn != "ppf"
+            and (abs(v) >= student.WIDE or fn in ("sf", "cdf") and z < MIN_NORMAL)
+        ):
+            student.scaled_result(row, fn, values[0])
         else:
             preserve(row, family, fn, values, dist)
         a.point(row)
