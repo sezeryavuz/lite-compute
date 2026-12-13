@@ -14,6 +14,7 @@ python3 tests/maintenance/events.py
 python3 tests/performance/report.py docs/evidence/cold-*.jsonl docs/evidence/run-*.jsonl docs/evidence/spill-*.jsonl >/dev/null
 python3 tests/maintenance/runbooks.py
 python3 tests/maintenance/repository.py
+python3 tests/maintenance/artwork.py
 python3 tests/science/range_reference.py | cmp - tests/science/range.json
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 python3 tests/science/legacy.py | cmp - testdata/legacy.json

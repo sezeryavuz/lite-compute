@@ -1,5 +1,97 @@
-# LiteCompute
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/hero-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/assets/hero-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+  <img width="100%" src="docs/assets/hero.svg" alt="LiteCompute fits a line through five time and distance pairs. The slope is two metres per second and a fresh replay matches the result.">
+</picture>
 
-A self-hosted tool for versioning research datasets, running statistical analyses, and reproducing results.
+**LiteCompute** keeps local dataset versions and shows which measurements, decisions and methods produced a result you can replay offline.
 
-**Project status** — Initial repository setup. No release is available yet.
+**Development build for a single owner.** Use the [tested platform matrix](docs/acceptance.md) before installing. The build targets Apple silicon and Linux arm64 or amd64. The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns, with lower analysis limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion. Independent scientific, security and distribution reviews remain open.
+
+## Run your first study
+
+1. **Build a clean checkout.** Start with Git, Python 3.12 or 3.13, make, a C toolchain, curl and tar. Review the [pinned build inputs](packaging). Initial acquisition needs network access. For an existing archive, [verify and unpack it offline](docs/operations/local.md#assemble-and-unpack-a-local-archive). There is no official signed release.
+
+   ```sh
+   python3 -B packaging/install.py
+   ./litecompute probe
+   ```
+
+2. **Create a private library.** Run the command below, open the printed loopback address and enter the one-time owner code. On later starts omit `--init`. Stop with Control-C.
+
+   ```sh
+   ./litecompute serve --init --data data
+   ```
+
+3. **Fit and verify.** Choose **Open Motion sample**, confirm the sample rights and freeze the version. Choose **Preview selection**. At the missing-distance stop, choose **Use complete pairs** and preview again. Check the rows, then **Run analysis → Replay here → Confirm local replay**. Look for **Fresh replay · exact match**. No provider setup is needed.
+
+For a terminal check, run `python3 -B tests/contract/motion.py ./litecompute`. It uses two fresh libraries and checks both versions, including negative cases. The [local guide](docs/operations/local.md) covers the offline archive, startup failures, storage, removal and recovery.
+
+## Why five pairs?
+
+The [seven source records](web/examples/motion.csv) contain the following observations. Time is in seconds and distance in metres.
+
+```csv
+time,distance
+0,0
+1,2
+2,4
+3,6
+4,8
+5,
+6,30
+```
+
+**7 present → 6 selected → 5 used.** The inclusive range 0–5 s excludes record 7. Record 6 has no distance. It leaves the fit only after the explicit complete-pair choice. Inspect the recipe and the source ordinals before calculating.
+
+![Motion selection showing the complete pairs decision, record 6 missing and record 7 outside the range](docs/assets/exclusions.png)
+
+The fitted line is **distance = 2 × time**, with an intercept of **0 m**. The core result SHA-256 begins `f337ff1d9f71`. Check the [complete vectors](testdata/vectors.json) and [independent rational calculation](tests/science/independent.py). Five perfectly aligned pairs alone cannot establish predictive accuracy.
+
+### Change one measurement
+
+Choose **Correct record 5**. Confirm the new source and repeat the same selection. The 4 s reading changes from 8 to 9 m. The slope rises to **2.2 m/s**, the intercept becomes **−0.2 m** and the row positions used stay the same. **Study history** keeps both runs.
+
+![Comparison identifies the fifth distance and shows its effect on the slope while retaining five observations](docs/assets/correction.png)
+
+### Compare two independent groups
+
+In **Assay**, review the category correction and the conversion from µg/L to mg/L. Freeze the prepared table. Confirm the synthetic sampling design and select common complete cases. One control leaves nine specimens. Two missing values leave three in A and four in B. The Welch difference **B − A = 2 mg/L** has a 95% interval of approximately **−0.347 to 4.347 mg/L**, with 5 degrees of freedom and a two-sided p-value near 0.0800. The interval includes zero.
+
+![Group means of 11 and 13 mg/L with their difference, interval, standard error and excluded records](docs/assets/assay.png)
+
+### Check a model at full size
+
+**Factorial** fits all **120,000 observations**. The intercept and two coefficients are **10, 2 and −3**. R² is **13/14**. Open the table for the narrow intervals and use the diagnostic position control to inspect the last observation.
+
+![Coefficient plot and numerical intervals for the intercept, x and z, with the same 120,000 rows present, selected and used](docs/assets/factorial.png)
+
+## Reproduce or share
+
+**Replay here** checks the original bytes, rebuilds derived inputs and recomputes without a result cache. For another library, review the recipient, the contributing sources and their current permissions before exporting.
+
+![A receipt travels as a summary. A recipe requires matching inputs. A full package includes instructions and all original rows](docs/assets/sharing.svg)
+
+* **Receipt** provides an approved summary for reading.
+* **Recipe** includes the steps, digests, environment and reference summaries. The recipient needs independently authorized matching inputs. Use the REST replay interface for this mode.
+* **Full** includes originals, even excluded rows, and available diagnostic records. Review the [file list](docs/assets/export.png). In a fresh library choose **Replay**, inspect the bundle, check its origin and confirm permission before importing.
+
+Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dark layout](docs/assets/narrow.png). A checksum records content identity. Confirm the sender independently. Even an aggregate or a difference across runs can disclose sensitive information.
+
+## What runs locally
+
+![A browser or scoped client calls the Go service. It manages private SQLite records, immutable objects, and isolated short-lived workers](docs/assets/architecture.svg)
+
+One Go coordinator serves the embedded UI and `/api/v1`, validates grants, manages the private catalogue and bounds work. It starts isolated workers for parsing and computation. If the isolation check fails, the job stops. Research inputs cannot supply executable code, SQL or a network destination.
+
+* Import CSV, TSV, flat JSON, JSONL and flat Parquet. Review source rights, stable IDs, types, missing tokens and units. Prepare a derived table with typed expressions, grouping, joins or reshaping.
+* Search the [method catalogue](internal/api/methods.go) for summaries, association, group tests, linear models, family adjustments and distribution calculations. Repeated, clustered or weighted observations require an appropriate design. **Tukey/Kramer and Games–Howell are unavailable** during [numerical review](docs/methods/discrepancies.md).
+* [Provider settings](docs/operations/providers.md) open offline. Optional public discovery requires separate configuration and confirmation. The numerical runtimes are pinned build inputs. The reference suite and maintainer tools are separate downloads.
+* Review the [scientific checks](docs/methods/verification.md), [measured performance](docs/evidence/performance.md), [disconnected container rehearsal](docs/evidence/disconnected.md), [operator recovery procedure](docs/maintenance/release.md) and [standalone receipt client](examples/receipt_client.py). Simulation does not certify hosted operation.
+
+## Stewardship
+
+Read [Contributing](CONTRIBUTING.md), [security reporting](SECURITY.md), the [maintainer guides](docs/maintenance/README.md) and [changelog](CHANGELOG.md). Cite the software using [CITATION.cff](CITATION.cff) and cite each source dataset separately.
+
+Original software is [Apache-2.0](LICENSE). Original documentation and [artwork](docs/assets/README.md) are CC BY 4.0. Designated synthetic examples are CC0. See the [boundaries](NOTICE) and [third-party notices](THIRD_PARTY.md).

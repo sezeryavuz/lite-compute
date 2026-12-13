@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420" role="img" aria-labelledby="title detail">
+  <!-- SPDX-License-Identifier: CC-BY-4.0 -->
+  <title id="title">Five measured pairs on a fitted line</title>
+  <desc id="detail">Times zero through four seconds correspond to zero, two, four, six and eight metres. Exact replay matched the recorded core result.</desc>
+  <rect width="1600" height="420" rx="32" fill="#10272a"/>
+  <text x="76" y="108" font-family="Georgia, serif" font-size="94" font-weight="600" fill="#fff7e6" letter-spacing="-4">LiteCompute</text>
+  <text x="142" y="166" font-family="ui-monospace, monospace" font-size="27" font-weight="650" fill="#83e4cf" text-anchor="middle">s</text>
+  <text x="271" y="166" font-family="ui-monospace, monospace" font-size="27" font-weight="650" fill="#83e4cf" text-anchor="middle">m</text>
+  <path d="M84 178H330" fill="none" stroke="#526c69" stroke-width="2"/>
+  <text x="142" y="208" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">0</text>
+  <text x="271" y="208" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">0</text>
+  <path d="M84 218H330" fill="none" stroke="#526c69" stroke-width="1"/>
+  <text x="142" y="248" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">1</text>
+  <text x="271" y="248" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">2</text>
+  <path d="M84 258H330" fill="none" stroke="#526c69" stroke-width="1"/>
+  <text x="142" y="288" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">2</text>
+  <text x="271" y="288" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">4</text>
+  <path d="M84 298H330" fill="none" stroke="#526c69" stroke-width="1"/>
+  <text x="142" y="328" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">3</text>
+  <text x="271" y="328" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">6</text>
+  <path d="M84 338H330" fill="none" stroke="#526c69" stroke-width="1"/>
+  <text x="142" y="368" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">4</text>
+  <text x="271" y="368" font-family="ui-monospace, monospace" font-size="27" font-weight="500" fill="#fff7e6" text-anchor="middle">8</text>
+  <path d="M84 379H333C395 379 365 360 442 360H891" fill="none" stroke="#c3d9cf" stroke-width="2"/>
+  <path d="M454 360V149" fill="none" stroke="#c3d9cf" stroke-width="2"/>
+  <path d="M559 360V312H454" fill="none" stroke="#526c69" stroke-width="1" stroke-dasharray="3 7"/>
+  <path d="M664 360V264H454" fill="none" stroke="#526c69" stroke-width="1" stroke-dasharray="3 7"/>
+  <path d="M769 360V216H454" fill="none" stroke="#526c69" stroke-width="1" stroke-dasharray="3 7"/>
+  <path d="M874 360V168H454" fill="none" stroke="#526c69" stroke-width="1" stroke-dasharray="3 7"/>
+  <text x="442" y="152" font-family="ui-monospace, monospace" font-size="24" font-weight="500" fill="#c3d9cf" text-anchor="end">m</text>
+  <text x="896" y="368" font-family="ui-monospace, monospace" font-size="24" font-weight="500" fill="#c3d9cf">s</text>
+  <text x="566" y="152" font-family="Georgia, serif" font-size="38" font-weight="550" fill="#fff7e6" font-style="italic">y = 2x</text>
+  <path d="M454 360L874 168" fill="none" stroke="#ff9868" stroke-width="6"/>
+  <path d="M874 168L927 144Q946 135 966 135H1028" fill="none" stroke="#ff9868" stroke-width="4"/>
+  <circle cx="454" cy="360" r="12" fill="#83e4cf" stroke="#10272a" stroke-width="3"/>
+  <circle cx="559" cy="312" r="12" fill="#83e4cf" stroke="#10272a" stroke-width="3"/>
+  <circle cx="664" cy="264" r="12" fill="#83e4cf" stroke="#10272a" stroke-width="3"/>
+  <circle cx="769" cy="216" r="12" fill="#83e4cf" stroke="#10272a" stroke-width="3"/>
+  <circle cx="874" cy="168" r="12" fill="#83e4cf" stroke="#10272a" stroke-width="3"/>
+  <rect x="994" y="85" width="535" height="265" rx="24" fill="#122f31" stroke="#526c69" stroke-width="2"/>
+  <text x="1026" y="142" font-family="system-ui, sans-serif" font-size="23" font-weight="700" fill="#c3d9cf" letter-spacing="2">REPLAY RECEIPT</text>
+  <circle cx="1480" cy="135" r="21" fill="#193c3b"/>
+  <path d="M1472 135l6 6 11-13" fill="none" stroke="#83e4cf" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1026" y="209" font-family="system-ui, sans-serif" font-size="28" font-weight="660" fill="#83e4cf" letter-spacing="-0.4">5 pairs · 2 m/s · replay matched</text>
+  <path d="M1026 234H1497" fill="none" stroke="#526c69" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text x="1026" y="277" font-family="system-ui, sans-serif" font-size="23" font-weight="500" fill="#c3d9cf">Core SHA-256 · abbreviated</text>
+  <text x="1026" y="320" font-family="ui-monospace, monospace" font-size="32" font-weight="550" fill="#fff7e6">f337ff1d9f71…</text>
+</svg>
