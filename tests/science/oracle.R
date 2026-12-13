@@ -383,3 +383,9 @@ p <- c(1e-100,1e-90)
 a <- 0.25
 z <- (log(2*p)+log(a)+lbeta(a,0.5))/a
 emit("cutoffHalf", -exp((log(0.5)-z)/2))
+
+# Independent inverse-beta path for positive subnormal probabilities.
+for (df in c(4.5,16,100,1024)) {
+  b <- qbeta(2*tiny.p, df/2,0.5)
+  emit(paste0("tinyT",df*2),-sqrt(df*(1-b)/b))
+}

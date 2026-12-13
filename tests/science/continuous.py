@@ -20,6 +20,7 @@ REF = {
 P = REF["invertGrid"]
 RATIOS = {"F": (2, 2), "Ratio": (12, 2), "Reverse": (2, 12), "Finite": (7.5, 13.5)}
 STUDENTS = {"Cauchy": 1, "Student": 2, "T": 4.5}
+TINY_DF = {"tinyT9": 4.5, "tinyT32": 16, "tinyT200": 100, "tinyT2048": 1024}
 CHIS = {"Chi": 2, "Shape": 5.5}
 PI = D("3.141592653589793238462643383279502884197169399375105820974944")
 # The first eight Stirling corrections in ascending powers of 1/x.
@@ -74,10 +75,10 @@ def log_tail(key, q, upper, shift=64):
             p = gamma(x / 2, D(CHIS[key]) / 2, shift)
             if upper:
                 p = 1 - p
-        elif key in STUDENTS:
+        elif key in STUDENTS or key in TINY_DF:
             if abs(x) < D("1e-12"):
                 return -math.log(2)
-            v = D(STUDENTS[key])
+            v = D(STUDENTS[key] if key in STUDENTS else TINY_DF[key])
             p = beta(v / (v + x * x), v / 2, D(".5"), shift) / 2
             assert (x > 0) == upper
         else:
@@ -151,6 +152,10 @@ def check():
         assert abs(term) < 1e-16
         logp = math.log(scale) - (math.log(2 * math.pi * z2) + z2) / 2
         assert abs(logp - math.log(p)) < 1e-8
+    for key in TINY_DF:
+        for p, q in zip(REF["tinyP"], REF[key], strict=True):
+            assert q < 0 and abs(log_tail(key, q, False) - math.log(p)) < 1e-8
+    print("Sixteen Student cutoffs confirmed independently at the binary64 tail boundary")
     print("Four normal cutoffs independently checked at or below the smallest normal probability")
     count = 0
     for key, _, _, answers in grid():
