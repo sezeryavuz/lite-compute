@@ -28,6 +28,29 @@ function utcTime(seconds){
   return seconds?new Date(seconds*1000).toISOString().replace("T"," ").slice(0,19)+" UTC":"No record";
 }
 
+function storageAlerts(alerts){
+  const actions={
+    LOW_DISK:"Free space is below the protected reserve. Pause writes and check the volume before restarting.",
+    REPLAY_DIFFERENCE:"A saved replay differs. Open its verification report and inspect the first changed layer before relying on it.",
+    REPLAY_REFUSED:"Recent replay inputs or checksums did not match. Compare the original files with a trusted receipt.",
+    REPEATED_FAILURE:"Two or more jobs failed. Review the attempts and capacity before retrying.",
+    BACKUP_OVERDUE:"No current backup recorded within 24 hours. Stop the service and verify a fresh snapshot."
+  };
+  return alerts.length?'<div class="notice" role="alert"><h2>Needs attention</h2><ul>'+
+    alerts.map(code=>'<li>'+esc(actions[code]||code)+'</li>').join("")+'</ul></div>':"";
+}
+
+function workActivity(a,hours){
+  const rows=a.timings.map(t=>[t.activity,t.count,(t.totalMs/t.count).toFixed(1),t.maxMs]);
+  return panel('<h2>Recent work</h2><p>Requests · '+a.requests+' total · '+a.rejected+' rejected<br>'+
+    'Background jobs · '+a.workers+' total · '+a.failed+' failed · '+a.cancelled+' cancelled</p>'+
+    (rows.length?table(["Work","Count","Mean ms","Max ms"],rows):'<p>No completed work in the current window.</p>')+
+    '<p>HTTP timings include retries. A background job is timed separately from the request that submitted it. Queue wait is excluded from job times.</p>'+
+    (a.recent.length?'<h3>Latest issues</h3>'+table(["Time","Work","Code","ms"],a.recent.map(e=>[utcTime(e.time),e.activity,e.code,e.elapsedMs]))+
+      '<h3>Issue totals</h3>'+table(["Code","Count"],Object.entries(a.codes)):"")+
+    '<p>Local memory only · '+a.retained+' of '+a.limit+' events. Entries rotate after '+hours+' h or when the history fills. Restart clears this view. The provider ledger and saved results have separate retention.</p>');
+}
+
 async function showStorage(){
   ownerSection("Storage",'<div id="space">Reading local usage…</div>');
   const el=$("#space");
@@ -42,7 +65,7 @@ async function showStorage(){
     ["Reserved for writes",x.reserved],["Remaining worker space",x.scratchReserved],["Remaining journal space",x.journalReserved],
     ["Total reserved on disk",x.physical],["Control space on disk",x.control],["Control allowance in quota",x.savedControl],["Protected reserve",l.reserve]
   ];
-  el.innerHTML='<div class="split"><div>'+panel(
+  el.innerHTML=storageAlerts(s.alerts)+'<div class="split"><div>'+panel(
     '<span class="kicker">'+esc(l.profile)+' profile</span><h2 class="big">'+humanBytes(x.saved)+'</h2>'+
     '<p>Saved of '+humanBytes(l.saved)+' · '+pct.toFixed(2)+'%</p>'+
     '<meter aria-label="Saved capacity" min="0" max="100" low="80" high="95" optimum="40" value="'+Math.min(pct,100)+'"></meter>'+
@@ -54,14 +77,15 @@ async function showStorage(){
     (s.recovery?'<h3>Last interrupted work</h3><p>'+utcTime(s.recovery.time)+' · observed at startup</p>'+
       table(["Item","Count"],[["Queued checks and jobs",s.recovery.queued],["Running",s.recovery.running],["Cancellation requested",s.recovery.cancelling],["Uncertain provider requests",s.recovery.requests],["Cleared work directories",s.recovery.scratch],["Interrupted uploads or writes",s.recovery.staged]])+
       '<p>Inspect the current drafts and jobs before retrying. Partial writes have a one-hour grace period.</p>':"")+
-    (s.backupOverdue?'<p class="notice">No recorded backup in 24 hours.</p>':'')+
+    (s.restoreAgeSeconds===null?'':'<p>Last restore was '+Math.floor(s.restoreAgeSeconds/3600)+' full hours ago.</p>')+
     '<p>Stop the service for backups. Verify each snapshot and keep its checksum and current access controls separately.</p>')+
+    workActivity(s.activity,l.logHours)+
     '</div><div>'+panel('<h2>What uses space</h2>'+
     table(["Category","Size","Bytes"],categories.map(([label,n])=>[label,humanBytes(n),n]))+
     '<p>Total reserved on disk includes the space still needed for writes, active or queued workers and the journal. Worker slots reuse scratch after cleanup. Control space is separate. Active drafts expire after '+l.draftHours+' h. App diagnostics expire at '+l.logHours+' h or '+s.diagnosticMiB+' MiB. Provider cache is off.</p>'+
     details("Counts, deadlines and admission limits",l))+
     panel('<h2>Activity</h2><p>'+q.active+' active · '+q.queued+' queued · '+q.slotsUsed+' of '+l.slots+' slots in use</p>'+
-    table(["Item","Count"],[["Versions",x.versions],["Attempts",x.attempts],["Failed attempts",s.failedAttempts],["Replay differences",s.replayDifferences]]))+
+    table(["Item","Count"],[["Versions",x.versions],["Attempts",x.attempts],["Failed attempts",s.failedAttempts],["Replay differences",s.replayDifferences],["Method mismatches",s.methodMismatches]]))+
     '</div></div>';
   bind("#refreshSpace",showStorage);
   bind("#cleanup",async()=>{

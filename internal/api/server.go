@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"github.com/sezeryavuz/lite-compute/internal/provider"
 	"io"
 	"mime"
 	"net"
@@ -17,14 +16,17 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/provider"
 	"github.com/sezeryavuz/lite-compute/internal/runner"
 	"github.com/sezeryavuz/lite-compute/web"
 )
 
 type Service struct {
+	activity     activityLog
 	disabled     []string
 	providers    *provider.Manager
 	ticketKey    string
@@ -127,6 +129,9 @@ func limited(r io.Reader, n int64) ([]byte, error) {
 	return b, e
 }
 func send(w http.ResponseWriter, a answer) {
+	if observation, ok := w.(*workResponse); ok {
+		observation.result(a)
+	}
 	if a.status == 0 {
 		return
 	}
@@ -279,6 +284,12 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		if !yes {
 			send(w, fail(401, "AUTHENTICATION", "Pair a session or supply a valid scoped credential."))
 			return
+		}
+		if kind := workClass(method, path); kind != noActivity {
+			begin := time.Now()
+			observed := &workResponse{w, classify("INTERRUPTED")}
+			defer func() { s.observe(kind, observed.reason, begin) }()
+			w = observed
 		}
 		if s.store.SpaceUnsafe() && path != "/storage" && path != "/session" {
 			send(w, storage())

@@ -161,6 +161,34 @@ volume. Do not delete objects or edit the catalogue manually. A withdrawn
 source denies access to dependent versions and runs. An irreversible deletion
 requires a fresh dependency preview and confirmation.
 
+### Review activity and alerts
+
+Open **Settings → Storage** and select **Refresh** to take a local snapshot.
+The owner sees active slots, queue depth, disk headroom, restore age and
+the following alerts. There are no external notifications.
+
+| Alert | What to check |
+| --- | --- |
+| Low disk | Free bytes have dropped below the protected reserve. Stop writes and check the filesystem. |
+| Replay difference | A saved verification reports a difference. Open the first changed layer. The separate method count includes every saved verification where the implementation changed. |
+| Replay refused | A recent replay found inconsistent evidence or inputs. Obtain the original receipt and compare the digests before trying again. |
+| Repeated failure | Two or more failed attempts remain in the catalogue or two background jobs failed in the current activity window. Review request codes and the capacity panel. |
+| Backup overdue | Verify the clock and make a checked snapshot. This includes a missing or future backup time and a last backup over 24 hours ago. |
+
+The rotating activity log holds up to 2,048 numeric entries in memory.
+Each contains the completion time, elapsed milliseconds and two fixed
+categories for the work and outcome. It omits names, record numbers,
+arguments, credentials, requests and responses. Unknown errors use
+`OTHER`. The last 12 issues, counts and timings cover this window only.
+Entries expire at the configured diagnostic age or on process exit,
+whichever happens first. The operator can reduce `logHours` through
+the offline policy procedure. This service writes no activity transcript
+to disk. The 10 MiB disk limit applies separately to recognized diagnostic
+files. Required ledgers, saved research and interruption evidence have
+independent retention.
+
+### Check an interrupted library
+
 After an unexpected shutdown, check **Settings → Storage**. The last
 interruption summary counts queued, active and cancelling work, potential
 provider sends, temporary work directories and staged writes observed at

@@ -11450,6 +11450,378 @@
           "requests"
         ]
       },
+      "Timing": {
+        "type": "object",
+        "properties": {
+          "activity": {
+            "enum": [
+              "import",
+              "prepare",
+              "analyse",
+              "replay",
+              "export",
+              "validation worker",
+              "analysis worker",
+              "replay worker"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2048
+          },
+          "totalMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxMs": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "activity",
+          "count",
+          "totalMs",
+          "maxMs"
+        ]
+      },
+      "Incident": {
+        "type": "object",
+        "properties": {
+          "activity": {
+            "enum": [
+              "import",
+              "prepare",
+              "analyse",
+              "replay",
+              "export",
+              "validation worker",
+              "analysis worker",
+              "replay worker"
+            ]
+          },
+          "time": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "code": {
+            "enum": [
+              "OTHER",
+              "CANCELLED",
+              "CAPACITY",
+              "SAVED_LIMIT",
+              "DISK_RESERVE",
+              "RESOURCE_LIMIT",
+              "OUTPUT_LIMIT",
+              "METHOD",
+              "REFERENCE_HOLD",
+              "BLOCKED",
+              "DIFFERENT",
+              "INCOMPLETE",
+              "CORRUPT",
+              "STORAGE",
+              "SOURCE_SIZE",
+              "FILE_FORMAT",
+              "WORKER_UNAVAILABLE",
+              "WORKER_FAILED",
+              "INTERRUPTED",
+              "INVALID_REQUEST",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "STALE_PREVIEW",
+              "CONFLICT",
+              "PRECISION",
+              "MISSING",
+              "CSV",
+              "EXACT_SCHEMA",
+              "HEADER",
+              "WIDTH",
+              "INVALID_DECIMAL",
+              "MISSING_REQUIRED",
+              "FIELD_SIZE",
+              "RECORD_SIZE",
+              "ENCODING",
+              "RANK",
+              "DESIGN"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "activity",
+          "time",
+          "elapsedMs",
+          "code"
+        ]
+      },
+      "Activity": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "const": 2048
+          },
+          "retained": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2048
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2048
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2048
+          },
+          "workers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2048
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2048
+          },
+          "cancelled": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2048
+          },
+          "replayRefusals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2048
+          },
+          "codes": {
+            "type": "object",
+            "properties": {
+              "OTHER": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "CANCELLED": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "CAPACITY": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "SAVED_LIMIT": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "DISK_RESERVE": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "RESOURCE_LIMIT": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "OUTPUT_LIMIT": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "METHOD": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "REFERENCE_HOLD": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "BLOCKED": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "DIFFERENT": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "INCOMPLETE": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "CORRUPT": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "STORAGE": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "SOURCE_SIZE": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "FILE_FORMAT": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "WORKER_UNAVAILABLE": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "WORKER_FAILED": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "INTERRUPTED": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "INVALID_REQUEST": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "FORBIDDEN": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "NOT_FOUND": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "STALE_PREVIEW": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "CONFLICT": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "PRECISION": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "MISSING": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "CSV": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "EXACT_SCHEMA": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "HEADER": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "WIDTH": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "INVALID_DECIMAL": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "MISSING_REQUIRED": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "FIELD_SIZE": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "RECORD_SIZE": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "ENCODING": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "RANK": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "DESIGN": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              }
+            },
+            "additionalProperties": false
+          },
+          "timings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Timing"
+            },
+            "maxItems": 8
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Incident"
+            },
+            "maxItems": 12
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "limit",
+          "retained",
+          "requests",
+          "rejected",
+          "workers",
+          "failed",
+          "cancelled",
+          "replayRefusals",
+          "codes",
+          "timings",
+          "recent"
+        ]
+      },
       "Storage": {
         "type": "object",
         "properties": {
@@ -11463,7 +11835,26 @@
           },
           "queue": {
             "type": "object",
-            "additionalProperties": true
+            "properties": {
+              "active": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "slotsUsed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "queued": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "active",
+              "slotsUsed",
+              "queued"
+            ]
           },
           "healthy": {
             "type": "boolean"
@@ -11476,6 +11867,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "methodMismatches": {
+            "type": "integer",
+            "minimum": 0
+          },
           "backup": {
             "type": "integer",
             "minimum": 0
@@ -11483,6 +11878,17 @@
           "restore": {
             "type": "integer",
             "minimum": 0
+          },
+          "restoreAgeSeconds": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "backupOverdue": {
             "type": "boolean"
@@ -11496,9 +11902,37 @@
                 "type": "null"
               }
             ]
+          },
+          "activity": {
+            "$ref": "#/components/schemas/Activity"
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "LOW_DISK",
+                "REPLAY_DIFFERENCE",
+                "REPLAY_REFUSED",
+                "REPEATED_FAILURE",
+                "BACKUP_OVERDUE"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 5
+          },
+          "diagnosticMiB": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cacheHours": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cacheEnabled": {
+            "type": "boolean"
           }
         },
-        "additionalProperties": true,
+        "additionalProperties": false,
         "required": [
           "usage",
           "limits",
@@ -11506,8 +11940,17 @@
           "healthy",
           "failedAttempts",
           "replayDifferences",
+          "methodMismatches",
           "backup",
-          "restore"
+          "restore",
+          "restoreAgeSeconds",
+          "activity",
+          "alerts",
+          "backupOverdue",
+          "recovery",
+          "diagnosticMiB",
+          "cacheHours",
+          "cacheEnabled"
         ]
       },
       "Cleanup": {

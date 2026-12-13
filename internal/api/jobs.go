@@ -188,6 +188,7 @@ func (q *queue) checkTransition(err error) {
 	}
 }
 func (q *queue) execute(t *task) {
+	begin := time.Now()
 	s := q.s
 	st := s.store
 	j := t.job
@@ -203,8 +204,13 @@ func (q *queue) execute(t *task) {
 		j.Progress = 10
 		return Update(tx, j.ID, j)
 	})
+	kind := analysisJob
+	if j.Reference != nil {
+		kind = replayJob
+	}
 	if e != nil {
 		q.checkTransition(e)
+		s.finished(kind, "", nil, e, begin)
 		return
 	}
 	var r Run
@@ -259,6 +265,7 @@ func (q *queue) execute(t *task) {
 			err = st.Tx(record)
 		}
 		q.checkTransition(err)
+		s.finished(kind, j.State, j.Error, err, begin)
 	}()
 	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || j.Reference == nil && !st.Valid(v.Input()) {
 		return

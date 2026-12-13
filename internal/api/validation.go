@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"time"
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -125,11 +126,13 @@ func currentValidation(tx *sql.Tx, previous Draft) (Draft, error) {
 }
 
 func (q *queue) validate(t *task) {
+	begin := time.Now()
 	s := q.s
 	d := *t.draft
 	a := fail(503, "INTERRUPTED", "Validation interrupted. Review the draft before trying again.")
 	defer func() {
 		_ = recover()
+		var done Validation
 		record := func(tx *sql.Tx) error {
 			current, e := currentValidation(tx, d)
 			if e != nil {
@@ -163,6 +166,7 @@ func (q *queue) validate(t *task) {
 				}
 				v.State = "succeeded"
 			}
+			done = *v
 			return Update(tx, current.ID, current)
 		}
 		var err error
@@ -177,6 +181,7 @@ func (q *queue) validate(t *task) {
 			err = s.store.Tx(record)
 		}
 		q.checkTransition(err)
+		s.finished(validationJob, done.State, done.Error, err, begin)
 	}()
 	e := s.store.Tx(func(tx *sql.Tx) error {
 		current, e := currentValidation(tx, d)

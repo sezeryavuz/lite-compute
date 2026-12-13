@@ -68,6 +68,8 @@ def exercise(root):
                 denied = c.post("/datasets/" + spare + "/drafts", raw, expected=429)
                 assert denied["error"]["code"] == "SAVED_LIMIT"
             assert usage()["catalogue"] == observed["catalogue"]
+            counts = c.get("/storage")["activity"]
+            assert counts["rejected"] == counts["codes"]["SAVED_LIMIT"] == 25
             assert usage()["staging"] == usage()["reserved"] == 0
             assert package == c.export(run)
             key = uuid.uuid4().hex

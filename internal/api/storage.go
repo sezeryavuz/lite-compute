@@ -3,10 +3,11 @@ package api
 
 import (
 	"database/sql"
-	. "github.com/sezeryavuz/lite-compute/internal/model"
 	"net/http"
 	"strings"
 	"time"
+
+	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
 func (s *Service) storageRoutes() {
@@ -22,20 +23,60 @@ func (s *Service) capacity(c *call) answer {
 	counts := Map{"active": len(q.active), "slotsUsed": q.slots, "queued": len(q.pending)}
 	q.mu.Unlock()
 	x := s.store.Space()
-	var lastBackup, lastRestore, failed, replays int64
+	var lastBackup, lastRestore, failed, replays, methods int64
 	db := s.store.DB
 	if db.QueryRow("SELECT coalesce(max(time) FILTER(WHERE kind='backup'),0),coalesce(max(time) FILTER(WHERE kind='restore'),0) FROM events").Scan(&lastBackup, &lastRestore) != nil {
 		return storage()
 	}
-	if db.QueryRow(`SELECT count(*) FILTER(WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state')='failed'),count(*) FILTER(WHERE kind='run' AND json_extract(CAST(doc AS TEXT),'$.verification.state')='different') FROM records`).Scan(&failed, &replays) != nil {
+	if db.QueryRow(`SELECT
+        count(*) FILTER(WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state')='failed'),
+        count(*) FILTER(WHERE kind='run' AND json_extract(CAST(doc AS TEXT),'$.verification.state')='different'),
+        count(*) FILTER(WHERE kind='run' AND EXISTS(
+            SELECT 1 FROM json_each(CAST(doc AS TEXT),'$.verification.differences') WHERE value='method'))
+        FROM records WHERE kind IN ('job','run')`).Scan(&failed, &replays, &methods) != nil {
 		return storage()
 	}
 	latest, e := s.store.LastRecovery()
 	if e != nil {
 		return storage()
 	}
-	return ok(Map{"recovery": latest, "usage": x, "limits": s.store.Limits, "queue": counts, "healthy": s.store.Healthy(), "failedAttempts": failed, "replayDifferences": replays, "backup": lastBackup, "backupOverdue": lastBackup < Now()-86400, "restore": lastRestore, "cacheEnabled": false, "cacheHours": 6, "diagnosticMiB": 10})
+	now := Now()
+	var restoreAge *int64
+	if lastRestore > 0 && lastRestore <= now {
+		seconds := now - lastRestore
+		restoreAge = &seconds
+	}
+	late := lastBackup < now-86400 || lastBackup > now
+	history := s.activity.snapshot(s.store.Limits.LogHours)
+	alerts := storageWarnings(history, failed, replays, late, x.Free < s.store.Limits.Reserve)
+	return ok(Map{
+		"recovery": latest, "usage": x, "limits": s.store.Limits, "queue": counts, "healthy": s.store.Healthy(),
+		"failedAttempts": failed, "replayDifferences": replays, "methodMismatches": methods,
+		"backup": lastBackup, "backupOverdue": late, "restore": lastRestore, "restoreAgeSeconds": restoreAge,
+		"cacheEnabled": false, "cacheHours": 6, "diagnosticMiB": 10, "activity": history, "alerts": alerts,
+	})
 }
+
+func storageWarnings(history statistics, failed, replays int64, late, reserve bool) []string {
+	alerts := []string{}
+	if reserve {
+		alerts = append(alerts, "LOW_DISK")
+	}
+	if replays != 0 {
+		alerts = append(alerts, "REPLAY_DIFFERENCE")
+	}
+	if history.ReplayRefusals > 0 {
+		alerts = append(alerts, "REPLAY_REFUSED")
+	}
+	if failed >= 2 || history.Failures >= 2 {
+		alerts = append(alerts, "REPEATED_FAILURE")
+	}
+	if late {
+		alerts = append(alerts, "BACKUP_OVERDUE")
+	}
+	return alerts
+}
+
 func (s *Service) sweep(c *call) answer {
 	var x struct {
 		Revision string `json:"revision"`
@@ -86,6 +127,7 @@ func (s *Service) expiry() {
 			return
 		case <-t.C:
 			s.providers.Expire()
+			s.activity.expire(s.store.Limits.LogHours)
 			s.queue.mu.Lock()
 			if s.ctx.Err() == nil {
 				s.queue.prune()

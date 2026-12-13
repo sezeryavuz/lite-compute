@@ -89,6 +89,10 @@ def main(c):
 
     compare(c, v, rewrite(modified, "result.json", adjust), "method")
     assert c.replay(v, bundle)["result"]["hashes"] == r["result"]["hashes"]
+    state = c.get("/storage")
+    assert state["methodMismatches"] == 1 and state["replayDifferences"] == 3
+    assert state["activity"]["replayRefusals"] == 2
+    assert {"REPLAY_DIFFERENCE", "REPLAY_REFUSED"} <= set(state["alerts"])
     print("Parser, preparation and numerical source hashes, integrity and first changes verified")
 
 

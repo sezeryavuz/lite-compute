@@ -58,6 +58,12 @@ def run(browser, root):
         press("Settings")
         press("Storage")
         expect(page.locator("#space")).to_contain_text("Last backup")
+        expect(page.get_by_role("alert")).to_contain_text("No current backup")
+        expect(page.locator("#space")).to_contain_text("Background jobs · 1 total")
+        expect(page.locator("#space")).to_contain_text("analysis worker")
+        page.set_viewport_size({"width": 320, "height": 780})
+        fit()
+        page.set_viewport_size({"width": 640, "height": 800})
         fit()
         database = root / "catalog.sqlite"
         prior = sha(database.read_bytes())

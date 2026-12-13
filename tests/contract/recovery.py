@@ -74,6 +74,7 @@ def main(d):
     with service(lib, False) as (host, code, _):
         a = Client(host, code)
         assert a.get("/storage")["limits"] == limits
+        assert not a.get("/storage")["backupOverdue"]
         p, h = a.call("GET", "/datasets/" + ids[0] + "/deletion-preview")
         removal = {"confirmation": "delete dataset and dependent records", "revision": p["revision"]}
         a.call("DELETE", "/datasets/" + ids[0], removal, match='"invalid"', expected=412)
@@ -94,6 +95,10 @@ def main(d):
         Client(host, bearer=grant).get("/versions/" + v["id"], expected=401)
         a = Client(host, code)
         assert a.get("/storage")["limits"] == limits
+        restore = a.get("/storage")
+        assert restore["restoreAgeSeconds"] is not None
+        assert 0 <= restore["restoreAgeSeconds"] <= time.monotonic() - start + 1
+        assert restore["activity"]["retained"] == 0
         assert a.get("/runs/" + r["id"]) == r
         check(v, a.replay(v, package), 0)
         for vid in other:

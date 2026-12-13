@@ -426,6 +426,25 @@ capacity. Concurrent requests can still compete for execution slots and
 the job queue. A withdrawn or expired grant stops an unfinished upload
 and releases its staging allowance.
 
+## Check local activity
+
+Use owner-only `GET /storage` to read `activity`, `alerts` and `queue`.
+`restoreAgeSeconds` is null when the last restore is missing or in the
+future. `methodMismatches` counts saved replays with a method difference.
+`replayDifferences` counts saved verifications with state `different`.
+These counters cover the catalogue. See [alert conditions](operations/local.md#review-activity-and-alerts).
+
+Within the bounded activity window, `requests` counts completed authenticated
+import, preparation, analysis, export creation and replay requests. It
+includes previews and duplicate requests. `rejected` counts unsuccessful
+responses. `workers` counts background attempts that reached execution.
+Failures and cancellations have separate counts. Submissions and executed
+jobs have separate timings. A repeated lookup of a prior submission can
+increase the request count without starting another worker. Job timings
+exclude the queue wait. Elapsed times are in whole milliseconds. Reading
+storage or previewing cleanup contributes no event. Use the independent
+provider ledger to check billable units and remaining capacity.
+
 ## Reconcile failures
 
 Keep the key, request bytes, confirmation headers and target together in
