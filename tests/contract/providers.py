@@ -1,75 +1,97 @@
 """Simulation only. No live adapter transport is created."""
-from client import Client, service, rights
-from pathlib import Path
+
 import json
 import tempfile
 import uuid
+from pathlib import Path
+
+from client import Client, rights, service
 
 
 def main():
-    settings="/settings/providers"
-    zen=settings+"/zenodo"
-    root="/providers/zenodo"
-    canary=uuid.uuid4().hex
+    settings = "/settings/providers"
+    zen = settings + "/zenodo"
+    root = "/providers/zenodo"
+    canary = uuid.uuid4().hex
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-provider-") as tmp:
-        db=Path(tmp)/"library"
-        with service(db,extra=("--simulate-providers",)) as (host,code,_):
-            c=Client(host,code)
-            assert c.get(settings)["usage"]["metadata"]==0
-            c.post(zen+"/connect",dict(confirm=True))
-            preview=c.post(zen+"/tests/preview")
-            key=uuid.uuid4().hex
-            test=dict(confirmation=preview["confirmation"])
-            assert c.post(zen+"/tests",test,key=key)["reachable"]
-            assert c.post(zen+"/tests",test,key=key)["previousStatus"] == 200
-            assert c.get(settings)["usage"]["metadata"]==1
-            c.headers["Submission-Id"]=uuid.uuid4().hex
-            grant=c.post(zen+"/credentials",dict(secret=canary))
+        db = Path(tmp) / "library"
+        with service(db, extra=("--simulate-providers",)) as (host, code, _):
+            c = Client(host, code)
+            assert c.get(settings)["usage"]["metadata"] == 0
+            c.post(zen + "/connect", dict(confirm=True))
+            preview = c.post(zen + "/tests/preview")
+            key = uuid.uuid4().hex
+            test = dict(confirmation=preview["confirmation"])
+            assert c.post(zen + "/tests", test, key=key)["reachable"]
+            assert c.post(zen + "/tests", test, key=key)["previousStatus"] == 200
+            assert c.get(settings)["usage"]["metadata"] == 1
+            c.headers["Submission-Id"] = uuid.uuid4().hex
+            grant = c.post(zen + "/credentials", dict(secret=canary))
             assert canary not in json.dumps(grant)
-            c.post(zen+"/credentials",dict(secret=canary+"X"),expected=409)
-            c.headers["Submission-Id"]=uuid.uuid4().hex
-            _,h=c.call("PUT",zen+"/credentials/"+grant["handle"],dict(secret=canary+"2"))
+            c.post(zen + "/credentials", dict(secret=canary + "X"), expected=409)
+            c.headers["Submission-Id"] = uuid.uuid4().hex
+            _, h = c.call("PUT", zen + "/credentials/" + grant["handle"], dict(secret=canary + "2"))
             assert "no-store" in h["Cache-Control"]
-            c.call("DELETE",zen+"/credentials/"+grant["handle"],expected=404)
-            c.post(zen+"/disconnect")
-            c.post(zen+"/connect",dict(confirm=True))
+            c.call("DELETE", zen + "/credentials/" + grant["handle"], expected=404)
+            c.post(zen + "/disconnect")
+            c.post(zen + "/connect", dict(confirm=True))
             import time
+
             time.sleep(1.3)
-            action=dict(operation="search",term="synthetic",page=1,size=10)
-            preview=c.post(root+"/previews",action)
-            results=c.post(root+"/searches",dict(**action,confirmation=preview["confirmation"]))
-            rec=results["results"][0]
-            assert results["nextPage"]==2
-            assert rec["title"]=="Synthetic measurements"
-            assert rec["files"][0]["key"]=="example.csv"
-            d=c.dataset("Synthetic matching file",dict(rights,source="Zenodo",fetch=True,version=rec["versionDoi"]))
-            action=dict(operation="file",dataset=d,recordId=rec["recordId"],versionDoi=rec["versionDoi"],
-                        metadataDigest=rec["metadataDigest"],file=rec["files"][0],searchId=results["searchId"])
-            preview=c.post(root+"/previews",action)
+            action = dict(operation="search", term="synthetic", page=1, size=10)
+            preview = c.post(root + "/previews", action)
+            results = c.post(root + "/searches", dict(**action, confirmation=preview["confirmation"]))
+            rec = results["results"][0]
+            assert results["nextPage"] == 2
+            assert rec["title"] == "Synthetic measurements"
+            assert rec["files"][0]["key"] == "example.csv"
+            d = c.dataset(
+                "Synthetic matching file",
+                dict(rights, source="Zenodo", fetch=True, version=rec["versionDoi"]),
+            )
+            action = dict(
+                operation="file",
+                dataset=d,
+                recordId=rec["recordId"],
+                versionDoi=rec["versionDoi"],
+                metadataDigest=rec["metadataDigest"],
+                file=rec["files"][0],
+                searchId=results["searchId"],
+            )
+            preview = c.post(root + "/previews", action)
             time.sleep(1.3)
-            draft=c.post("/datasets/"+d+"/fetches",dict(**action,confirmation=preview["confirmation"]),expected=202)
-            schema=dict(format="csv",columns=[dict(id="key",name="key",type="id"),
-                       dict(id="reading",name="reading",type="int64",unit="1")])
-            u,h=c.call("PUT","/drafts/"+draft["id"]+"/schema",schema)
-            v=c.post("/datasets/"+d+"/versions",dict(draft=draft["id"]),match=h["ETag"])
-            assert v["table"]["sample"]==[["001","8"],["002","9"]]
-            assert v["origin"]["metadataDigest"]==rec["metadataDigest"]
-            status=c.get(settings)
-            assert status["usage"]["metadata"]==3 and status["usage"]["transfers"]==1
+            draft = c.post(
+                "/datasets/" + d + "/fetches",
+                dict(**action, confirmation=preview["confirmation"]),
+                expected=202,
+            )
+            schema = dict(
+                format="csv",
+                columns=[
+                    dict(id="key", name="key", type="id"),
+                    dict(id="reading", name="reading", type="int64", unit="1"),
+                ],
+            )
+            u, h = c.call("PUT", "/drafts/" + draft["id"] + "/schema", schema)
+            v = c.post("/datasets/" + d + "/versions", dict(draft=draft["id"]), match=h["ETag"])
+            assert v["table"]["sample"] == [["001", "8"], ["002", "9"]]
+            assert v["origin"]["metadataDigest"] == rec["metadataDigest"]
+            status = c.get(settings)
+            assert status["usage"]["metadata"] == 3 and status["usage"]["transfers"] == 1
             assert canary not in json.dumps(status)
-            old,h=c.call("GET",settings)
-            limits=dict(old["requested"],metadataAttempts24h=2)
-            status,_=c.call("PUT",zen+"/limits",limits,match=h["ETag"])
-            assert status["localRemaining"]["metadata"]==0
-        assert canary.encode() not in (db/"catalog.sqlite").read_bytes()
-        with service(db,fresh=False) as (host,code,_):
-            c=Client(host,code)
-            status=c.get(settings)
-            assert status["usage"]["metadata"]==3 and not status["connected"]
-            c.post(zen+"/connect",dict(confirm=True),expected=422)
-            assert c.get("/versions/"+v["id"])["raw"]==v["raw"]
+            old, h = c.call("GET", settings)
+            limits = dict(old["requested"], metadataAttempts24h=2)
+            status, _ = c.call("PUT", zen + "/limits", limits, match=h["ETag"])
+            assert status["localRemaining"]["metadata"] == 0
+        assert canary.encode() not in (db / "catalog.sqlite").read_bytes()
+        with service(db, fresh=False) as (host, code, _):
+            c = Client(host, code)
+            status = c.get(settings)
+            assert status["usage"]["metadata"] == 3 and not status["connected"]
+            c.post(zen + "/connect", dict(confirm=True), expected=422)
+            assert c.get("/versions/" + v["id"])["raw"] == v["raw"]
         print("offline settings, key rotation, record selection, confirmed transfer and restart passed")
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()

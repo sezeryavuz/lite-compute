@@ -1,9 +1,9 @@
 """Acquire pinned archives, prune development files and check the installed tree."""
+
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import shutil
 import subprocess
@@ -11,6 +11,7 @@ import sys
 import tempfile
 import urllib.request
 import zipfile
+from pathlib import Path
 
 here = Path(__file__).resolve().parent
 
@@ -30,30 +31,47 @@ def tree(root):
             target = os.readlink(path)
             if "/" in target or target in {".", ".."}:
                 raise ValueError("unexpected symlink")
-            value = "L"+target
+            value = "L" + target
         elif path.is_file():
-            value = "F"+sha(path)
+            value = "F" + sha(path)
         elif path.is_dir():
             continue
         else:
             raise ValueError("unexpected file")
-        digest.update((path.relative_to(root).as_posix()+"\0"+value+"\n").encode())
+        digest.update((path.relative_to(root).as_posix() + "\0" + value + "\n").encode())
     return digest.hexdigest()
 
 
 def fetch(path, url, expected):
     if not path.exists() and not os.environ.get("LC_OFFLINE"):
         with tempfile.TemporaryDirectory(prefix="acquire-", dir=path.parent) as tmp:
-            temp = Path(tmp)/"download"
+            temp = Path(tmp) / "download"
             if shutil.which("curl"):
-                subprocess.run(["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
-                                "--retry", "3", "-fsSL", url, "-o", str(temp)], check=True)
+                subprocess.run(
+                    [
+                        "curl",
+                        "-q",
+                        "--proto",
+                        "=https",
+                        "--proto-redir",
+                        "=https",
+                        "--retry",
+                        "3",
+                        "-fsSL",
+                        url,
+                        "-o",
+                        str(temp),
+                    ],
+                    check=True,
+                )
             else:
+
                 class HTTPSOnly(urllib.request.HTTPRedirectHandler):
                     def redirect_request(self, req, fp, code, msg, headers, newurl):
                         if not newurl.startswith("https://"):
                             raise ValueError("insecure redirect")
                         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
                 opener = urllib.request.build_opener(HTTPSOnly)
                 with opener.open(url, timeout=90) as stream, temp.open("xb") as output:
                     shutil.copyfileobj(stream, output)
@@ -77,8 +95,15 @@ def prune(runtime):
                 path.unlink()
             else:
                 shutil.rmtree(path)
-    for name in ["include", "share", "lib/python3.13/ensurepip", "lib/python3.13/idlelib",
-                 "lib/python3.13/tkinter", "lib/python3.13/turtledemo", "lib/python3.13/venv"]:
+    for name in [
+        "include",
+        "share",
+        "lib/python3.13/ensurepip",
+        "lib/python3.13/idlelib",
+        "lib/python3.13/tkinter",
+        "lib/python3.13/turtledemo",
+        "lib/python3.13/venv",
+    ]:
         if (runtime / name).is_dir():
             shutil.rmtree(runtime / name)
     for path in list(runtime.rglob("tests")) + list(runtime.rglob("__pycache__")):

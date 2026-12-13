@@ -10,8 +10,9 @@ MIB = 1 << 20
 class Reject(Exception):
     def __init__(self, code, message, column="", records=()):
         super().__init__(code)
-        self.error = dict(code=code, message=message, column=column, records=list(records)[:64],
-                          retryable=False)
+        self.error = dict(
+            code=code, message=message, column=column, records=list(records)[:64], retryable=False
+        )
 
 
 def need(ok, code="RECIPE", message="Review method options, types and input columns.", **kwargs):
@@ -24,8 +25,9 @@ def fields(obj, required, optional=()):
 
 
 def canonical(x):
-    return json.dumps(x, separators=(",", ":"), sort_keys=True, allow_nan=False,
-                      ensure_ascii=False).encode()
+    return json.dumps(
+        x, separators=(",", ":"), sort_keys=True, allow_nan=False, ensure_ascii=False
+    ).encode()
 
 
 def digest(x):

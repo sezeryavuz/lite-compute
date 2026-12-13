@@ -1,12 +1,13 @@
 """Build a private, relocatable installation without global package changes."""
+
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
-from pathlib import Path
 import platform
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from runtime import fetch, tree
 
@@ -26,16 +27,26 @@ def configure(target):
     cache = Path(os.getenv("LC_DOWNLOADS", build / "downloads"))
     cache.mkdir(exist_ok=True, parents=True)
     location = build / "tools" / go
-    os.environ.update(GOWORK="off", GOTOOLCHAIN="local", GOENV="off", GOFLAGS="-mod=readonly",
-                      GOCACHE=str(build / "cache/go"), GOPATH=str(build / "modules"),
-                      GOPROXY="off" if os.getenv("LC_OFFLINE") else "https://proxy.golang.org",
-                      GOSUMDB="sum.golang.org", GOPRIVATE="", GONOPROXY="", GONOSUMDB="",
-                      PYTHONDONTWRITEBYTECODE="1", PYTHON=sys.executable)
+    os.environ.update(
+        GOWORK="off",
+        GOTOOLCHAIN="local",
+        GOENV="off",
+        GOFLAGS="-mod=readonly",
+        GOCACHE=str(build / "cache/go"),
+        GOPATH=str(build / "modules"),
+        GOPROXY="off" if os.getenv("LC_OFFLINE") else "https://proxy.golang.org",
+        GOSUMDB="sum.golang.org",
+        GOPRIVATE="",
+        GONOPROXY="",
+        GONOSUMDB="",
+        PYTHONDONTWRITEBYTECODE="1",
+        PYTHON=sys.executable,
+    )
     if not (location / "go/bin/go").is_file():
         fetch(cache / archive, "https://go.dev/dl/" + archive, config[target])
         location.mkdir(exist_ok=True, parents=True)
         run("tar", "-xzf", cache / archive, "-C", location)
-    os.environ["PATH"] = str(location/"go/bin") + os.pathsep + os.environ["PATH"]
+    os.environ["PATH"] = str(location / "go/bin") + os.pathsep + os.environ["PATH"]
     if subprocess.check_output(["go", "env", "GOVERSION"], cwd=root).decode().strip() != go:
         sys.exit("Incorrect toolchain")
     run("go", "mod", "download")
@@ -53,7 +64,7 @@ def main():
     dest = build / target
     if (dest / "python").exists():
         expected = json.loads((packaging / "runtime.tree.json").read_text())
-        if tree(dest/"python") != expected[target]:
+        if tree(dest / "python") != expected[target]:
             sys.exit("Unexpected runtime tree. Preserve this build and use a clean checkout.")
     run("make", "build", "runtime", "notices")
     run(dest / "litecompute", "probe")

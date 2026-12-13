@@ -1,13 +1,13 @@
 """Isolated Chromium acceptance. Only generated examples and a loopback service."""
+
 import os
-from pathlib import Path
 import tempfile
 import time
+from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright, expect
-
 from client import service
+from playwright.sync_api import expect, sync_playwright
 
 
 def run(browser, root, attempt, bundle):
@@ -27,7 +27,7 @@ def run(browser, root, attempt, bundle):
         page = context.new_page()
         page.set_default_timeout(30000)
         page.on("pageerror", lambda err: errors.append(err.name))
-        page.goto("http://"+host+"/")
+        page.goto("http://" + host + "/")
         page.get_by_label("Owner code").fill(code)
         page.keyboard.press("Enter")
 
@@ -40,14 +40,15 @@ def run(browser, root, attempt, bundle):
             if os.getenv("LC_CAPTURES"):
                 dest = Path(os.environ["LC_CAPTURES"])
                 dest.mkdir(parents=True, exist_ok=True)
-                page.screenshot(path=str(dest/(name+".png")), animations="disabled", full_page=True)
+                page.screenshot(path=str(dest / (name + ".png")), animations="disabled", full_page=True)
 
         def export(name):
             press("Export")
             page.get_by_label("Export mode").select_option("full")
             press("Review files")
             expect(page.locator("#save")).to_be_visible()
-            if name=="motion.lcr":capture("export")
+            if name == "motion.lcr":
+                capture("export")
             with page.expect_download() as download:
                 press("Confirm and save")
             download.value.save_as(str(root / name))
@@ -66,7 +67,7 @@ def run(browser, root, attempt, bundle):
             capture("exclusions")
             press("Run analysis")
             expect(page.get_by_role("heading", name="2 m/s", exact=True)).to_be_visible()
-            print("motion browser start to fit", round(time.monotonic()-start,3))
+            print("motion browser start to fit", round(time.monotonic() - start, 3))
             capture("motion")
             export("motion.lcr")
             press("Correct record 5")
@@ -78,33 +79,38 @@ def run(browser, root, attempt, bundle):
             expect(page.get_by_text("Record 5 · c2 changed from 8 to 9.")).to_be_visible()
             capture("correction")
             export("corrected.lcr")
-            for name,title in (("Assay","B minus A"),("Factorial","Coefficients")):
+            for name, title in (("Assay", "B minus A"), ("Factorial", "Coefficients")):
                 press("Library")
-                began=time.monotonic()
-                press("Open "+name+" sample")
+                began = time.monotonic()
+                press("Open " + name + " sample")
                 press("Confirm rights and validate")
                 press("Freeze version")
-                if name=="Assay":
+                if name == "Assay":
                     press("Preview changes")
                     press("Freeze prepared version")
                 page.locator("#designReview").check()
-                if name=="Assay":
+                if name == "Assay":
                     page.get_by_label("Missing required values").select_option("complete_cases")
                 press("Preview selection")
                 press("Run analysis")
-                expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible(timeout=30000)
-                print(name,"browser",round(time.monotonic()-began,3))
+                expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible(timeout=30000)
+                print(name, "browser", round(time.monotonic() - began, 3))
                 capture(name.lower())
-                export(name.lower()+".lcr")
+                export(name.lower() + ".lcr")
         else:
-            for name, title in [("assay.lcr","B minus A"),("factorial.lcr","Coefficients"),("motion.lcr","2 m/s"),("corrected.lcr","2.2 m/s")]:
+            for name, title in [
+                ("assay.lcr", "B minus A"),
+                ("factorial.lcr", "Coefficients"),
+                ("motion.lcr", "2 m/s"),
+                ("corrected.lcr", "2.2 m/s"),
+            ]:
                 press("Replay")
                 page.locator("#bundle").set_input_files(str(root / name))
                 press("Inspect bundle")
                 page.locator("#permit").check()
                 press("Import and replay")
                 expect(page.get_by_text("Fresh replay · exact match")).to_be_visible(timeout=30000)
-                expect(page.get_by_role("heading",name=title,exact=True)).to_be_visible()
+                expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             capture("replay")
         page.set_viewport_size({"width": 320, "height": 700})
         page.emulate_media(color_scheme="dark", reduced_motion="reduce")
@@ -117,8 +123,11 @@ def run(browser, root, attempt, bundle):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-browser-") as d, sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True,
-                                     args=["--disable-background-networking","--disable-component-update"])
+        browser = pw.chromium.launch(
+            channel="chrome",
+            headless=True,
+            args=["--disable-background-networking", "--disable-component-update"],
+        )
         try:
             for i in (1, 2):
                 run(browser, Path(d), i, None)

@@ -1,9 +1,10 @@
 """Independent ordered and grouped hashes for the synthetic, padded integer table."""
+
 # SPDX-License-Identifier: Apache-2.0
-from hashlib import sha256
 import json
 import struct
 import sys
+from hashlib import sha256
 
 
 def digest(value):
@@ -31,7 +32,10 @@ class Ordered:
 
     def result(self):
         self.flush()
-        return {"rows": self.rows, "typed": digest(dict(types=self.types, rows=self.rows, chunks=self.chunks))}
+        return {
+            "rows": self.rows,
+            "typed": digest(dict(types=self.types, rows=self.rows, chunks=self.chunks)),
+        }
 
 
 def oracle(n, width):
@@ -43,22 +47,26 @@ def oracle(n, width):
     # Sum the arithmetic progression for each group independently of traversal.
     for k in range(100):
         m = n // 100
-        total = m * (n-k) - 50 * m * (m-1)
+        total = m * (n - k) - 50 * m * (m - 1)
         grouped.accept([str(k), {"f64": struct.pack(">d", float(total)).hex()}])
     # Generate by measurement value, not by file ordinal.
-    pads = [37*j for j in range(width-2)]
+    pads = [37 * j for j in range(width - 2)]
+
     def values(value):
-        return [str((n-value) % 100), str(value)] + [str((value+offset) % 100000) for offset in pads]
-    for value in range(n,0,-1):
+        return [str((n - value) % 100), str(value)] + [str((value + offset) % 100000) for offset in pads]
+
+    for value in range(n, 0, -1):
         row = values(value)
         source.accept(row)
         if int(row[0]) == 49:
             filtered.accept(row)
-    for value in range(1,n+1):
+    for value in range(1, n + 1):
         ordered.accept(values(value))
-    return dict(validate=source.result(), filter=filtered.result(), sort=ordered.result(), group=grouped.result())
+    return dict(
+        validate=source.result(), filter=filtered.result(), sort=ordered.result(), group=grouped.result()
+    )
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     large = "--large" in sys.argv
-    print(json.dumps(oracle(10000000,40) if large else oracle(1500000,20),indent=2))
+    print(json.dumps(oracle(10000000, 40) if large else oracle(1500000, 20), indent=2))

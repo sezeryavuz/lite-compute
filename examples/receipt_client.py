@@ -1,4 +1,5 @@
 """Standalone loopback reader. Accept a one-use JSON request on stdin."""
+
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import http.client
@@ -28,7 +29,7 @@ def compare(spec):
         if match:
             headers["If-Match"] = match
         try:
-            c.request("POST" if request is not None else "GET", "/api/v1"+path, body, headers)
+            c.request("POST" if request is not None else "GET", "/api/v1" + path, body, headers)
             r = c.getresponse()
             data = r.read(65537)
             if r.status not in {200, 201} or len(data) > 65536:
@@ -44,7 +45,7 @@ def compare(spec):
     def receipt(run):
         path = f"/runs/{run}/exports"
         request = {"mode": "receipt", "audience": "lab"}
-        m, tag = call(path+"/preview", request)
+        m, tag = call(path + "/preview", request)
         if m["format"] != "litecompute@1" or m["mode"] != "receipt" or len(m["parts"]) != 1:
             raise ValueError("unexpected disclosure")
         item = m["parts"][0]
@@ -53,7 +54,7 @@ def compare(spec):
         ex, _ = call(path, request, tag)
         if ex["manifest"] != m or not re.fullmatch("[A-Z2-7]{26}", ex["id"]):
             raise ValueError("manifest changed")
-        data, _ = call("/exports/"+ex["id"]+"/parts/result.json", raw=True)
+        data, _ = call("/exports/" + ex["id"] + "/parts/result.json", raw=True)
         if len(data) != item["bytes"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
             raise ValueError("corrupt payload")
         r = json.loads(data)
@@ -63,8 +64,12 @@ def compare(spec):
 
     left, right = receipt(spec["original"]), receipt(spec["replay"])
     slope = left["estimates"]["slope"]
-    return {"sameSummary": left == right, "slope": str(Fraction(slope["value"])),
-            "unit": slope["unit"], "counts": left["counts"]}
+    return {
+        "sameSummary": left == right,
+        "slope": str(Fraction(slope["value"])),
+        "unit": slope["unit"],
+        "counts": left["counts"],
+    }
 
 
 if __name__ == "__main__":

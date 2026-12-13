@@ -1,10 +1,11 @@
 """Bundle upstream copyright and license texts with the offline runtime."""
+
 # SPDX-License-Identifier: Apache-2.0
 import os
-from pathlib import Path
 import shutil
 import sys
 import tarfile
+from pathlib import Path
 
 from runtime import fetch
 
@@ -22,6 +23,6 @@ with tarfile.open(archive, "r:gz") as source:
         name = Path(item.name)
         if len(name.parts) == 2 and name.name.startswith("LICENSE") and item.isfile():
             (out / name.name).write_bytes(source.extractfile(item).read())
-assert (out/"LICENSE.cpython.txt").exists()
+assert (out / "LICENSE.cpython.txt").exists()
 for name in ["LICENSE", "NOTICE"]:
-    shutil.copyfile(name, target/name)
+    shutil.copyfile(name, target / name)

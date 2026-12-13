@@ -1,150 +1,189 @@
 """Scaled least squares with independent QR and SVD solves and HC3 inference."""
+
 import math
 
 import numpy as np
-from scipy import linalg, stats, special
-
-from common import need, unit, real
+from common import need, real, unit
 from expressions import product, quotient
 from inference import probability
+from scipy import linalg, special, stats
 
 
 def design(a):
-    r=a.r
-    values={}
-    units={}
-    refs=r.get("references",{})
+    r = a.r
+    values = {}
+    units = {}
+    refs = r.get("references", {})
     for i in r["predictors"]:
         if i in refs:
-            col=a.cols[i]
-            labels=np.asarray(a.data[i])
-            need(set(labels)==set(col["levels"]),"EMPTY_LEVEL","Every declared model level must be observed.")
+            col = a.cols[i]
+            labels = np.asarray(a.data[i])
+            need(
+                set(labels) == set(col["levels"]),
+                "EMPTY_LEVEL",
+                "Every declared model level must be observed.",
+            )
             for level in col["levels"]:
-                if level==refs[i]:continue
-                label=i+"["+level+"]"
-                values[label]=(labels==level).astype(np.float64)
-                units[label]="1"
+                if level == refs[i]:
+                    continue
+                label = i + "[" + level + "]"
+                values[label] = (labels == level).astype(np.float64)
+                units[label] = "1"
         else:
-            values[i]=a.vector(i)
-            units[i]=unit(a.cols[i])
-    for i in r.get("squares",[]):
-        need(i in r["predictors"] and i in values and i+"^2" not in values)
-        values[i+"^2"]=np.square(values[i])
-        units[i+"^2"]=product(units[i],units[i])
-    for term in r.get("interactions",[]):
-        need(type(term) is list and len(term)==2 and term[0]!=term[1])
-        x,y=term
-        need(x in values and y in values and x+"*"+y not in values and y+"*"+x not in values)
-        values[x+"*"+y]=values[x]*values[y]
-        units[x+"*"+y]=product(units[x],units[y])
-    need(len(values)<32,"DESIGN_WIDTH")
-    matrix=np.column_stack([np.ones(a.n),*values.values()])
-    need(np.isfinite(matrix).all(),"NONFINITE")
-    return matrix,["Intercept",*values.keys()],[a.unit,*[quotient(a.unit,u) for u in units.values()]]
+            values[i] = a.vector(i)
+            units[i] = unit(a.cols[i])
+    for i in r.get("squares", []):
+        need(i in r["predictors"] and i in values and i + "^2" not in values)
+        values[i + "^2"] = np.square(values[i])
+        units[i + "^2"] = product(units[i], units[i])
+    for term in r.get("interactions", []):
+        need(type(term) is list and len(term) == 2 and term[0] != term[1])
+        x, y = term
+        need(x in values and y in values and x + "*" + y not in values and y + "*" + x not in values)
+        values[x + "*" + y] = values[x] * values[y]
+        units[x + "*" + y] = product(units[x], units[y])
+    need(len(values) < 32, "DESIGN_WIDTH")
+    matrix = np.column_stack([np.ones(a.n), *values.values()])
+    need(np.isfinite(matrix).all(), "NONFINITE")
+    return matrix, ["Intercept", *values.keys()], [a.unit, *[quotient(a.unit, u) for u in units.values()]]
 
 
-def tail(t,df,robust):
+def tail(t, df, robust):
     if robust:
-        logp=math.log(2)+stats.norm.logsf(abs(t))
+        logp = math.log(2) + stats.norm.logsf(abs(t))
     else:
-        logp=math.log(2)+stats.t.logsf(abs(t),df)
+        logp = math.log(2) + stats.t.logsf(abs(t), df)
         if not math.isfinite(logp):
             # I_z(df/2,1/2) is the two-tailed Student probability. Evaluate
             # its log with the hypergeometric expansion for underflowed tails.
-            z=df/(df+t*t)
-            h=df/2
-            if 0<z<1:
-                expansion=special.hyp2f1(h,.5,h+1,z)
-                if 0<expansion<math.inf:
-                    logp=h*math.log(z)-math.log(h)-special.betaln(h,.5)+math.log(expansion)
-    return math.exp(logp),logp
+            z = df / (df + t * t)
+            h = df / 2
+            if 0 < z < 1:
+                expansion = special.hyp2f1(h, 0.5, h + 1, z)
+                if 0 < expansion < math.inf:
+                    logp = h * math.log(z) - math.log(h) - special.betaln(h, 0.5) + math.log(expansion)
+    return math.exp(logp), logp
 
 
 def fit(a):
-    raw,names,units=design(a)
-    n,p=raw.shape
-    need(n>p,"RESIDUAL_DF","More independent units than design columns are required.")
-    y=a.vector(a.y)
-    eps=np.finfo(float).eps
-    cutoff=max(n,p)*eps
-    center=np.mean(raw,axis=0)
-    scale=np.std(raw,axis=0)
-    center[0]=0.
-    scale[0]=1.
-    need(np.all(scale>0),"RANK_LOSS","Remove or reconsider a constant design column.")
-    x=(raw-center)/scale
-    raw_condition=np.linalg.cond(raw)
-    if raw_condition>1e8:a.warnings.append("RAW_SCALING")
+    raw, names, units = design(a)
+    n, p = raw.shape
+    need(n > p, "RESIDUAL_DF", "More independent units than design columns are required.")
+    y = a.vector(a.y)
+    eps = np.finfo(float).eps
+    cutoff = max(n, p) * eps
+    center = np.mean(raw, axis=0)
+    scale = np.std(raw, axis=0)
+    center[0] = 0.0
+    scale[0] = 1.0
+    need(np.all(scale > 0), "RANK_LOSS", "Remove or reconsider a constant design column.")
+    x = (raw - center) / scale
+    raw_condition = np.linalg.cond(raw)
+    if raw_condition > 1e8:
+        a.warnings.append("RAW_SCALING")
     # Centre the response too, so a large common offset does not contaminate slopes.
-    baseline=y.mean()
-    b,_,rank,s=linalg.lstsq(x,y-baseline,cond=cutoff,lapack_driver="gelsd",check_finite=True)
-    need(rank==p,"RANK_LOSS","Inspect dependent predictors. No column was dropped.")
-    cond=s[0]/s[-1]
-    need(cond<=1e12,"ILL_CONDITIONED","Review nearly dependent predictors.")
-    if cond>1e8:a.warnings.append("SCALED_CONDITION")
-    q,r=linalg.qr(x,mode="economic",check_finite=True)
-    qr=linalg.solve_triangular(r,q.T@(y-baseline))
-    disagreement=linalg.norm(qr-b,ord=np.inf)
-    bound=128*cutoff*cond*max(1.,linalg.norm(b,ord=np.inf))
-    need(disagreement<=bound,"SOLVER_DISAGREEMENT","QR and SVD disagree beyond the scale-aware tolerance.")
-    b[0]+=baseline
-    back=np.diag(1/scale)
-    back[0,1:]=-center[1:]/scale[1:]
-    beta=back@b
-    fitted=x@b
-    residual=y-fitted
-    orthogonality=linalg.norm(x.T@residual,ord=np.inf)
-    need(orthogonality<=128*cutoff*max(1.,s[0]*linalg.norm(y)),"ORTHOGONALITY")
-    sse=float(residual@residual)
-    tss=float((y-baseline)@(y-baseline))
-    df=n-p
-    var=sse/df
-    h=np.einsum("ij,ij->i",q,q)
-    robust=a.kind=="hc3"
+    baseline = y.mean()
+    b, _, rank, s = linalg.lstsq(x, y - baseline, cond=cutoff, lapack_driver="gelsd", check_finite=True)
+    need(rank == p, "RANK_LOSS", "Inspect dependent predictors. No column was dropped.")
+    cond = s[0] / s[-1]
+    need(cond <= 1e12, "ILL_CONDITIONED", "Review nearly dependent predictors.")
+    if cond > 1e8:
+        a.warnings.append("SCALED_CONDITION")
+    q, r = linalg.qr(x, mode="economic", check_finite=True)
+    qr = linalg.solve_triangular(r, q.T @ (y - baseline))
+    disagreement = linalg.norm(qr - b, ord=np.inf)
+    bound = 128 * cutoff * cond * max(1.0, linalg.norm(b, ord=np.inf))
+    need(
+        disagreement <= bound,
+        "SOLVER_DISAGREEMENT",
+        "QR and SVD disagree beyond the scale-aware tolerance.",
+    )
+    b[0] += baseline
+    back = np.diag(1 / scale)
+    back[0, 1:] = -center[1:] / scale[1:]
+    beta = back @ b
+    fitted = x @ b
+    residual = y - fitted
+    orthogonality = linalg.norm(x.T @ residual, ord=np.inf)
+    need(orthogonality <= 128 * cutoff * max(1.0, s[0] * linalg.norm(y)), "ORTHOGONALITY")
+    sse = float(residual @ residual)
+    tss = float((y - baseline) @ (y - baseline))
+    df = n - p
+    var = sse / df
+    h = np.einsum("ij,ij->i", q, q)
+    robust = a.kind == "hc3"
     if robust:
-        need(np.all(1-h>1e-12),"LEVERAGE","HC3 is undefined when leverage reaches one.")
+        need(np.all(1 - h > 1e-12), "LEVERAGE", "HC3 is undefined when leverage reaches one.")
         a.warnings.append("HC3_ASYMPTOTIC_NOT_CLUSTER_ROBUST")
-    perfect=linalg.norm(residual)<=16*eps*max(linalg.norm(y),np.finfo(float).tiny)
-    if perfect:a.warnings.append("ZERO_OR_UNRESOLVED_RESIDUAL_VARIANCE")
-    if not tss:a.warnings.append("CONSTANT_RESPONSE_R2_UNDEFINED")
+    perfect = linalg.norm(residual) <= 16 * eps * max(linalg.norm(y), np.finfo(float).tiny)
+    if perfect:
+        a.warnings.append("ZERO_OR_UNRESOLVED_RESIDUAL_VARIANCE")
+    if not tss:
+        a.warnings.append("CONSTANT_RESPONSE_R2_UNDEFINED")
     a.warnings.append("CHECK_RESIDUALS_ORDER_AND_INFLUENCE")
-    triangular=linalg.solve_triangular(r,np.eye(p))
-    jacobian=back@triangular
+    triangular = linalg.solve_triangular(r, np.eye(p))
+    jacobian = back @ triangular
     if robust and not perfect:
-        scaled=q*(residual/(1-h))[:,None]
-        cov=jacobian@(scaled.T@scaled)@jacobian.T
+        scaled = q * (residual / (1 - h))[:, None]
+        cov = jacobian @ (scaled.T @ scaled) @ jacobian.T
     else:
-        cov=var*(jacobian@jacobian.T)
-    coefficients=[]
-    critical=stats.norm.ppf(.975) if robust else stats.t.ppf(.975,df)
-    for j,(name,coef,u) in enumerate(zip(names,beta,units)):
-        row=dict(term=name,estimate=real(coef),unit=u)
-        if not perfect and cov[j,j]>0:
-            se=math.sqrt(cov[j,j])
-            stat=coef/se
-            row.update(se=se,statistic=stat,interval=[coef-critical*se,coef+critical*se])
-            prob,logp=tail(stat,df,robust)
-            probability(row,prob,logp)
+        cov = var * (jacobian @ jacobian.T)
+    coefficients = []
+    critical = stats.norm.ppf(0.975) if robust else stats.t.ppf(0.975, df)
+    for j, (name, coef, u) in enumerate(zip(names, beta, units)):
+        row = dict(term=name, estimate=real(coef), unit=u)
+        if not perfect and cov[j, j] > 0:
+            se = math.sqrt(cov[j, j])
+            stat = coef / se
+            row.update(se=se, statistic=stat, interval=[coef - critical * se, coef + critical * se])
+            prob, logp = tail(stat, df, robust)
+            probability(row, prob, logp)
         else:
-            row.update(se=None,interval=None,reason="Residual variance or coefficient variance is unresolved.")
+            row.update(
+                se=None, interval=None, reason="Residual variance or coefficient variance is unresolved."
+            )
         coefficients.append(row)
-    r2=1-sse/tss if tss else None
-    cook=np.full(n,np.nan)
-    mask=(1-h)>1e-12
+    r2 = 1 - sse / tss if tss else None
+    cook = np.full(n, np.nan)
+    mask = (1 - h) > 1e-12
     if not perfect:
-        cook[mask]=residual[mask]**2/(p*var)*h[mask]/(1-h[mask])**2
-    flags=(h>2*p/n)|(cook>4/n)
-    z=np.empty(n)
-    z[np.argsort(residual,kind="stable")]=special.ndtri((np.arange(n)+.5)/n)
-    for record,yhat,err,lev,influence,flag,normal in zip(a.data["_id"],fitted,residual,h,cook,flags,z):
-        a.point(dict(record=record,fitted=yhat,residual=err,leverage=lev,
-                     cook=influence if math.isfinite(influence) else None,
-                     influential=bool(flag),normalQuantile=normal))
-    return dict(coefficients=coefficients,covariance="HC3" if robust else "classical",
-                sse=sse,tss=tss,residualDf=df,rmse=math.sqrt(sse/n),residualSD=math.sqrt(var),
-                r2=r2,adjustedR2=1-(1-r2)*(n-1)/df if tss else None,
-                intervalType="Marginal 95% "+("asymptotic normal" if robust else "Student t"),
-                unit=a.unit,rawCondition=raw_condition if math.isfinite(raw_condition) else "infinite",
-                scaledCondition=cond,rank=rank,relativeCutoff=cutoff,
-                orthogonality=orthogonality,qrDifference=disagreement,
-                influences=int(flags.sum()),null=0,alternative="two-sided")
+        cook[mask] = residual[mask] ** 2 / (p * var) * h[mask] / (1 - h[mask]) ** 2
+    flags = (h > 2 * p / n) | (cook > 4 / n)
+    z = np.empty(n)
+    z[np.argsort(residual, kind="stable")] = special.ndtri((np.arange(n) + 0.5) / n)
+    for record, yhat, err, lev, influence, flag, normal in zip(
+        a.data["_id"], fitted, residual, h, cook, flags, z
+    ):
+        a.point(
+            dict(
+                record=record,
+                fitted=yhat,
+                residual=err,
+                leverage=lev,
+                cook=influence if math.isfinite(influence) else None,
+                influential=bool(flag),
+                normalQuantile=normal,
+            )
+        )
+    return dict(
+        coefficients=coefficients,
+        covariance="HC3" if robust else "classical",
+        sse=sse,
+        tss=tss,
+        residualDf=df,
+        rmse=math.sqrt(sse / n),
+        residualSD=math.sqrt(var),
+        r2=r2,
+        adjustedR2=1 - (1 - r2) * (n - 1) / df if tss else None,
+        intervalType="Marginal 95% " + ("asymptotic normal" if robust else "Student t"),
+        unit=a.unit,
+        rawCondition=raw_condition if math.isfinite(raw_condition) else "infinite",
+        scaledCondition=cond,
+        rank=rank,
+        relativeCutoff=cutoff,
+        orthogonality=orthogonality,
+        qrDifference=disagreement,
+        influences=int(flags.sum()),
+        null=0,
+        alternative="two-sided",
+    )

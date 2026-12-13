@@ -1,19 +1,20 @@
 """Build deterministic unsigned candidate artifacts from a reviewed source tree."""
+
 # SPDX-License-Identifier: Apache-2.0
 import datetime
 import gzip
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tarfile
+from pathlib import Path
 
 from runtime import sha, tree
 
 
 def canonical(x):
-    return (json.dumps(x, sort_keys=True, indent=2, ensure_ascii=True)+"\n").encode()
+    return (json.dumps(x, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode()
 
 
 def output(*cmd):
@@ -33,44 +34,78 @@ def main(target, rev):
     binary = root / "litecompute"
     info = json.loads(output("go", "version", "-m", "-json", binary))
     runtime = json.loads(Path("packaging/runtime.lock.json").read_text())[target]
-    if tree(root/"python") != json.loads(Path("packaging/runtime.tree.json").read_text())[target]:
+    if tree(root / "python") != json.loads(Path("packaging/runtime.tree.json").read_text())[target]:
         sys.exit("Installed runtime changed")
     if not (root / "licenses/standalone/LICENSE.cpython.txt").is_file():
         sys.exit("Missing runtime license")
     for item in Path("workers").glob("*.py"):
-        if sha(item) != sha(root/"workers"/item.name):
+        if sha(item) != sha(root / "workers" / item.name):
             sys.exit("Worker changed")
-    sbom = dict(spdxVersion="SPDX-2.3", dataLicense="CC0-1.0", SPDXID="SPDXRef-DOCUMENT",
-                name="LiteCompute-"+target, documentNamespace="https://github.com/sezeryavuz/lite-compute/spdx/"+rev+"/"+target,
-                creationInfo=dict(created=stamp, creators=["Tool: LiteCompute packaging"]),
-                packages=[], relationships=[])
+    sbom = dict(
+        spdxVersion="SPDX-2.3",
+        dataLicense="CC0-1.0",
+        SPDXID="SPDXRef-DOCUMENT",
+        name="LiteCompute-" + target,
+        documentNamespace="https://github.com/sezeryavuz/lite-compute/spdx/" + rev + "/" + target,
+        creationInfo=dict(created=stamp, creators=["Tool: LiteCompute packaging"]),
+        packages=[],
+        relationships=[],
+    )
 
     def package(name, version, url, checksum=None, declared="NOASSERTION"):
-        key = "SPDXRef-Package-"+str(len(sbom["packages"]))
-        p = dict(name=name, SPDXID=key, versionInfo=version, downloadLocation=url, filesAnalyzed=False,
-                 licenseConcluded="NOASSERTION", licenseDeclared=declared, copyrightText="NOASSERTION")
+        key = "SPDXRef-Package-" + str(len(sbom["packages"]))
+        p = dict(
+            name=name,
+            SPDXID=key,
+            versionInfo=version,
+            downloadLocation=url,
+            filesAnalyzed=False,
+            licenseConcluded="NOASSERTION",
+            licenseDeclared=declared,
+            copyrightText="NOASSERTION",
+        )
         if checksum:
             p["checksums"] = [dict(algorithm="SHA256", checksumValue=checksum)]
         sbom["packages"].append(p)
-        sbom["relationships"].append(dict(spdxElementId="SPDXRef-Package-0" if len(sbom["packages"]) > 1 else "SPDXRef-DOCUMENT",
-                                          relationshipType="DEPENDS_ON" if len(sbom["packages"]) > 1 else "DESCRIBES",
-                                          relatedSpdxElement=key))
+        sbom["relationships"].append(
+            dict(
+                spdxElementId="SPDXRef-Package-0" if len(sbom["packages"]) > 1 else "SPDXRef-DOCUMENT",
+                relationshipType="DEPENDS_ON" if len(sbom["packages"]) > 1 else "DESCRIBES",
+                relatedSpdxElement=key,
+            )
+        )
         return p
 
-    package("LiteCompute", rev, "https://github.com/sezeryavuz/lite-compute/tree/"+rev, sha(binary), "Apache-2.0")
+    package(
+        "LiteCompute",
+        rev,
+        "https://github.com/sezeryavuz/lite-compute/tree/" + rev,
+        sha(binary),
+        "Apache-2.0",
+    )
     package("Go", info["GoVersion"], "https://go.dev/dl/", declared="BSD-3-Clause")
     for dep in info["Deps"]:
-        if not (root / "licenses" / (dep["Path"]+"@"+dep["Version"]) / "LICENSE").exists():
+        if not (root / "licenses" / (dep["Path"] + "@" + dep["Version"]) / "LICENSE").exists():
             sys.exit("Missing Go module attribution")
-        package(dep["Path"], dep["Version"], "https://pkg.go.dev/"+dep["Path"]+"@"+dep["Version"])["comment"] = "Go module checksum "+dep["Sum"]
+        package(dep["Path"], dep["Version"], "https://pkg.go.dev/" + dep["Path"] + "@" + dep["Version"])[
+            "comment"
+        ] = "Go module checksum " + dep["Sum"]
     for checksum, url in runtime:
         name, ver, *_ = url.split("/")[-1].replace("%2B", "+").split("-")
         package(name, ver, url, checksum)
     sbom_path = dist / "sbom.spdx.json"
     sbom_path.write_bytes(canonical(sbom))
-    archive = dist / ("litecompute-"+target+".tar.gz")
+    archive = dist / ("litecompute-" + target + ".tar.gz")
     paths = []
-    for name in ["litecompute", "workers", "python", "licenses", "runtime.lock.json", "LICENSE", "NOTICE"]:
+    for name in [
+        "litecompute",
+        "workers",
+        "python",
+        "licenses",
+        "runtime.lock.json",
+        "LICENSE",
+        "NOTICE",
+    ]:
         source = root / name
         if not source.exists():
             sys.exit("Incomplete distribution")
@@ -80,14 +115,16 @@ def main(target, rev):
     # Never archive the build root itself. Names, modes, owners and timestamp
     # are identical for the same source revision and inputs.
     total = 0
-    with archive.open("wb") as stream, gzip.GzipFile(filename="", mode="wb", fileobj=stream,
-                                                     mtime=0, compresslevel=7) as gz:
+    with (
+        archive.open("wb") as stream,
+        gzip.GzipFile(filename="", mode="wb", fileobj=stream, mtime=0, compresslevel=7) as gz,
+    ):
         with tarfile.open(mode="w|", fileobj=gz, format=tarfile.PAX_FORMAT, dereference=False) as tar:
             for path in paths:
                 name = path.relative_to(root).as_posix()
                 if name.startswith("workers/") and (not name.endswith(".py") or "/" in name[8:]):
                     sys.exit("Unexpected worker file")
-                meta = tar.gettarinfo(str(path), "litecompute/"+name)
+                meta = tar.gettarinfo(str(path), "litecompute/" + name)
                 meta.uid = meta.gid = 0
                 meta.uname = meta.gname = ""
                 meta.mtime = epoch
@@ -107,23 +144,37 @@ def main(target, rev):
                         tar.addfile(meta, f)
                 else:
                     sys.exit("Unexpected archive member")
-    if total > 550*2**20 or archive.stat().st_size > 180*2**20:
+    if total > 550 * 2**20 or archive.stat().st_size > 180 * 2**20:
         sys.exit("Package exceeds the installation budget")
     provenance = {
         "status": "unsigned local candidate",
         "source": "https://github.com/sezeryavuz/lite-compute",
-        "revision": rev, "target": target, "go": info["GoVersion"],
-        "commitTime": stamp, "command": "make bundle",
-        "inputs": {name: sha(Path(name)) for name in ["go.mod", "go.sum", "packaging/runtime.lock.json",
-                                                      "packaging/runtime.tree.json", "packaging/toolchain.json",
-                                                      "packaging/runtime.py", "Dockerfile"]},
+        "revision": rev,
+        "target": target,
+        "go": info["GoVersion"],
+        "commitTime": stamp,
+        "command": "make bundle",
+        "inputs": {
+            name: sha(Path(name))
+            for name in [
+                "go.mod",
+                "go.sum",
+                "packaging/runtime.lock.json",
+                "packaging/runtime.tree.json",
+                "packaging/toolchain.json",
+                "packaging/runtime.py",
+                "Dockerfile",
+            ]
+        },
         "materials": [{"uri": url, "sha256": checksum} for checksum, url in runtime],
         "subjects": {p.name: sha(p) for p in [binary, archive, sbom_path]},
         "bytes": {"installed": total, "archive": archive.stat().st_size},
     }
-    report = dist/"provenance.json"
+    report = dist / "provenance.json"
     report.write_bytes(canonical(provenance))
-    (dist/"SHA256SUMS").write_text("".join(f"{sha(p)}  {p.name}\n" for p in [archive, sbom_path, report]))
+    (dist / "SHA256SUMS").write_text(
+        "".join(f"{sha(p)}  {p.name}\n" for p in [archive, sbom_path, report])
+    )
     print(dist, provenance["bytes"])
 
 

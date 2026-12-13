@@ -1,26 +1,27 @@
 """Drained snapshot, independent withdrawals and interrupted restore."""
+
 import json
-import os
-from pathlib import Path
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 from client import Client, service, sha
 from motion import check, raw, recipe, schema
 
 
 def command(*args, ok=True):
-    proc = subprocess.run([sys.argv[1], *args], capture_output=True, text=True, timeout=30,
-                          env={"PATH": "/usr/bin:/bin"})
+    proc = subprocess.run(
+        [sys.argv[1], *args], capture_output=True, text=True, timeout=30, env={"PATH": "/usr/bin:/bin"}
+    )
     assert (proc.returncode == 0) == ok, (args[0], proc.returncode, proc.stderr)
     return proc.stdout.strip()
 
 
 def main(d):
-    lib, snapshot, controls = d/"primary", d/"snapshot", d/"controls"
+    lib, snapshot, controls = d / "primary", d / "snapshot", d / "controls"
     with service(lib) as (host, code, _):
         a = Client(host, code)
         command("backup", "--data", lib, "--out", snapshot, ok=False)
@@ -31,9 +32,11 @@ def main(d):
         # The backup will precede both policy changes.
         ids = [a.dataset(title) for title in ("Remove", "Withdraw")]
         other = [a.upload(dataset, raw, schema)["id"] for dataset in ids]
-        a.post("/datasets/"+ids[0]+"/drafts", b"DRAFT-ONLY-CANARY")
-        grant = a.post("/clients", dict(grants=["data:read"], datasets=[v["dataset"]],
-                                        expires=int(time.time()+300)))["token"]
+        a.post("/datasets/" + ids[0] + "/drafts", b"DRAFT-ONLY-CANARY")
+        grant = a.post(
+            "/clients",
+            dict(grants=["data:read"], datasets=[v["dataset"]], expires=int(time.time() + 300)),
+        )["token"]
         Client(host, bearer=grant).get("/storage", expected=403)
         Client(host, bearer=grant).post("/storage/cleanup/preview", {}, expected=403)
         assert a.get("/storage")["usage"]["versions"] == 3
@@ -41,50 +44,53 @@ def main(d):
         a.post("/storage/cleanup", dict(revision=p["revision"]), match='"invalid"', expected=412)
         assert p == a.post("/storage/cleanup", dict(revision=p["revision"]), match=h["ETag"])
     # Preserve an operator-specific retention policy from a pre-existing library.
-    with sqlite3.connect(lib/"catalog.sqlite") as db:
+    with sqlite3.connect(lib / "catalog.sqlite") as db:
         limits = json.loads(db.execute("SELECT value FROM settings WHERE key='limits'").fetchone()[0])
         limits.update(saved=2**31, draftHours=19, logHours=120)
         db.execute("UPDATE settings SET value=? WHERE key='limits'", (json.dumps(limits).encode(),))
     index = command("backup", "--data", lib, "--out", snapshot)
-    assert index == sha((snapshot/"index.json").read_bytes())
-    assert all(b"DRAFT-ONLY-CANARY" not in f.read_bytes() and grant.encode() not in f.read_bytes()
-               for f in snapshot.rglob("*") if f.is_file())
+    assert index == sha((snapshot / "index.json").read_bytes())
+    assert all(
+        b"DRAFT-ONLY-CANARY" not in f.read_bytes() and grant.encode() not in f.read_bytes()
+        for f in snapshot.rglob("*")
+        if f.is_file()
+    )
     command("backup", "--data", lib, "--out", snapshot, ok=False)
     with service(lib, False) as (host, code, _):
         a = Client(host, code)
         assert a.get("/storage")["limits"] == limits
-        p, h = a.call("GET", "/datasets/"+ids[0]+"/deletion-preview")
+        p, h = a.call("GET", "/datasets/" + ids[0] + "/deletion-preview")
         removal = {"confirmation": "delete dataset and dependent records", "revision": p["revision"]}
-        a.call("DELETE", "/datasets/"+ids[0], removal, match='"invalid"', expected=412)
-        a.call("DELETE", "/datasets/"+ids[0], removal, match=h["ETag"])
-        a.post("/datasets/"+ids[1]+"/revoke")
+        a.call("DELETE", "/datasets/" + ids[0], removal, match='"invalid"', expected=412)
+        a.call("DELETE", "/datasets/" + ids[0], removal, match=h["ETag"])
+        a.post("/datasets/" + ids[1] + "/revoke")
         for vid in other:
-            a.get("/versions/"+vid, expected=404)
+            a.get("/versions/" + vid, expected=404)
     guard = command("controls", "--data", lib, "--out", controls)
     assert guard == sha(controls.read_bytes())
     args = ["--from", snapshot, "--sha256", index, "--controls", controls, "--controls-sha256", guard]
-    command("restore", "--data", d/"bad", *args[:-1], "0"*64, ok=False)
+    command("restore", "--data", d / "bad", *args[:-1], "0" * 64, ok=False)
     command("restore", "--data", lib, *args, ok=False)
-    dst = d/"recovered"
+    dst = d / "recovered"
     start = time.monotonic()
     command("restore", "--data", dst, *args)
     with service(dst, False) as (host, code, _):
-        print("recovery to readiness s", round(time.monotonic()-start, 3))
-        Client(host, bearer=grant).get("/versions/"+v["id"], expected=401)
+        print("recovery to readiness s", round(time.monotonic() - start, 3))
+        Client(host, bearer=grant).get("/versions/" + v["id"], expected=401)
         a = Client(host, code)
         assert a.get("/storage")["limits"] == limits
-        assert a.get("/runs/"+r["id"]) == r
+        assert a.get("/runs/" + r["id"]) == r
         check(v, a.replay(v, package), 0)
         for vid in other:
-            a.get("/versions/"+vid, expected=404)
+            a.get("/versions/" + vid, expected=404)
         assert a.get("/storage")["usage"]["versions"] == 2
-    file = next((snapshot/"objects").iterdir())
+    file = next((snapshot / "objects").iterdir())
     file.write_bytes(b"corrupt")
-    command("restore", "--data", d/"broken", *args, ok=False)
-    assert (d/"broken/RESTORING").exists()
-    command("serve", "--data", d/"broken", "--port", "0", ok=False)
+    command("restore", "--data", d / "broken", *args, ok=False)
+    assert (d / "broken/RESTORING").exists()
+    command("serve", "--data", d / "broken", "--port", "0", ok=False)
     # A missing referenced object blocks the next startup.
-    (dst/"objects"/v["raw"]["id"]).unlink()
+    (dst / "objects" / v["raw"]["id"]).unlink()
     command("serve", "--data", dst, "--port", "0", ok=False)
     print("snapshot, quarantine, custom retention, delete, revoke and offline replay passed")
 

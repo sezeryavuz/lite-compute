@@ -1,0 +1,6 @@
+target-version = "py312"
+line-length = 106
+exclude = ["build", "dist", "data", ".local"]
+
+[lint]
+select = ["E9", "F", "I"]

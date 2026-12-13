@@ -3,7 +3,9 @@
 Only metadata and page lengths are interpreted here. DuckDB decodes scalars
 under the independent OS limit after every chunk has passed preflight.
 """
+
 import os
+
 from common import MIB, need
 
 
@@ -58,7 +60,7 @@ class Compact:
             if count == 15:
                 count = self.var()
             valid(count <= 100000)
-            return [self.value(h & 15, depth+1) for _ in range(count)]
+            return [self.value(h & 15, depth + 1) for _ in range(count)]
         valid(t == 12)
         obj = {}
         fid = 0
@@ -68,7 +70,7 @@ class Compact:
                 return obj
             fid = fid + (h >> 4) if h >= 16 else self.integer()
             valid(0 < fid < 256 and fid not in obj)
-            obj[fid] = self.value(h & 15, depth+1)
+            obj[fid] = self.value(h & 15, depth + 1)
 
 
 def check(path, limits):
@@ -77,14 +79,14 @@ def check(path, limits):
         valid(length >= 12 and f.read(4) == b"PAR1")
         f.seek(-8, 2)
         size = int.from_bytes(f.read(4), "little")
-        valid(f.read(4) == b"PAR1" and 0 < size <= min(16*MIB, length-12))
+        valid(f.read(4) == b"PAR1" and 0 < size <= min(16 * MIB, length - 12))
         start = length - 8 - size
         f.seek(start)
-        footer = Compact(f, start+size).value()
-        valid(f.tell() == start+size and 8 not in footer and 9 not in footer)
+        footer = Compact(f, start + size).value()
+        valid(f.tell() == start + size and 8 not in footer and 9 not in footer)
         schema, rows, groups = footer[2], footer[3], footer[4]
         valid(0 < rows <= limits["rows"] and 0 < len(groups) <= 10000)
-        valid(1 < len(schema) <= limits["columns"]+1 and schema[0][5] == len(schema)-1)
+        valid(1 < len(schema) <= limits["columns"] + 1 and schema[0][5] == len(schema) - 1)
         names = []
         physical = []
         for s in schema[1:]:
@@ -99,17 +101,25 @@ def check(path, limits):
             valid(s.get(6) not in (1, 2, 3, 4, 7, 8, 19, 20, 21))
             if s[1] == 7:
                 valid(0 < s[2] <= 16 and (5 in logical or s.get(6) == 5))
-            physical.append(dict(storage=s[1], nullable=s[3] == 1, precision=s.get(8),
-                                 scale=s.get(7), converted=s.get(6), utc=8 in logical))
+            physical.append(
+                dict(
+                    storage=s[1],
+                    nullable=s[3] == 1,
+                    precision=s.get(8),
+                    scale=s.get(7),
+                    converted=s.get(6),
+                    utc=8 in logical,
+                )
+            )
         valid(sum(g[3] for g in groups) == rows)
-        ceiling = min(100*length, limits["expanded"])
+        ceiling = min(100 * length, limits["expanded"])
         total = actual = 0
         for group in groups:
-            valid(len(group[1]) == len(schema)-1 and group[3] > 0)
+            valid(len(group[1]) == len(schema) - 1 and group[3] > 0)
             for i, chunk in enumerate(group[1]):
                 valid(1 not in chunk and 8 not in chunk and 9 not in chunk)
                 meta = chunk[3]
-                valid(meta[3] == [schema[i+1][4]] and meta[1] == schema[i+1][1])
+                valid(meta[3] == [schema[i + 1][4]] and meta[1] == schema[i + 1][1])
                 valid(meta[4] in (0, 1, 2, 4, 6, 7) and meta[5] == group[3])
                 valid(meta[6] > 0 and meta[7] > 0)
                 total += meta[6]
@@ -120,9 +130,9 @@ def check(path, limits):
                 f.seek(pos)
                 counted = 0
                 while f.tell() < end:
-                    page = Compact(f, min(end, f.tell()+MIB)).value()
+                    page = Compact(f, min(end, f.tell() + MIB)).value()
                     valid(page[1] in (0, 2, 3))
-                    valid(0 <= page[2] <= 16*MIB and 0 <= page[3] <= min(end-f.tell(),16*MIB))
+                    valid(0 <= page[2] <= 16 * MIB and 0 <= page[3] <= min(end - f.tell(), 16 * MIB))
                     actual += page[2]
                     valid(actual <= ceiling)
                     if page[1] == 2:
@@ -131,6 +141,6 @@ def check(path, limits):
                         n = page[5 if page[1] == 0 else 8][1]
                         valid(0 < n <= group[3])
                         counted += n
-                    f.seek(page[3],1)
+                    f.seek(page[3], 1)
                 valid(counted == group[3] and f.tell() == end)
         return dict(rowGroups=len(groups), physical=physical, declaredBytes=total, pageBytes=actual)

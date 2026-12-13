@@ -1,114 +1,164 @@
 """Validate every row of a deterministic source larger than the query buffer."""
+
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import http.client
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
 import tempfile
 import time
 import uuid
+from pathlib import Path
 
 from sample import Sample, allocated, usage
 
-project=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(project/"tests/contract"))
+project = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(project / "tests/contract"))
 from client import Client, service
 from formats import col
 
-large=os.getenv("LC_LARGE_DRILL")=="1"
-rows,width=(10000000,40) if large else (1500000,20)
-expected=json.loads((project/"testdata"/("spill-large.json" if large else "spill.json")).read_text())
-profile="large" if large else "laptop"
+large = os.getenv("LC_LARGE_DRILL") == "1"
+rows, width = (10000000, 40) if large else (1500000, 20)
+expected = json.loads(
+    (project / "testdata" / ("spill-large.json" if large else "spill.json")).read_text()
+)
+profile = "large" if large else "laptop"
 
 
 def emit(**values):
-    print(json.dumps(values,separators=(",",":")),flush=True)
+    print(json.dumps(values, separators=(",", ":")), flush=True)
 
 
 def generate(path):
-    h=hashlib.sha256()
-    sums=[0]*100
-    fields=[f"{j:012}" for j in range(100000)]
+    h = hashlib.sha256()
+    sums = [0] * 100
+    fields = [f"{j:012}" for j in range(100000)]
     with path.open("wb") as f:
+
         def write(b):
             h.update(b)
             f.write(b)
-        write((",".join("x%d"%i for i in range(width))+"\n").encode())
+
+        write((",".join("x%d" % i for i in range(width)) + "\n").encode())
         for i in range(rows):
-            key=i%100
-            value=rows-i
-            sums[key]+=value
-            write((f"{key:012},{value:012},"+",".join(fields[(value+37*j)%100000] for j in range(width-2))+"\n").encode())
-    size=path.stat().st_size
-    assert (3*2**30<=size<=6*2**30) if large else (350*2**20<=size<=480*2**20)
-    return h.hexdigest(),sums
+            key = i % 100
+            value = rows - i
+            sums[key] += value
+            write(
+                (
+                    f"{key:012},{value:012},"
+                    + ",".join(fields[(value + 37 * j) % 100000] for j in range(width - 2))
+                    + "\n"
+                ).encode()
+            )
+    size = path.stat().st_size
+    assert (3 * 2**30 <= size <= 6 * 2**30) if large else (350 * 2**20 <= size <= 480 * 2**20)
+    return h.hexdigest(), sums
 
 
 def run():
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-spill-") as tmp:
-        free=shutil.disk_usage(tmp).free
-        assert free>=(33 if large else 5)*2**30
-        file=Path(tmp)/"stream.csv"
-        root=Path(tmp)/"library"
-        digest,sums=generate(file)
-        emit(profile=profile,raw=digest,sourceBytes=file.stat().st_size,free=free)
-        cpu=usage()[0]
-        elapsed={}
-        def check(start,stage,table):
-            elapsed[stage]=time.monotonic()-start
-            actual={k:table[k] for k in expected[stage]}
-            emit(stage=stage,seconds=elapsed[stage],**actual)
-            assert actual==expected[stage],stage
-        with service(root,profile=profile) as (host,code,proc):
-            c=Client(host,code,timeout=680 if large else 160)
-            dataset=c.dataset("Synthetic spill")
-            with Sample(proc.pid,root) as obs:
-                begin=time.monotonic()
-                conn=http.client.HTTPConnection(host,timeout=150)
+        free = shutil.disk_usage(tmp).free
+        assert free >= (33 if large else 5) * 2**30
+        file = Path(tmp) / "stream.csv"
+        root = Path(tmp) / "library"
+        digest, sums = generate(file)
+        emit(profile=profile, raw=digest, sourceBytes=file.stat().st_size, free=free)
+        cpu = usage()[0]
+        elapsed = {}
+
+        def check(start, stage, table):
+            elapsed[stage] = time.monotonic() - start
+            actual = {k: table[k] for k in expected[stage]}
+            emit(stage=stage, seconds=elapsed[stage], **actual)
+            assert actual == expected[stage], stage
+
+        with service(root, profile=profile) as (host, code, proc):
+            c = Client(host, code, timeout=680 if large else 160)
+            dataset = c.dataset("Synthetic spill")
+            with Sample(proc.pid, root) as obs:
+                begin = time.monotonic()
+                conn = http.client.HTTPConnection(host, timeout=150)
                 with file.open("rb") as stream:
-                    conn.request("POST","/api/v1/datasets/"+dataset+"/drafts",stream,
-                        headers={**c.headers,"X-Content-SHA256":digest,"Content-Length":str(file.stat().st_size),
-                                 "Idempotency-Key":uuid.uuid4().hex})
-                    res=conn.getresponse()
-                    draft=json.loads(res.read())
-                    assert res.status==201 and draft["raw"]["sha256"]==digest,res.status
+                    conn.request(
+                        "POST",
+                        "/api/v1/datasets/" + dataset + "/drafts",
+                        stream,
+                        headers={
+                            **c.headers,
+                            "X-Content-SHA256": digest,
+                            "Content-Length": str(file.stat().st_size),
+                            "Idempotency-Key": uuid.uuid4().hex,
+                        },
+                    )
+                    res = conn.getresponse()
+                    draft = json.loads(res.read())
+                    assert res.status == 201 and draft["raw"]["sha256"] == digest, res.status
                 conn.close()
-                elapsed["upload"]=time.monotonic()-begin
-                emit(stage="upload",seconds=elapsed["upload"])
+                elapsed["upload"] = time.monotonic() - begin
+                emit(stage="upload", seconds=elapsed["upload"])
                 file.unlink()
-                begin=time.monotonic()
-                schema=dict(format="csv",columns=[col("x%d"%i,"int64",unit="1") for i in range(width)])
-                u,h=c.call("PUT","/drafts/"+draft["id"]+"/schema",schema)
-                v=c.post("/datasets/"+dataset+"/versions",dict(draft=u["id"]),match=h["ETag"])
-                check(begin,"validate",v["table"])
-                base="/versions/"+v["id"]
-                recipe=dict(method="linear@1.0.0",response="x3",predictors=["x0","x2"],floatReview=True,
-                            design=dict(kind="independent",unitKey="x1",independent=True,allocation="observation"))
-                t=time.monotonic()
-                denial=c.post(base+"/preview",recipe,expected=422)
-                assert denial["error"]["code"]=="DESIGN_LIMIT"
-                emit(stage="designLimit",code=denial["error"]["code"],seconds=time.monotonic()-t)
-                for step in [dict(op="filter",expr=dict(op="eq",args=[dict(column="x0"),dict(literal="49",type="decimal",unit="1")])),
-                             dict(op="group",keys=["x0"],floatReview=True,aggregates=[dict(id="total",fn="sum",column="x1")]),
-                             dict(op="sort",keys=["x1"])]:
-                    begin=time.monotonic()
-                    r=c.post(base+"/transforms/preview",dict(steps=[step]))
-                    check(begin,step["op"],r["table"])
-                    if step["op"]=="group":
-                        assert all(int(b)==sums[int(a)] for a,b in r["table"]["sample"])
-                    elif step["op"]=="sort":
-                        assert [int(a[1]) for a in r["table"]["sample"]]==list(range(1,13))
-                    assert not any((root/"scratch").iterdir())
-            steady=allocated(root)["total"]
-            assert not any((root/"staging").iterdir())
-        used,high=usage()
-        emit(peak=obs.peak,steady=steady,processHighWater=high,cpuSeconds=used-cpu,
-             seconds=elapsed,clean=True,withinTarget=max(elapsed.values())<=(540 if large else 110))
-        assert obs.peak["worker"]>0 and obs.peak["spill"]>0
+                begin = time.monotonic()
+                schema = dict(
+                    format="csv", columns=[col("x%d" % i, "int64", unit="1") for i in range(width)]
+                )
+                u, h = c.call("PUT", "/drafts/" + draft["id"] + "/schema", schema)
+                v = c.post("/datasets/" + dataset + "/versions", dict(draft=u["id"]), match=h["ETag"])
+                check(begin, "validate", v["table"])
+                base = "/versions/" + v["id"]
+                recipe = dict(
+                    method="linear@1.0.0",
+                    response="x3",
+                    predictors=["x0", "x2"],
+                    floatReview=True,
+                    design=dict(
+                        kind="independent", unitKey="x1", independent=True, allocation="observation"
+                    ),
+                )
+                t = time.monotonic()
+                denial = c.post(base + "/preview", recipe, expected=422)
+                assert denial["error"]["code"] == "DESIGN_LIMIT"
+                emit(stage="designLimit", code=denial["error"]["code"], seconds=time.monotonic() - t)
+                for step in [
+                    dict(
+                        op="filter",
+                        expr=dict(
+                            op="eq",
+                            args=[dict(column="x0"), dict(literal="49", type="decimal", unit="1")],
+                        ),
+                    ),
+                    dict(
+                        op="group",
+                        keys=["x0"],
+                        floatReview=True,
+                        aggregates=[dict(id="total", fn="sum", column="x1")],
+                    ),
+                    dict(op="sort", keys=["x1"]),
+                ]:
+                    begin = time.monotonic()
+                    r = c.post(base + "/transforms/preview", dict(steps=[step]))
+                    check(begin, step["op"], r["table"])
+                    if step["op"] == "group":
+                        assert all(int(b) == sums[int(a)] for a, b in r["table"]["sample"])
+                    elif step["op"] == "sort":
+                        assert [int(a[1]) for a in r["table"]["sample"]] == list(range(1, 13))
+                    assert not any((root / "scratch").iterdir())
+            steady = allocated(root)["total"]
+            assert not any((root / "staging").iterdir())
+        used, high = usage()
+        emit(
+            peak=obs.peak,
+            steady=steady,
+            processHighWater=high,
+            cpuSeconds=used - cpu,
+            seconds=elapsed,
+            clean=True,
+            withinTarget=max(elapsed.values()) <= (540 if large else 110),
+        )
+        assert obs.peak["worker"] > 0 and obs.peak["spill"] > 0
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     run()

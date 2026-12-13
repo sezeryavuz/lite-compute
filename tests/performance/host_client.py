@@ -1,20 +1,20 @@
 """A loopback-only synthetic client in the service's denied-egress namespace."""
+
 # SPDX-License-Identifier: Apache-2.0
 import concurrent.futures
 import http.client
 import json
-import os
-from pathlib import Path
 import sys
 import time
 import uuid
+from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"contract"))
-from client import Client, sha
-import motion
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "contract"))
 import models
+import motion
+from client import Client, sha
 from comparisons import close, references, welch
-from transform import clean, assay, assay_schema
+from transform import assay, assay_schema, clean
 
 host = "127.0.0.1:8761"
 origin = "https://study.example.test"
@@ -57,21 +57,28 @@ def check(c, items, replay=False):
     timings = {}
     for name in ["A", "B", "C"]:
         start = now()
-        v = c.get("/versions/"+items[name]["version"])
-        r = c.get("/runs/"+items[name]["run"])
+        v = c.get("/versions/" + items[name]["version"])
+        r = c.get("/runs/" + items[name]["run"])
         assert r["result"]["hashes"] == items[name]["hashes"]
         if replay:
             fresh = c.replay(v, c.export(r))
             assert fresh["result"]["hashes"] == r["result"]["hashes"]
-        timings[name] = round(now()-start, 5)
+        timings[name] = round(now() - start, 5)
     return timings
 
 
 def primary(c):
     items = {}
+
     def record(k, v, r, start, fit):
-        items[k] = dict(run=r["id"], version=v["id"], hashes=r["result"]["hashes"],
-                        elapsed=round(now()-start, 5), fit=round(now()-fit, 5))
+        items[k] = dict(
+            run=r["id"],
+            version=v["id"],
+            hashes=r["result"]["hashes"],
+            elapsed=round(now() - start, 5),
+            fit=round(now() - fit, 5),
+        )
+
     start = now()
     a = c.upload(c.dataset("Motion"), motion.raw, motion.schema)
     fit = now()
@@ -96,7 +103,7 @@ def primary(c):
     r = c.fit(v, models.recipe)
     e = r["result"]["estimates"]
     assert r["result"]["counts"]["used"] == 120000
-    close([x["estimate"] for x in e["coefficients"]] + [e["r2"]], [10, 2, -3, 13/14])
+    close([x["estimate"] for x in e["coefficients"]] + [e["r2"]], [10, 2, -3, 13 / 14])
     record("C", v, r, start, fit)
     return items
 
@@ -104,118 +111,132 @@ def primary(c):
 def boundaries(c):
     # Seven effects plus intercept gives exactly one million design cells.
     p = [f"v{k}" for k in range(8)]
-    schema = dict(format="csv", columns=models.schema["columns"] + [
-        {"id": k,"name": k,"type":"int64","unit":"1"} for k in p])
-    raw = bytearray(("sample,x,z,y,"+",".join(p)+"\n").encode())
+    schema = dict(
+        format="csv",
+        columns=models.schema["columns"]
+        + [{"id": k, "name": k, "type": "int64", "unit": "1"} for k in p],
+    )
+    raw = bytearray(("sample,x,z,y," + ",".join(p) + "\n").encode())
     for i in range(125001):
-        x,z,e = [1 if i & (1<<b) else -1 for b in (2,1,0)]
-        values = [i+1,x,z,10+2*x-3*z+e] + [1 if i&(1<<b) else -1 for b in range(3,11)]
-        raw.extend((",".join(map(str, values))+"\n").encode())
-    v = c.upload(c.dataset("Boundary"),bytes(raw),schema)
-    path = "/versions/"+v["id"]+"/preview"
+        x, z, e = [1 if i & (1 << b) else -1 for b in (2, 1, 0)]
+        values = [i + 1, x, z, 10 + 2 * x - 3 * z + e] + [1 if i & (1 << b) else -1 for b in range(3, 11)]
+        raw.extend((",".join(map(str, values)) + "\n").encode())
+    v = c.upload(c.dataset("Boundary"), bytes(raw), schema)
+    path = "/versions/" + v["id"] + "/preview"
+
     def refuse(receipt, code):
-        assert c.post(path,receipt,expected=422)["error"]["code"] == code
+        assert c.post(path, receipt, expected=422)["error"]["code"] == code
+
     refuse(models.recipe, "DESIGN_LIMIT")
-    exact = dict(models.recipe, where=[dict(column="sample", op="ne", value="125001")],
-                 predictors=["x","z",*p[:5]])
-    accepted = c.fit(v,exact)
+    exact = dict(
+        models.recipe,
+        where=[dict(column="sample", op="ne", value="125001")],
+        predictors=["x", "z", *p[:5]],
+    )
+    accepted = c.fit(v, exact)
     assert accepted["result"]["counts"]["used"] == 125000
-    close([x["estimate"] for x in accepted["result"]["estimates"]["coefficients"]][:3], [10,2,-3])
-    refuse(dict(exact,predictors=["x","z",*p[:6]]),"DESIGN_LIMIT")
-    refuse(dict(exact,predictors=["x"]*32),"WIDTH")
+    close([x["estimate"] for x in accepted["result"]["estimates"]["coefficients"]][:3], [10, 2, -3])
+    refuse(dict(exact, predictors=["x", "z", *p[:6]]), "DESIGN_LIMIT")
+    refuse(dict(exact, predictors=["x"] * 32), "WIDTH")
     # Test source-width admission separately from the encoded design.
-    for width in (128,129):
-        names = ["v%d"%n for n in range(width)]
-        data = (",".join(names)+"\n"+",".join(["1"]*width)+"\n").encode()
-        spec = dict(format="csv", columns=[dict(name=k,id=k,type="int64",unit="1") for k in names])
+    for width in (128, 129):
+        names = ["v%d" % n for n in range(width)]
+        data = (",".join(names) + "\n" + ",".join(["1"] * width) + "\n").encode()
+        spec = dict(format="csv", columns=[dict(name=k, id=k, type="int64", unit="1") for k in names])
         d = c.dataset("Wide")
-        if width==128:
-            assert len(c.upload(d,data,spec)["table"]["schema"]["columns"])==128
+        if width == 128:
+            assert len(c.upload(d, data, spec)["table"]["schema"]["columns"]) == 128
         else:
-            u=c.post("/datasets/"+d+"/drafts",data)
-            c.call("PUT","/drafts/"+u["id"]+"/schema",spec,expected=422)
-    return {"designRows":125000,"cells":1000000,"sourceWidth":128}
+            u = c.post("/datasets/" + d + "/drafts", data)
+            c.call("PUT", "/drafts/" + u["id"] + "/schema", spec, expected=422)
+    return {"designRows": 125000, "cells": 1000000, "sourceWidth": 128}
 
 
 def overload(c, items, crash):
-    path = "/versions/"+items["C"]["version"]
-    _,h=c.call("POST",path+"/preview",models.recipe)
-    def submit(key=None,expected=202):
-        return c.post(path+"/jobs",models.recipe,match=h["ETag"],key=key,expected=expected)
+    path = "/versions/" + items["C"]["version"]
+    _, h = c.call("POST", path + "/preview", models.recipe)
+
+    def submit(key=None, expected=202):
+        return c.post(path + "/jobs", models.recipe, match=h["ETag"], key=key, expected=expected)
+
     key = uuid.uuid4().hex
     with concurrent.futures.ThreadPoolExecutor(20) as pool:
-        jobs=list(pool.map(lambda _:submit(key)["id"],range(20)))
-    assert len(set(jobs))==1
-    queued=[submit()["id"] for _ in range(4)]
-    assert submit(expected=429)["error"]["code"]=="CAPACITY"
-    q=c.get("/storage")["queue"]
-    assert q["active"]==1 and q["queued"]==4 and q["slotsUsed"]==1,q
+        jobs = list(pool.map(lambda _: submit(key)["id"], range(20)))
+    assert len(set(jobs)) == 1
+    queued = [submit()["id"] for _ in range(4)]
+    assert submit(expected=429)["error"]["code"] == "CAPACITY"
+    q = c.get("/storage")["queue"]
+    assert q["active"] == 1 and q["queued"] == 4 and q["slotsUsed"] == 1, q
     if crash:
-        return dict(active=jobs[0],pending=queued)
+        return dict(active=jobs[0], pending=queued)
     for j in queued:
-        assert c.post("/jobs/"+j+"/cancel")["state"]=="cancelled"
-    start=now()
-    ack=c.post("/jobs/"+jobs[0]+"/cancel")
-    latency=now()-start
-    assert ack["state"] in ("cancelling","cancelled")
-    while now()-start<2:
-        if c.get("/jobs/"+jobs[0])["state"]=="cancelled" and c.get("/storage")["queue"]["active"]==0:
+        assert c.post("/jobs/" + j + "/cancel")["state"] == "cancelled"
+    start = now()
+    ack = c.post("/jobs/" + jobs[0] + "/cancel")
+    latency = now() - start
+    assert ack["state"] in ("cancelling", "cancelled")
+    while now() - start < 2:
+        if (
+            c.get("/jobs/" + jobs[0])["state"] == "cancelled"
+            and c.get("/storage")["queue"]["active"] == 0
+        ):
             break
-        time.sleep(.01)
-    elapsed=now()-start
-    assert elapsed<2 and latency<1
-    for j in [jobs[0],*queued]:
-        current=c.post("/jobs/"+j+"/cancel")
-        assert current["state"]=="cancelled" and not current.get("run")
-    assert c.get("/storage")["usage"]["scratch"]==0
-    return dict(ack=round(latency,5),stopped=round(elapsed,5),duplicates=20,capacity=q)
+        time.sleep(0.01)
+    elapsed = now() - start
+    assert elapsed < 2 and latency < 1
+    for j in [jobs[0], *queued]:
+        current = c.post("/jobs/" + j + "/cancel")
+        assert current["state"] == "cancelled" and not current.get("run")
+    assert c.get("/storage")["usage"]["scratch"] == 0
+    return dict(ack=round(latency, 5), stopped=round(elapsed, 5), duplicates=20, capacity=q)
 
 
 def main(request):
-    step=request["step"]
-    if step=="ready":
-        deadline=now()+15
-        while now()<deadline:
+    step = request["step"]
+    if step == "ready":
+        deadline = now() + 15
+        while now() < deadline:
             try:
-                if web("/readyz")==200:
-                    return {"ready":True}
+                if web("/readyz") == 200:
+                    return {"ready": True}
             except OSError:
                 pass
-            time.sleep(.05)
+            time.sleep(0.05)
         raise TimeoutError("readiness")
-    c=access(request["code"])
-    prior=request.get("prior",{})
-    if step=="benchmark":
+    c = access(request["code"])
+    prior = request.get("prior", {})
+    if step == "benchmark":
         from workloads import evaluate
-        return evaluate(c,prior)
-    if step=="primary":
-        return {"items":primary(c),"storage":c.get("/storage")}
-    if step=="boundaries":
+
+        return evaluate(c, prior)
+    if step == "primary":
+        return {"items": primary(c), "storage": c.get("/storage")}
+    if step == "boundaries":
         return boundaries(c)
-    if step=="overload":
-        return overload(c,prior,False)
-    if step=="interrupt":
-        return overload(c,prior,True)
-    if step=="recovered":
-        job=c.get("/jobs/"+prior["active"])
-        assert job["state"]=="failed" and job["error"]["code"]=="INTERRUPTED" and not job.get("run")
-        return {"revalidated":len([c.wait({"id":j}) for j in prior["pending"]])}
-    if step=="withdraw":
-        c.post("/datasets/"+prior["dataset"]+"/revoke")
-        c.get("/versions/"+prior["version"],expected=404)
-        return {"revoked":True}
-    if step=="spare":
-        d=c.dataset("Withdrawal")
-        v=c.upload(d,motion.raw,motion.schema)
-        return {"dataset":d,"version":v["id"]}
-    if step=="rollback":
-        c.get("/versions/"+prior["spare"]["version"],expected=404)
+    if step == "overload":
+        return overload(c, prior, False)
+    if step == "interrupt":
+        return overload(c, prior, True)
+    if step == "recovered":
+        job = c.get("/jobs/" + prior["active"])
+        assert job["state"] == "failed" and job["error"]["code"] == "INTERRUPTED" and not job.get("run")
+        return {"revalidated": len([c.wait({"id": j}) for j in prior["pending"]])}
+    if step == "withdraw":
+        c.post("/datasets/" + prior["dataset"] + "/revoke")
+        c.get("/versions/" + prior["version"], expected=404)
+        return {"revoked": True}
+    if step == "spare":
+        d = c.dataset("Withdrawal")
+        v = c.upload(d, motion.raw, motion.schema)
+        return {"dataset": d, "version": v["id"]}
+    if step == "rollback":
+        c.get("/versions/" + prior["spare"]["version"], expected=404)
         c.get("/session")
-        return {"replay":check(c,prior["items"],True),"storage":c.get("/storage")}
-    if step=="verify":
-        return {"readback":check(c,prior),"storage":c.get("/storage")}
+        return {"replay": check(c, prior["items"], True), "storage": c.get("/storage")}
+    if step == "verify":
+        return {"readback": check(c, prior), "storage": c.get("/storage")}
     raise ValueError("unknown operation")
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     print(json.dumps(main(json.load(sys.stdin))))
