@@ -375,3 +375,11 @@ for (df in c(0.5,1,2,4.5,16)) {
   emit(paste0("wideTail",2*df),pt(-magnitude,df,log.p=TRUE))
   emit(paste0("wideDensity",2*df),dt(magnitude,df,log=TRUE))
 }
+
+# Fractional Student lower tail for the historical review case.
+# At df=.5 the argument of the beta integral is smaller than 1e-350.
+# At that scale all subsequent factors round to one.
+p <- c(1e-100,1e-90)
+a <- 0.25
+z <- (log(2*p)+log(a)+lbeta(a,0.5))/a
+emit("cutoffHalf", -exp((log(0.5)-z)/2))

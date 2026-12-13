@@ -112,6 +112,10 @@ def wide():
     """Ten magnitudes for which the beta identity avoids a squared double."""
     with localcontext() as ctx:
         ctx.prec = 70
+        for prob, cutoff in zip((1e-100, 1e-90), REF["cutoffHalf"], strict=True):
+            df = D(".5")
+            z = df / (df + D.from_float(cutoff) ** 2)
+            assert abs((beta(z, df / 2, df, 64) / 2).ln() - D.from_float(prob).ln()) < D("1e-10")
         for twice in (1, 2, 4, 9, 32):
             df = D(twice) / 2
             a = df / 2
