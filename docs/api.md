@@ -191,6 +191,13 @@ The browser remembers a correction by sending the previous source version
 in `X-Parent-Version` on upload. When supplied, this also pins the required
 `parent` for freezing. Changing it needs a separate upload and operation key.
 
+Error locations, when present, are positive and one-based. The exact
+`csv@1.0.0` reader numbers observations after the header and omits
+`error.records` on a header fault. Older failed drafts still open without
+a spurious observation zero. For the general reader, text syntax errors
+can identify physical lines. Use the source spans when a quoted value
+occupies several lines.
+
 For a cancellable check, include `Prefer: respond-async` in the schema PUT.
 Keep the 202 response's `validation.id` and poll its draft `Location`.
 Queued reviews share the bounded queue and disk reservations with analyses.

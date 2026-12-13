@@ -119,3 +119,19 @@ func FuzzParser(f *testing.F) {
 		parse(bytes.NewReader(b), Schema{Format: "csv@1.0.0", Columns: []Column{{ID: "c1", Name: "t", Type: "decimal", Unit: "s"}}})
 	})
 }
+
+func TestHeaderFaultLocation(t *testing.T) {
+	q, _, _ := motion(t)
+	for _, header := range []string{"", "wrong,distance", "time", "time,distance,extra", "\"time,distance"} {
+		_, _, failure := parse(strings.NewReader(header+"\n0,0\n"), q.Schema)
+		if failure == nil || len(failure.Records) != 0 {
+			t.Error("header is not a data record", header)
+		}
+	}
+	for i, raw := range []string{"time,distance\nbad,2\n", "time,distance\n0,0\n2,broken\n"} {
+		_, _, failure := parse(strings.NewReader(raw), q.Schema)
+		if failure == nil || len(failure.Records) != 1 || failure.Records[0] != i+1 {
+			t.Error("data location")
+		}
+	}
+}

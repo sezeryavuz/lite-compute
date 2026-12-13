@@ -39,7 +39,13 @@ type data struct {
 }
 
 func at(code, msg, id string, n int) *Fault {
-	return &Fault{Code: code, Message: msg, Column: id, Records: []int{n}}
+	problem := &Fault{Code: code, Message: msg, Column: id}
+	if n > 0 {
+		problem.Records = []int{n}
+	} else {
+		problem.Message = "CSV header. " + msg
+	}
+	return problem
 }
 func parse(r io.Reader, s Schema) (*data, *Table, *Fault) {
 	raw, e := io.ReadAll(io.LimitReader(r, 8*MiB+1))

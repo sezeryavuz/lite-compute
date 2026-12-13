@@ -283,3 +283,24 @@ func TestPolicyAndMigrationRollback(t *testing.T) {
 		t.Fatal("over capacity")
 	}
 }
+
+func TestEarlierHeaderLocation(t *testing.T) {
+	s := openTest(t)
+	dataset, _, raw := saveFixture(t, s, "synthetic")
+	for n := range 2 {
+		id := ID()
+		v := &Validation{ID: ID(), State: "failed", Schema: Schema{Format: "csv@1.0.0"}, Error: &Fault{Code: "CSV", Records: []int{n}}}
+		d := Draft{ID: id, Dataset: dataset, Raw: raw, Validation: v}
+		require(t, s.Tx(func(tx *sql.Tx) error { return Put(tx, id, "draft", dataset, d, Now()+600) }))
+		var decoded Draft
+		require(t, Get(s.DB, id, "draft", &decoded))
+		if len(decoded.Validation.Error.Records) != n {
+			t.Error("wrong record location")
+		}
+		var b []byte
+		require(t, s.DB.QueryRow("SELECT doc FROM records WHERE id=?", id).Scan(&b))
+		if !bytes.Equal(b, Canon(d)) {
+			t.Fatal("read modified stored bytes")
+		}
+	}
+}

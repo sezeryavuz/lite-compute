@@ -17,7 +17,7 @@ func TestWorkerContract(t *testing.T) {
 	if !validOutput(q, Output{Result: r}) {
 		t.Fatal("valid result refused")
 	}
-	for _, o := range []Output{{}, {Error: &Fault{Code: "query?secret"}}, {Table: &Table{}, Result: r},
+	for _, o := range []Output{{}, {Error: &Fault{Code: "query?secret"}}, {Error: &Fault{Code: "CSV", Records: []int{0}}}, {Table: &Table{}, Result: r},
 		{Result: &Result{Counts: Counts{Total: 3, Selected: 2, Used: 3}, Hashes: r.Hashes, Estimates: r.Estimates}},
 		{Result: &Result{Counts: r.Counts, Hashes: r.Hashes, Estimates: r.Estimates, Diagnostics: []Map{{"record": 6.0}}}}} {
 		if validOutput(q, o) {

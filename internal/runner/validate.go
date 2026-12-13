@@ -105,7 +105,7 @@ func validOutput(q Request, o Output) bool {
 			return false
 		}
 		for _, n := range o.Error.Records {
-			if n < 0 || n > q.Limits.Rows*8192+1 {
+			if n < 1 || n > q.Limits.Rows*8192+1 {
 				return false
 			}
 		}

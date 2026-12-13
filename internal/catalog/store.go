@@ -418,6 +418,14 @@ func Get(q Query, id, kind string, v any) error {
 	if e != nil || Decode(b, v) != nil {
 		return fmt.Errorf("record: %w", ErrStorage)
 	}
+	// Older failed exact CSV reviews used zero for the header. Present the
+	// same failure without an observation ordinal. Preserve stored bytes.
+	if d, ok := v.(*Draft); ok && d.Validation != nil && d.Validation.Schema.Format == "csv@1.0.0" {
+		failure := d.Validation.Error
+		if failure != nil && len(failure.Records) == 1 && failure.Records[0] == 0 {
+			failure.Records = nil
+		}
+	}
 	return nil
 }
 func Update(tx *sql.Tx, id string, v any) error {
