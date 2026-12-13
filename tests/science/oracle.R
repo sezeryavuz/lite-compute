@@ -53,3 +53,22 @@ for (delta in c(0,8)) {
   m <- lm(y~x+z,na.action=na.fail)
   emit(paste0("factorial",delta),c(coef(m),summary(m)$coefficients[,2],summary(m)$r.squared))
 }
+
+# Fractional input, asymmetrically spaced. The median and MAD need more
+# places than their inputs. Include both divisor conventions.
+for (i in 1:3) {
+  v <- list(c(.1,.2,.4,.8),c(-3.5,1,1,7.5,13),c(.1,.2))[[i]]
+  n <- length(v)
+  emit(paste0("reduction", i),c(n,sum(v),mean(v),min(v),max(v),median(v),
+      quantile(v,.1,type=7),IQR(v,type=7),mad(v,constant=1),var(v),sd(v),
+      var(v)*(n-1)/n,sd(v)*sqrt((n-1)/n)))
+}
+level <- c("cold","mild","hot","burning")
+ord <- function(x) as.integer(ordered(x,levels=level))
+a <- ord(c("cold","hot","hot","burning","burning"))
+b <- ord(c("cold","cold","mild","mild","hot"))
+cgroup <- ord(c("mild","mild","hot","hot","hot"))
+emit("ordinalU",wilcox.test(a,b,correct=FALSE,exact=FALSE)$statistic)
+emit("ordinalRho",cor(c(a,b),1:10,method="spearman"))
+kw <- kruskal.test(list(a,b,cgroup))
+emit("ordinalKW",c(kw$statistic,kw$p.value))
