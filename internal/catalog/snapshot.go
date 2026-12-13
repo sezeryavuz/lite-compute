@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: Apache-2.0
+package catalog
+
+import (
+	"database/sql"
+	"errors"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/migrations"
+	"golang.org/x/sys/unix"
+)
+
+func validPolicy(l Limits) bool {
+	p, ok := Profiles[l.Profile]
+	return ok && l.Source > 0 && l.Source <= p.Source && l.Expanded >= l.Source && l.Expanded <= p.Expanded &&
+		l.Rows > 0 && l.Rows <= p.Rows && l.Columns > 0 && l.Columns <= p.Columns && l.Buffer > 0 && l.Buffer <= p.Buffer &&
+		l.Saved > 0 && l.Saved <= 1<<40 && l.Reserve >= min(p.Reserve, 512*MiB) && l.Scratch > 0 && l.Scratch <= p.Scratch &&
+		l.Slots > 0 && l.Slots <= p.Slots && l.Queue >= 0 && l.Queue <= p.Queue && l.Deadline > 0 && l.Deadline <= p.Deadline &&
+		l.Attempts > 0 && l.Attempts <= p.Attempts && l.Versions > 0 && l.Versions <= p.Versions &&
+		l.V > 0 && l.V <= p.V && l.X > 0 && l.X <= p.X && l.Cells > 0 && l.Cells <= p.Cells &&
+		l.DraftHours > 0 && l.DraftHours <= 24 && l.LogHours > 0 && l.LogHours <= 336 && l.CacheMiB >= 0 && l.CacheMiB <= 16
+}
+
+type Snapshot struct {
+	Format    string   `json:"format"`
+	Library   string   `json:"library"`
+	Time      int64    `json:"time"`
+	Schema    string   `json:"schema"`
+	Build     string   `json:"build"`
+	Methods   []string `json:"methods"`
+	Limits    Limits   `json:"limits"`
+	Catalogue Object   `json:"catalogue"`
+	Objects   []Object `json:"objects"`
+}
+
+type suppression struct {
+	ID, Kind string
+	Time     int64
+	Target   string
+}
+type operation struct {
+	Key, Intent string
+	Status      int
+	Target      string
+	Expires     int64
+}
+type debit struct {
+	ID, Provider, Op, Search string
+	Time, Bytes              int64
+	State                    string
+}
+type cooldown struct {
+	Bucket         string
+	Until, Strikes int64
+}
+type Controls struct {
+	Library    string
+	Time       int64
+	Events     []suppression
+	Operations []operation
+	Ledger     []debit
+	Pauses     []cooldown
+}
+
+func (s *Store) identity() (string, error) {
+	var b []byte
+	if s.DB.QueryRow("SELECT value FROM settings WHERE key='library'").Scan(&b) != nil || len(b) != 26 {
+		return "", ErrStorage
+	}
+	return string(b), nil
+}
+func (s *Store) Drained() bool {
+	var n int
+	return s.DB.QueryRow(`SELECT (SELECT count(*) FROM records WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state') IN ('queued','running','cancelling'))+(SELECT count(*) FROM ledger WHERE state='pending')`).Scan(&n) == nil && n == 0
+}
+func writePrivate(file string, b []byte) error {
+	f, e := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if e != nil {
+		return e
+	}
+	defer f.Close()
+	if _, e = f.Write(b); e != nil {
+		return e
+	}
+	if e = f.Sync(); e != nil {
+		return e
+	}
+	if e = f.Close(); e != nil {
+		return e
+	}
+	return syncDir(filepath.Dir(file))
+}
+
+// ExportControls is intentionally separate from a scientific snapshot. Keep
+// the latest verified copy in an independent, access-controlled location.
+func (s *Store) ExportControls(file string) (string, error) {
+	id, e := s.identity()
+	if e != nil {
+		return "", e
+	}
+	c := Controls{Library: id, Time: Now()}
+	e = s.Tx(func(tx *sql.Tx) error {
+		read := func(q string, scan func(*sql.Rows) error) error {
+			r, e := tx.Query(q)
+			if e != nil {
+				return e
+			}
+			defer r.Close()
+			for r.Next() {
+				if e = scan(r); e != nil {
+					return e
+				}
+			}
+			return r.Err()
+		}
+		if e := read("SELECT * FROM events WHERE kind IN ('deleted','revoked') ORDER BY rowid", func(r *sql.Rows) error {
+			var x suppression
+			e := r.Scan(&x.ID, &x.Kind, &x.Time, &x.Target)
+			c.Events = append(c.Events, x)
+			return e
+		}); e != nil {
+			return e
+		}
+		if e := read("SELECT * FROM operations ORDER BY rowid", func(r *sql.Rows) error {
+			var x operation
+			e := r.Scan(&x.Key, &x.Intent, &x.Status, &x.Target, &x.Expires)
+			c.Operations = append(c.Operations, x)
+			return e
+		}); e != nil {
+			return e
+		}
+		if e := read("SELECT * FROM ledger ORDER BY rowid", func(r *sql.Rows) error {
+			var x debit
+			e := r.Scan(&x.ID, &x.Provider, &x.Op, &x.Search, &x.Time, &x.Bytes, &x.State)
+			c.Ledger = append(c.Ledger, x)
+			return e
+		}); e != nil {
+			return e
+		}
+		return read("SELECT * FROM cooldown ORDER BY rowid", func(r *sql.Rows) error {
+			var x cooldown
+			e := r.Scan(&x.Bucket, &x.Until, &x.Strikes)
+			c.Pauses = append(c.Pauses, x)
+			return e
+		})
+	})
+	if e != nil {
+		return "", e
+	}
+	b := Canon(c)
+	if len(b) > 64*MiB {
+		return "", ErrStorage
+	}
+	return Sum(b), writePrivate(file, b)
+}
+
+func copyVerified(src, dst string, o Object) error {
+	info, e := os.Lstat(src)
+	if e != nil || !info.Mode().IsRegular() || info.Size() != o.Bytes || o.Bytes < 0 {
+		return ErrStorage
+	}
+	input, e := os.Open(src)
+	if e != nil {
+		return e
+	}
+	defer input.Close()
+	f, e := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if e != nil {
+		return e
+	}
+	defer f.Close()
+	digest, n, e := Hash(io.TeeReader(io.LimitReader(input, o.Bytes+1), f))
+	if e != nil || digest != o.SHA || n != o.Bytes || f.Sync() != nil {
+		return ErrStorage
+	}
+	return f.Close()
+}
+func externalSpace(root string, n, reserve int64) bool {
+	var fs unix.Statfs_t
+	return n >= 0 && unix.Statfs(root, &fs) == nil && int64(fs.Bavail)*int64(fs.Bsize)-reserve-8*MiB >= n
+}
+
+func (s *Store) Backup(dst, build string, methods []string) (string, error) {
+	if !s.Drained() || s.Verify() != nil {
+		return "", ErrStorage
+	}
+	id, e := s.identity()
+	if e != nil {
+		return "", e
+	}
+	m := Snapshot{Format: "litecompute-backup@1", Library: id, Time: Now(), Build: build, Methods: methods, Schema: Sum([]byte(migrations.Initial)), Limits: s.Limits}
+	dir, e := filepath.EvalSymlinks(filepath.Dir(dst))
+	if e != nil {
+		return "", e
+	}
+	dir, e = filepath.Abs(dir)
+	if e != nil || dir == s.Root || strings.HasPrefix(dir, s.Root+string(filepath.Separator)) {
+		return "", ErrStorage
+	}
+	x := s.Space()
+	if !externalSpace(dir, x.Objects+3*x.Catalogue, s.Limits.Reserve) || x.Admission < 3*x.Catalogue+8*MiB {
+		return "", ErrStorage
+	}
+	if os.Mkdir(dst, 0700) != nil || os.Mkdir(filepath.Join(dst, "objects"), 0700) != nil {
+		return "", ErrStorage
+	}
+	file := filepath.Join(dst, "catalog.sqlite")
+	if _, e = s.DB.Exec("VACUUM INTO ?", file); e != nil {
+		return "", e
+	}
+	u := url.URL{Scheme: "file", Path: file}
+	db, e := sql.Open("sqlite", u.String()+"?_pragma=foreign_keys(1)&_pragma=secure_delete(ON)&_pragma=synchronous(FULL)")
+	if e != nil {
+		return "", e
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, stmt := range []string{"DELETE FROM records WHERE kind IN ('draft','export')", "DELETE FROM objects WHERE NOT EXISTS(SELECT 1 FROM parts WHERE object=objects.id)", "VACUUM"} {
+		if _, e = db.Exec(stmt); e != nil {
+			return "", e
+		}
+	}
+	rows, e := db.Query("SELECT id,sha,bytes FROM objects ORDER BY id")
+	if e != nil {
+		return "", e
+	}
+	for rows.Next() {
+		var obj Object
+		if rows.Scan(&obj.ID, &obj.SHA, &obj.Bytes) != nil || s.Path(obj) == "" {
+			rows.Close()
+			return "", ErrStorage
+		}
+		m.Objects = append(m.Objects, obj)
+	}
+	if rows.Err() != nil || rows.Close() != nil || db.Close() != nil {
+		return "", ErrStorage
+	}
+	f, e := os.Open(file)
+	if e != nil {
+		return "", e
+	}
+	m.Catalogue.ID = "catalog.sqlite"
+	m.Catalogue.SHA, m.Catalogue.Bytes, e = Hash(f)
+	if e != nil || f.Sync() != nil || f.Close() != nil {
+		return "", ErrStorage
+	}
+	for _, o := range m.Objects {
+		if e = copyVerified(s.Path(o), filepath.Join(dst, "objects", o.ID), o); e != nil {
+			return "", e
+		}
+	}
+	if e = syncDir(filepath.Join(dst, "objects")); e != nil {
+		return "", e
+	}
+	b := Canon(m)
+	if e = writePrivate(filepath.Join(dst, "index.json"), b); e != nil || syncDir(dir) != nil {
+		return "", ErrStorage
+	}
+	digest := Sum(b)
+	_, e = s.DB.Exec("INSERT INTO events VALUES(?,?,?,?)", ID(), "backup", Now(), digest)
+	return digest, e
+}
+
+func readTrusted(file, checksum string, out any) error {
+	i, e := os.Lstat(file)
+	if e != nil || !i.Mode().IsRegular() || i.Size() > 64*MiB {
+		return ErrStorage
+	}
+	b, e := os.ReadFile(file)
+	if e != nil || Sum(b) != checksum || Decode(b, out) != nil {
+		return ErrStorage
+	}
+	return nil
+}
+func (s *Store) reconcile(c Controls) error {
+	for _, x := range c.Events {
+		if x.Kind == "deleted" {
+			p, e := s.Removal(x.Target, true, "")
+			if errors.Is(e, ErrInvisible) {
+				continue
+			}
+			if e != nil {
+				return e
+			}
+			if _, e = s.Removal(x.Target, false, p.Revision); e != nil {
+				return e
+			}
+		} else if x.Kind != "revoked" {
+			return ErrStorage
+		}
+	}
+	return s.Tx(func(tx *sql.Tx) error {
+		for _, x := range c.Events {
+			if _, e := tx.Exec("INSERT OR IGNORE INTO events VALUES(?,?,?,?)", x.ID, x.Kind, x.Time, x.Target); e != nil {
+				return e
+			}
+			if x.Kind == "revoked" {
+				if _, e := tx.Exec("UPDATE datasets SET revoked=1 WHERE id=?", x.Target); e != nil {
+					return e
+				}
+			}
+		}
+		for _, x := range c.Operations {
+			if _, e := tx.Exec("INSERT OR IGNORE INTO operations VALUES(?,?,?,?,?)", x.Key, x.Intent, x.Status, x.Target, x.Expires); e != nil {
+				return e
+			}
+		}
+		for _, x := range c.Ledger {
+			if _, e := tx.Exec("INSERT OR IGNORE INTO ledger VALUES(?,?,?,?,?,?,?)", x.ID, x.Provider, x.Op, x.Search, x.Time, x.Bytes, x.State); e != nil {
+				return e
+			}
+		}
+		if _, e := tx.Exec("UPDATE ledger SET state='uncertain' WHERE state='pending'"); e != nil {
+			return e
+		}
+		for _, x := range append(c.Pauses, cooldown{"*", (Now() + 86400) * 1000, 0}) {
+			if _, e := tx.Exec(`INSERT INTO cooldown VALUES(?,?,?) ON CONFLICT(bucket) DO UPDATE SET until_ms=max(until_ms,excluded.until_ms),strikes=max(strikes,excluded.strikes)`, x.Bucket, x.Until, x.Strikes); e != nil {
+				return e
+			}
+		}
+		_, e := tx.Exec("INSERT INTO events VALUES(?,?,?,?)", ID(), "restore", Now(), Digest(c))
+		return e
+	})
+}
+
+// Restore permits only a new private root. Any interruption leaves a marker
+// which prevents service startup and preserves the failed state for inspection.
+func Restore(root, from, indexSHA, controls, controlsSHA string) error {
+	var m Snapshot
+	var c Controls
+	if readTrusted(filepath.Join(from, "index.json"), indexSHA, &m) != nil ||
+		readTrusted(controls, controlsSHA, &c) != nil || m.Format != "litecompute-backup@1" || m.Schema != Sum([]byte(migrations.Initial)) ||
+		m.Library != c.Library || c.Time < m.Time || c.Time > Now()+60 || len(m.Library) != 26 || !validPolicy(m.Limits) {
+		return ErrStorage
+	}
+	if e := os.Mkdir(root, 0700); e != nil && !errors.Is(e, os.ErrExist) {
+		return e
+	}
+	d, e := os.Lstat(root)
+	if e != nil || !d.IsDir() || d.Mode().Perm()&0077 != 0 {
+		return ErrStorage
+	}
+	list, e := os.ReadDir(root)
+	if e != nil || len(list) != 0 {
+		return ErrStorage
+	}
+	n := m.Catalogue.Bytes
+	if n <= 0 || n > 1<<40 {
+		return ErrStorage
+	}
+	for _, o := range m.Objects {
+		if len(o.ID) != 26 || strings.Trim(o.ID, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") != "" || o.Bytes < 0 || o.Bytes > 64<<30 || n > 1<<40 {
+			return ErrStorage
+		}
+		n += o.Bytes
+	}
+	if !externalSpace(root, n+2*m.Catalogue.Bytes, m.Limits.Reserve) {
+		return ErrStorage
+	}
+	marker := filepath.Join(root, "RESTORING")
+	if e = writePrivate(marker, []byte(indexSHA)); e != nil {
+		return e
+	}
+	for _, sub := range []string{"objects", "scratch", "staging", "cache", "diagnostics"} {
+		if e = os.Mkdir(filepath.Join(root, sub), 0700); e != nil {
+			return e
+		}
+	}
+	if e = copyVerified(filepath.Join(from, "catalog.sqlite"), filepath.Join(root, "catalog.sqlite"), m.Catalogue); e != nil {
+		return e
+	}
+	for _, o := range m.Objects {
+		if e = copyVerified(filepath.Join(from, "objects", o.ID), filepath.Join(root, "objects", o.ID), o); e != nil {
+			return e
+		}
+	}
+	if syncDir(filepath.Join(root, "objects")) != nil || syncDir(root) != nil {
+		return ErrStorage
+	}
+	s, e := open(root, "", false, true)
+	if e != nil {
+		return e
+	}
+	defer s.Close()
+	id, e := s.identity()
+	if e != nil || id != m.Library || s.Limits != m.Limits || !s.Drained() || s.reconcile(c) != nil || s.Verify() != nil {
+		return ErrStorage
+	}
+	if e = os.Remove(marker); e != nil {
+		return e
+	}
+	return syncDir(root)
+}

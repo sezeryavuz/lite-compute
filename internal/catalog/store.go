@@ -35,7 +35,8 @@ type Store struct {
 	reserved, physical int64
 }
 
-func Open(root, profile string, init bool) (s *Store, err error) {
+func Open(root, profile string, init bool) (*Store, error) { return open(root, profile, init, false) }
+func open(root, profile string, init, restoring bool) (s *Store, err error) {
 	root, err = filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -59,6 +60,9 @@ func Open(root, profile string, init bool) (s *Store, err error) {
 		if f, e := os.Lstat(file(name)); e == nil && f.Mode()&os.ModeSymlink != 0 {
 			return nil, ErrStorage
 		}
+	}
+	if _, e := os.Lstat(file("RESTORING")); !restoring && !errors.Is(e, os.ErrNotExist) {
+		return nil, errors.New("incomplete restore")
 	}
 	s.lock, err = os.OpenFile(file("lock"), os.O_RDWR|os.O_CREATE, 0600)
 	if err != nil {
@@ -103,7 +107,7 @@ func Open(root, profile string, init bool) (s *Store, err error) {
 			if _, e := tx.Exec(migrations.Initial); e != nil {
 				return e
 			}
-			_, e := tx.Exec("INSERT INTO settings VALUES('limits',?),('schema',?)", Canon(s.Limits), []byte(Sum([]byte(migrations.Initial))))
+			_, e := tx.Exec("INSERT INTO settings VALUES('limits',?),('schema',?),('library',?),('policyVersion',?)", Canon(s.Limits), []byte(Sum([]byte(migrations.Initial))), []byte(ID()), []byte("1"))
 			return e
 		}); err != nil {
 			return nil, err
@@ -121,7 +125,7 @@ func Open(root, profile string, init bool) (s *Store, err error) {
 	var b, sum []byte
 	if s.DB.QueryRow("PRAGMA user_version").Scan(&v) != nil || v != 1 ||
 		s.DB.QueryRow("SELECT value FROM settings WHERE key='schema'").Scan(&sum) != nil || string(sum) != Sum([]byte(migrations.Initial)) ||
-		s.DB.QueryRow("SELECT value FROM settings WHERE key='limits'").Scan(&b) != nil || Decode(b, &s.Limits) != nil || s.Limits.Saved <= 0 || s.Limits.Slots <= 0 || s.Limits.Deadline <= 0 {
+		s.DB.QueryRow("SELECT value FROM settings WHERE key='limits'").Scan(&b) != nil || Decode(b, &s.Limits) != nil || !validPolicy(s.Limits) {
 		return nil, errors.New("unsupported schema or policy, preserve library for recovery")
 	}
 	if profile != "" && profile != s.Limits.Profile {

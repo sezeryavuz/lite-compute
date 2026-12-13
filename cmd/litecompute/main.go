@@ -44,6 +44,10 @@ func run() error {
 	if len(os.Args) < 2 {
 		return errors.New("use litecompute serve [--init] --data DIRECTORY")
 	}
+	switch os.Args[1] {
+	case "backup", "controls", "restore":
+		return maintenance(os.Args[1], os.Args[2:])
+	}
 	binary, e := os.Executable()
 	if e != nil {
 		return errors.New("executable unavailable")

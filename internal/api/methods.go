@@ -108,3 +108,13 @@ func (s *Service) installed(recipe Map) bool {
 	}
 	return false
 }
+
+// MethodInventory identifies every implemented method version, including
+// versions withheld from selection pending reference review.
+func MethodInventory() []string {
+	var ids []string
+	for _, d := range catalogue {
+		ids = append(ids, d.key+"@1.0.0")
+	}
+	return ids
+}
