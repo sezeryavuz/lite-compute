@@ -338,6 +338,7 @@ def run():
     )
     if os.getenv("LC_HOSTED_FULL"):
         emit({"boundaries": trial("boundaries")})
+        emit({"dimensions": trial("dimensions")})
     emit({"overload": trial("overload", items)})
     spare = trial("spare")
     lost = trial("interrupt", items)

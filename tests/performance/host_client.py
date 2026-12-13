@@ -252,6 +252,12 @@ def main(request):
         return {"items": primary(c), "storage": c.get("/storage")}
     if step == "boundaries":
         return boundaries(c)
+    if step == "dimensions":
+        from width import verify_vectors, verify_width
+
+        verify_width(c)
+        verify_vectors(c)
+        return dict(designColumns=32, matrixColumns=16, vectorRows=150000, vectorCells=1000000)
     if step == "overload":
         return overload(c, prior, False)
     if step == "interrupt":

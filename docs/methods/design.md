@@ -80,3 +80,28 @@ It uses an ephemeral library and synthetic data. It checks incompatible
 options, dependency flags, repeated IDs, units, ambiguous design terms,
 invalid support, probability endpoints and unresolved families. Use
 [the API guide](../api.md) for authentication and bounded requests.
+
+## Check a full-width design
+
+Run `python3 tests/contract/width.py ./litecompute` for the small profile.
+The construction uses 64 distinct sampling units indexed from 0 to 63.
+For column `j`, use +1 when the binary representation of `i AND j` has
+an even number of ones and −1 otherwise. The product of two distinct
+columns is the column indexed by their bitwise exclusive OR. Every
+nonzero index has equal positive and negative counts, so these columns
+are orthogonal. Choose `y = 10 + 2 x1 − 3 x2 + x63`.
+
+With the intercept and columns 1 through 31, the residual is exactly
+column 63. Hence SSE is 64, R² is 13/14 and all 64 leverages are 1/2.
+Each classical standard error is √(1/32). Each HC3 error is 1/4 since
+squared residuals divided by squared leverage complements are all four.
+Replacing column 31 by the product of columns 1 and 30 preserves the fit.
+Adding another distinct predictor to that design crosses the 32-column
+ceiling. The test also expands a single 32-level factor to the same
+width and checks every treatment contrast.
+
+The matrix case checks all 120 correlations among 16 orthogonal columns
+of the design. The vector cases use
+150,000 observations for a norm and 125,000 rows by eight columns for
+a covariance matrix. One additional row crosses the corresponding
+small-profile limit. The numeric row filter must declare the unit `1`.

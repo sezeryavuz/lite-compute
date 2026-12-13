@@ -55,6 +55,10 @@ def check_recovery(directory):
             b = host_trial(directory / (after + revision + ".jsonl"), browser=True)
             assert s["memoryMeasured"] and s["initialBytes"] <= 10 * 2**20
             assert s["ready"] <= 5 and s["recovered"]["revalidated"] == 4
+            if "dimensions" in s:
+                assert s["dimensions"] == dict(
+                    designColumns=32, matrixColumns=16, vectorRows=150000, vectorCells=1000000
+                )
             assert s["overload"]["duplicates"] == 20 and s["overload"]["ack"] <= 1
             assert s["overload"]["stopped"] <= 2
             assert s["overload"]["capacity"] == {"active": 1, "queued": 4, "slotsUsed": 1}
