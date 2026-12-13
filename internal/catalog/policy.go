@@ -29,7 +29,7 @@ func migration(tx *sql.Tx, from int, sqlText string) error {
 // Policy is a stopped-service operation. Inspecting a proposal does not run
 // startup expiry, change timestamps or create a preview record.
 func Policy(root string, patch []byte, confirmation, backup string) (Map, error) {
-	s, e := open(root, "", false, false, true)
+	s, e := open(root, "", false, false, true, "")
 	if e != nil {
 		return nil, e
 	}

@@ -36,9 +36,12 @@ type Store struct {
 }
 
 func Open(root, profile string, init bool) (*Store, error) {
-	return open(root, profile, init, false, false)
+	return OpenBound(root, profile, init, "")
 }
-func open(root, profile string, init, restoring, inspect bool) (s *Store, err error) {
+func OpenBound(root, profile string, init bool, library string) (*Store, error) {
+	return open(root, profile, init, false, false, library)
+}
+func open(root, profile string, init, restoring, inspect bool, library string) (s *Store, err error) {
 	root, err = filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -106,10 +109,13 @@ func open(root, profile string, init, restoring, inspect bool) (s *Store, err er
 	s.DB.SetMaxOpenConns(1)
 	if fresh {
 		if err = s.Tx(func(tx *sql.Tx) error {
+			if library == "" {
+				library = ID()
+			}
 			if e := migration(tx, 0, migrations.Initial); e != nil {
 				return e
 			}
-			_, e := tx.Exec("INSERT INTO settings VALUES('limits',?),('schema',?),('library',?),('policyVersion',?)", Canon(s.Limits), []byte(Sum([]byte(migrations.Initial))), []byte(ID()), []byte("1"))
+			_, e := tx.Exec("INSERT INTO settings VALUES('limits',?),('schema',?),('library',?),('policyVersion',?)", Canon(s.Limits), []byte(Sum([]byte(migrations.Initial))), []byte(library), []byte("1"))
 			return e
 		}); err != nil {
 			return nil, err
@@ -129,6 +135,12 @@ func open(root, profile string, init, restoring, inspect bool) (s *Store, err er
 		s.DB.QueryRow("SELECT value FROM settings WHERE key='schema'").Scan(&sum) != nil || string(sum) != Sum([]byte(migrations.Initial)) ||
 		s.DB.QueryRow("SELECT value FROM settings WHERE key='limits'").Scan(&b) != nil || Decode(b, &s.Limits) != nil || !validPolicy(s.Limits) {
 		return nil, errors.New("unsupported schema or policy, preserve library for recovery")
+	}
+	if library != "" {
+		id, e := s.identity()
+		if e != nil || library != id {
+			return nil, errors.New("unexpected library binding")
+		}
 	}
 	if profile != "" && profile != s.Limits.Profile {
 		return nil, errors.New("stored policy differs")

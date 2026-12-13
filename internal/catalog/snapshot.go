@@ -382,7 +382,7 @@ func Restore(root, from, indexSHA, controls, controlsSHA string) error {
 	if syncDir(filepath.Join(root, "objects")) != nil || syncDir(root) != nil {
 		return ErrStorage
 	}
-	s, e := open(root, "", false, true, false)
+	s, e := open(root, "", false, true, false, "")
 	if e != nil {
 		return e
 	}

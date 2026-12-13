@@ -14,6 +14,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -84,7 +86,12 @@ func run() error {
 	}
 	bind := "127.0.0.1"
 	host := ""
-	verifier := ""
+	verifier, library, gateway := "", "", ""
+	for _, method := range strings.Split(*disabled, ",") {
+		if method != "" && !slices.Contains(api.MethodInventory(), method) {
+			return errors.New("unknown versioned method")
+		}
+	}
 	if *hosted {
 		*root = "/data"
 		bind = "0.0.0.0"
@@ -92,10 +99,15 @@ func run() error {
 		host = os.Getenv("LC_HOST")
 		verifier = os.Getenv("LC_OWNER_SHA256")
 		os.Unsetenv("LC_OWNER_SHA256")
-		if *init {
-			*profile = "small"
+		library = os.Getenv("LC_LIBRARY_ID")
+		gateway = os.Getenv("LC_GATEWAY_IP")
+		if *profile != "" && *profile != "small" {
+			return errors.New("hosted profile unavailable")
 		}
-		if e != nil || *port < 1 || len(verifier) != 64 || host == "" || strings.ContainsAny(host, "/ @?#") || runtime.GOOS != "linux" || !mounted() {
+		*profile = "small"
+		debug.SetMemoryLimit(160 * MiB)
+		runtime.GOMAXPROCS(1)
+		if e != nil || *port < 1 || *port > 65535 || !hostedSettings(host, verifier, library, gateway) || !hostedRuntime() {
 			return errors.New("hosted runtime requirements unmet")
 		}
 	}
@@ -109,7 +121,7 @@ func run() error {
 	if e != nil {
 		return errors.New("runtime integrity unavailable. Verify the complete installation")
 	}
-	st, e := catalog.Open(*root, *profile, *init)
+	st, e := catalog.OpenBound(*root, *profile, *init, library)
 	if e != nil {
 		return errors.New("cannot open library. Check --init, private permissions, lock, profile, schema and integrity")
 	}
@@ -140,6 +152,7 @@ func run() error {
 		host = ln.Addr().String()
 	}
 	auth, code := api.NewAccess(verifier)
+	auth.Gateway = gateway
 	app, e := api.New(st, engine, auth, host, env, *live, *sim, strings.Split(*disabled, ","))
 	if e != nil {
 		return errors.New("could not reconcile jobs")
@@ -165,17 +178,4 @@ func run() error {
 		return nil
 	}
 	return errors.New("listener stopped")
-}
-func mounted() bool {
-	b, e := os.ReadFile("/proc/self/mountinfo")
-	if e != nil {
-		return false
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		f := strings.Fields(line)
-		if len(f) > 5 && f[4] == "/data" && strings.HasPrefix(f[5], "rw,") {
-			return true
-		}
-	}
-	return false
 }

@@ -26,6 +26,7 @@ func (p Principal) has(want string) bool { return p.Owner || slices.Contains(p.G
 func (p Principal) sees(id string) bool  { return p.Owner || slices.Contains(p.Datasets, id) }
 
 type Access struct {
+	Gateway  string
 	mu       sync.Mutex
 	sessions map[string]Principal
 	pairing  string

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"github.com/sezeryavuz/lite-compute/internal/provider"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"regexp"
@@ -201,6 +202,14 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Host != s.host && !(s.auth.hosted && r.URL.Path == "/readyz" && r.Host == "healthcheck.railway.app") {
 		w.WriteHeader(403)
 		return
+	}
+	if s.auth.hosted && r.URL.Path != "/healthz" && r.URL.Path != "/readyz" {
+		peer, _, e := net.SplitHostPort(r.RemoteAddr)
+		if e != nil || peer != s.auth.Gateway || len(r.Header.Values("X-Forwarded-Proto")) != 1 || r.Header.Get("X-Forwarded-Proto") != "https" {
+			w.WriteHeader(403)
+			return
+		}
+		h.Set("Strict-Transport-Security", "max-age=31536000")
 	}
 	if origin := r.Header.Get("Origin"); origin != "" && origin != s.origin {
 		w.WriteHeader(403)
