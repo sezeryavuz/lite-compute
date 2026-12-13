@@ -53,7 +53,7 @@ func (s *Service) records(c *call) answer {
 	if !s.store.Valid(v.Input()) {
 		return storage()
 	}
-	return s.work(c.r.Context(), Request{Action: "records", Schema: v.Table.Schema, Window: &w}, s.store.Path(v.Input()), "", func(out Output, _ string) answer {
+	return s.requestWork(c, []string{v.ID}, Request{Action: "records", Schema: v.Table.Schema, Window: &w}, s.store.Path(v.Input()), "", func(out Output, _ string) answer {
 		return page(out.Records.Items)
 	})
 }

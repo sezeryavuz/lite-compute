@@ -86,6 +86,12 @@ func (s *Service) expiry() {
 			return
 		case <-t.C:
 			s.providers.Expire()
+			s.queue.mu.Lock()
+			if s.ctx.Err() == nil {
+				s.queue.prune()
+				s.queue.start()
+			}
+			s.queue.mu.Unlock()
 			if Now()%60 == 0 {
 				s.auth.roster("")
 			}

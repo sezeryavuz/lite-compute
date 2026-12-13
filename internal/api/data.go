@@ -218,7 +218,15 @@ func (s *Service) draft(c *call) answer {
 		return problem(e)
 	}
 	defer release()
-	result := s.checkDraft(c.r.Context(), u, schema, projected)
+	ctx, done := s.watch(c, u.ID)
+	defer done()
+	if ctx.Err() != nil {
+		return hidden()
+	}
+	result := s.checkDraft(ctx, u, schema, projected)
+	if ctx.Err() != nil {
+		return hidden()
+	}
 	if result.status != 200 {
 		return result
 	}

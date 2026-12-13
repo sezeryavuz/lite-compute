@@ -3,9 +3,11 @@ package api
 
 import (
 	"bufio"
+	"context"
 	"io"
 	"os"
 	"slices"
+	"strconv"
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -190,7 +192,7 @@ func (s *Service) compare(c *call) answer {
 			key = ""
 		}
 		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key}}
-		return s.work(c.r.Context(), q, s.store.Path(v.Input()), s.store.Path(w.Input()), func(out Output, _ string) answer {
+		return s.requestWork(c, []string{a.ID, b.ID}, q, s.store.Path(v.Input()), s.store.Path(w.Input()), func(out Output, _ string) answer {
 			if !s.auth.valid(c.p) || !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
 				return hidden()
 			}
@@ -239,11 +241,29 @@ func (s *Service) exportRoutes() {
 	s.route("POST /replays/preview", "run:create", s.replay)
 	s.route("POST /replays", "run:create", s.replay)
 }
-func stream(c *call, label string, n int64, r io.Reader) answer {
+func stream(ctx context.Context, c *call, label string, n int64, r io.Reader) answer {
+	if ctx.Err() != nil {
+		return hidden()
+	}
 	h := c.w.Header()
 	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Content-Length", strconv.FormatInt(n, 10))
 	h.Set("Content-Disposition", "attachment; filename=\""+label+"\"")
 	c.w.WriteHeader(200)
-	_, _ = io.CopyN(c.w, r, n)
+	// A reader that is too slow can have a write already in flight.
+	// Check again after each read and before each bounded write. An
+	// interrupted transfer cannot satisfy the advertised content length.
+	buf := make([]byte, min(int64(64*1024), n))
+	for n > 0 && ctx.Err() == nil {
+		size := min(int64(len(buf)), n)
+		if _, e := io.ReadFull(r, buf[:size]); e != nil || ctx.Err() != nil {
+			break
+		}
+		sent, err := c.w.Write(buf[:size])
+		if err != nil || int64(sent) != size {
+			break
+		}
+		n -= size
+	}
 	return answer{}
 }

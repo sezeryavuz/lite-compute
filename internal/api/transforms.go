@@ -74,7 +74,7 @@ func (s *Service) transform(c *call) answer {
 		return problem(e)
 	}
 	defer release()
-	return s.work(c.r.Context(), q, s.store.Path(v.Input()), right, func(o Output, dir string) answer {
+	return s.requestWork(c, inputs, q, s.store.Path(v.Input()), right, func(o Output, dir string) answer {
 		for _, id := range inputs {
 			if !s.allowed(c.p, id) {
 				return hidden()

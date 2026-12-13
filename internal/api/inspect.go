@@ -25,7 +25,7 @@ func (s *Service) draftInspection(c *call) answer {
 		return storage()
 	}
 	req := Request{Action: "inspect", Schema: Schema{Format: spec.Format}}
-	return s.work(c.r.Context(), req, s.store.Path(u.Raw), "", func(out Output, _ string) answer {
+	return s.requestWork(c, []string{u.ID}, req, s.store.Path(u.Raw), "", func(out Output, _ string) answer {
 		if !s.auth.valid(c.p) || !s.allowed(c.p, u.ID) {
 			return hidden()
 		}

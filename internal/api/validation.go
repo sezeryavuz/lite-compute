@@ -101,7 +101,7 @@ func (q *queue) addValidation(d Draft, p Principal, before, operation string) er
 			return e
 		}
 	}
-	ctx, cancel := context.WithCancel(s.ctx)
+	ctx, cancel := s.lifetime(s.ctx, p, d.ID)
 	q.offer(&task{draft: &d, principal: p, ctx: ctx, cancel: cancel, release: release})
 	q.start()
 	return nil

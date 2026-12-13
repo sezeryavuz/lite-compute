@@ -113,6 +113,9 @@ func (s *Service) export(c *call) answer {
 	}
 	ex := export{ID: ID(), Run: r.ID, Manifest: m}
 	e = s.store.Tx(func(tx *sql.Tx) error {
+		if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
+			return ErrInvisible
+		}
 		if _, e := All(tx, r.ID); e != nil {
 			return e
 		}
@@ -140,7 +143,15 @@ func (s *Service) download(c *call) answer {
 	if !s.get(c, c.id(), "export", &ex) || !s.get(c, ex.Run, "run", &r) {
 		return hidden()
 	}
+	ctx, done := s.watch(c, ex.ID, r.ID)
+	defer done()
+	if ctx.Err() != nil {
+		return hidden()
+	}
 	m, parts, e := s.packageRun(c, r, ex.Manifest.Mode, ex.Manifest.Audience)
+	if ctx.Err() != nil {
+		return hidden()
+	}
 	if e != nil || Digest(m) != Digest(ex.Manifest) {
 		return denied()
 	}
@@ -162,9 +173,9 @@ func (s *Service) download(c *call) answer {
 			return storage()
 		}
 		defer f.Close()
-		return stream(c, label, item.obj.Bytes, f)
+		return stream(ctx, c, label, item.obj.Bytes, f)
 	}
-	return stream(c, label, int64(len(item.data)), bytes.NewReader(item.data))
+	return stream(ctx, c, label, int64(len(item.data)), bytes.NewReader(item.data))
 }
 
 type Replay struct {

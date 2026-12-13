@@ -152,6 +152,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("DELETE /session", "", func(c *call) answer {
 		s.providers.Disconnect(c.p.ID)
 		s.auth.revoke(c.p.ID)
+		s.queue.recheck()
 		return ok(Map{"signedOut": true})
 	})
 	s.storageRoutes()
@@ -442,6 +443,9 @@ func (s *Service) work(ctx context.Context, q Request, input, right string, rece
 	o := s.engine.Run(ctx, q, input, right, dir)
 	if o.Error != nil {
 		return problem(o.Error)
+	}
+	if ctx.Err() != nil {
+		return hidden()
 	}
 	return receive(o, dir)
 }

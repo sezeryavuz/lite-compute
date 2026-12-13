@@ -34,6 +34,7 @@ type queue struct {
 	last    string
 	turns   []string
 	writers map[string]bool
+	reads   map[*liveRead]bool
 }
 
 func (t *task) id() string {
@@ -56,7 +57,7 @@ func (t *task) format() string {
 }
 
 func newQueue(s *Service) *queue {
-	return &queue{s: s, active: map[string]*task{}, writers: map[string]bool{}}
+	return &queue{s: s, active: map[string]*task{}, writers: map[string]bool{}, reads: map[*liveRead]bool{}}
 }
 func (q *queue) cost(format string) int {
 	if format == "csv@1.0.0" || q.s.store.Limits.Profile == "large" {
@@ -141,7 +142,7 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 			return problem(e)
 		}
 	}
-	ctx, cancel := context.WithCancel(q.s.ctx)
+	ctx, cancel := q.s.lifetime(q.s.ctx, p, v.ID, j.ReferenceRun, j.DiagnosticDraft)
 	q.offer(&task{job: j, version: v, principal: p, ctx: ctx, cancel: cancel, release: release})
 	q.start()
 	return answer{202, j}
@@ -361,6 +362,18 @@ func (q *queue) cancelLocked(id string) {
 func (q *queue) recheck() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	for reader := range q.reads {
+		if !q.s.auth.valid(reader.principal) {
+			reader.cancel()
+			continue
+		}
+		for _, id := range reader.records {
+			if !q.s.allowed(reader.principal, id) {
+				reader.cancel()
+				break
+			}
+		}
+	}
 	for _, t := range q.active {
 		if !q.s.auth.valid(t.principal) || !q.s.allowed(t.principal, t.source()) {
 			t.cancel()
@@ -371,6 +384,8 @@ func (q *queue) recheck() {
 			t.cancel()
 		}
 	}
+	q.prune()
+	q.start()
 }
 func (s *Service) recoverJobs() error {
 	db := s.store.DB
@@ -485,8 +500,8 @@ func (s *Service) analysis(c *call) answer {
 	if !s.store.Valid(v.Input()) {
 		return storage()
 	}
-	return s.work(c.r.Context(), Request{Action: "preview", Schema: v.Table.Schema, Recipe: recipe}, s.store.Path(v.Input()), "", func(o Output, _ string) answer {
-		if !s.allowed(c.p, v.ID) {
+	return s.requestWork(c, []string{v.ID}, Request{Action: "preview", Schema: v.Table.Schema, Recipe: recipe}, s.store.Path(v.Input()), "", func(o Output, _ string) answer {
+		if !s.auth.valid(c.p) || !s.allowed(c.p, v.ID) {
 			return hidden()
 		}
 		c.tag(tag)

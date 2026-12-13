@@ -162,6 +162,14 @@ client authority cannot carry over. Review a failed draft and submit a new
 interpretation deliberately. See the [retry and cancellation
 test](../tests/contract/validation.py).
 
+A running worker and an open export are bound to the earliest session,
+source or temporary record expiry. Signing out or withdrawing access
+cancels active work and releases queued reservations. A transfer can
+already have bytes in flight. The server stops subsequent writes in
+64 KiB chunks. Reject a short download and verify both length and SHA-256
+against the manifest before use. Withdrawal cannot retract bytes already
+delivered.
+
 ## Trace observations
 
 Read the [interpretation guide](methods/interpretation.md) for ordered
