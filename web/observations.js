@@ -51,6 +51,10 @@ function attachObservations(version){
       '<div class="actions">'+field("recordNumber","First record",start,"number")+button("recordGo","Show records")+'</div>'+
       table(["Record","Source",...v.table.schema.columns.map(c=>c.name+(c.unit?" ("+c.unit+")":""))],
         rows.map(r=>[r.ordinal,span(r),...r.values.map((value,i)=>r.clipped?.includes(i+1)?value+"…":value===""?"⟨empty text⟩":value)]))+
+      (rows.some(r=>r.missing?.length)?table(["Record","Field","Missing reason"],rows.flatMap(r=>
+        (r.missing||[]).map(m=>[r.ordinal,v.table.schema.columns[m.column-1].name,m.reason.replaceAll("_"," ")]))):"")+
+      (rows.some(r=>r.offsets)?table(["Record","Time column","Original offset"],rows.flatMap(r=>
+        Object.entries(r.offsets||{}).map(([k,t])=>[r.ordinal,k,t]))):"")+
       (rows.some(r=>r.clipped?.length)?'<p class="notice">Some fields are shortened to 256 characters. Check the original before interpreting these values.</p>':"")+
       '<div class="actions">'+(start>1?button("earlierRecords","Previous records"):"")+
         (page.nextOffset?button("laterRecords","Next records"):"")+'</div>'+

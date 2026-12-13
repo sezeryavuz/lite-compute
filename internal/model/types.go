@@ -64,15 +64,16 @@ func (f *Fault) Error() string     { return f.Code }
 func Fail(code, msg string) *Fault { return &Fault{Code: code, Message: msg} }
 
 type Column struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Type      string   `json:"type"`
-	Unit      string   `json:"unit,omitempty"`
-	Nulls     []string `json:"nulls,omitempty"`
-	Levels    []string `json:"levels,omitempty"`
-	Reference string   `json:"reference,omitempty"`
-	Format    string   `json:"format,omitempty"`
-	Scale     int      `json:"scale,omitzero"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Type        string            `json:"type"`
+	Unit        string            `json:"unit,omitempty"`
+	NullReasons map[string]string `json:"nullReasons,omitempty"`
+	Nulls       []string          `json:"nulls,omitempty"`
+	Levels      []string          `json:"levels,omitempty"`
+	Reference   string            `json:"reference,omitempty"`
+	Format      string            `json:"format,omitempty"`
+	Scale       int               `json:"scale,omitzero"`
 }
 
 func KnownReader(format string) bool {

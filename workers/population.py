@@ -2,12 +2,13 @@
 """One ordered mask per analysis. Only reviewed projected columns reach numerical code."""
 
 import hashlib
+import json
 from collections import Counter, defaultdict
 from decimal import Decimal
 
 from common import canonical, fields, need, unit
 from data_worker import sql_cols, string
-from readers import NUMBERS, convert
+from readers import NUMBERS, censored, convert
 
 COMPARISONS = {
     "welch",
@@ -206,6 +207,11 @@ def columns(r, k, cols):
         ids.append(group)
     if key and key not in ids:
         ids.append(key)
+    need(
+        k in ("profile", "frequency") or not any(censored(cols[i]) for i in ids),
+        "CENSORED",
+        "Use a design that accounts for censored measurements.",
+    )
     return list(dict.fromkeys(ids))
 
 
@@ -356,7 +362,16 @@ def project(q, db, source):
                 column=i,
             )
     # Preserve the full selection bitmap through its digest and the reproducible predicate.
-    sql = "SELECT ordinal,(" + cond + ")," + ",".join(names[i] for i in ids) + table + " ORDER BY ordinal"
+    sql = (
+        "SELECT ordinal,ancestry,("
+        + cond
+        + "),"
+        + ",".join(names[i] for i in ids)
+        + table
+        + " ORDER BY ordinal"
+    )
+    reasons = defaultdict(Counter)
+    positions = {index: i for index, i in enumerate(cols, 1) if i in ids}
     cur = db.execute(sql, [*args, source])
     outside = []
     missing_ids = []
@@ -397,12 +412,18 @@ def project(q, db, source):
 
         while chunk := cur.fetchmany(1024):
             for row in chunk:
-                oid, eligible, *vals = row
+                oid, trace, eligible, *vals = row
                 if not eligible:
                     if len(outside) < 64:
                         outside.append(oid)
                     continue
                 selected_hash.update(oid.to_bytes(8, "big"))
+                if None in vals:
+                    metadata = json.loads(trace)
+                    if type(metadata) is dict:
+                        for cell in metadata.get("missing", []):
+                            if cell["column"] in positions:
+                                reasons[positions[cell["column"]]][cell["reason"]] += 1
                 g = str(vals[ids.index(group)]) if group else "all"
                 if group:
                     labels.add(g)
@@ -475,6 +496,8 @@ def project(q, db, source):
         estimates={},
         diagnostics=[],
     )
+    if reasons:
+        result["exclusions"]["reasons"] = reasons
     if not preview:
         with open("population.json", "wb") as f:
             f.write(canonical(dict(ids=ids, result=result)))

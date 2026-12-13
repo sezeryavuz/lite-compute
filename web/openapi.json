@@ -5690,6 +5690,15 @@
           "timestamp"
         ]
       },
+      "Reason": {
+        "enum": [
+          "structural",
+          "not_applicable",
+          "failed_measurement",
+          "left_censored",
+          "right_censored"
+        ]
+      },
       "Column": {
         "type": "object",
         "properties": {
@@ -5711,7 +5720,15 @@
             "items": {
               "type": "string"
             },
+            "uniqueItems": true,
             "maxItems": 64
+          },
+          "nullReasons": {
+            "type": "object",
+            "maxProperties": 64,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Reason"
+            }
           },
           "levels": {
             "type": "array",
@@ -6174,9 +6191,62 @@
           "membership"
         ]
       },
+      "MissingCell": {
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "kind": {
+            "enum": [
+              "absent",
+              "null",
+              "blank",
+              "sentinel"
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
+              },
+              {
+                "enum": [
+                  "absent",
+                  "null",
+                  "blank",
+                  "sentinel"
+                ]
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "column",
+          "kind",
+          "reason"
+        ]
+      },
       "Observation": {
         "type": "object",
         "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingCell"
+            },
+            "maxItems": 1024
+          },
+          "offsets": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "ordinal": {
             "type": "integer",
             "minimum": 1

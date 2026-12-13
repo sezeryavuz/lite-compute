@@ -7,8 +7,8 @@ from decimal import Inexact, localcontext
 from common import Reject, digest, fields, need, unit
 from data_worker import materialize, sql_cols, string
 from expressions import compile_tree, convert_unit
-from provenance import combine, members
-from readers import NUMBERS, schema_check
+from provenance import ancestor, annotations, combine, links, members
+from readers import NUMBERS, censored, schema_check
 
 
 def read(cur):
@@ -73,11 +73,20 @@ def operation(db, source, right, q, step, cols, names, audit):
     params = [source]
     base = "read_parquet(?)"
     carried = audit["step"] > 1
-    select = "ordinal," + ",".join(names.values()) + (",ancestry" if carried else "")
-    end = -1 if carried else None
+    select = "ordinal," + ",".join(names.values()) + ",ancestry"
+    end = -1
+    same = None
 
-    def link(row):
-        return json.loads(row[-1]) if carried else [row[0]]
+    def link(row, transfer=None):
+        nonlocal same
+        if not carried and row[-1].startswith("["):
+            return [row[0]]
+        if transfer is None:
+            if same is None:
+                same = annotations(cols, new, {k: k for k in cols if k in new})
+            transfer = same
+        prior = json.loads(row[-1])
+        return transfer(ancestor(row[0], prior, carried), prior)
 
     sql = "SELECT " + select + " FROM " + base + " ORDER BY ordinal"
     cost = 1
@@ -119,6 +128,13 @@ def operation(db, source, right, q, step, cols, names, audit):
                 ["scale", "unit", "levels", "reference", "floatReview", "format"],
             )
             need(unit(c) == step.get("unit", unit(c)) or c["type"] not in NUMBERS, "DIMENSION")
+            need(
+                step["type"] in NUMBERS or c["type"] not in NUMBERS,
+                "DIMENSION",
+                "Keep units on measured quantities.",
+            )
+            for option in ("scale", "format", "reference", "levels"):
+                c.pop(option, None)
             c.update({k: v for k, v in step.items() if k not in ("op", "column", "floatReview")})
             edit = lambda r: r[key]
         elif op == "recode":
@@ -165,7 +181,9 @@ def operation(db, source, right, q, step, cols, names, audit):
             need(
                 cols[k]["type"] == other[v]["type"]
                 and unit(cols[k]) == unit(other[v]) != "mixed"
-                and cols[k].get("scale") == other[v].get("scale"),
+                and cols[k].get("scale", 0) == other[v].get("scale", 0)
+                and cols[k].get("levels") == other[v].get("levels")
+                and cols[k].get("reference") == other[v].get("reference"),
                 "JOIN_TYPE",
             )
         need(step["cardinality"] in ("1:1", "m:1") and step["how"] in ("left", "inner"))
@@ -209,30 +227,35 @@ def operation(db, source, right, q, step, cols, names, audit):
         ).fetchone()[0]
         audit["unitRule"] = "Identical key types, scales and units"
         fields_sql = ["l." + v for v in names.values()]
+        relation = {}
         for k, c in other.items():
             if k in keys.values():
                 continue
             target = step["prefix"] + k
             need(target not in new)
+            relation[k] = target
             new[target] = dict(c, id=target, name=step["prefix"] + c["name"])
             fields_sql.append("r." + rnames[k])
-        sql = (
-            "SELECT l.ordinal,r.ordinal,"
-            + ",".join(fields_sql)
-            + (",l.ancestry" if carried else "")
-            + join
-        )
+        sql = "SELECT l.ordinal,r.ordinal," + ",".join(fields_sql) + ",r.ancestry,l.ancestry" + join
         if step["how"] == "inner":
             sql += " WHERE r.ordinal IS NOT NULL"
         sql += " ORDER BY l.ordinal"
         cur = db.execute(sql, params)
 
+        attach = annotations(other, new, relation)
+
         def joined():
             for row in read(cur):
-                origin = link(row)
+                origin = links(link(row))
                 if row[1] is not None:
-                    origin = combine([origin, {"right": [row[1]]}])
-                yield row[2:end], origin
+                    origin["right"] = sorted(set(origin.get("right", [])) | {row[1]})
+                    origin = attach(origin, json.loads(row[-2]))
+                elif relation:
+                    for i in range(len(cols) + 1, len(new) + 1):
+                        origin.setdefault("missing", []).append(
+                            dict(column=i, kind="absent", reason="structural")
+                        )
+                yield row[2:-2], origin
 
         return joined(), list(new.values()), len(fields_sql)
     elif op == "group":
@@ -256,6 +279,9 @@ def operation(db, source, right, q, step, cols, names, audit):
             k, fn, j = a["column"], a["fn"], a["id"]
             need(fn in funcs and j not in new)
             if fn != "count":
+                need(
+                    not censored(cols[k]), "CENSORED", "Aggregation would conceal censored measurements."
+                )
                 need(
                     cols[k]["type"] in NUMBERS and step.get("floatReview") and unit(cols[k]) != "mixed",
                     "FLOAT_REVIEW",
@@ -327,13 +353,20 @@ def operation(db, source, right, q, step, cols, names, audit):
             ),
             "DIMENSION",
         )
+        for key in ("levels", "reference", "format", "nullReasons", "nulls"):
+            need(
+                all(cols[k].get(key) == first.get(key) for k in stack),
+                "INTERPRETATION",
+                "Stack only columns with the same levels and missing-value definitions.",
+            )
         new[step["value"]] = dict(first, id=step["value"], name=step["value"])
+        transfers = {k: annotations(cols, new, {**{j: j for j in keep}, k: step["value"]}) for k in stack}
 
         def unpivot():
             for row in read(db.execute(sql, params)):
                 r = dict(zip(cols, row[1:end], strict=True))
                 for k in stack:
-                    yield [*(r[j] for j in keep), k, r[k]], link(row)
+                    yield [*(r[j] for j in keep), k, r[k]], link(row, transfers[k])
 
         return unpivot(), list(new.values()), len(stack)
     elif op == "wide":
@@ -365,12 +398,23 @@ def operation(db, source, right, q, step, cols, names, audit):
         for k in levels:
             need(k not in new)
             new[k] = dict(cols[step["value"]], name=k, id=k)
+        need(
+            var != val
+            and var not in keys
+            and val not in keys
+            and cols[step["variable"]]["type"] in ("category", "ordered", "text", "id"),
+            "PIVOT_LEVELS",
+        )
         projections = keys + ["first(" + val + ") FILTER (" + var + "=?)" for _ in levels]
         sql = (
             "SELECT "
             + ",".join(
                 projections
-                + [("list(ancestry ORDER BY ordinal)" if carried else "list(ordinal ORDER BY ordinal)")]
+                + [
+                    "list(struct_pack(oid := ordinal, trace := ancestry, label := "
+                    + var
+                    + ") ORDER BY ordinal)"
+                ]
             )
             + " FROM "
             + base
@@ -380,9 +424,24 @@ def operation(db, source, right, q, step, cols, names, audit):
         )
         cur = db.execute(sql, [*levels, source])
 
+        keymeta = annotations(cols, new, {k: k for k in step["keys"]})
+        transfers = {k: annotations(cols, new, {step["value"]: k}) for k in levels}
+
         def pivoted():
             for r in read(cur):
-                yield r[:-1], combine([json.loads(v) for v in r[-1]]) if carried else r[-1]
+                items = [(i["oid"], json.loads(i["trace"]), i["label"]) for i in r[-1]]
+                origin = combine([ancestor(i, meta, carried) for i, meta, _ in items])
+                origin = keymeta(origin, items[0][1])
+                present = set()
+                for _, meta, level in items:
+                    origin = transfers[level](origin, meta)
+                    present.add(level)
+                for i, level in enumerate(levels, len(keys) + 1):
+                    if level not in present:
+                        origin.setdefault("missing", []).append(
+                            dict(column=i, kind="absent", reason="structural")
+                        )
+                yield r[:-1], origin
 
         return pivoted(), list(new.values()), len(levels)
     else:

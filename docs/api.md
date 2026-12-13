@@ -127,6 +127,8 @@ test](../tests/contract/validation.py).
 
 ## Trace observations
 
+Read the [interpretation guide](methods/interpretation.md) for ordered
+field numbers, optional missing reasons and source offsets.
 Open **Explore records and sources** on the analysis or result page.
 Jump to an ordinal, choose an input or lookup record and select **Open
 source record**. Return to the prepared version without editing a recipe.

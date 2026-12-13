@@ -123,6 +123,8 @@ function populationNotes(a){
   }
   return message(outside,a.counts.total-a.counts.selected,"Outside selection")+
     message(missing,a.counts.selected-a.counts.used,"Missing or incomplete")+
+    (x.reasons?table(["Column","Missing reason","Selected records"],Object.entries(x.reasons).flatMap(([id,items])=>
+      Object.entries(items).map(([name,n])=>[id,name.replaceAll("_"," "),n]))):"")+
     (a.warnings.length?'<ul class="notes">'+a.warnings.map(w=>'<li>'+esc(warnings[w]||w.replaceAll("_"," ").toLowerCase())+'</li>').join("")+'</ul>':"");
 }
 function diagnosticChart(rows,xKey,yKey,title){

@@ -163,13 +163,33 @@ function columnsReview(p,exact){
     (p.quality.clipped?"<p class=\"notice\">Some field previews are shortened. Full values are checked during validation.</p>":"");
 }
 
+const reasonOptions=[
+  ["","Unspecified"],["structural","Structural absence"],["not_applicable","Not applicable"],
+  ["failed_measurement","Failed measurement"],["left_censored","Left censored"],["right_censored","Right censored"]
+];
+
+function explainTokens(field,prefix){
+  const tokens=[...new Set([...(field.blank?[""]:[]),...tokenList(field.tokens)])].slice(0,64);
+  const box=$("#"+prefix+"reasons");
+  box.innerHTML=tokens.map((t,i)=>select(prefix+"reason"+i,"Reason for "+(t?JSON.stringify(t):"empty text"),reasonOptions)).join("")+
+    (tokens.length?"<p>Censored measures require a suitable model. Counts remain available.</p>":"");
+  tokens.forEach((t,i)=>{
+    const entry=$("#"+prefix+"reason"+i);
+    entry.value=field.reasons.get(t)||"";
+    entry.onchange=()=>{
+      field.reasons.set(t,entry.value);
+      $("#acceptSchema").checked=false;
+    };
+  });
+}
+
 function schemaReview(d,draft,peek,parent,restore){
   const {format,columns}=peek.proposal;
   const exact=format==="csv@1.0.0",json=["json","jsonl"].includes(format);
   const old=parent?.table.schema;
   const reuse=old&&old.format===format&&old.columns.length===columns.length&&columns.every((c,i)=>c.name===old.columns[i].name);
   const schema=structuredClone(restore||(reuse?old:peek.proposal));
-  const fields=schema.columns.map(c=>({...c,blank:c.nulls?.includes("")||false,
+  const fields=schema.columns.map(c=>({...c,reasons:new Map(Object.entries(c.nullReasons||{})),blank:c.nulls?.includes("")||false,
     tokens:(c.nulls||[]).filter(Boolean).join("\n"),options:(c.levels||[]).join("\n")}));
   show(heading("Unvalidated draft · "+format,d.title)+
     panel('<h2>Review the first '+peek.sample.length+' records</h2>'+columnsReview(peek,exact)+
@@ -203,7 +223,7 @@ function schemaReview(d,draft,peek,parent,restore){
         field(prefix+"reference","Reference level",f.reference||"")+'</div>'+
         (exact?"":check(prefix+"blank","Empty text is missing",f.blank))+
         '<details '+(tokens.some(Boolean)||f.tokens?"open":"")+'><summary>Additional missing tokens</summary>'+
-          label(exact?"One token":"One literal token per line",'<textarea id="'+prefix+'tokens" spellcheck="false">'+esc(f.tokens)+'</textarea>')+'</details></fieldset>';
+          label(exact?"One token":"One literal token per line",'<textarea id="'+prefix+'tokens" spellcheck="false">'+esc(f.tokens)+'</textarea>')+'</details>'+(exact?"":'<div id="'+prefix+'reasons"></div>')+'</fieldset>';
     }).join("")+pager("columns",offset,offset+n<fields.length);
     fields.slice(offset,offset+n).forEach((f,j)=>{
       const p="#col"+(offset+j)+"-";
@@ -212,12 +232,16 @@ function schemaReview(d,draft,peek,parent,restore){
         if(!exact)$(p+"decimal").hidden=f.type!=="decimal";
         $(p+"category").hidden=!["category","ordered"].includes(f.type);
       };
-      if(!exact)$(p+"type").value=f.type;
+      if(!exact){
+        $(p+"type").value=f.type;
+        explainTokens(f,p.slice(1));
+      }
       for(const key of ["id","type","unit","scale","options","reference","blank","tokens"]){
         const el=$(p+key);
         if(!el)continue;
         el.oninput=()=>{
           f[key]=el.type==="checkbox"?el.checked:el.value;
+          if(!exact&&(key==="blank"||key==="tokens"))explainTokens(f,p.slice(1));
           $("#acceptSchema").checked=false;
           render();
         };
@@ -243,6 +267,10 @@ function schemaReview(d,draft,peek,parent,restore){
       const tokens=tokenList(f.tokens);
       if(!exact&&f.blank)tokens.unshift("");
       if(tokens.length)c.nulls=tokens;
+      if(!exact){
+        const reasons=tokens.filter(t=>f.reasons.get(t)).map(t=>[t,f.reasons.get(t)]);
+        if(reasons.length)c.nullReasons=Object.fromEntries(reasons);
+      }
       return c;
     })};
     if($("#absent")?.checked)spec.missingKeys=true;
@@ -265,15 +293,24 @@ function schemaReview(d,draft,peek,parent,restore){
 
 function freezeReview(d,draft,spec,tag,peek,parent){
   const t=draft.table, quality=t.quality;
+  const countLabels={binaryRounding:"rounded to binary64",largeInteger:"integer beyond 2⁵³",offsetToUTC:"converted to UTC",
+    absent:"absent",blank:"blank",sentinel:"missing token",null:"null"};
+  const warnings=[];
   const rows=t.schema.columns.map((c,i)=>{
     const m=quality.missing?.[i]??{};
-    const notes=typeof m==="number"?m+" missing":Object.entries(m).map(([key,count])=>key+" "+count).join(", ");
-    return [c.id,c.name,c.type==="decimal"&&spec.format!=="csv@1.0.0"?"decimal ("+(c.scale||0)+")":c.type,c.unit||"—",notes||"—"];
+    const notes=typeof m==="number"?m+" missing":Object.entries(m).map(([key,count])=>count+" "+(countLabels[key]||key)).join(", ");
+    if(m.binaryRounding)warnings.push(c.name+" · "+m.binaryRounding+" rounded while reading binary64. "+quality.binary64Distinct?.[c.id]+" distinct values remain. Choose decimal to preserve exact decimal input.");
+    if(m.largeInteger)warnings.push(c.name+" · "+m.largeInteger+" integers outside the consecutive binary64 range. Check rounding before numerical analysis.");
+    if(m.offsetToUTC)warnings.push(c.name+" · "+quality.timeBasis+" Open the saved records to inspect source offsets.");
+    if(Object.values(c.nullReasons||{}).some(k=>k.endsWith("_censored")))warnings.push(c.name+" · Censoring blocks ordinary numerical analysis of this field. Review the profile or frequencies.");
+    const labels=Object.values(c.nullReasons||{}).map(k=>reasonOptions.find(([id])=>id===k)?.[1]).filter(Boolean);
+    return [c.id,c.name,c.type==="decimal"&&spec.format!=="csv@1.0.0"?"decimal ("+(c.scale||0)+")":c.type,c.unit||"—",[notes,...new Set(labels)].filter(Boolean).join(" · ")||"—"];
   });
   show(heading("Validated draft",d.title)+
     panel('<h2>'+t.rows.toLocaleString("en")+' observations</h2>'+
       (t.sample.length?sample(t):"<p>The first record exceeds the display limit. Review the source before freezing.</p>")+
       table(["ID","Name","Type","Unit","Quality counts"],rows)+
+      warnings.map(w=>'<p class="notice">'+esc(w)+'</p>').join("")+
       details("All checks and hashes",{source:draft.raw.sha256,typed:t.typed,schema:t.schema,quality}))+
     panel('<h2>Save this interpretation?</h2><p>Changes to the file or its interpretation require a linked version and another validation.</p>'+
       field("note","Version note",parent?"Reviewed replacement":"First reviewed version")+

@@ -1,0 +1,102 @@
+# From a source field to a usable measurement
+
+Check the units, coding manual and sampling unit **before** accepting a
+suggested type. The preview is a prefix. Complete validation can still
+refuse a later value. The original bytes and the reviewed interpretation
+have separate identities. A correction creates another version.
+
+## Are zeros and missing values different?
+
+Consider these synthetic measurements.
+
+```csv
+id,reading
+001,0
+002,-999
+003,ND
+004,NA
+005,2.75
+```
+
+Preserve the first column as an identifier. In the second, enter one
+missing token per line and select its reason using the source documentation.
+For example, only if the codebook identifies these meanings, use
+
+```json
+{
+  "format": "csv",
+  "columns": [
+    {"id": "sample", "name": "id", "type": "id"},
+    {
+      "id": "r", "name": "reading", "type": "decimal", "unit": "mg/L",
+      "scale": 2, "nulls": ["-999", "ND", "NA"],
+      "nullReasons": {
+        "-999": "failed_measurement",
+        "ND": "left_censored",
+        "NA": "not_applicable"
+      }
+    }
+  ]
+}
+```
+
+Record 1 contributes a measured zero. The profile counts five records
+and three missing readings. Inspect **Explore records and sources** to see
+each reason. A detection limit contains partial information. Dropping
+these observations or treating them as zero can bias the estimate. A
+left- or right-censored measure blocks ordinary calculations, even when
+an available-case rule is selected. Review the profile or frequencies.
+This build provides no censored-outcome model.
+
+The default label for an unmatched code selected as missing is `sentinel`.
+Other labels include `structural` and `right_censored`. In JSON, an absent
+key, an explicit null and an empty string are different. Empty text is
+present unless you deliberately map it to missing. Numeric parsing errors
+stop validation. An unknown token needs review.
+
+Record views retain individual reasons on carried fields, including
+through reordering, stacking and lookup. An unmatched lookup produces a
+structural absence. Grouped reductions have a membership digest. To
+inspect the reasons for the individual inputs, follow the source version.
+New calculated nulls can have several contributing fields. Trace the
+inputs before assigning a cause.
+
+## Does the representation change the measurement?
+
+* Use decimal with an explicit scale for up to 38 digits. For example,
+  `1.2e-8` needs at least nine fractional places. Increasing the scale
+  reduces the available integer digits. Exponents have absolute value
+  at most 308 and numeric tokens at most 128 ASCII characters.
+* Use text or an ID to distinguish `001` from `1`. Use a signed integer
+  for whole numbers in range. Beyond 2⁵³ some integers cannot be
+  represented exactly as binary64.
+* A decimal fraction such as `0.1` generally changes in binary. Inspect
+  `binaryRounding` for the observed count and `binary64Distinct` for the
+  resulting number of distinct values. An explicit floating review is
+  required for rounding. A conversion that merges distinct observations
+  in one column stops even after review. `1.0` and `1.00` are one numeric
+  value. `1` and `1.0000000000000001` must remain distinct.
+* For Parquet, values already stored as floating point cannot recover
+  earlier lost digits. Rounding checks compare the supplied numeric
+  representation. Keep instrument file provenance.
+
+A date uses `YYYY-MM-DD`. An instant uses the unambiguous subset of
+RFC 3339 with uppercase T and Z or a numeric offset, seconds and up to
+six fractional digits. Unknown offsets, missing offsets, named zones,
+leap seconds and excess precision stop validation. For example,
+`2024-02-29T23:59:59.123456-06:00` becomes
+`2024-03-01T05:59:59.123456+00:00`. The source record retains `-06:00`.
+An already normalized Parquet timestamp supplies its stored instant.
+
+The worker generates one fixed UTC record in private scratch after
+confinement. It uses the [TZif v1 layout](https://www.rfc-editor.org/rfc/rfc9636.html#section-3.1)
+with zero transitions and a fixed zero offset. The
+[Python time-zone lookup path](https://docs.python.org/3.13/library/zoneinfo.html#zoneinfo.reset_tzpath)
+is limited to scratch. No geographic time-zone database participates.
+The environment record names this convention.
+
+Run the [synthetic checks](../../tests/contract/interpretation.py) with
+
+```sh
+python3 -B tests/contract/interpretation.py ./litecompute
+```

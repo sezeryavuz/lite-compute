@@ -66,7 +66,11 @@ func columnsOf(s Schema) (shape, units, categories, nulls []any) {
 		shape = append(shape, []any{c.ID, c.Name, c.Type, c.Format, c.Scale})
 		units = append(units, c.Unit)
 		categories = append(categories, []any{c.Levels, c.Reference})
-		nulls = append(nulls, c.Nulls)
+		if len(c.NullReasons) > 0 {
+			nulls = append(nulls, []any{c.Nulls, c.NullReasons})
+		} else {
+			nulls = append(nulls, c.Nulls)
+		}
 	}
 	return
 }

@@ -26,6 +26,36 @@ def combine(parts):
     return out
 
 
+def annotations(cols, output, pairs):
+    """Precompute index translations. A column ID can change on joins or reshape."""
+    targets = {k: i for i, k in enumerate(output, 1)}
+    indices = {i: targets[pairs[k]] for i, k in enumerate(cols, 1) if k in pairs}
+    timestamps = {k: j for k, j in pairs.items() if output[j]["type"] == "timestamp"}
+
+    def transfer(origin, prior):
+        if type(prior) is not dict:
+            return origin
+        for cell in prior.get("missing", ()):
+            if cell["column"] in indices:
+                origin = links(origin)
+                origin.setdefault("missing", []).append(dict(cell, column=indices[cell["column"]]))
+        for key, offset in prior.get("offsets", {}).items():
+            if key in timestamps:
+                origin = links(origin)
+                origin.setdefault("offsets", {})[timestamps[key]] = offset
+        return origin
+
+    return transfer
+
+
+def ancestor(ordinal, prior, carried):
+    if not carried:
+        return [ordinal]
+    if type(prior) is list:
+        return prior
+    return {k: prior[k] for k in ("left", "right", "groups") if k in prior}
+
+
 def members(db, source, keys):
     # One streaming pass over the grouping keys with the same ordinal order
     # as the source version. The digest commits to each input ordinal plus LF.
@@ -67,7 +97,11 @@ def page(q, db, source, string):
         need(ordinal == start + len(items) + 1, "LINEAGE")
         item = {"ordinal": ordinal, "values": []}
         if not w["inputs"]:
-            item["span"] = json.loads(span)
+            raw_span = json.loads(span)
+            if type(raw_span) is dict:
+                item.update(raw_span)
+            else:
+                item["span"] = raw_span
         elif w["linked"]:
             item.update(links(json.loads(span)))
         for i, v in enumerate(raw, 1):

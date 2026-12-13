@@ -74,7 +74,7 @@ func parse(r io.Reader, s Schema) (*data, *Table, *Fault) {
 		for j, v := range fields {
 			c := s.Columns[j]
 			if i == 0 {
-				if c.ID != "c"+strconv.Itoa(j+1) || c.Name != v || v == "" || len(v) > 64 || seen[v] || c.Type != "decimal" || !unit.MatchString(c.Unit) || len(c.Nulls) > 1 || c.Scale != 0 || len(c.Levels) != 0 || c.Reference != "" || c.Format != "" {
+				if c.ID != "c"+strconv.Itoa(j+1) || c.Name != v || v == "" || len(v) > 64 || seen[v] || c.Type != "decimal" || !unit.MatchString(c.Unit) || len(c.Nulls) > 1 || len(c.NullReasons) > 0 || c.Scale != 0 || len(c.Levels) != 0 || c.Reference != "" || c.Format != "" {
 					return nil, nil, at("EXACT_SCHEMA", "Review header, column ID, decimal type, unit and null token.", c.ID, i)
 				}
 				seen[v] = true

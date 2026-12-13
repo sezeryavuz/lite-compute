@@ -17,6 +17,13 @@ NUMBER = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE]([+-]?[0-9]{1,3}))?")
 UNITS = re.compile(r"[A-Za-zµμ°%0-9][A-Za-zµμ°%0-9./*^_-]{0,31}")
 
 
+REASONS = {"structural", "not_applicable", "failed_measurement", "left_censored", "right_censored"}
+
+
+def censored(c):
+    return any(r in {"left_censored", "right_censored"} for r in c.get("nullReasons", {}).values())
+
+
 def schema_check(schema, limits):
     cols = schema["columns"]
     need(0 < len(cols) <= limits["columns"], "WIDTH", "Review the profile column limit.")
@@ -33,7 +40,17 @@ def schema_check(schema, limits):
         names.add(name)
         ids.add(c["id"])
         t = c["type"]
-        need(t in TYPES and len(c.get("nulls", ())) <= 64)
+        tokens = c.get("nulls", [])
+        need(t in TYPES and len(tokens) <= 64 and len(set(tokens)) == len(tokens))
+        need(
+            all(
+                token in tokens and reason in REASONS
+                for token, reason in c.get("nullReasons", {}).items()
+            ),
+            "NULL_REASON",
+            "Each missingness reason must identify a reviewed token.",
+            column=c["id"],
+        )
         if t in NUMBERS:
             need(
                 UNITS.fullmatch(unit(c)), "UNIT", "Choose a unit or explicitly declare 1.", column=c["id"]
@@ -248,7 +265,7 @@ def convert(value, c):
     t = c["type"]
     if isinstance(value, bool):
         value = "true" if value else "false"
-    s = str(value)
+    s = value.isoformat() if isinstance(value, dt.datetime) else str(value)
     if len(s.encode()) > MIB or "\x00" in s:
         raise Reject("FIELD_SIZE", "Fields must fit 1 MiB and contain no NUL.")
     if t in ("text", "id"):
@@ -264,7 +281,10 @@ def convert(value, c):
         return dt.date.fromisoformat(s).isoformat()
     if t == "timestamp":
         need(
-            re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)", s)
+            re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+                s,
+            )
             and not s.endswith("-00:00"),
             "TIMEZONE",
             "Review instant offset and precision.",

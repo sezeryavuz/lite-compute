@@ -85,7 +85,7 @@ Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dar
 
 One Go coordinator serves the embedded UI and [`/api/v1`](docs/api.md), validates grants, manages the private catalogue and bounds work. It starts isolated workers for parsing and computation. If the isolation check fails, the job stops. Research inputs cannot supply executable code, SQL or a network destination.
 
-* Import CSV, TSV, flat JSON, JSONL and flat Parquet. Review source rights, stable IDs, types, missing tokens and units. [Resume an unfinished check](docs/api.md#resume-or-cancel-an-import) in the library.
+* Import CSV, TSV, flat JSON, JSONL and flat Parquet. Review source rights, stable IDs, [types, missing tokens and units](docs/methods/interpretation.md). [Resume an unfinished check](docs/api.md#resume-or-cancel-an-import) in the library.
 * Prepare a derived table with typed expressions, grouping, joins or reshaping. Use [Explore records and sources](docs/api.md#trace-observations) to follow a transformed value through both tables in a join.
 * Search the [method catalogue](internal/api/methods.go) for summaries, association, group tests, linear models, family adjustments and distribution calculations. Repeated, clustered or weighted observations require an appropriate design. **Tukey/Kramer and Games–Howell are unavailable** during [numerical review](docs/methods/discrepancies.md).
 * [Provider settings](docs/operations/providers.md) open offline. Optional public discovery requires separate configuration and confirmation. The numerical runtimes are pinned build inputs. The reference suite and maintainer tools are separate downloads.

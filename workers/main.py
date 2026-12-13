@@ -3,11 +3,25 @@
 
 import json
 import os
+import struct
 import sys
+import zoneinfo
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from common import Reject, canonical, need
 from guard import restrict
+
+
+def fixed_utc():
+    # RFC 9636 §§3.1–3.2. A generated fixed-offset TZif record with
+    # no transitions, leap seconds, system lookup or geographical rules.
+    # The Python DuckDB client requests a ZoneInfo when fetching instants.
+    path = os.path.join(os.getcwd(), "UTC")
+    with open(path, "xb") as out:
+        out.write(struct.pack(">4s16x6IiBB4s", b"TZif", 0, 0, 0, 0, 1, 4, 0, 0, 0, b"UTC\0"))
+    zoneinfo.reset_tzpath([os.getcwd()])
+    zoneinfo.ZoneInfo.clear_cache()
+    return zoneinfo.ZoneInfo("UTC")
 
 
 def main():
@@ -31,6 +45,7 @@ def main():
         import transforms  # noqa: F401 - load reviewed code before confinement
 
         restrict(inputs, large)
+        utc = fixed_utc()
         db = duckdb.connect(
             config={
                 "threads": "1",
@@ -46,6 +61,7 @@ def main():
                 ],
             }
         )
+        db.execute("SET TimeZone='UTC'")
         db.execute("SET allowed_directories = ?", [[os.getcwd() + "/"]])
         if inputs:
             db.execute("SET allowed_paths = ?", [inputs])
@@ -57,6 +73,8 @@ def main():
             "autoinstall_known_extensions",
         ):
             need(db.execute("SELECT current_setting(?)", [setting]).fetchone() == (False,))
+        instant = db.execute("SELECT TIMESTAMPTZ '2024-02-29T23:59:59.123456-06:00'").fetchone()[0]
+        need(instant.tzinfo == utc and instant.isoformat() == "2024-03-01T05:59:59.123456+00:00", "CLOCK")
     if stage == "probe":
         if db:
             for sql in (

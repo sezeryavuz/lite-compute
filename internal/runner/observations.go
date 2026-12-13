@@ -4,6 +4,7 @@ package runner
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 	"unicode/utf8"
@@ -27,6 +28,8 @@ func linkedOrdinals(ids []int, inputs []int, side int) bool {
 	}
 	return true
 }
+
+var utcOffset = regexp.MustCompile("^(Z|[+-](0[0-9]|1[0-9]|2[0-3]):[0-5][0-9])$")
 
 var recordDecimal = regexp.MustCompile("^-?(0|[1-9][0-9]{0,37})([.][0-9]{1,38})?$")
 
@@ -82,6 +85,23 @@ func validRecords(q Request, o Output) bool {
 			if clipped {
 				next++
 			}
+		}
+		previous := 0
+		for _, missing := range row.Missing {
+			if missing.Column <= previous || missing.Column > len(row.Values) || row.Values[missing.Column-1] != nil ||
+				!slices.Contains([]string{"absent", "null", "blank", "sentinel"}, missing.Kind) ||
+				!slices.Contains([]string{"absent", "null", "blank", "sentinel", "structural", "not_applicable", "failed_measurement", "left_censored", "right_censored"}, missing.Reason) {
+				return false
+			}
+			previous = missing.Column
+		}
+		for k, offset := range row.Offsets {
+			if !utcOffset.MatchString(offset) || offset == "-00:00" || !slices.ContainsFunc(q.Schema.Columns, func(c Column) bool { return c.ID == k && c.Type == "timestamp" }) {
+				return false
+			}
+		}
+		if len(w.Inputs) > 0 && !w.Linked && (len(row.Offsets) > 0 || len(row.Missing) > 0) {
+			return false
 		}
 		if len(w.Inputs) == 0 {
 			if len(row.Span) != 2 || row.Span[0] < 1 || row.Span[1] < row.Span[0] || int64(row.Span[1]) > q.Limits.Source {

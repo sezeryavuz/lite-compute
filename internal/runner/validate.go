@@ -34,7 +34,7 @@ func validOutput(q Request, o Output) bool {
 		}
 		seen := map[string]bool{}
 		for i, c := range p.Proposal.Columns {
-			if c.ID != "c"+strconv.Itoa(i+1) || len(c.Name) < 1 || len(c.Name) > 256 || seen[c.Name] || c.Unit != "" || len(c.Nulls) != 0 || len(c.Levels) != 0 || c.Reference != "" || c.Scale < 0 || c.Scale > 38 ||
+			if c.ID != "c"+strconv.Itoa(i+1) || len(c.Name) < 1 || len(c.Name) > 256 || seen[c.Name] || c.Unit != "" || len(c.Nulls) != 0 || len(c.NullReasons) != 0 || len(c.Levels) != 0 || c.Reference != "" || c.Scale < 0 || c.Scale > 38 ||
 				!slices.Contains([]string{"int64", "decimal", "text", "id", "timestamp", "date", "bool"}, c.Type) {
 				return false
 			}

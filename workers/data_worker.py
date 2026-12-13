@@ -8,9 +8,11 @@ import hashlib
 import json
 import os
 from collections import Counter
+from contextlib import nullcontext
 from decimal import Decimal
 
 import inspection
+import precision
 import provenance
 from common import MIB, Reject, canonical, digest, exact_bits, need
 from readers import MISSING, convert, records, schema_check
@@ -83,7 +85,12 @@ def materialize(q, db, rows, schema, quality, derived=False):
     total = batch = sample_size = expanded = 0
     tmp = os.path.abspath("normalized.tsv")
     spans = []
-    with open(tmp, "w", newline="", encoding="utf-8") as f:
+    check_binary = any(c["type"] == "float64" for c in cols)
+    checks = os.path.abspath("binary.tsv")
+    with (
+        open(tmp, "w", newline="", encoding="utf-8") as f,
+        open(checks, "w", encoding="ascii") if check_binary else nullcontext() as audit,
+    ):
         writer = csv.writer(f, delimiter="\t", quoting=csv.QUOTE_NOTNULL, lineterminator="\n")
         for i, (raw, span) in enumerate(rows, 1):
             need(i <= limits["rows"], "ROWS", "Reduce the number of observations before importing.")
@@ -95,6 +102,7 @@ def materialize(q, db, rows, schema, quality, derived=False):
                 line = ('["' + '","'.join(typed) + '"]').encode("ascii")
             else:
                 typed = []
+                metadata = {}
                 for k, (v, c) in enumerate(zip(raw, cols, strict=True)):
                     reason = None
                     if v is None:
@@ -105,16 +113,28 @@ def materialize(q, db, rows, schema, quality, derived=False):
                         reason = "blank" if v == "" else "sentinel"
                     if reason:
                         counts[k][reason] += 1
+                        if not derived:
+                            label = (
+                                c.get("nullReasons", {}).get(v, reason) if isinstance(v, str) else reason
+                            )
+                            metadata.setdefault("missing", []).append(
+                                dict(column=k + 1, kind=reason, reason=label)
+                            )
                         typed.append(None)
                         continue
                     try:
                         x = convert(v, c)
                         if c["type"] == "int64" and abs(int(x)) > 2**53:
                             counts[k]["largeInteger"] += 1
-                        if c["type"] == "float64" and Decimal(str(v)) != Decimal.from_float(x):
-                            counts[k]["binaryRounding"] += 1
+                        if c["type"] == "float64":
+                            if precision.track(audit, k, i, v, x):
+                                counts[k]["binaryRounding"] += 1
                         if c["type"] == "timestamp":
                             counts[k]["offsetToUTC"] += 1
+                            if not derived:
+                                metadata.setdefault("offsets", {})[c["id"]] = (
+                                    "Z" if v.endswith("Z") else v[-6:]
+                                )
                     except Reject as exc:
                         raise Reject(exc.error["code"], exc.error["message"], c["id"], [i]) from None
                     except (ValueError, OverflowError, decimal.InvalidOperation):
@@ -123,6 +143,16 @@ def materialize(q, db, rows, schema, quality, derived=False):
                         ) from None
                     typed.append(x)
                 line = canonical(exact_bits(typed))
+                if metadata:
+                    span = {"span": span, **metadata}
+            if derived and None in typed:
+                span = provenance.links(span)
+                missing = span.setdefault("missing", [])
+                by_column = {m["column"] for m in missing}
+                for index, value in enumerate(typed, 1):
+                    if value is None and index not in by_column:
+                        missing.append(dict(column=index, kind="null", reason="null"))
+                missing.sort(key=lambda item: item["column"])
             need(len(line) <= 8 * MIB, "RECORD_SIZE")
             expanded += len(line)
             need(expanded <= limits["expanded"], "EXPANSION", "Decoded values exceed the profile limit.")
@@ -138,19 +168,34 @@ def materialize(q, db, rows, schema, quality, derived=False):
                 batch = 0
             # A preview is always a prefix. Omitting a large record must not
             # relabel the next visible observation as an earlier ordinal.
-            if i == len(sample) + 1 and i <= 12 and sample_size + len(line) <= 256 * 1024:
+            trace = canonical(span)
+            need(len(trace) <= MIB, "LINEAGE_LIMIT")
+            if i == len(sample) + 1 and i <= 12 and sample_size + len(line) + len(trace) <= 256 * 1024:
                 sample.append(typed)
                 spans.append(span)
-                sample_size += len(line)
-            writer.writerow([i, canonical(span).decode(), *typed])
+                sample_size += len(line) + len(trace)
+            writer.writerow([i, trace.decode(), *typed])
             total = i
             if i % 1024 == 0:
-                need(f.tell() < limits["scratch"], "SCRATCH", "Reduce projected scratch use.")
+                need(
+                    f.tell() + (audit.tell() if check_binary else 0) < limits["scratch"],
+                    "SCRATCH",
+                    "Reduce projected scratch use.",
+                )
     need(total, "EMPTY", "At least one observation is required.")
     if batch:
         h.update(b"]")
         chunks.append([len(chunks), batch, h.hexdigest()])
-    need(os.stat(tmp).st_size < limits["scratch"], "SCRATCH")
+    need(
+        os.stat(tmp).st_size + (os.stat(checks).st_size if check_binary else 0) < limits["scratch"],
+        "SCRATCH",
+    )
+    if check_binary:
+        quality["binary64Distinct"] = precision.check(db, checks, cols)
+    if not derived and any(c["type"] == "timestamp" for c in cols):
+        quality["timeBasis"] = (
+            "RFC3339 numeric offset to UTC, microsecond resolution. No named time zone or zone database lookup."
+        )
     quality.update(missing=counts, decoded=expanded, sampleSpans=spans, chunks=len(chunks))
     if derived and "history" in quality:
         quality["history"][-1].update(after=total, chunkDigest=digest(chunks))

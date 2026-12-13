@@ -5,7 +5,7 @@ import math
 from decimal import Decimal, Inexact, localcontext
 
 from common import fields, need, real, unit
-from readers import NUMBERS
+from readers import NUMBERS, censored
 
 # Canonical dimension, multiplier and offset relative to a common base.
 CONVERSIONS = {
@@ -77,6 +77,7 @@ def compile_tree(expr, cols, floating):
         if "column" in node:
             fields(node, ["column"])
             c = cols[node["column"]]
+            need(not censored(c), "CENSORED", "Preserve censoring and use an appropriate model.")
             need(unit(c) != "mixed", "UNIT")
             return c["type"], unit(c), lambda r: r[c["id"]]
         if "literal" in node:
