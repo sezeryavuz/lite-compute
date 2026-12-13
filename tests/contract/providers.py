@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Simulation only. No live adapter transport is created."""
 
+import http.client
 import json
 import tempfile
 import uuid
@@ -8,6 +9,25 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from client import Client, rights, service
+
+
+def rejects_before_upload(client, path):
+    # Send only headers, withhold the entire proposed value until acknowledged.
+    stream = http.client.HTTPConnection(client.host, timeout=3)
+    try:
+        stream.putrequest("POST", "/api/v1" + path)
+        for name, value in client.headers.items():
+            stream.putheader(name, value)
+        stream.putheader("Submission-Id", uuid.uuid4().hex)
+        stream.putheader("Idempotency-Key", uuid.uuid4().hex)
+        stream.putheader("Content-Type", "application/json")
+        stream.putheader("Expect", "100-continue")
+        stream.putheader("Content-Length", "128")
+        stream.endheaders()
+        with stream.sock.makefile("rb") as incoming:
+            assert incoming.readline(256).split()[:2] == [b"HTTP/1.1", b"403"]
+    finally:
+        stream.close()
 
 
 def main():
@@ -123,6 +143,9 @@ def main():
             status = c.get(settings)
             assert status["usage"]["metadata"] == 3 and not status["connected"]
             c.post(zen + "/connect", dict(confirm=True), expected=422)
+            rejects_before_upload(c, zen + "/credentials")
+            c.post(zen + "/credentials", dict(secret=uuid.uuid4().hex), expected=403)
+            assert c.get(settings)["usage"] == status["usage"]
             assert c.get("/versions/" + v["id"])["raw"] == v["raw"]
         print("offline settings, key rotation, record selection, confirmed transfer and restart passed")
 

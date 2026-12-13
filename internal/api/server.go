@@ -11,6 +11,7 @@ import (
 	"errors"
 	"github.com/sezeryavuz/lite-compute/internal/provider"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -277,6 +278,13 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			send(w, denied())
 			return
 		}
+		credential := strings.Contains(path, "/credentials")
+		if credential && (!s.providers.AcceptsCredential() || Now()-p.Recent > 300) {
+			// Reject before reading the body or acknowledging Expect: 100-continue.
+			w.Header().Set("Connection", "close")
+			send(w, denied())
+			return
+		}
 		c := &call{w: w, r: r, p: p}
 		if method == "GET" && !(strings.Contains(path, "/providers/zenodo/records/") && r.Header.Get("X-Confirmation") != "") {
 			send(w, fn(c))
@@ -312,25 +320,33 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 				return
 			}
 		} else {
-			b, e := limited(r.Body, MiB)
+			limit := int64(MiB)
+			if credential {
+				limit = 4096
+				if method != "DELETE" && !validKey.MatchString(r.Header.Get("Submission-Id")) {
+					send(w, invalid())
+					return
+				}
+			}
+			if r.ContentLength != 0 {
+				media, options, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+				charset := options["charset"]
+				if err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 || (charset != "" && !strings.EqualFold(charset, "utf-8")) {
+					send(w, invalid())
+					return
+				}
+			}
+			b, e := limited(r.Body, limit)
 			if e != nil {
 				send(w, problem(e))
 				return
 			}
 			c.body = bytes.TrimSpace(b)
-			if len(b) > 0 && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-				send(w, invalid())
-				return
-			}
-			if strings.Contains(path, "credentials") {
-				defer clear(c.body)
+			if credential {
+				defer clear(b)
 				fp = r.Header.Get("Submission-Id")
 				if method != "DELETE" {
 					submission = fp
-				}
-				if method != "DELETE" && !validKey.MatchString(fp) {
-					send(w, invalid())
-					return
 				}
 			} else {
 				fp = Sum(c.body)

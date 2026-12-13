@@ -96,6 +96,10 @@ func New(st *catalog.Store, enable, simulate bool, ceilings ...Allowance) (*Mana
 }
 
 // Expire zeroes the session credential even when the owner stays idle.
+// AcceptsCredential is constant for the installation. Only an isolated
+// fixture transport can exercise credential entry in this build.
+func (p *Manager) AcceptsCredential() bool { return p.simulated }
+
 func (p *Manager) Expire() { p.mu.Lock(); defer p.mu.Unlock(); p.expire() }
 func (p *Manager) expire() {
 	if p.current.id != "" && p.current.expiry <= p.now().Unix() {
