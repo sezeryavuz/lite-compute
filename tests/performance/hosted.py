@@ -156,15 +156,23 @@ def metrics(pid, folder):
         peak = int((cg / "memory.peak").read_text())
         cpu = int((cg / "cpu.stat").read_text().split("usage_usec ")[1].split()[0])
         pids = (cg / "cgroup.procs").read_text().split()
-        rss = 0
+        rss = worker = high = 0
         for child in pids:
+            proc = Path("/proc") / child
             try:
-                rss += int((Path("/proc") / child / "statm").read_text().split()[1]) * os.sysconf(
-                    "SC_PAGE_SIZE"
-                )
-            except (OSError, IndexError):
+                resident = int((proc / "statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+                rss += resident
+                if child != str(pid):
+                    worker = max(worker, resident)
+                    for line in (proc / "status").read_text().splitlines():
+                        if line.startswith("VmHWM:"):
+                            high = max(high, 1024 * int(line.split()[1]))
+                            break
+            except (OSError, IndexError, ValueError):
                 pass
-        hit = dict(rss=rss, memory=cur, cpuUs=cpu, processes=len(pids))
+        hit = dict(
+            rss=rss, memory=cur, cpuUs=cpu, processes=len(pids), worker=worker, workerHighWater=high
+        )
         if folder:
             for key in ("objects", "staging", "scratch", "catalog.sqlite", "catalog.sqlite-journal"):
                 path = folder / key
@@ -186,7 +194,9 @@ def metrics(pid, folder):
             snapshot()
         except (OSError, ValueError, IndexError):
             break
-        state.wait(0.05)
+        # Sample frequently enough to see the short exact worker. Peak
+        # cgroup memory is still obtained from the kernel.
+        state.wait(0.01 if len(samples) < 300 else 0.05)
     if len(samples) > 1:
         duration = samples[-1][0] - samples[0][0]
         stats["duration"] = round(duration, 5)
@@ -222,6 +232,12 @@ def start(volume, initial=False):
     state.clear()
     stats.clear()
     folder = Path(volume.split("src=")[1]) if "type=bind" in volume else None
+    if folder is None and os.getuid() == 0 and "type=volume" in volume:
+        name = volume.split("src=")[1]
+        assert name.startswith(prefix + "-") and name in volumes
+        owned = Path(docker("volume", "inspect", "--format", "{{.Mountpoint}}", name))
+        if owned.is_absolute() and owned.is_dir():
+            folder = owned
     listener = threading.Thread(target=metrics, args=(pid, folder), daemon=True)
     listener.start()
     assert trial("ready")["ready"]
@@ -245,17 +261,18 @@ def stop(crash=False):
     assert report.get("cgroupPeak", 0) <= 2**30
 
 
-def size(volume):
+def size(volume, *, with_free=False):
     value = once(
         "size",
         "-I",
         "-B",
         "-c",
-        "from pathlib import Path;print(sum(p.stat().st_size for p in Path('/data').rglob('*') if p.is_file()))",
+        "import shutil;from pathlib import Path;print(sum(p.stat().st_size for p in Path('/data').rglob('*') if p.is_file()),shutil.disk_usage('/data').free)",
         mounts=[volume + ",dst=/data,readonly"],
         python=True,
     )
-    return int(value)
+    saved, free = map(int, value.split())
+    return (saved, free) if with_free else saved
 
 
 def upgrade_volume(both):

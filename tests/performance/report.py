@@ -56,11 +56,21 @@ def summarize(name, records):
     )
     peaks = {
         key: max(r["peak"].get(key, 0) for r in records)
-        for key in ("rss", "total", "scratch", "staging", "objects", "cgroupPeak", "spill")
+        for key in (
+            "rss",
+            "total",
+            "scratch",
+            "staging",
+            "objects",
+            "cgroupPeak",
+            "spill",
+            "worker",
+            "workerHighWater",
+        )
     }
     peaks.update(
         steady=max(r["steady"] for r in records),
-        workerHighWater=max(r.get("processHighWater", 0) for r in records),
+        processHighWater=max(r.get("processHighWater", 0) for r in records),
     )
     result["peakBytes"] = {k: v for k, v in peaks.items() if v}
     ceiling = {"small": 1024, "laptop": 1024, "large": 8192}[profile]
@@ -78,7 +88,9 @@ def summarize(name, records):
     ]
     if peaks["rss"] > MIB * {"A": 128, "B": 512, "legacy": 384, "C": 768, "C64": 768}.get(name, ceiling):
         failures.append("rss")
-    if profile == "small" and not 0 < peaks["cgroupPeak"] <= ceiling * MIB:
+    if (profile == "small" or any("cgroupPeak" in r["peak"] for r in records)) and not all(
+        0 < r["peak"].get("cgroupPeak", 0) <= ceiling * MIB for r in records
+    ):
         failures.append("cgroup")
     if peaks["steady"] > MIB * {"legacy": 32, "C": 100, "C64": 100}.get(name, 204800):
         failures.append("steady")
@@ -96,8 +108,48 @@ def summarize(name, records):
         result["conservativeDiskPeak"] = transient
         if transient > 96 * MIB:
             failures.append("disk")
+    if any("admission" in r for r in records):
+        result["admission"] = admission(name, profile, records, failures)
     result["exceeded"] = failures
     return result
+
+
+def admission(name, profile, records, failures):
+    """Compare requested worker limits with the observed peaks of the full journey."""
+    light = name in ("A", "legacy", "near-limit")
+    assert profile in ("small", "laptop")
+    budget = dict(
+        memoryMiB=320 if light else 704,
+        bufferMiB=0 if light else 192,
+        scratchBytes=MIB * (64 if light else 512 if profile == "small" else 1024),
+        deadlineSeconds=90 if profile == "small" else 120,
+    )
+    assert all(r["admission"] == budget for r in records)
+    workers = []
+    groups = []
+    limit = budget["memoryMiB"] * MIB
+    for r in records:
+        peak = r["peak"]
+        measured = peak["worker"]
+        assert measured > 0
+        if profile == "small":
+            assert peak["workerHighWater"] > 0 and peak["cgroupPeak"] > 0
+            measured = max(measured, peak["workerHighWater"])
+            groups.append(peak["cgroupPeak"] / MIB / 1024)
+        workers.append(measured / limit)
+        assert r["free"] > 0
+    if max(workers) > 1:
+        failures.append("worker")
+    if any("scratch" not in r["peak"] for r in records):
+        failures.append("missing disk samples")
+    elif any(r["peak"]["scratch"] > budget["scratchBytes"] for r in records):
+        failures.append("scratch")
+    return dict(
+        budget=budget,
+        workerFraction=aggregate(workers),
+        cgroupFraction=aggregate(groups) if groups else None,
+        minimumFreeBytes=min(r["free"] for r in records),
+    )
 
 
 def spill(records):

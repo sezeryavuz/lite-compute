@@ -67,7 +67,11 @@ def evaluate(c, name):
     if name == "B":
         v = c.transform(v, clean)
     freeze = now()
-    r = c.fit(v, method)
+    path = "/versions/" + v["id"]
+    preview, h = c.call("POST", path + "/preview", method)
+    budget = preview["estimate"]
+    job = c.post(path + "/jobs", method, match=h["ETag"], expected=202)
+    r = c.wait(job)
     fit = now()
     result = r["result"]
     e = result["estimates"]
@@ -92,6 +96,7 @@ def evaluate(c, name):
     assert c.get("/storage")["usage"]["scratch"] == 0
     return dict(
         workload=name,
+        admission=budget,
         source=sha(raw),
         size=len(raw),
         core=result["hashes"]["core"],
@@ -146,10 +151,13 @@ def container(name):
         ready = h.start(data, True)
         empty = h.size(data)
         result = h.trial("benchmark", name)
-        steady = h.size(data) - empty
+        saved, free = h.size(data, with_free=True)
+        steady = saved - empty
         h.stop()
         result.update(profile="small", peak=h.reports[-1], steady=steady, empty=empty, ready=ready)
         assert result["peak"].get("processes", 0) > 1
+        assert result["peak"]["worker"] > 0 and result["peak"]["workerHighWater"] > 0
+        result["free"] = free
         return result
     finally:
         h.cleanup()

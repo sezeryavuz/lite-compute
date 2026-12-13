@@ -107,6 +107,7 @@ def run():
                 u, h = c.call("PUT", "/drafts/" + draft["id"] + "/schema", schema)
                 v = c.post("/datasets/" + dataset + "/versions", dict(draft=u["id"]), match=h["ETag"])
                 check(begin, "validate", v["table"])
+                assert v["table"]["quality"]["bufferMiB"] == (768 if large else 192)
                 base = "/versions/" + v["id"]
                 recipe = dict(
                     method="linear@1.0.3",
@@ -148,6 +149,17 @@ def run():
             steady = allocated(root)["total"]
             assert not any((root / "staging").iterdir())
         used, high = usage()
+        if os.getenv("LC_SPILL_CGROUP") == "1":
+            # A single run in a new private cgroup includes the test client
+            # and file cache as well as the coordinator and worker.
+            assert not large
+            group = Path("/sys/fs/cgroup")
+            assert int((group / "memory.max").read_text()) == 2**30
+            events = dict(row.split() for row in (group / "memory.events").read_text().splitlines())
+            assert int(events["oom_kill"]) == 0 and int(events["oom"]) == 0
+            peak = int((group / "memory.peak").read_text())
+            obs.peak["cgroupPeak"] = peak
+            assert 0 < peak <= 2**30
         emit(
             peak=obs.peak,
             steady=steady,
