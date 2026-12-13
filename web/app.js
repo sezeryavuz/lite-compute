@@ -139,7 +139,7 @@ async function validateDraft(d,draft,schema,parent=null){
   });
 }
 function counts(c){
-  return '<div class="counts">'+[["present",c.total],["selected",c.selected],["used",c.used]].map(([k,n])=>'<span><b>'+esc(n)+'</b>'+k+'</span>').join("")+'</div>';
+  return '<div class="counts'+(c.total>=10000?' large':'')+'">'+[["present",c.total],["selected",c.selected],["used",c.used]].map(([k,n])=>'<span><b>'+esc(n)+'</b>'+k+'</span>').join("")+'</div>';
 }
 async function prepare(d,v,initial){
   activeDataset=d;activeVersion=v;
@@ -239,7 +239,7 @@ async function result(r,d,v){
       button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
     (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>'+details("Verification report",match):"")+
     '<div id="comparison">'+change+'</div><div class="split"><div>'+
-    panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e))+
+    panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
       details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+

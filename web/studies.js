@@ -128,37 +128,3 @@ async function methodPicker(d,v,recipe,invalidate){
   $("#methodSearch").oninput=()=>filter(selectMethod.value||current);
   filter(recipe.method);
 }
-function estimateView(e){
-  if(e.coefficients){
-    const points=e.coefficients;
-    const bound=Math.max(...points.flatMap(p=>(p.interval||[p.estimate]).map(Math.abs)))||1;
-    const px=x=>255+185*x/bound;
-    const h=points.length*52+44;
-    const chart='<svg viewBox="0 0 470 '+h+'" role="img" aria-label="Coefficient estimates and marginal intervals">'+
-      '<path d="M255 8V'+(h-30)+'" stroke="currentColor" stroke-dasharray="4 4"/>'+
-      points.map((p,i)=>{
-        const y=26+52*i;
-        const ci=p.interval?'<path d="M'+px(p.interval[0])+' '+y+'H'+px(p.interval[1])+'" stroke="var(--accent)" stroke-width="4"/>':"";
-        return '<text x="2" y="'+(y+4)+'" fill="currentColor">'+esc(p.term.slice(0,8))+'</text>'+ci+
-         '<circle cx="'+px(p.estimate)+'" cy="'+y+'" r="5" fill="var(--teal)"/>';
-      }).join("")+'<text x="255" y="'+(h-7)+'" text-anchor="middle" fill="currentColor">0</text></svg>';
-    return '<h2>Coefficients</h2><figure>'+chart+'<figcaption>'+esc(e.intervalType)+'. Axis zero is dashed. Short intervals may fall inside the markers.</figcaption></figure>'+
-      table(["Term","Estimate","Unit","SE","95% interval"],points.map(p=>[p.term,fmt(p.estimate),p.unit,fmt(p.se),p.interval?.map(fmt).join(" to ")||p.reason]))+
-      '<p>R² '+fmt(e.r2)+' · RMSE '+fmt(e.rmse)+' '+esc(e.unit)+' · residual df '+e.residualDf+'</p>';
-  }
-  if(e.interval&&e.groups&&e.direction){
-    const [a,b]=e.interval;
-    const lo=Math.min(a,0),hi=Math.max(b,0),x=v=>36+(v-lo)/(hi-lo||1)*395;
-    return '<h2>'+esc(e.direction)+'</h2><div class="big">'+fmt(e.estimate)+' '+esc(e.unit)+'</div>'+
-    '<figure><svg viewBox="0 0 470 94" role="img" aria-label="Difference and 95 percent interval">'+
-    '<path d="M'+x(0)+' 6V62" stroke="currentColor" stroke-dasharray="4 3"/>'+
-    '<path d="M'+x(a)+' 24v24m0 -12H'+x(b)+'m0 -12v24" stroke="var(--accent)" stroke-width="3"/>'+
-    '<circle cx="'+x(e.estimate)+'" cy="36" r="7" fill="var(--teal)"/>'+
-    [a,b].map(v=>'<text x="'+x(v)+'" y="80" text-anchor="middle" fill="currentColor">'+v.toFixed(2)+'</text>').join("")+
-    '</svg><figcaption>95% interval in '+esc(e.unit)+'. The dashed line marks zero.</figcaption></figure>'+
-    table(["Group","n","Mean","Variance"],Object.entries(e.groups).map(([g,t])=>[g,t.n,fmt(t.mean),fmt(t.variance)]))+
-    '<p>SE '+fmt(e.se)+' · df '+fmt(e.df)+' · two-sided p '+fmt(e.p)+'</p>';
-  }
-  if(e.groups)return '<h2>Descriptive statistics</h2>'+table(["Group","n","Mean","SD","Median"],Object.entries(e.groups).map(([g,t])=>[g,t.n,fmt(t.mean),fmt(t.sd),fmt(t.median)]));
-  return '<h2>Estimates</h2><pre>'+pretty(e)+'</pre>';
-}

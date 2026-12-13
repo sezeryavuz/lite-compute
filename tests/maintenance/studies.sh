@@ -7,6 +7,6 @@ python3 tests/science/acquire.py
 for suite in motion differences library formats transform providers domain comparisons models math_checks recovery consumer access replay private_replay canary; do
     python3 "tests/contract/$suite.py" "$exe"
 done
-for test in browser provider_browser owner_browser import_browser choices_browser; do
+for test in browser provider_browser owner_browser import_browser choices_browser result_browser; do
     python3 "tests/contract/$test.py" "$exe"
 done

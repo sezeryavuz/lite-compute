@@ -102,7 +102,16 @@ const warnings={
   NARROW_RANGE:"The predictor range is very narrow.",ROUNDED_TO_ZERO:"One nonzero estimate rounds to zero at six decimal places.",
   BINARY64:"Analysis uses binary64 approximations.",OBSERVED_ROWS_ONLY:"Results describe the observed rows only.",
   EXPLORATORY:"The analysis is exploratory.",SCALED_CONDITION:"The scaled design is poorly conditioned. Check sensitivity.",
-  INFLUENTIAL:"Review flagged observations before interpreting this fit."
+  INFLUENTIAL:"Review flagged observations before interpreting this fit.",
+  CHECK_INDEPENDENCE_NORMALITY_INFLUENCE:"Check independent sampling, normality and influential observations.",
+  CHECK_LINEARITY_AND_OUTLIERS:"Inspect linearity and outliers in the paired observations.",
+  CHECK_MONOTONICITY_AND_TIES:"Check whether the relationship is monotone. Review the tied ranks.",
+  CHECK_RESIDUALS_ORDER_AND_INFLUENCE:"Review residuals in record order and inspect influential observations.",
+  REVIEW_UNIT_AND_SCALE:"Check the unit and scale of extreme values before drawing conclusions.",
+  DISTRIBUTION_COMPARISON:"Interpret this rank comparison in terms of the distributions. A difference in medians requires additional shape assumptions.",
+  RAW_SCALING:"Large differences in scale can make the original coefficients sensitive to small changes.",
+  HC3_ASYMPTOTIC_NOT_CLUSTER_ROBUST:"HC3 uses large-sample inference. It requires independent observations even when variances differ.",
+  ZERO_OR_UNRESOLVED_RESIDUAL_VARIANCE:"Residual variance cannot be resolved. Uncertainty estimates are withheld."
 };
 function populationNotes(a){
   const x=a.exclusions,missing=x.missing||[],outside=x.outside||[];
@@ -147,7 +156,10 @@ async function diagnosticPage(run,offset){
     diagnosticChart(rows,"fitted","residual","Residual by fitted value")+
     diagnosticChart(rows,"record","residual","Residual by record")+
     diagnosticChart(rows,"normalQuantile","residual","Residual by normal quantile")+
-    diagnosticChart(rows,"leverage","cook","Cook’s distance by leverage"):"";
+    diagnosticChart(rows,"leverage","cook","Cook’s distance by leverage"):
+    diagnosticChart(rows,"x","y","Paired values")+
+    diagnosticChart(rows,"normalQuantile","value","Value by normal quantile")+
+    diagnosticChart(rows,"record","value","Value by record");
   target.innerHTML='<p>Showing '+rows.length+' diagnostic rows from position '+(offset+1)+'.</p>'+
     (chart?'<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p><div class="fields">'+chart+'</div>':"")+
     (rows.length?table(keys,rows.map(p=>keys.map(k=>p[k]!=null&&typeof p[k]==="object"?JSON.stringify(p[k]):p[k]))):"")+

@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+// All values in text and tables are escaped, including labels imported from data.
+// Keep untouched numerical values in the full-precision result underneath.
+const estimateNumber=v=>v==="infinite"?"∞":fmt(v);
+const rangeText=v=>v?.map(estimateNumber).join(" to ")||"unavailable";
+const probabilityText=e=>e.p!=null?fmt(e.p):e.logP!=null?"log p = "+fmt(e.logP):e.tail||e.reason||"unavailable";
+const metric=(title,value)=>'<p class="measure">'+esc(title)+'</p><div class="big">'+esc(value)+'</div>';
+function resultTable(headers,rows,limit=40){
+  return table(headers,rows.slice(0,limit))+(rows.length>limit?
+    "<p>First "+limit+" of "+rows.length+" entries. Inspect the complete estimates below.</p>":"");
+}
+function testEvidence(e,stat="Statistic"){
+  const data=[
+    ["Null",e.null],["Alternative",e.alternative],["Standard error",e.se], [stat,e.statistic],
+    ["Degrees of freedom",e.df],["Numerator df",e.df1],["Denominator df",e.df2],
+    ["p-value","p" in e?probabilityText(e):null],["Log p",e.logP],["Computation",e.calculation],
+    ["Independent units",e.independentUnits],["Ties",e.ties],["Zero differences",e.zeros],
+    ["Tie correction",e.tieCorrection],["Paired standardized difference",e.dz],["η²",e.etaSquared],["Cramér’s V",e.cramerV]
+  ].filter(([,value])=>value!=null&&!Array.isArray(value));
+  return data.length?table(["Test quantity","Value"],data.map(([label,value])=>[label,typeof value==="number"?fmt(value):value])):"";
+}
+function band(e,baseline=0){
+  const text='<p>'+esc(e.intervalType||"Interval")+' · '+esc(rangeText(e.interval))+' '+esc(e.unit||"")+'</p>';
+  const [a,b]=e.interval||[];
+  if(![a,b,e.estimate].every(Number.isFinite))return text;
+  const lo=Math.min(a,baseline,e.estimate),hi=Math.max(b,baseline,e.estimate),x=v=>40+(v-lo)/(hi-lo||1)*380;
+  if(!Number.isFinite(hi-lo))return text;
+  return '<figure><svg viewBox="0 0 460 78" role="img" aria-label="Point estimate and interval">'+
+    '<path d="M'+x(baseline)+' 6V62" stroke="currentColor" stroke-dasharray="4 3"/>'+
+    '<path d="M'+x(a)+' 24v24m0 -12H'+x(b)+'m0 -12v24" stroke="var(--accent)" stroke-width="3"/>'+
+    '<circle cx="'+x(e.estimate)+'" cy="36" r="7" fill="var(--teal)"/>'+
+    '</svg><figcaption>'+esc(e.intervalType)+' · '+esc(rangeText(e.interval))+' '+esc(e.unit)+
+    '. The dashed line marks '+baseline+'.</figcaption></figure>';
+}
+function coefficientView(e){
+  const points=e.coefficients;
+  const bound=Math.max(...points.flatMap(p=>(p.interval||[p.estimate]).map(Math.abs)))||1;
+  const px=x=>279+167*(x/bound);
+  const h=points.length*48+44;
+  const chart='<svg viewBox="0 0 470 '+h+'" role="img" aria-label="Coefficient estimates and marginal intervals">'+
+    '<path d="M279 8V'+(h-30)+'" stroke="currentColor" stroke-dasharray="4 4"/>'+
+    points.map((p,i)=>{
+      const y=26+48*i;
+      const ci=p.interval?'<path d="M'+px(p.interval[0])+' '+y+'H'+px(p.interval[1])+'" stroke="var(--accent)" stroke-width="4"/>':"";
+      return '<text x="2" y="'+(y+4)+'" fill="currentColor">'+esc(p.term.length>10?(i+1)+". "+p.term.slice(0,6)+"…":p.term)+'</text>'+ci+
+       '<circle cx="'+px(p.estimate)+'" cy="'+y+'" r="5" fill="var(--teal)"/>';
+    }).join("")+'<text x="279" y="'+(h-7)+'" text-anchor="middle" fill="currentColor">0</text></svg>';
+  return '<h2>Coefficients</h2><p>'+esc(e.covariance)+' covariance · R² '+fmt(e.r2)+' · adjusted R² '+fmt(e.adjustedR2)+'</p>'+
+    '<figure>'+chart+'<figcaption>'+esc(e.intervalType)+'. Axis zero is dashed. Interpret each coefficient in its own units. Short intervals may fall inside the markers.</figcaption></figure>'+
+    table(["Term","Estimate","Unit","SE","95% interval"],points.map(p=>[
+      p.term,fmt(p.estimate),p.unit,fmt(p.se),p.interval?rangeText(p.interval):p.reason]))+
+    '<details><summary>Coefficient tests</summary>'+table(["Term",e.covariance==="HC3"?"z":"t","Two-sided p"],points.map(p=>[
+      p.term,fmt(p.statistic),probabilityText(p)]))+'</details>'+
+    '<p>RMSE '+fmt(e.rmse)+' '+esc(e.unit)+' · residual df '+esc(e.residualDf)+' · rank '+esc(e.rank)+'</p>'+
+    '<p>Condition number '+estimateNumber(e.rawCondition)+' before scaling, '+fmt(e.scaledCondition)+' after scaling. '+esc(e.influences)+' observations flagged for review.</p>'+
+    '<p>Each test compares one coefficient to zero conditional on the other terms. Intervals are marginal. Inspect residuals, leverage and influence below.</p>';
+}
+function descriptiveView(e,rows){
+  const groups=Object.entries(e.groups);
+  const ordered=Object.hasOwn(groups[0][1],"median");
+  const head='<h2>Descriptive statistics</h2><p>All measurements in '+esc(e.unit)+'. Variance in '+esc(e.varianceUnit)+
+    ' with '+(e.ddof===0?"population divisor n":"sample divisor n − 1")+'.</p>';
+  const metrics=table(["Group","n","Sum","Mean","Minimum","Maximum","Variance","SD"],groups.map(([g,t])=>
+    [g,t.n,fmt(t.sum),fmt(t.mean),fmt(t.min),fmt(t.max),fmt(t.variance),fmt(t.sd)]))+
+    (groups.some(([,g])=>g.n<=e.ddof)?"<p>Variance needs more observations than the chosen divisor adjustment.</p>":"")+
+    (groups.some(([,g])=>g.sum==null)?"<p>A sum is withheld for non-additive quantities.</p>":"");
+  if(!ordered)return head+metrics;
+  const range=groups.flatMap(([,g])=>[g.min,g.max]);
+  const lo=Math.min(...range),hi=Math.max(...range);
+  const x=v=>lo===hi?230:20+(v-lo)/(hi-lo)*420;
+  const plots=groups.map(([group,g])=>{
+    const points=rows.filter(p=>p.group===group);
+    return '<figure><h3>'+esc(group)+'</h3><svg role="img" viewBox="0 0 460 108" aria-label="Box and observed dots">'+
+      '<path d="M'+x(g.min)+' 29H'+x(g.max)+'" stroke="currentColor"/>'+
+      '<rect x="'+x(g.q1)+'" y="12" width="'+(x(g.q3)-x(g.q1))+'" height="34" stroke="var(--teal)" fill="var(--tint)"/>'+
+      '<path d="M'+x(g.median)+' 9V49" stroke="var(--teal)" stroke-width="3"/>'+
+      points.map(p=>'<circle cx="'+x(p.value)+'" cy="67" r="'+(p.outside?6:4)+'" fill="'+(p.outside?"var(--accent)":"var(--teal)")+'"/>').join("")+
+      '<text x="10" y="98" fill="currentColor">'+fmt(lo)+'</text><text x="450" y="98" fill="currentColor" text-anchor="end">'+fmt(hi)+'</text></svg>'+
+      '<figcaption>Box from Q1 to Q3, median bar and full range. Dots show '+points.length+' of '+g.n+' values in this group from the first diagnostic page. Repeats overlap. Larger orange dots fall beyond the 1.5 IQR fences.</figcaption></figure>';
+  }).join("");
+  return head+metrics+plots+
+    table(["Group","Q1","Median","Q3","IQR","Raw MAD","Lower fence","Upper fence","Outside"],groups.map(([g,t])=>
+      [g,fmt(t.q1),fmt(t.median),fmt(t.q3),fmt(t.iqr),fmt(t.mad),fmt(t.lowerFence),fmt(t.upperFence),t.outside]))+
+    '<p>No value was removed for crossing a fence.</p>'+
+    resultTable(["Group","Probability","Linear quantile"],groups.flatMap(([g,t])=>t.quantiles.map((v,i)=>[g,fmt(t.probabilities[i]),fmt(v)])));
+}
+function comparisonView(e,k,r){
+  const rank=k==="signed_rank"||k==="mann_whitney",trim=k==="yuen";
+  const groups=Object.entries(e.groups);
+  const title=e.direction||(k==="kruskal"?"Kruskal–Wallis":"One-way ANOVA");
+  let text='<h2>'+esc(title)+'</h2>';
+  if(e.direction){
+    const name={one:"Mean difference from "+fmt(e.reference)+" "+e.unit,paired:"Mean paired difference",
+      signed_rank:"Signed rank-biserial correlation",mann_whitney:"Estimated probability · "+r.contrast?.join(" versus "),yuen:"Difference of 20% trimmed means"}[k]||"Difference of means";
+    text+=metric(name,fmt(e.estimate)+(rank?"":" "+e.unit));
+    if(e.interval)text+=band(e);
+    if(trim)text+=table(["Group","Trimmed mean","Effective n"],r.contrast.map((label,i)=>[label,fmt(e.trimmedMeans[i]),e.effectiveSizes[i]]));
+    if(rank)text+="<p>"+esc(e.reason)+". No continuity correction.</p>";
+  }
+  if(k==="kruskal")text+=table(["Group","n"],groups);
+  else text+=table(["Group","n","Mean","Variance",...(e.df1?["95% interval"]:[])],
+    groups.map(([g,t])=>[g,t.n,fmt(t.mean),fmt(t.variance),...(e.df1?[rangeText(t.interval)]:[])]));
+  if(e.df1)text+="<p>"+esc(e.intervalType)+" in "+esc(e.unit)+". The omnibus test does not identify which pairs differ.</p>";
+  if(e.interval&&e.interval[0]<=0&&e.interval[1]>=0)text+="<p>The interval includes zero. This does not establish equal effects.</p>";
+  return text+testEvidence(e,k==="kruskal"?"H":k==="signed_rank"?"Minimum rank sum":k==="mann_whitney"?"U":e.df1?"F":"t");
+}
+
+function categoricalView(e,k){
+  if(k==="wilson")return '<h2>Proportion</h2>'+metric(e.events+" events among "+e.denominator+" eligible units",fmt(e.estimate))+band(e);
+  if(k==="frequency")return '<h2>Frequencies</h2><p>Eligible · '+e.eligible+' · Unknown · '+e.unknown+'</p>'+
+    resultTable(["Group","Value","Count","Row fraction","Column fraction","Total fraction"],e.cells.map(c=>[c.group,c.level,c.n,fmt(c.row),fmt(c.column),fmt(c.total)]));
+  const fisher=k==="fisher";
+  let text=fisher?'<h2>'+esc(e.direction)+'</h2>'+metric("Conditional odds ratio for "+e.event,estimateNumber(e.estimate))+band(e,1)+
+    "<p>Both margins fixed. The two-sided p-value uses probability ordering. "+(e.boundary?"A zero cell places the estimate at a boundary.":"")+"</p>":
+    '<h2>Pearson chi-square</h2><p>Independence test without continuity correction.</p>';
+  function cells(title,data,decimals){
+    return "<h3>"+esc(title)+"</h3>"+table(["Group",...e.columns],e.rows.map((g,i)=>[g,...(decimals?data[i].map(fmt):data[i])]));
+  }
+  return text+cells("Observed counts",e.table,false)+
+    (fisher?"":cells("Expected under independence",e.expected,true)+cells("Pearson residuals",e.pearsonResiduals,true)+cells("Standardized residuals",e.standardized,true))+
+    testEvidence(e,"χ²");
+}
+function associationView(e,k,rows){
+  const title={covariance:"Sample covariance",spearman:"Spearman rank correlation",pearson:"Pearson correlation"}[k];
+  const pair=e.pairs[0];
+  const plot=e.pairs.length===1?diagnosticChart(rows,"x","y",k==="spearman"?"Paired average ranks":"Paired values")+
+    '<p>First '+rows.length+' of '+pair.n+' pairs. Coincident values overlap. Full ordered observations are available by diagnostic position.</p>':"";
+  return '<h2>'+esc(title)+'</h2><p>'+esc(e.mask)+'.</p>'+
+    resultTable(["First","Second","n","Estimate","Unit",...(k==="spearman"?["Tied observations beyond the first"]:[])],e.pairs.map(p=>[
+      p.left,p.right,p.n,fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]))+
+    (pair.interval?band(pair)+testEvidence(pair):'<p>'+esc(pair.reason||"Estimate only. No population inference was requested.")+'</p>')+plot;
+}
+function estimateView(e,recipe,rows){
+  const k=recipe.method.split("@")[0];
+  if(k==="summary")return '<h2>Exact summary</h2><p>'+e.n+' used · '+e.missing+' missing</p>'+
+    table(["Quantity","Exact value",e.unit],[["Minimum",e.min,fmt(e.min)],["Maximum",e.max,fmt(e.max)],["Sum",e.sum,fmt(e.sum)],["Mean",e.mean,fmt(e.mean)]]);
+  if(k==="profile")return '<h2>Missing values and units</h2><p>'+e.records+' records. '+
+    (e.distinctUnits==null?"Choose a unit key to count distinct units.":e.distinctUnits+' distinct units · '+e.duplicates+' repeated · '+e.unknownUnitKeys+' unidentified.')+'</p>'+
+    table(["Column ID","Missing"],recipe.columns.map(i=>[i,e.missing[i]??0]))+
+    resultTable(["Missing together","Records"],e.patterns.map(p=>[p.columns.join(", ")||"Complete",p.n]))+
+    (e.overflow?'<p>'+e.overflow+' records fell beyond the pattern limit.</p>':"");
+  if(["frequency","wilson","chi_square","fisher"].includes(k))return categoricalView(e,k);
+  if(k==="moments"||k==="describe")return descriptiveView(e,rows);
+  if(k==="linear"||k==="hc3")return coefficientView(e);
+  if(k==="pearson"||k==="covariance"||k==="spearman")return associationView(e,k,rows);
+  if(k==="holm"||k==="bh")return '<h2>'+esc(e.family)+'</h2><p>'+e.size+' hypotheses · control of '+esc(e.criterion)+
+    '. Use adjusted probabilities for decisions within this family. Intervals remain marginal.</p>'+
+    resultTable(["Hypothesis","Original p","Adjusted p"],e.ids.map((id,i)=>[id,fmt(e.raw[i]),fmt(e.adjusted[i])]));
+  if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
+    ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
+    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,fmt(t.input),t.reason||fmt(t.value),t.logValue==null?"—":fmt(t.logValue)]));
+  if(k==="dot"||k==="norm")return '<h2>'+(k==="dot"?"Dot product":"Euclidean norm")+'</h2>'+metric(e.alignment||"Vector length",fmt(e.value)+" "+e.unit);
+  if(e.groups)return comparisonView(e,k,recipe);
+  return '<h2>Estimates</h2><pre>'+pretty(e)+'</pre>';
+}

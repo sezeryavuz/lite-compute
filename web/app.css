@@ -138,3 +138,7 @@ input[type=file]::file-selector-button{background:var(--paper);color:var(--teal)
 #advanced textarea{min-height:22rem}
 #assumptions details+button{margin-top:10px}
 #assumptions p:not(.notice){margin:.3rem 0 .9rem}
+.counts.large{gap:16px}
+.counts.large b{font-size:clamp(1.4rem,2.1vw,1.75rem)}
+.measure+.big{margin-top:6px}
+.scroll+h3,figure+h3{margin-top:18px}

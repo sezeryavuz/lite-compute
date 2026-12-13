@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Use live synthetic REST results to test the embedded presentation functions."""
+
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from client import Client, service
+from domain import col, independent, source
+from motion import raw, schema
+from playwright.sync_api import sync_playwright
+
+
+def exercise(chrome, root):
+    with service(root / "library") as (host, code, _):
+        page = chrome.new_page(viewport={"width": 320, "height": 800})
+        page.route(
+            "**/*",
+            lambda route: (
+                route.continue_() if urlsplit(route.request.url).netloc == host else route.abort()
+            ),
+        )
+        page.goto("http://" + host + "/")
+        c = Client(host, code)
+        seen = set()
+
+        def check(v, k, expected, **options):
+            method = k + ("@1.0.1" if k in ("linear", "hc3") else "@1.0.0")
+            recipe = dict(method=method, **options)
+            if k != "summary":
+                recipe["floatReview"] = True
+            run = c.fit(v, recipe)
+            assert run["recipe"] == recipe
+            text = page.evaluate(
+                """run=>{
+                  const r=run.result;
+                  const box=document.createElement("section");
+                  box.className="panel";
+                  box.innerHTML=estimateView(r.estimates,run.recipe,r.diagnostics||[]);
+                  if(box.querySelector("em,script,img,a,iframe,[onclick]"))throw Error("Unhandled text");
+                  document.querySelector("main").replaceChildren(box);
+                  if(document.documentElement.scrollWidth>innerWidth)throw Error("Overflow");
+                  if(box.querySelector("svg:not([aria-label])"))throw Error("Unlabelled chart");
+                  if(box.innerHTML.includes("NaN"))throw Error("Invalid numeric display");
+                  return box.innerText;
+                }""",
+                run,
+            )
+            assert expected in text and "undefined" not in text, k
+            seen.add(method)
+
+        motion = c.upload(c.dataset("Pairs"), raw, schema)
+        check(motion, "summary", "Exact summary", y="c2", missing="available_cases")
+        cols = [
+            col("id", "id"),
+            col("g", "text"),
+            col("x", "int64", unit="1"),
+            col("y", "int64", unit="1"),
+            col("event", "text"),
+        ]
+        values = [
+            (i, "A" if i < 12 else "B", i, i + i % 5 + int(i > 12), "yes" if i % 2 else "no")
+            for i in range(24)
+        ]
+        v = source(c, values, cols)
+        check(v, "profile", "24 distinct units", columns=["x", "y"], design=independent)
+        check(v, "frequency", "Total fraction", response="event", group="g")
+        check(v, "wilson", "Wilson score", response="event", event="yes", design=independent)
+        check(v, "describe", "Raw MAD", response="y", group="g")
+        check(v, "moments", "sample divisor", response="y", group="g", ddof=1)
+        for method, label in [
+            ("covariance", "Sample covariance"),
+            ("spearman", "Paired average ranks"),
+            ("pearson", "Fisher z"),
+        ]:
+            infer = method == "pearson"
+            check(
+                v,
+                method,
+                label,
+                columns=["x", "y"],
+                inference=infer,
+                design=dict(independent, bivariateNormal=infer),
+            )
+        check(v, "norm", "Euclidean", x="x")
+        check(v, "dot", "same row", x="x", y="y")
+        check(
+            v,
+            "distribution",
+            "Log value",
+            response="y",
+            distribution="norm",
+            operation="survival",
+            parameters=dict(location=0, scale=2),
+        )
+        two = dict(response="y", group="g", design=independent)
+        contrast = dict(two, contrast=["B", "A"])
+        check(v, "one", "Mean difference", response="y", null="7", nullUnit="1", design=independent)
+        check(v, "welch", "B minus A", **contrast)
+        check(v, "student", "Standard error", **contrast, commonVariance=True)
+        check(v, "yuen", "Effective n", **contrast)
+        check(v, "mann_whitney", "Estimated probability", **contrast)
+        check(v, "anova", "Numerator df", **two, commonVariance=True)
+        check(v, "welch_anova", "Denominator df", **two)
+        check(v, "chi_square", "Cramér", response="event", group="g", design=independent)
+        check(
+            v, "fisher", "odds ratio", **dict(contrast, response="event", event="yes", fixedMargins=True)
+        )
+        for method, label in [("hc3", "asymptotic"), ("linear", "Student t")]:
+            check(v, method, label, response="y", predictors=["x"], design=independent)
+        v = source(c, [(i % 12, *row[1:]) for i, row in enumerate(values)], cols)
+        contrast["design"] = dict(independent, kind="paired", visit="g")
+        check(v, "paired", "paired difference", **contrast)
+        check(v, "signed_rank", "rank-biserial", **contrast, precision=0, symmetry=True)
+        v = source(c, [(i, "ABC"[i % 3], *row[2:]) for i, row in enumerate(values)], cols)
+        check(v, "kruskal", "Tie correction", **two)
+        v = source(c, [("0.01",), ("0.2",)], [col("p", "decimal", scale=2, unit="1")])
+        for method in ["holm", "bh"]:
+            check(
+                v,
+                method,
+                "test<em>one</em>",
+                columns=["p"],
+                family="planned",
+                hypotheses=["test<em>one</em>", "other"],
+                dependence="independent",
+            )
+        available = {m["id"] for m in c.get("/methods?limit=200")["items"] if m["available"]}
+        assert available - seen == {"ols1@1.0.0"} and seen <= available
+        page.close()
+        print(len(seen), "result renderers with real synthetic data, escaped labels and narrow tables")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="lite-compute-dev-cards-") as tmp, sync_playwright() as pw:
+        chrome = pw.chromium.launch(
+            channel="chrome", headless=True, args=["--disable-background-networking"]
+        )
+        try:
+            exercise(chrome, Path(tmp))
+        finally:
+            chrome.close()

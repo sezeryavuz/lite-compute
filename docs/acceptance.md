@@ -7,7 +7,11 @@ remain under review. Unmeasured targets stay open.
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
 | Exact motion | 4ece2bd | passed | Independent rational fit, nine digests, both corrections and exclusion masks in `tests/science/independent.py` and `tests/contract/motion.py` |
-| Browser | cf9f5a4 | passed | `tests/contract/browser.py` imported, inspected, fitted and replayed three examples in separate macOS arm64 libraries |
+| File import and interpretation | 8142144 | passed | `formats.py` with 27 parser controls, `import_browser.py` on a 320 px viewport. Permission stop, explicit null token and corrected version |
+| Independent selection | 8142144 | passed | `choices_browser.py` iterated the typed catalogue. Clustered inference blocked, missing rule explicit, new filter invalidated the preview. Welch and grouped moments from the form |
+| Private replay | 8142144 | passed | `private_replay.py` and `replay.py`. All three exports denied, 20 repeated submissions, restart, corrupted input and original-only reconstruction of the prepared assay |
+| Comparison | 8142144 | passed | `differences.py` with lexical, numeric, unit, population and method changes, permissions and corruption checks |
+| Browser | 8142144 | passed | `tests/contract/browser.py` imported, inspected, fitted and replayed three examples in separate macOS arm64 libraries |
 | Exact full-table comparison | c3a8103 | passed | `motion.py` locates a one-millionth correction at record 258 beyond the sample. Last-row factorial comparison also passed in `models.py` |
 | Typed sources | d752921 | passed | `formats.py` and `transform.py` on macOS and Linux arm64. Five readers, 18 negative parser cases, grouping, joins, reshape, upstream withdrawal |
 | Descriptions and mathematics | 5521fd1 | passed | `domain.py` and `math_checks.py` with frozen references, including NumAcc4, six distribution families and four operations each |
