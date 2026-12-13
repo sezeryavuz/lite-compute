@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise write-only synthetic credentials, session revocation and offline settings."""
 
+import time
 from base64 import b64encode
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,6 +25,21 @@ def run():
             page = browser.new_page()
             page.set_default_timeout(6000)
 
+            def storage():
+                captures.append(page.content())
+                captures.append(
+                    page.evaluate("""async () => JSON.stringify([
+                  location.href,history.state,localStorage,sessionStorage,document.cookie,
+                  await caches.keys(),await indexedDB.databases(),
+                  (await navigator.serviceWorker.getRegistrations()).map(s=>s.scope),
+                  performance.getEntriesByType('resource').map(r=>r.name)
+                ])""")
+                )
+                assert page.evaluate("""async () => localStorage.length===0 &&
+                  sessionStorage.length===0 && document.cookie==='' &&
+                  (await caches.keys()).length===0 && (await indexedDB.databases()).length===0 &&
+                  (await navigator.serviceWorker.getRegistrations()).length===0""")
+
             def handle(route):
                 url = route.request.url
                 captures.append(url)
@@ -39,26 +55,56 @@ def run():
             page.keyboard.press("Enter")
             page.locator("#settings").click()
             expect(page.locator("#secret")).to_be_visible()
+            assert not any("/api/v1/providers/" in s for s in captures)
+            page.locator("#secret").fill(canary[:10])
+            page.locator("#credential").click()
+            expect(page.get_by_role("alert")).to_contain_text("PROFILE")
+            expect(page.locator("#secret")).to_have_value("")
+            storage()
+            page.locator("#secret").fill(canary)
+            old = page.locator("#secret").element_handle()
+            page.locator("#home").click()
+            expect(page.locator("#secret")).to_have_count(0)
+            assert old.evaluate("el=>el.value") == ""
+            page.locator("#settings").click()
             page.locator("#secret").fill(canary)
             page.locator("#credential").click()
             expect(page.locator("#remove")).to_be_visible()
             expect(page.locator("#secret")).to_have_value("")
+            expect(page.locator("#find")).to_have_count(0)
+            storage()
             page.locator("#test").click()
             expect(page.locator("#send")).to_be_visible()
+            expect(page.locator("#confirmRemote")).to_contain_text("local fixture")
+            assert not any(s.endswith("/tests") for s in captures)
             page.locator("#send").click()
             expect(page.get_by_text("Reachable", exact=True)).to_be_visible()
             page.locator("#remove").click()
             expect(page.locator("#connect")).to_be_visible()
-            captures.append(page.content())
-            captures.append(
-                page.evaluate("JSON.stringify([localStorage,sessionStorage,document.cookie])")
-            )
+            storage()
+            page.locator("#connect").click()
+            page.locator("#term").fill("synthetic")
+            page.locator("#find").click()
+            expect(page.locator("#confirmRemote")).to_contain_text("anonymous")
+            assert not any(s.endswith("/searches") for s in captures)
+            # Respect the installation pace between the test and the next send.
+            time.sleep(1.1)
+            page.locator("#send").click()
+            expect(page.locator("#hits")).to_contain_text("Synthetic measurements")
+            page.locator("#hit-0-0").click()
+            expect(page.locator("#hits")).to_contain_text("example.csv")
+            page.locator("#acquire").click()
+            expect(page.get_by_role("alert")).to_contain_text("Review the rights")
+            assert not any(s.endswith("/fetches") for s in captures)
+            storage()
             page.locator("#exit").click()
+            expect(page.locator("#pair")).to_be_visible()
+            storage()
         browser.close()
         for f in root.rglob("*"):
             if f.is_file():
                 assert all(x.encode() not in f.read_bytes() for x in (canary, encoded))
-        assert all(canary not in s and encoded not in s for s in captures)
+        assert all(canary[:10] not in s and encoded not in s for s in captures)
         assert not any(x.startswith("http") and urlsplit(x).netloc != host for x in captures)
         print("synthetic browser canary and local request boundary passed")
 
