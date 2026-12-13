@@ -4,6 +4,7 @@
 import hashlib
 import http.client
 import json
+import os
 import shutil
 import signal
 import sqlite3
@@ -167,6 +168,35 @@ def audit(directory):
         return records
 
 
+def check_staging(client, directory, point):
+    folder = directory / "staging"
+    files = list(folder.iterdir())
+    if point not in ("staged", "written", "synced", "closed"):
+        assert not files
+        return
+    (partial,) = files
+    assert partial.name.startswith("interrupted-") and partial.is_file()
+    status = client.get("/storage")
+    assert status["recovery"]["staged"] == 1
+    assert status["usage"]["staging"] == partial.stat().st_size
+    preview = client.post("/storage/cleanup/preview")
+    assert "interrupted" not in preview["classes"]
+    assert partial.is_file()
+    # Advance just this disposable file's age, never the machine clock.
+    n = partial.stat().st_size
+    os.utime(partial, (1, 1))
+    preview, h = client.call("POST", "/storage/cleanup/preview")
+    # Background policy expiry may win after the grace period.
+    if "interrupted" in preview["classes"]:
+        assert preview["classes"]["interrupted"] == dict(count=1, bytes=n)
+        try:
+            client.post("/storage/cleanup", dict(revision=preview["revision"]), match=h["ETag"])
+        except AssertionError as err:
+            if "STALE_PREVIEW" not in str(err):
+                raise
+    assert not partial.exists()
+
+
 def inspect(c, s, action, point, request, key):
     # Previous committed runs have to stay readable through every restart.
     v = s["motion"]
@@ -280,7 +310,9 @@ def main():
                         key = uuid.uuid4().hex
                         request = interrupt(alternate, directory, sample, action, point, key)
                         with service(directory, fresh=False, executable=production) as (host, code, _):
-                            inspect(Client(host, code), sample, action, point, request, key)
+                            c = Client(host, code)
+                            inspect(c, sample, action, point, request, key)
+                            check_staging(c, directory, point)
                         records = audit(directory)
                         if action == "draft":
                             assert sum(

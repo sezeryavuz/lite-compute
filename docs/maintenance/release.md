@@ -113,7 +113,9 @@ of commit. No crash controls are present in the installed executable.
 Every trial begins with a separate copy of a closed synthetic library.
 The stock build reopens it. An independent reader checks SQLite pages,
 foreign keys, linked payloads, hashes, successful job and run pointers,
-staging and scratch reclamation. Look for a whole old or new state.
+scratch reclamation and a one-hour hold for uncommitted staging files.
+The test backdates only its disposable partial file for the cleanup check.
+Look for a whole old or new state.
 A request with an uncertain response cannot silently start new work.
 For an asynchronous review, interrupt the enqueue, worker admission, new
 materialization, rejection and success transitions. Check that only an

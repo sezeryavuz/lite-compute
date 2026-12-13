@@ -179,6 +179,17 @@ def main():
             server.wait(10)
         with service(path, fresh=False) as (host, code, _):
             c = Client(host, code)
+            recovery = c.get("/storage")["recovery"]
+            assert recovery["queued"] == 1 and recovery["running"] == 1
+            assert set(recovery) == {
+                "time",
+                "queued",
+                "running",
+                "cancelling",
+                "requests",
+                "scratch",
+                "staged",
+            }
             failed, _ = wait_for(c, active, "failed")
             assert failed["validation"]["error"]["code"] == "INTERRUPTED"
             complete, _ = wait_for(c, queued, "succeeded")

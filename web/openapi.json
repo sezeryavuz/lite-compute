@@ -10014,6 +10014,49 @@
           "environmentChanged"
         ]
       },
+      "Recovery": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scratch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "staged": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queued": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "running": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cancelling": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "time",
+          "scratch",
+          "staged",
+          "queued",
+          "running",
+          "cancelling",
+          "requests"
+        ]
+      },
       "Storage": {
         "type": "object",
         "properties": {
@@ -10050,6 +10093,16 @@
           },
           "backupOverdue": {
             "type": "boolean"
+          },
+          "recovery": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Recovery"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": true,

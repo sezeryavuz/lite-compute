@@ -50,6 +50,9 @@ async function showStorage(){
     '<p>At 80% we warn you. At 95% we reclaim eligible temporary data before writes. Saved versions and results require a separate deletion decision.</p>'+
     '<div class="actions">'+button("cleanup","Preview cleanup",true)+button("refreshSpace","Refresh")+'</div><div id="sweep"></div>')+
     panel('<h2>Recovery</h2><p>Last backup · '+utcTime(s.backup)+'<br>Last restore · '+utcTime(s.restore)+'</p>'+
+    (s.recovery?'<h3>Last interrupted work</h3><p>'+utcTime(s.recovery.time)+' · observed at startup</p>'+
+      table(["Item","Count"],[["Queued checks and jobs",s.recovery.queued],["Running",s.recovery.running],["Cancellation requested",s.recovery.cancelling],["Uncertain provider requests",s.recovery.requests],["Cleared work directories",s.recovery.scratch],["Interrupted uploads or writes",s.recovery.staged]])+
+      '<p>Inspect the current drafts and jobs before retrying. Partial writes have a one-hour grace period.</p>':"")+
     (s.backupOverdue?'<p class="notice">No recorded backup in 24 hours.</p>':'')+
     '<p>Stop the service for backups. Verify each snapshot and keep its checksum and current access controls separately.</p>')+
     '</div><div>'+panel('<h2>What uses space</h2>'+

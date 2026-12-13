@@ -75,6 +75,9 @@ func (s *Store) cacheCandidates(w *sweep, c *Cleanup, now int64, name string, ho
 func (s *Store) candidates(tx *sql.Tx, now int64, pressure bool) (Cleanup, sweep, error) {
 	c := Cleanup{Classes: map[string]Class{}, Protected: []string{"saved versions and results", "active work", "quota and retry windows", "access and deletion history", "unrecognized files"}}
 	w := sweep{}
+	if e := s.stagedCandidates(&w, &c, now); e != nil {
+		return c, w, e
+	}
 	cache := int64(s.Limits.CacheMiB) * MiB
 	if pressure {
 		cache = 0
@@ -135,7 +138,7 @@ func (s *Store) candidates(tx *sql.Tx, now int64, pressure bool) (Cleanup, sweep
 		if e != nil || !f.Mode().IsRegular() {
 			return c, w, ErrStorage
 		}
-		if _, registered := refs[id]; !registered && f.ModTime().Unix() > now-3600 {
+		if _, registered := refs[id]; !registered && f.ModTime().Unix() > now-graceSeconds {
 			continue
 		}
 		w.Orphans = append(w.Orphans, id)
@@ -178,6 +181,9 @@ func (s *Store) cleanupAt(preview bool, revision string, pressure bool, now int6
 				return e
 			}
 		}
+		if _, e = tx.Exec("DELETE FROM events WHERE kind='recovery' AND (time<=? OR time>?)", now-int64(s.Limits.LogHours)*3600, now); e != nil {
+			return e
+		}
 		if _, e = tx.Exec("DELETE FROM operations WHERE expires<=?", now); e != nil {
 			return e
 		}
@@ -203,7 +209,7 @@ func (s *Store) cleanupAt(preview bool, revision string, pressure bool, now int6
 		}
 	}
 	if len(w.Files) > 0 {
-		for _, d := range []string{"objects", "cache", "diagnostics"} {
+		for _, d := range []string{"objects", "staging", "cache", "diagnostics"} {
 			if syncDir(filepath.Join(s.Root, d)) != nil {
 				return c, ErrStorage
 			}

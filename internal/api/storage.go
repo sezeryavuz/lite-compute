@@ -30,7 +30,11 @@ func (s *Service) capacity(c *call) answer {
 	if db.QueryRow(`SELECT count(*) FILTER(WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state')='failed'),count(*) FILTER(WHERE kind='run' AND json_extract(CAST(doc AS TEXT),'$.verification.state')='different') FROM records`).Scan(&failed, &replays) != nil {
 		return storage()
 	}
-	return ok(Map{"usage": x, "limits": s.store.Limits, "queue": counts, "healthy": s.store.Healthy(), "failedAttempts": failed, "replayDifferences": replays, "backup": lastBackup, "backupOverdue": lastBackup < Now()-86400, "restore": lastRestore, "cacheEnabled": false, "cacheHours": 6, "diagnosticMiB": 10})
+	latest, e := s.store.LastRecovery()
+	if e != nil {
+		return storage()
+	}
+	return ok(Map{"recovery": latest, "usage": x, "limits": s.store.Limits, "queue": counts, "healthy": s.store.Healthy(), "failedAttempts": failed, "replayDifferences": replays, "backup": lastBackup, "backupOverdue": lastBackup < Now()-86400, "restore": lastRestore, "cacheEnabled": false, "cacheHours": 6, "diagnosticMiB": 10})
 }
 func (s *Service) sweep(c *call) answer {
 	var x struct {
@@ -91,7 +95,11 @@ func (s *Service) expiry() {
 				continue
 			}
 			if n == 1 || Now()%60 == 0 {
-				_, _ = s.store.Cleanup(false, "", false)
+				if !s.store.SpaceUnsafe() {
+					if _, e := s.store.Cleanup(false, "", false); e != nil {
+						s.store.Quarantine()
+					}
+				}
 			}
 		}
 	}

@@ -100,6 +100,21 @@ volume. Do not delete objects or edit the catalogue manually. A withdrawn
 source denies access to dependent versions and runs. An irreversible deletion
 requires a fresh dependency preview and confirmation.
 
+After an unexpected shutdown, check **Settings → Storage**. The last
+interruption summary counts queued, active and cancelling work, potential
+provider sends, temporary work directories and staged writes observed at
+startup. It contains no research identifiers. Review the actual status of
+jobs, drafts and allowances before retrying. A missing summary cannot
+establish that an earlier operation completed.
+
+The exclusive opener checks references and hashes before cleanup. Worker
+scratch is disposable. Unpublished objects and abandoned partial files
+remain inaccessible for one hour from their last write before they are
+eligible for cleanup. An active writer is never classified as abandoned
+by age. The library keeps up to 128 recovery summaries for the configured
+diagnostic window. A reference or commit failure closes admission. Preserve
+the stopped library for inspection and use a verified restore if necessary.
+
 Stop the service and use [backup, verification and rollback](../maintenance/release.md)
 before upgrading, migrating or moving the library. An off-device backup
 should be encrypted and tracked independently, including current suppression

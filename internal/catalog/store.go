@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -151,18 +150,8 @@ func open(root, profile string, init, restoring, inspect bool, library string) (
 	if inspect {
 		return s, nil
 	}
-	for _, name := range []string{"scratch", "staging"} {
-		list, e := os.ReadDir(file(name))
-		if e != nil {
-			return nil, e
-		}
-		for _, entry := range list {
-			if strings.HasPrefix(entry.Name(), "lc-") {
-				if err = os.RemoveAll(filepath.Join(file(name), entry.Name())); err != nil {
-					return nil, err
-				}
-			}
-		}
+	if err = s.recoverFiles(); err != nil {
+		return nil, err
 	}
 	if _, err = s.Cleanup(false, "", false); err != nil {
 		return nil, err
