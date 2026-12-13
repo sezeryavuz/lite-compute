@@ -85,3 +85,12 @@ for (x in c(0L,8L)) {
   out <- suppressWarnings(prop.test(x,8L,correct=FALSE))
   emit(paste0("wilson",x),out$conf.int)
 }
+# Tiny lower tails and finite mass with exactly representable binary input.
+emit("lowerChi",pchisq(.125,400,log.p=TRUE))
+emit("lowerT",pt(-1e5,100,log.p=TRUE))
+emit("lowerF",pf(.00001,400,12,log.p=TRUE))
+emit("lowerPoisson",ppois(5,1000,log.p=TRUE))
+emit("lowerBinomial",pbinom(10,1000,.9,log.p=TRUE))
+emit("densityPoisson",dpois(200,1,log=TRUE))
+emit("densityBinomial",dbinom(900,1000,.01,log=TRUE))
+emit("pBeyond",pnorm(38.5,lower.tail=FALSE,log.p=TRUE))
