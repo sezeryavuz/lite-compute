@@ -40,6 +40,14 @@ compile options and SHA-256 of this report in its environment. These
 checks identify the selected build. Authenticating the binary itself
 still requires a trusted checksum and independent release review.
 
+During open and migration LiteCompute also compares the catalogue's
+[SQLite schema table](https://www.sqlite.org/schematab.html) with the
+layout obtained by applying the reviewed migrations to an empty memory
+database. This includes automatic indexes. An unexpected object, dropped
+index or changed table definition stops startup before cleanup. Preserve
+the directory and compare it with a verified backup. Do not edit schema
+history or try to fix a mismatch with SQL from the affected database.
+
 ### What happens if the coordinator dies
 
 The process that serves the browser creates each worker. Linux workers

@@ -34,7 +34,7 @@ func checkedInputs() bool {
 func (s *Store) checkSchema() error {
 	var sum []byte
 	var v int
-	if !checkedInputs() || s.DB.QueryRow("PRAGMA user_version").Scan(&v) != nil || v < 1 || v > currentVersion ||
+	if s.DB.QueryRow("PRAGMA user_version").Scan(&v) != nil || !verifiedLayout(s.DB, v) ||
 		s.DB.QueryRow("SELECT value FROM settings WHERE key='schema'").Scan(&sum) != nil || string(sum) != schemaHash(v) {
 		return ErrStorage
 	}

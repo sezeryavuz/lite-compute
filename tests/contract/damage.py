@@ -105,10 +105,19 @@ def main():
                     draft["id"],
                 )
             )
-        for case, (sql, *values) in enumerate(cases):
+        layouts = [
+            ("CREATE VIEW lab_copy AS SELECT id FROM datasets",),
+            ("ALTER TABLE settings ADD COLUMN extra TEXT",),
+            ("DROP INDEX descendants",),
+            ("CREATE INDEX extra ON datasets(created)",),
+            ("CREATE TABLE extension (index_value INTEGER) STRICT",),
+            ("CREATE TRIGGER event_hook AFTER INSERT ON events BEGIN SELECT 1; END",),
+        ]
+        for case, (sql, *values) in enumerate(cases + layouts):
             path = shutil.copytree(original, folder / str(case))
             with closing(sqlite3.connect(path / "catalog.sqlite")) as db:
-                assert db.execute(sql, values).rowcount == 1
+                affected = db.execute(sql, values).rowcount
+                assert affected == (1 if case < len(cases) else -1)
                 db.commit()
                 # Every mutation here still satisfies SQLite's page and foreign key checks.
                 assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
@@ -126,7 +135,12 @@ def main():
                 result.returncode == 1 and not result.stdout and b"cannot open library" in result.stderr
             ), case
             assert data.is_file() and set((path / "objects").iterdir()) == expected
-        print(len(cases), "damaged reference graphs blocked before cleanup")
+        print(
+            len(cases),
+            "damaged reference graphs and",
+            len(layouts),
+            "unexpected schemas blocked before cleanup",
+        )
 
 
 if __name__ == "__main__":
