@@ -61,7 +61,7 @@ def journey(browser, root):
         expect(el("assumptions")).to_contain_text("unresolved")
         expect(el("preview")).to_be_hidden()
         el("methodSearch").fill("half credit")
-        expect(el("method")).to_have_value("mann_whitney@1.0.0")
+        expect(el("method")).to_have_value("mann_whitney@1.0.1")
         summary = el("assumptions").get_by_text("Sampling, units and exclusions", exact=True)
         summary.press("Enter")
         expect(el("assumptions")).to_contain_text("half credit")

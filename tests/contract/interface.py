@@ -124,7 +124,7 @@ def operations(c):
         if method["status"] == "withheld":
             assert not method["available"] and method["blocked"]
     assert c.get("/methods?q=unlisted_method")["items"] == []
-    assert [m["id"] for m in c.get("/methods?q=half%20credit")["items"]] == ["mann_whitney@1.0.0"]
+    assert [m["id"] for m in c.get("/methods?q=half%20credit")["items"]] == ["mann_whitney@1.0.1"]
     assert c.get("/methods/pearson@1.0.1")["designs"] == ["descriptive", "independent"]
     c.get("/datasets?limit=1&offset=0")
     d = c.dataset("Local study")

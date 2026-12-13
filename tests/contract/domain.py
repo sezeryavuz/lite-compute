@@ -58,6 +58,9 @@ def method_id(k):
         "welch_anova",
         "dot",
         "distribution",
+        "mann_whitney",
+        "signed_rank",
+        "fisher",
     ):
         return k + "@1.0.1"
     return k + "@1.0.0"

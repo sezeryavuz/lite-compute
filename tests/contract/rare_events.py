@@ -16,6 +16,11 @@ def run(c):
     checked = []
     spec = dict(response="y", group="g", design=independent, contrast=["A", "B"])
 
+    def retired(v, key, args):
+        old = dict(args, method=key + "@1.0.0", floatReview=True)
+        failure = c.post("/versions/" + v["id"] + "/preview", old, expected=422)
+        assert failure["error"]["code"] == "METHOD"
+
     def probability(key, result):
         p = result["p"]
         logp = result.get("logP")
@@ -33,6 +38,8 @@ def run(c):
     for n in (300, 980, 1200, 800):
         tied = n == 800
         v = rows(c, [("A" if i < n else "B", i // n if tied else i) for i in range(2 * n)])
+        if n == 300:
+            retired(v, "mann_whitney", spec)
         result = fit(c, v, "mann_whitney", **spec)
         assert result["ties"] == (2 * n - 2 if tied else 0)
         assert result["statistic"] == result["estimate"] == 0
@@ -49,6 +56,8 @@ def run(c):
             + [(i, "B", 0) for i in reversed(range(len(shifts)))],
             [col("id", "id"), col("g", "text"), col("y", "int64", unit="1")],
         )
+        if n == 500:
+            retired(v, "signed_rank", paired)
         result = fit(c, v, "signed_rank", **paired)
         assert result["zeros"] == (2 if tied else 0) and result["ties"] == (n - 2 if tied else 0)
         assert result["estimate"] == 1 and result["statistic"] == 0
@@ -67,6 +76,8 @@ def run(c):
         ("fixed600", (600, 0, 0, 600)),
     ]:
         v = table(*counts)
+        if name == "fixed250":
+            retired(v, "fisher", exact)
         result = fit(c, v, "fisher", **exact)
         assert result["ordering"] == "probability" and result["boundary"] == (0 in counts)
         if not counts[0]:

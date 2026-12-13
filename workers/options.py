@@ -25,6 +25,9 @@ REVISED = {
     "welch_anova",
     "dot",
     "distribution",
+    "mann_whitney",
+    "signed_rank",
+    "fisher",
 }
 
 

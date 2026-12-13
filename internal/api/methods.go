@@ -51,7 +51,7 @@ func implementation(key string) string {
 	switch key {
 	case "linear", "hc3":
 		return key + "@1.0.2"
-	case "describe", "covariance", "pearson", "one", "welch", "student", "yuen", "anova", "welch_anova", "dot", "distribution":
+	case "describe", "covariance", "pearson", "one", "welch", "student", "yuen", "anova", "welch_anova", "dot", "distribution", "mann_whitney", "signed_rank", "fisher":
 		return key + "@1.0.1"
 	default:
 		return key + "@1.0.0"

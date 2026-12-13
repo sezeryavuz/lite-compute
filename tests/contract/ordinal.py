@@ -151,7 +151,7 @@ def paired(c):
         ],
         cols,
     )
-    c.fit(ties, dict(method="signed_rank@1.0.0", floatReview=True, **req), "ALL_TIED")
+    c.fit(ties, dict(method="signed_rank@1.0.1", floatReview=True, **req), "ALL_TIED")
     print("Full decimal keyed differences precede reviewed rounding and ranking")
 
 

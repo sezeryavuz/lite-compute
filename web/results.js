@@ -27,6 +27,11 @@ function retiredMethod(id){
   if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.1",
     reason:"Retired calculation. A tiny probability may have been displayed as zero or without a reliable log value."};
   const [key,version]=id.split("@");
+  if(version==="1.0.0"&&["mann_whitney","signed_rank","fisher"].includes(key)){
+    return {replacement:key+"@1.0.1",reason:key==="fisher"?
+      "Retired calculation. A two-sided Fisher probability could lose a tail. Review a fresh calculation before interpreting it.":
+      "Retired calculation. A small rank-test probability could lose its log value. Review a fresh calculation before interpreting it."};
+  }
   const model=key==="linear"||key==="hc3";
   if(model&&version==="1.0.0")return {replacement:key+"@1.0.2",
     reason:"Retired solver. Diagnostic positions differed across systems for repeated residuals."};

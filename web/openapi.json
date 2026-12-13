@@ -8908,7 +8908,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "mann_whitney@1.0.0"
+            "const": "mann_whitney@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8972,7 +8972,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "signed_rank@1.0.0"
+            "const": "signed_rank@1.0.1"
           },
           "where": {
             "type": "array",
@@ -9150,7 +9150,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "fisher@1.0.0"
+            "const": "fisher@1.0.1"
           },
           "where": {
             "type": "array",

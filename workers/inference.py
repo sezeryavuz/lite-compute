@@ -2,13 +2,14 @@
 """Explicit effect directions and denominators for independent units and pairs."""
 
 import math
+from bisect import bisect_left, bisect_right
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from itertools import combinations, repeat
 
 import numpy as np
 from common import need, real, unit
 from reductions import origin
-from scipy import stats
+from scipy import special, stats
 from scipy.stats.contingency import odds_ratio
 from tails import log_gamma_tail, log_student_two_sided, log_survival_f, preserve
 from tallies import level_text
@@ -25,6 +26,16 @@ def probability(out, p, logp=None):
         out["p"] = p
         if p < 1e-8:
             out["logP"] = math.log(p)
+    return out
+
+
+def log_probability(out, logp):
+    """Avoid reporting a subnormal with misleading relative precision."""
+    need(math.isfinite(logp) and logp <= 0, "PROBABILITY")
+    if logp < math.log(np.finfo(float).tiny):
+        out.update(p=None, logP=logp, tail="Below normal binary64 range")
+    else:
+        out.update(p=math.exp(logp), logP=logp)
     return out
 
 
@@ -317,7 +328,8 @@ def ranks(a, data, out):
         combined = np.r_[x, b]
         ties = n - len(set(combined))
         need(ties < n - 1, "ALL_TIED")
-        u = stats.rankdata(combined)[: len(x)].sum() - len(x) * (len(x) + 1) / 2
+        rank = stats.rankdata(combined)
+        u = rank[: len(x)].sum() - len(x) * (len(x) + 1) / 2
         out.update(
             estimate=u / (len(x) * len(b)),
             statistic=u,
@@ -355,12 +367,56 @@ def ranks(a, data, out):
                 v, zero_method="wilcox", correction=False, alternative="two-sided", method=method
             ).pvalue
     out.update(calculation=method, continuityCorrection=False)
+    if method == "asymptotic" and p < 1e-8:
+        if a.kind == "mann_whitney":
+            # Random allocation without replacement, including average ranks.
+            pairs = len(x) * len(b)
+            spread = np.var(rank, ddof=1) * pairs / n
+            z = abs(u - pairs / 2) / math.sqrt(spread)
+        else:
+            # Random signs on the nonzero pairs only. Each term has
+            # variance rank² in the positive-minus-negative sum.
+            z = abs(plus - minus) / math.sqrt(float(rank @ rank))
+        return log_probability(out, math.log(2) + special.log_ndtr(-z))
     if method:
         return probability(out, p)
     out.update(
         p=None, reason="Small tied or intermediate sample requires a reviewed permutation procedure."
     )
     return out
+
+
+def fisher_probability(out, table):
+    """Use integer masses for the ordering, then sum both tails with SciPy."""
+    x, b, c, d = map(int, table.flat)
+    successes = x + c
+    failures = b + d
+    draws = x + b
+    lo = max(0, draws - failures)
+    hi = min(successes, draws)
+
+    def weight(k):
+        # The denominator choose(total,draws) is the same throughout.
+        return math.comb(successes, k) * math.comb(failures, draws - k)
+
+    threshold = weight(x)
+    # The masses are unimodal. Only the side across the mode needs a
+    # search. Include equality, including mirrored and adjacent modes.
+    if x < hi and weight(x + 1) > threshold:
+        left = x
+        right = x + 1 + bisect_left(range(x + 1, hi + 1), -threshold, key=lambda k: -weight(k))
+    elif x > lo and weight(x - 1) > threshold:
+        left = lo - 1 + bisect_right(range(lo, x), threshold, key=weight)
+        right = x
+    else:
+        return probability(out, 1.0)
+    dist = stats.hypergeom(successes + failures, successes, draws)
+    p = dist.cdf(left) + dist.sf(right - 1)
+    need(0 <= p <= 1, "PROBABILITY")
+    if p < 1e-8:
+        support = np.r_[lo : left + 1, right : hi + 1]
+        return log_probability(out, special.logsumexp(dist.logpmf(support)))
+    return probability(out, p)
 
 
 def categorical(a, cells, groups, levels, out):
@@ -393,13 +449,25 @@ def categorical(a, cells, groups, levels, out):
         if not math.isfinite(logp):
             logp = log_gamma_tail(df / 2, chi / 2, True)
         return probability(out, p, logp)
-    p = stats.fisher_exact(m, alternative="two-sided").pvalue
-    fit = odds_ratio(m, kind="conditional")
-    ci = fit.confidence_interval(confidence_level=0.95)
-    finite = lambda x: x if math.isfinite(x) else "infinite"
+    try:
+        fit = odds_ratio(m, kind="conditional")
+        ci = fit.confidence_interval(confidence_level=0.95)
+    except (ArithmeticError, RuntimeError, ValueError):
+        need(False, "NUMERICAL_FAILURE", "The conditional odds calculation did not converge.")
+    # Only a structural endpoint of the fixed margins can imply zero or
+    # infinity. Failed estimates and bounds must never turn into a boundary.
+    low = not m[0, 0] or not m[1, 1]
+    high = not m[0, 1] or not m[1, 0]
+    if low:
+        valid = ci.low == fit.statistic == 0 and 0 < ci.high < math.inf
+    elif high:
+        valid = 0 < ci.low < math.inf and fit.statistic == ci.high == math.inf
+    else:
+        valid = 0 < ci.low < fit.statistic < ci.high < math.inf
+    need(valid, "NUMERICAL_FAILURE", "Conditional odds or bounds conflict with the table.")
     out.update(
-        estimate=finite(fit.statistic),
-        interval=[finite(ci.low), finite(ci.high)],
+        estimate="infinite" if high else fit.statistic,
+        interval=[ci.low, "infinite" if high else ci.high],
         intervalType="Conditional exact odds ratio, 95%",
         ordering="probability",
         event=levels[0],
@@ -408,7 +476,7 @@ def categorical(a, cells, groups, levels, out):
         boundary=bool(not m.all()),
         null=1,
     )
-    return probability(out, p)
+    return fisher_probability(out, m)
 
 
 def omnibus(a):
