@@ -8,11 +8,14 @@ remain under review. Unmeasured targets stay open.
 | --- | --- | --- | --- |
 | Standalone development install | dc4e9a0 | passed | Fresh remote clone, macOS arm64. Documented start and reopen, full source, package, independent references, REST and seven browser suites. 57,253,064 archive bytes, 174,178,851 installed |
 | Native Ubuntu 24.04 amd64 | dc4e9a0 | passed | [Branch validation](https://github.com/sezeryavuz/lite-compute/actions/runs/49126863736) and [PR checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49126867769), four successes each including aggregate, zero retained artifacts. [Trial scope](evidence/disconnected.md#amd64-runner-trial) |
-| Reference graph damage | a76906d | passed | `damage.py` verified 17 independently damaged catalogues rejected before cleanup despite valid SQLite pages and foreign keys |
+| Reference graph damage | ea834f9 | passed | `damage.py` verified 22 independently damaged catalogues rejected before cleanup despite valid SQLite pages and foreign keys |
+| Cancellable review | ea834f9 | passed | `validation.py` checked 20 submissions of one intent, four waiting slots, revoked clients, corrections, cancellation and interrupted restart. `import_browser.py` covered keyboard resume on a narrow screen during development |
+| Trace a record | ea834f9 | passed | `ancestry.py` and `prepare_browser.py` on macOS arm64. Exact decimals, line spans, group membership hashes, join and reshape mappings, keyboard links, client identity and ancestor withdrawal |
+| Recovery counters and grace | d12e575 | passed | `go test -race ./internal/catalog` checked activity at startup, protected active writes and exact expiry boundaries. Abandoned partial uploads retained for one hour before cleanup |
 | Source quickstart | c1ec458 | passed | Two starts with the documented launcher and default port on macOS arm64. Control-C, reopen, read the original and verify Motion exactly. Full standalone check suite including all seven browser suites |
 | Responsive walkthrough | c1ec458 | passed | Synthetic studies on 2b65241, 320 px and desktop, light and dark. `tests/maintenance/artwork.py` verifies the digest, labels and geometry |
 | Preparation form | c1ec458 | passed | `prepare_browser.py` covers calculated quantities, conversion, duplicate-key stop, multi-source replay and withdrawal |
-| REST description | e4d9945 | passed | [58 operations](api.md) and 126 schemas. `apispec.py` checks local references and route coverage, `interface.py` checks live local wire shapes and review headers |
+| REST description | ea834f9 | passed | [61 operations](api.md) and 133 schemas. `apispec.py` checks local references and route coverage, `interface.py` checks live local wire shapes and review headers |
 | Unsupported secret submission | e4d9945 | passed | `providers.py` withheld the entire body with Expect and received 403. Simulated credential rotation and canary checks on macOS |
 | Offline package | e4d9945 | passed | Clean macOS arm64 archive 57,250,952 bytes, installed 174,161,583. Verified checksums, SPDX inventory and unsigned provenance, unpacked example and fresh replay |
 | Gross service estimates | 732729c | passed | [Hypothetical scenarios](operations/hosting.md#gross-monthly-estimate-in-usd), unit prices and malformed inputs in `tests/maintenance/usage.py` |
@@ -68,7 +71,7 @@ remain under review. Unmeasured targets stay open.
 | Security and rights review | ba38ad6 | blocked | Independent reviewers and confidential reporting configuration required |
 | Release | ba38ad6 | blocked | No approval, tag, signature, publication or live validation |
 | Runtime inventory signature | e4d9945 | blocked | Local binary and worker hashes checked. Independent signing outstanding |
-| Process interruption | a76906d | passed | 87 [test-only cuts](maintenance/release.md#interrupt-commits-locally) from temporary file creation through commit and lost acknowledgements on macOS arm64. Abrupt process loss only |
+| Process interruption | d12e575 | passed | 108 [test-only cuts](maintenance/release.md#interrupt-commits-locally) from temporary file creation through commit and lost acknowledgements on macOS arm64. Abrupt process loss only |
 | Physical power and filesystem failure | a76906d | untested | Durability across actual drive failure and hardware cache loss requires separate qualification |
 | E1 optional analysis and imports | e4d9945 | blocked | Core release approval, independent locks, references and rights needed |
 | E1 optional client bridge | e4d9945 | blocked | Requires the core release, explicit access and separate client review |
