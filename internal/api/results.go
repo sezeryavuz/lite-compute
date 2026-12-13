@@ -131,14 +131,33 @@ func (s *Service) compare(c *call) answer {
 	if !c.p.has("data:read") {
 		return denied()
 	}
-	changes := changes(a.Result.Hashes, b.Result.Hashes, Digest(a.Environment) != Digest(b.Environment))
-	first := ""
-	if len(changes) > 0 {
-		first = changes[0]
-	}
 	var v, w Version
 	if !s.get(c, a.Version, "version", &v) || !s.get(c, b.Version, "version", &w) {
 		return hidden()
+	}
+	if !s.queue.acquire(v.Table.Schema.Format) {
+		return busy()
+	}
+	defer s.queue.release(v.Table.Schema.Format)
+	checked := map[string]Object{}
+	g, source1, err := s.compareGraph(c.p, a, checked)
+	if err != nil {
+		return problem(err)
+	}
+	h, source2, err := s.compareGraph(c.p, b, checked)
+	if err != nil {
+		return problem(err)
+	}
+	if !s.auth.valid(c.p) || !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
+		return hidden()
+	}
+	changes := changes(a.Result.Hashes, b.Result.Hashes, Digest(a.Environment) != Digest(b.Environment))
+	if source1 != source2 {
+		changes = append([]string{"sourceIdentity"}, changes...)
+	}
+	first := ""
+	if len(changes) > 0 {
+		first = changes[0]
 	}
 	var edits []Map
 	for i := 0; i < min(len(v.Table.Sample), len(w.Table.Sample)); i++ {
@@ -152,7 +171,7 @@ func (s *Service) compare(c *call) answer {
 			}
 		}
 	}
-	response := Map{"first": first, "differences": changes, "before": a.Result.Estimates, "after": b.Result.Estimates,
+	response := Map{"lineage": [][]Map{g, h}, "first": first, "differences": changes, "before": a.Result.Estimates, "after": b.Result.Estimates,
 		"versions": []string{a.Version, b.Version}, "methods": []any{a.Recipe["method"], b.Recipe["method"]},
 		"counts": []Counts{a.Result.Counts, b.Result.Counts}, "exclusions": []Map{a.Result.Exclusions, b.Result.Exclusions},
 		"warnings": [][]string{a.Result.Warnings, b.Result.Warnings},
@@ -164,13 +183,6 @@ func (s *Service) compare(c *call) answer {
 		response["basis"] = "All typed row digests match. Source spelling, units and selections are checked separately."
 	}
 	if comparable && v.Table.Typed != w.Table.Typed {
-		if !s.queue.acquire(v.Table.Schema.Format) {
-			return busy()
-		}
-		defer s.queue.release(v.Table.Schema.Format)
-		if !s.store.Valid(v.Input()) || !s.store.Valid(w.Input()) {
-			return storage()
-		}
 		left, _ := a.Recipe["design"].(Map)
 		right, _ := b.Recipe["design"].(Map)
 		key, _ := left["unitKey"].(string)
@@ -179,7 +191,7 @@ func (s *Service) compare(c *call) answer {
 		}
 		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key}}
 		return s.work(c.r.Context(), q, s.store.Path(v.Input()), s.store.Path(w.Input()), func(out Output, _ string) answer {
-			if !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
+			if !s.auth.valid(c.p) || !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
 				return hidden()
 			}
 			response["rowChanges"] = out.Result.Estimates
