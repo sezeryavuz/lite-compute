@@ -394,3 +394,20 @@ for (df in c(4.5,16,100,1024)) {
   b <- qbeta(2*tiny.p, df/2,0.5)
   emit(paste0("tinyT",df*2),-sqrt(df*(1-b)/b))
 }
+
+# Two orthogonal centred vectors of equal length. Let the ratio of
+# their weights be 2^k. Then r/sqrt(1-r^2) = 2^k exactly. Use pt whenever
+# t is representable. For k > 1023 bound the log correction in I_z
+# by -log(1-z)/2 with z < 2^-2046.
+powers <- c(31,255,500,510,511,512,600,900,1020,1022,1023,1024,1074,1574,2097)
+emit("rightAnglePowers", powers)
+for (df in c(2,3,6)) {
+  lp <- vapply(powers, function(k) {
+    if (k <= 1023) {
+      t <- sqrt(df)*2^k
+      if (is.finite(t)) return(log(2)+pt(-t,df,log.p=TRUE))
+    }
+    -df*k*log(2)-log(df/2)-lbeta(df/2,0.5)
+  },numeric(1))
+  emit(paste0("rightAngle",df),lp)
+}
