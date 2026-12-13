@@ -305,3 +305,29 @@ all three studies with matching digests after rollback and recorded no
 browser errors. The service peak was 167,854,080 bytes. The browser and
 driver reached 1,141,755,904 bytes of summed RSS. These are four single
 trials on a disconnected Linux arm64 guest with no swap.
+
+## When an earlier regression is retired
+
+The [trial on 53a901e](hosted-current-53a901e.jsonl) timed A, B and C
+at 0.091, 2.940 and 5.403 s. The C fit took 4.399 s. After 20 identical
+submissions returned one job, four more filled the queue. Cancellation
+was acknowledged in 0.007 s and stopped work in 0.013 s. Both replacements
+passed in 0.988 and 1.894 s. Backup took 0.669 s for 140,394,630 bytes.
+Rollback took 2.158 s before replay. Over 69.421 s, the service used
+64.366 CPU seconds at a mean cgroup charge of 100,214,696 bytes and
+a peak of 240,455,680 bytes. Maximum sampled process tree RSS was
+229,515,264 bytes. The [browser](browser-current-53a901e.jsonl) replayed
+all three after recovery, with peak service memory of 165,822,464 bytes
+and 1,086,918,656 bytes of separate browser and driver RSS.
+
+The [upgrade from 559e6dc](hosted-53a901e.jsonl) checked 101,506,861
+bytes in migration. A and B used their original contracts. The new reader
+refused to replay the earlier regression. The test selected the replacement
+explicitly and checked identical estimates, retained prior results and
+a second, matching replay. The design limits ran on the updated solver
+after migration. Peak service memory was 263,360,512 bytes. Restore of
+the earlier service took 2.319 s. The [separate browser](browser-upgrade-53a901e.jsonl)
+replayed A, B and C after rollback in 0.732, 3.300 and 6.440 s, retaining
+the original digests. No browser errors occurred. All four trials ran once
+on the disconnected guest. None of the three studies used discrete distribution
+cutoffs, which need [separate checks](../methods/distributions.md).

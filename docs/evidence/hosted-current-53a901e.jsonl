@@ -1,0 +1,15 @@
+{"initialBytes":102400,"ready":0.68064}
+{"studies":{"A":{"core":"f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424","elapsed":0.09071,"fit":0.04267},"B":{"core":"fe6089443e01ffce63b303c5243963fc0841abefec8610a9f8cbdf522c2bb6b4","elapsed":2.94041,"fit":2.2907},"C":{"core":"69acfb4676d13da9a0b7fa46a6429dd16ae2d1a21486f1f5781ca77fa154084a","elapsed":5.40304,"fit":4.39857}},"usage":{"attempts":3,"available":1043292805,"cache":0,"catalogue":143360,"control":8388608,"detail":19855900,"diagnostics":0,"diskAvailable":2658021376,"drafts":0,"free":3203280896,"journal":0,"journalReserved":0,"material":386930,"membership":30008,"objects":21917051,"physical":0,"raw":1644213,"reserved":0,"saved":22060411,"savedControl":8388608,"scratch":0,"scratchReserved":0,"staging":0,"unreferenced":0,"versions":4,"warning":""}}
+{"boundaries":{"cells":1000000,"designRows":125000,"sourceWidth":128}}
+{"dimensions":{"designColumns":32,"matrixColumns":16,"vectorCells":1000000,"vectorRows":150000}}
+{"overload":{"ack":0.00733,"capacity":{"active":1,"queued":4,"slotsUsed":1},"duplicates":20,"stopped":0.01264}}
+{"resources":{"catalog.sqlite":352256,"catalog.sqlite-journal":20480,"cgroupPeak":240455680,"cpuUs":39139147,"duration":42.6916,"meanCPU":0.91573,"meanMemory":103169299,"memory":239931392,"objects":60559360,"processes":2,"rss":229515264,"scratch":27131904,"staging":7569408}}
+{"recovered":{"revalidated":4},"replacement1":0.98811}
+{"verification":{"A":0.00096,"B":0.00164,"C":0.0012}}
+{"resources":{"catalog.sqlite":413696,"catalog.sqlite-journal":0,"cgroupPeak":224989184,"cpuUs":16690560,"duration":17.12186,"meanCPU":0.97197,"meanMemory":115935090,"memory":224727040,"objects":140120064,"processes":2,"rss":187207680,"scratch":23474176,"staging":19857408}}
+{"backupBytes":140394630,"backupSeconds":0.66947,"replacement2":1.89426}
+{"updatedReadback":{"A":0.00145,"B":0.00162,"C":0.00172}}
+{"resources":{"catalog.sqlite":413696,"catalog.sqlite-journal":0,"cgroupPeak":41914368,"cpuUs":602642,"duration":1.23355,"meanCPU":0.44599,"meanMemory":23920937,"memory":38768640,"objects":140120064,"processes":2,"rss":84316160,"scratch":4096,"staging":0}}
+{"replays":{"A":0.05915,"B":2.28641,"C":5.05275},"rollbackSeconds":2.15817,"usage":{"attempts":24,"available":905034699,"cache":0,"catalogue":450560,"control":8388608,"detail":148358650,"diagnostics":0,"diskAvailable":2238533632,"drafts":0,"free":2783793152,"journal":0,"journalReserved":0,"material":1415061,"membership":286348,"objects":159867957,"physical":0,"raw":9807898,"reserved":0,"saved":160318517,"savedControl":8388608,"scratch":0,"scratchReserved":0,"staging":0,"unreferenced":0,"versions":10,"warning":""}}
+{"resources":{"catalog.sqlite":450560,"catalog.sqlite-journal":16384,"cgroupPeak":160186368,"cpuUs":7933711,"duration":8.37396,"meanCPU":0.93952,"meanMemory":64247612,"memory":159137792,"objects":160018432,"processes":2,"rss":184840192,"scratch":23859200,"staging":0}}
+{"executions":4,"memoryMeasured":true,"status":"verified"}
