@@ -14,8 +14,8 @@ import (
 type guidance struct{ question, units, eligibility, reference string }
 
 var methodGuide = map[string]guidance{
-	"summary":      {"What is the exact average?", "Sum, mean and extrema use the measurement unit.", "One or more values in the fixed six-place representation.", "contract/motion.py science/legacy.py"},
-	"ols1":         {"How much does the response change per unit of the predictor?", "Slope is response per predictor unit. SSE has squared response units.", "At least three complete pairs and a nonconstant predictor. Descriptive only.", "contract/motion.py science/legacy.py"},
+	"summary":      {"What is the exact average?", "Sum, mean and extrema use the measurement unit.", "One or more additive measurements in the fixed six-place representation. Use general summaries for absolute temperature.", "contract/motion.py science/legacy.py"},
+	"ols1":         {"How much does the response change per unit of the predictor?", "Slope is response change per predictor change. SSE has squared response difference units.", "At least three complete pairs and a nonconstant predictor. Descriptive only.", "contract/motion.py science/legacy.py"},
 	"profile":      {"Which units, duplicates and missing patterns are present?", "Counts of records, distinct keys and missing entries.", "Keeps missing records. The first 1,000 patterns are itemized and overflow is counted.", "contract/populations.py"},
 	"frequency":    {"How common is each outcome within groups?", "Row, column and overall proportions are dimensionless.", "Inspect unknown labels and denominators. Empty margins give undefined proportions.", "contract/populations.py"},
 	"wilson":       {"What range is compatible with this event proportion?", "The sample fraction and the 95% interval are dimensionless.", "Declare the event and at most two outcomes. Supply the full dictionary to count an unobserved event.", "contract/populations.py"},

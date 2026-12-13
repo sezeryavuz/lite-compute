@@ -228,19 +228,34 @@ async function wait(job,d,v){
 function linePlot(r){
   const rows=r.result.diagnostics;
   const xs=rows.map(p=>numeric(p.x)),ys=rows.flatMap(p=>[numeric(p.y),numeric(p.fitted)]);
-  const scale=(v,a,b)=>x=>a+(x-Math.min(...v))/(Math.max(...v)-Math.min(...v)||1)*(b-a);
-  const x=scale(xs,62,445),y=scale(ys,225,24);
-  const start=xs.indexOf(Math.min(...xs)),end=xs.indexOf(Math.max(...xs));
+  const loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys),hiY=Math.max(...ys);
+  const x=v=>82+scaledPosition(v,loX,hiX)*350,y=v=>218-scaledPosition(v,loY,hiY)*184;
   const coord=i=>x(xs[i])+","+y(numeric(rows[i].fitted));
   const e=r.result.estimates;
+  function ticks(values,position,horizontal){
+    const seen=new Set();
+    return [...new Set(values)].sort((a,b)=>position(a)-position(b)).reduce((t,v)=>{
+      const p=position(v),name=fmt(v);
+      if(name.length<=7&&!seen.has(name)&&p>=t.end){
+        const at=horizontal?'x="'+p+'" y="257" text-anchor="middle"':'x="63" y="'+(p+5)+'" text-anchor="end"';
+        t.labels+='<text '+at+' fill="currentColor" font-size="13">'+esc(name)+'</text>';
+        seen.add(name);
+        t.end=p+(horizontal?67:20);
+      }
+      return t;
+    },{end:-Infinity,labels:""}).labels;
+  }
+  const [left,right]=axisRange(loX,hiX),[bottom,top]=axisRange(loY,hiY);
+  const line=loX===hiX?"":'<polyline points="'+coord(xs.indexOf(loX))+' '+coord(xs.indexOf(hiX))+'" stroke="var(--accent)" stroke-width="3" fill="none"/>';
   return '<figure><svg role="img" viewBox="0 0 480 275" aria-label="Observed values and fitted line">'+
-  '<path d="M44 14V238H465" fill="none" stroke="currentColor"/>'+
-  '<text x="55" y="15" fill="currentColor">'+esc(e.unit)+'</text>'+
-  '<text x="460" y="260" fill="currentColor">'+esc(e.xUnit)+'</text>'+
-  '<polyline points="'+coord(start)+' '+coord(end)+'" stroke="var(--accent)" stroke-width="3" fill="none"/>'+
-  rows.map((p,i)=>'<circle cx="'+x(xs[i])+'" cy="'+y(numeric(p.y))+'" r="7" fill="var(--teal)" stroke="var(--paper)" stroke-width="2"/>'+
-   (i<8?'<text text-anchor="middle" x="'+x(xs[i])+'" y="260" fill="currentColor">'+esc(fmt(xs[i]))+'</text><text x="33" y="'+(y(numeric(p.y))+5)+'" text-anchor="end" fill="currentColor">'+esc(fmt(p.y))+'</text>':"")).join("")+
-  '</svg><figcaption>Observed pairs in teal and fitted line in orange. Showing '+rows.length+' of '+r.result.counts.used+' used rows in source order.</figcaption></figure>';
+    '<path d="M68 18V233H450" fill="none" stroke="currentColor"/>'+
+    ticks(xs,x,true)+ticks(rows.map(p=>numeric(p.y)),y,false)+line+
+    rows.map((p,i)=>'<circle cx="'+x(xs[i])+'" cy="'+y(numeric(p.y))+'" r="7" fill="var(--teal)" stroke="var(--paper)" stroke-width="2"><title>Record '+
+      esc(p.record)+' · '+esc(fmt(p.x))+' → '+esc(fmt(p.y))+'</title></circle>').join("")+
+    '</svg><figcaption>Observed pairs in teal. '+(line?'The fitted line is orange.':'This page has one predictor value.')+
+    ' Showing '+rows.length+' of '+r.result.counts.used+' used rows in source order. Repeated points overlap.'+
+    '<br>Horizontal · '+esc(e.xUnit)+' from '+esc(left)+' to '+esc(right)+
+    '<br>Vertical · '+esc(e.unit)+' from '+esc(bottom)+' to '+esc(top)+'.</figcaption></figure>';
 }
 async function result(r,d,v){
   activeDataset=d;activeVersion=v;
@@ -255,6 +270,7 @@ async function result(r,d,v){
   const available=selectedMethods.has(r.recipe.method);
   const canCorrect=available&&fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
   const held=retiredMethod(r.recipe.method);
+  const quantityNotice=previousQuantityWarning(e,r.recipe.method.split("@")[0]);
   const actions=button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
     (canCorrect?button("correct","Correct record 5"):"");
   const x=v.table.schema.columns.find(c=>c.id===r.recipe.x);
@@ -264,10 +280,11 @@ async function result(r,d,v){
     '<div class="row"><p>Run '+esc(smallID(r.id))+' · '+esc(d.title)+' · '+dayStamp(r.created)+'</p><div class="actions">'+
       button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
     (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>'+details("Verification report",match):"")+
+    (quantityNotice?'<p class="notice" role="alert">'+esc(quantityNotice)+'</p>':"")+
     (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
     '<div id="comparison">'+change+'</div><div class="split"><div>'+
-    panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(e.unit)+'²</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
+    panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(fixed(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
       membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+

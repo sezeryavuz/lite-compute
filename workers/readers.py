@@ -24,7 +24,7 @@ def censored(c):
     return any(r in {"left_censored", "right_censored"} for r in c.get("nullReasons", {}).values())
 
 
-def schema_check(schema, limits):
+def schema_check(schema, limits, *, stored=False):
     cols = schema["columns"]
     need(0 < len(cols) <= limits["columns"], "WIDTH", "Review the profile column limit.")
     names = set()
@@ -61,7 +61,12 @@ def schema_check(schema, limits):
             column=c["id"],
         )
         if t in NUMBERS:
-            need(valid_unit(unit(c)), "UNIT", "Choose a unit or explicitly declare 1.", column=c["id"])
+            need(
+                valid_unit(unit(c), stored=stored),
+                "UNIT",
+                "Choose a unit or declare 1. Use deltaC or deltaK in compound units. Review mixed readings separately.",
+                column=c["id"],
+            )
         if t == "decimal":
             need(0 <= c.get("scale", 0) <= 38)
         if t in ("category", "ordered"):

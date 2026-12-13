@@ -27,6 +27,35 @@ temperature on the same scale. The sum of two absolute readings and
 a vector norm of those readings are withheld. Means retain the location
 unit. A spread uses the difference unit.
 
+## Exact tables
+
+Use the exact CSV route for additive measures in a single scale. For
+a mixed column, use general CSV and convert each row before fitting.
+Exact headers keep the six-place decimal contract. A unit can contain
+atoms separated by `*` or `/`, with a signed nonzero integer exponent
+of at most two digits after `^`. A product of temperature changes uses
+`deltaK`. For a Celsius reading, choose a general table and use `°C`.
+
+A line requires two distinct columns. Its slope compares changes.
+A response in kg and a predictor in m/s give a slope in `kg/(m/s)`.
+Equal units cancel to `1`. A response in K over seconds gives an
+intercept in K, a slope in deltaK/s and a residual sum of squares in
+deltaK². The line omits the sum of absolute temperatures. The standalone
+exact summary requires an additive column. For the mean of an absolute
+temperature, choose **Grouped moments** in a general table.
+
+An older study may show the earlier slope label beside a warning.
+Check its predictor, response and units. Recompute and compare the
+estimate and receipt before quoting the units. Previously saved rows
+remain readable if the label needs revision. Use a newly reviewed import
+to correct a mixed or ambiguous label. The version history is retained.
+
+Run `python3 -B tests/contract/temperature.py ./litecompute` to check
+the elementary identities and refusals. Use
+`tests/contract/temperature_upgrade.py` with separately built executables
+from `ab7d60b` and the current build in that order to rehearse the
+read-only warning and corrected replay.
+
 ## Inspect a conversion
 
 Use **Convert units**. For heterogeneous readings, review the numeric

@@ -37,12 +37,16 @@ async function workedExample(kind){
 
 function initialRecipe(d,v) {
   const cols=v.table.schema.columns;
-  if(v.table.schema.format==="csv@1.0.0")
-    return {method:"summary@1.0.0",y:cols[0].id,missing:"stop"};
+  if(v.table.schema.format==="csv@1.0.0"){
+    const first=cols.find(c=>c.unit!=="K");
+    if(!first&&cols.length>1)return {method:"ols1@1.0.0",x:cols[0].id,y:cols[1].id,missing:"stop"};
+    return {method:"summary@1.0.0",y:first?.id||cols[0].id,missing:"stop"};
+  }
   return {method:"profile@1.0.0",columns:cols.map(c=>c.id),design:{kind:"unknown"},missing:"stop"};
 }
 function template(m,v) {
   const cols=v.table.schema.columns;
+  if(m.id==="summary@1.0.0")return initialRecipe(null,v);
   const ordinal=["mann_whitney","kruskal","spearman"].includes(m.id.split("@")[0]);
   const numeric=cols.filter(c=>isMeasure(c)||ordinal&&c.type==="ordered").map(c=>c.id);
   const labels=cols.filter(c=>["text","category","ordered","bool"].includes(c.type));

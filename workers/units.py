@@ -11,7 +11,7 @@ ATOM = re.compile(r"[A-Za-zµμ°%0-9][A-Za-zµμ°%0-9._-]*")
 EXPONENT = re.compile(r"\^-?[1-9][0-9]?")
 
 
-def valid_unit(name):
+def valid_unit(name, *, stored=False):
     """Check grouping without inferring the meaning of unfamiliar symbols."""
     if not isinstance(name, str) or not 1 <= len(name) <= 32:
         return False
@@ -24,6 +24,8 @@ def valid_unit(name):
                     return -1
                 pos += 1
             elif token := ATOM.match(name, pos):
+                if not stored and token.group() in {*ABSOLUTE, "mixed"} and name != token.group():
+                    return -1
                 pos = token.end()
             else:
                 return -1

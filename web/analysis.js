@@ -194,7 +194,7 @@ function variableControls(ui,r,m,cols){
   const required=t=>m.required.includes(t);
   const column=id=>cols.find(c=>c.id===id);
   const ordinal=["mann_whitney","kruskal","spearman"].includes(k);
-  const measures=numbered(cols.filter(c=>isMeasure(c)||ordinal&&c.type==="ordered"));
+  const measures=numbered(cols.filter(c=>isMeasure(c)&&!(k==="summary"&&c.unit==="K")||ordinal&&c.type==="ordered"));
   const all=numbered(cols.filter(c=>c.unit!=="mixed"));
   const probabilities=k==="holm"||k==="bh";
   const cat=["frequency","fisher","wilson","chi_square"].includes(k);

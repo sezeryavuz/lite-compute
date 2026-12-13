@@ -247,7 +247,8 @@ def execute(q, db, source, right):
     try:
         if q["action"] == "inspect":
             return inspection.inspect(q, db, source)
-        schema_check(schema, q["limits"])
+        # Read older labels without allowing their reuse in arithmetic.
+        schema_check(schema, q["limits"], stored=q["action"] in ("records", "compare"))
         if q["action"] == "records":
             return provenance.page(q, db, source, string)
         if q["action"] == "validate":

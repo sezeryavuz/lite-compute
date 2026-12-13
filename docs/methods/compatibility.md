@@ -5,7 +5,7 @@
 | Build | Git revision and executable SHA-256 | Verify the build independently. Executables are specific to the platform |
 | REST | `/api/v1` | Send documented request members only. Read required fields, allow additive response fields and reject an unknown major |
 | Transfer | `litecompute@1` | Verify original byte lengths, checksums and graph before accepting data. No previous major has shipped |
-| Storage | SQLite user version 1 and migration checksum | Refuse unknown schemas and mismatched checksums. Upgrade only after a verified backup |
+| Storage | SQLite user version 2, verified physical schema and ordered migration checksums | Refuse unknown schemas and mismatched checksums. Upgrade only after a verified backup |
 | Exact computation | `csv@1.0.0`, `ols1@1.0.0`, `summary@1.0.0` | Fixed grammar, integer scale and rational conventions. Compare every exact digest |
 | Typed interpretation and preparation | `table.quality.implementation` | Content version of the parser or transformation. The source graph carries that digest with each input |
 | Method | Versioned recipe ID and `implementation` from the method catalogue | The recipe selects the statistical contract. The digest pins a specific numerical implementation |
@@ -38,6 +38,11 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* [Units and interval quantities](units.md#exact-tables) need review on
+  historical data. A slope with a compound predictor can have an ambiguous
+  denominator in an earlier build. Exact values and source bytes survive.
+  Recomputing a corrected label changes the estimates digest. Inspect older
+  absolute temperature sums and reimport any mixed-unit table before use.
 * [Distribution 1.0.1](distributions.md) preserves log tails. Contract 1.0.0
   can report an underflow as zero. It is unavailable for new runs and replays.
 * [Large baselines and cancellation](translation.md) affect historical

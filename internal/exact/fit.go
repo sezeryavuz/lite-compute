@@ -25,6 +25,11 @@ type spec struct {
 }
 
 func Execute(q Request, r io.Reader, detail io.Writer) Output {
+	for _, c := range q.Schema.Columns {
+		if !exactUnit(c.Unit) {
+			return Output{Error: at("EXACT_SCHEMA", "Use a single declared unit. For mixed readings, convert in a general table. In products and powers, use deltaK for temperature changes.", c.ID, 0)}
+		}
+	}
 	d, t, e := parseBounded(r, q.Schema, q.Limits)
 	if e != nil {
 		return Output{Error: e}
@@ -50,7 +55,13 @@ func (d *data) fit(s spec, q Request, detail io.Writer) (*Result, *Fault) {
 	if y < 0 || line && x < 0 || !line && (s.Method != "summary@1.0.0" || s.X != "") || s.Missing != "" && s.Missing != "stop" && s.Missing != choice {
 		return nil, Fail("RECIPE", "Check column IDs, method and missing-data choice.")
 	}
+	if line && x == y {
+		return nil, Fail("RECIPE", "Choose separate predictor and response columns.")
+	}
 	if !line {
+		if d.cols[y].Unit == "K" {
+			return nil, Fail("ABSOLUTE_TEMPERATURE", "An exact summary includes a sum. Use the general table summary for absolute temperature.")
+		}
 		x = y
 	}
 	var rules [][3]int64
@@ -164,7 +175,10 @@ rows:
 		res.Warnings = append(res.Warnings, "NARROW_RANGE")
 	}
 	ux := d.cols[x].Unit
-	est["slope"] = value(slope, uy+"/"+ux, res)
+	if uy == "K" {
+		delete(est, "sum")
+	}
+	est["slope"] = value(slope, slopeUnit(uy, ux), res)
 	est["intercept"] = value(intercept, uy, res)
 	est["sse"] = frac(sse)
 	est["r2"] = r2
@@ -196,6 +210,24 @@ func sub(a, b *big.Rat) *big.Rat         { return new(big.Rat).Sub(a, b) }
 func mul(a, b *big.Rat) *big.Rat         { return new(big.Rat).Mul(a, b) }
 func div(a, b *big.Rat) *big.Rat         { return new(big.Rat).Quo(a, b) }
 func frac(a *big.Rat) string             { return a.Num().String() + "/" + a.Denom().String() }
+func slopeUnit(y, x string) string {
+	if y == "K" {
+		y = "deltaK"
+	}
+	if x == "K" {
+		x = "deltaK"
+	}
+	if y == x {
+		return "1"
+	}
+	if x == "1" {
+		return y
+	}
+	if strings.ContainsAny(x, "*/") {
+		x = "(" + x + ")"
+	}
+	return y + "/" + x
+}
 func value(a *big.Rat, u string, res *Result) Map {
 	// Compare twice the remainder with the denominator. Ties go to the even integer.
 	var wr, rem big.Int
@@ -214,5 +246,5 @@ func value(a *big.Rat, u string, res *Result) Map {
 	if a.Sign() < 0 && wr.Sign() > 0 {
 		ds = "-" + ds
 	}
-	return Map{"value": frac(a), "unit": strings.TrimSuffix(u, "/1"), "display": ds}
+	return Map{"value": frac(a), "unit": u, "display": ds}
 }

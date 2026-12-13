@@ -195,14 +195,18 @@ async function diagnosticPage(run,offset){
   const rows=items.slice(0,40);
   const keys=Array.from(new Set(rows.flatMap(Object.keys)));
   const association=run.result.estimates.pairs&&["spearman","pearson","covariance"].includes(run.recipe.method.split("@")[0]);
+  const e=run.result.estimates;
+  const tagged=(label,u)=>u?label+" ("+u+")":label;
+  const residual={vertical:tagged("residual",intervalUnit(e.unit))};
   const chart=association?"" :keys.includes("residual")?
-    diagnosticChart(rows,"fitted","residual","Residual by fitted value")+
-    diagnosticChart(rows,"record","residual","Residual by record")+
-    diagnosticChart(rows,"normalQuantile","residual","Residual by normal quantile")+
+    diagnosticChart(rows,"x","residual","Residual by predictor",{...residual,horizontal:tagged(run.recipe.x,e.xUnit)})+
+    diagnosticChart(rows,"fitted","residual","Residual by fitted value",{...residual,horizontal:tagged("fitted",e.unit)})+
+    diagnosticChart(rows,"record","residual","Residual by record",residual)+
+    diagnosticChart(rows,"normalQuantile","residual","Residual by normal quantile",residual)+
     diagnosticChart(rows,"leverage","cook","Cook’s distance by leverage"):
     diagnosticChart(rows,"x","y","Paired values")+
-    diagnosticChart(rows,"normalQuantile","value","Value by normal quantile")+
-    diagnosticChart(rows,"record","value","Value by record");
+    diagnosticChart(rows,"normalQuantile","value","Value by normal quantile",{vertical:tagged("value",e.locationUnit||e.unit)})+
+    diagnosticChart(rows,"record","value","Value by record",{vertical:tagged("value",e.locationUnit||e.unit)});
   target.innerHTML='<p>Showing '+rows.length+' diagnostic rows from position '+(offset+1)+'.</p>'+
     (association?'<div id="pairPage"></div>':"")+
     (chart?'<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p><div class="fields">'+chart+'</div>':"")+

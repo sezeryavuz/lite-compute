@@ -18,7 +18,28 @@ const million = 1000000
 const absent int64 = -1 << 63
 
 var plain = regexp.MustCompile("^[+-]?[0-9]{1,9}([.][0-9]{1,6})?$")
-var unit = regexp.MustCompile("^[a-zA-Zµμ%0-9][a-zA-Zµμ%0-9/.*^_-]{0,31}$")
+
+const factor = `[a-zA-Zµμ%0-9][a-zA-Zµμ%0-9._-]*(\^-?[1-9][0-9]?)?`
+
+// Saved versions can always display their original labels in the source
+// viewer. New imports and fits additionally require a dimensional check.
+var storedUnit = regexp.MustCompile("^[a-zA-Zµμ%0-9][a-zA-Zµμ%0-9/.*^_-]{0,31}$")
+var unit = regexp.MustCompile("^" + factor + "([*/]" + factor + ")*$")
+
+func exactUnit(u string) bool {
+	if utf8.RuneCountInString(u) > 32 || !unit.MatchString(u) {
+		return false
+	}
+	// Keep absolute readings distinct from changes. A mixed column needs
+	// an explicitly reviewed conversion in a general typed table first.
+	for _, part := range strings.FieldsFunc(u, func(r rune) bool { return r == '/' || r == '*' }) {
+		name, _, _ := strings.Cut(part, "^")
+		if name == "mixed" || name == "K" && u != "K" {
+			return false
+		}
+	}
+	return true
+}
 
 func decimal(s string) (int64, bool) {
 	if !plain.MatchString(s) {
@@ -90,7 +111,7 @@ func parseBounded(r io.Reader, s Schema, l Limits) (*data, *Table, *Fault) {
 		for j, v := range fields {
 			c := s.Columns[j]
 			if i == 0 {
-				if c.ID != "c"+strconv.Itoa(j+1) || c.Name != v || v == "" || len(v) > 64 || seen[v] || c.Type != "decimal" || !unit.MatchString(c.Unit) || len(c.Nulls) > 1 || len(c.NullReasons) > 0 || c.Scale != 0 || len(c.Levels) != 0 || c.Reference != "" || c.Format != "" {
+				if c.ID != "c"+strconv.Itoa(j+1) || c.Name != v || v == "" || len(v) > 64 || seen[v] || c.Type != "decimal" || !storedUnit.MatchString(c.Unit) || len(c.Nulls) > 1 || len(c.NullReasons) > 0 || c.Scale != 0 || len(c.Levels) != 0 || c.Reference != "" || c.Format != "" {
 					return nil, nil, at("EXACT_SCHEMA", "Review header, column ID, decimal type, unit and null token.", c.ID, i)
 				}
 				seen[v] = true

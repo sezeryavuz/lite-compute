@@ -57,6 +57,30 @@ def exercise(chrome, root):
                 assert "No marginal intervals supplied" in text
             seen.add(method)
 
+        temperatures = source(
+            c,
+            [(i, i, 40 + i + (1 if i % 2 else -1)) for i in range(6)],
+            [col("id", "id"), col("elapsed", "int64", unit="s"), col("temperature", "int64", unit="°C")],
+        )
+        check(
+            temperatures,
+            "one",
+            "Mean difference from 40 °C",
+            response="temperature",
+            null="40",
+            nullUnit="°C",
+            design=independent,
+        )
+        assert "2.5 deltaC" in page.locator("main").inner_text()
+        check(
+            temperatures,
+            "linear",
+            "deltaC/s",
+            response="temperature",
+            predictors=["elapsed"],
+            design=independent,
+        )
+        assert "deltaC²" in page.locator("main").inner_text()
         motion = c.upload(c.dataset("Pairs"), raw, schema)
         check(motion, "summary", "Exact summary", y="c2", missing="available_cases")
         cols = [

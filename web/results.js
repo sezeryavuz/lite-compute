@@ -7,6 +7,22 @@ const estimateNumber=v=>v==="infinite"?"∞":fmt(v);
 const rangeText=v=>v?.map(estimateNumber).join(" to ")||"unavailable";
 const probabilityText=e=>e.p!=null?fmt(e.p):e.logP!=null?"log p = "+fmt(e.logP):e.tail||e.reason||"unavailable";
 const metric=(title,value)=>'<p class="measure">'+esc(title)+'</p><div class="big">'+esc(value)+'</div>';
+function intervalUnit(unit){
+  return unit==="K"?"deltaK":unit==="°C"?"deltaC":unit;
+}
+function varianceUnit(unit){
+  const delta=intervalUnit(unit);
+  return delta==="1"?"1":(/[*\/^()]/.test(delta)?"("+delta+")":delta)+"²";
+}
+function previousQuantityWarning(e,k){
+  if((k==="summary"||k==="ols1")&&e.unit==="K"&&e.sum!=null)
+    return "Historical sum of absolute temperatures. Do not interpret the sum. Use a general summary for temperature readings.";
+  if(k!=="ols1")return "";
+  const x=intervalUnit(e.xUnit),y=intervalUnit(e.unit);
+  const unit=x===y?"1":x==="1"?y:y+"/"+(/[*\/]/.test(x)?"("+x+")":x);
+  if(e.slope.unit!==unit)return "Historical slope label. The response change per predictor change is in "+unit+". Keep the original receipt and check a fresh run before reuse.";
+  return "";
+}
 function retiredMethod(id){
   if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.1",
     reason:"Retired calculation. A tiny probability may have been displayed as zero or without a reliable log value."};
@@ -66,7 +82,8 @@ function coefficientView(e){
       p.term,fmt(p.estimate),p.unit,fmt(p.se),p.interval?rangeText(p.interval):p.reason]))+
     '<details><summary>Coefficient tests</summary>'+table(["Term",e.covariance==="HC3"?"z":"t","Two-sided p"],points.map(p=>[
       p.term,fmt(p.statistic),probabilityText(p)]))+'</details>'+
-    '<p>RMSE '+fmt(e.rmse)+' '+esc(e.unit)+' · residual df '+esc(e.residualDf)+' · rank '+esc(e.rank)+'</p>'+
+    '<p>RMSE '+fmt(e.rmse)+' '+esc(intervalUnit(e.unit))+' · residual SD '+fmt(e.residualSD)+' '+esc(intervalUnit(e.unit))+' · residual df '+esc(e.residualDf)+' · rank '+esc(e.rank)+'</p>'+
+    '<p>SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>'+
     '<p>Condition number '+estimateNumber(e.rawCondition)+' before scaling, '+fmt(e.scaledCondition)+' after scaling. '+esc(e.influences)+' observations flagged for review.</p>'+
     '<p>Each test compares one coefficient to zero conditional on the other terms. Intervals are marginal. Inspect residuals, leverage and influence below.</p>';
 }
@@ -129,7 +146,7 @@ function comparisonView(e,k,r){
   const title=e.direction||(k==="kruskal"?"Kruskal–Wallis":"One-way ANOVA");
   let text='<h2>'+esc(title)+'</h2>';
   if(e.direction){
-    const name={one:"Mean difference from "+fmt(e.reference)+" "+(e.locationUnit||e.unit),paired:"Mean paired difference",
+    const name={one:"Mean difference from "+fmt(e.reference)+" "+(r.nullUnit||e.locationUnit||e.unit),paired:"Mean paired difference",
       signed_rank:"Signed rank-biserial correlation",mann_whitney:"Estimated probability · "+r.contrast?.join(" versus "),yuen:"Difference of 20% trimmed means"}[k]||"Difference of means";
     text+=metric(name,fmt(e.estimate)+(rank?"":" "+e.unit));
     if(e.interval)text+=band(e);
@@ -139,7 +156,7 @@ function comparisonView(e,k,r){
   if(k==="mann_whitney"||k==="kruskal")text+="<p>These tests compare distributions. A shift in the median requires additional assumptions about shape.</p>";
   if(k==="kruskal")text+=table(["Group","n"],groups);
   else if(rank&&e.empirical)text+=table(["Group","n"],groups.map(([g,v])=>[g,v.n]));
-  else text+=table(["Group","n","Mean","Variance",...(e.df1?["95% interval"]:[])],
+  else text+=table(["Group","n","Mean · "+(e.locationUnit||e.unit),"Variance · "+varianceUnit(e.locationUnit||e.unit),...(e.df1?["95% interval"]:[])],
     groups.map(([g,t])=>[g,t.n,fmt(t.mean),fmt(t.variance),...(e.df1?[rangeText(t.interval)]:[])]));
   if(e.rounding)text+="<p>Paired differences rounded to "+esc(e.precision)+" decimal places using "+esc(e.rounding)+". Zero differences are excluded from the ranks.</p>";
   text+=distributionSteps(e);

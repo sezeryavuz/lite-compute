@@ -148,6 +148,9 @@ func compatibility(d descriptor, schema Schema) string {
 	roles := []role{number}
 	reason := "Convert mixed units or choose an uncensored numeric column"
 	switch d.key {
+	case "summary":
+		roles = []role{multiplicative}
+		reason = "Choose an additive quantity. Use a general table for absolute temperatures."
 	case "wilson":
 		roles = []role{usable}
 		reason = "Choose a binary outcome"

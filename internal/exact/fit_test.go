@@ -135,3 +135,53 @@ func TestHeaderFaultLocation(t *testing.T) {
 		}
 	}
 }
+
+func TestExactQuantityLabels(t *testing.T) {
+	for _, tc := range []struct{ x, y, want string }{
+		{"m/s", "kg", "kg/(m/s)"},
+		{"kg*m", "mg/L", "mg/L/(kg*m)"},
+		{"m", "m", "1"},
+		{"s", "K", "deltaK/s"},
+		{"K", "m", "m/deltaK"},
+		{"K", "K", "1"},
+		{"1", "mg/L", "mg/L"},
+		{"m", "1", "1/m"},
+		{"s^2", "m", "m/s^2"},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			q, raw, _ := motion(t)
+			q.Schema.Columns[0].Unit, q.Schema.Columns[1].Unit = tc.x, tc.y
+			q.Recipe["where"].([]any)[0].(Map)["unit"] = tc.x
+			out := Execute(q, strings.NewReader(raw), io.Discard)
+			if out.Error != nil {
+				t.Fatal(out.Error)
+			}
+			est := out.Result.Estimates
+			slope := est["slope"].(Map)
+			if slope["unit"] != tc.want || slope["value"] != "2/1" || est["intercept"].(Map)["unit"] != tc.y {
+				t.Errorf("units %s by %s: got %v", tc.y, tc.x, slope)
+			}
+			if tc.y == "K" && est["sum"] != nil {
+				t.Error("sum of absolute values")
+			}
+		})
+	}
+}
+func TestExactQuantityRefusals(t *testing.T) {
+	for _, symbol := range []string{"mixed", "mixed/s", "K^2", "1/K", "s//m", "m*", "m^", "m^0", "m^-0", "m^123", "s^^3"} {
+		q, raw, _ := motion(t)
+		q.Schema.Columns[1].Unit = symbol
+		if out := Execute(q, strings.NewReader(raw), io.Discard); out.Error == nil {
+			t.Errorf("%q accepted", symbol)
+		}
+		if _, _, fault := parse(strings.NewReader(raw), q.Schema); fault != nil {
+			t.Errorf("prior label %q must remain readable: %v", symbol, fault)
+		}
+	}
+	q, raw, _ := motion(t)
+	q.Schema.Columns[1].Unit = "K"
+	q.Recipe = Map{"method": "summary@1.0.0", "y": "c2", "missing": "available_cases"}
+	if out := Execute(q, strings.NewReader(raw), io.Discard); out.Error == nil || out.Error.Code != "ABSOLUTE_TEMPERATURE" {
+		t.Error("absolute temperature sum accepted")
+	}
+}
