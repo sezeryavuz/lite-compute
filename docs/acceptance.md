@@ -27,7 +27,7 @@ remain under review. Unmeasured targets stay open.
 | HP6 local simulation | a365502 | passed | [Disconnected single trial](evidence/hosted-a365502.jsonl), one slot, overloaded queue, cancellation, two replacements, incompatible migration and three restored replays |
 | Initial performance | f301b41 | passed | [Cold starts and timing distributions](evidence/performance.md) on development hardware. Predates full source rebuild |
 | Reference hardware | a365502 | untested | Remaining 8 GiB base M1, 8 GiB Intel laptop and four-core x86-64 larger workstation trials |
-| Administration at 1 GiB | a365502 | untested | Separate backup, verification, version transition and reversion required |
+| Administration at 1 GiB | a2c9c44 | passed | [Mac rehearsal](evidence/admin-a2c9c44.json) from a365502, independently checked 1,097,667,636 bytes, preserved withdrawals, reverified 11 versions and all three replays |
 | Native sandbox | f668efc | passed on tested hosts | Startup probes and `go test ./internal/runner` on macOS arm64, Linux arm64 probe in Docker. Native Linux amd64 still outstanding |
 | Docker cross-build | 37d75d2 | passed | Linux amd64 image assembled on an arm64 host. Execution is a separate gate |
 | Clean acquisition | a7c2f18 | passed | Standalone macOS arm64 clone including acquisition, quality, performance references, offline package, scientific and browser contracts |

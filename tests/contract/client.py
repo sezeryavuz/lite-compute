@@ -155,8 +155,8 @@ class Client:
 
 
 @contextlib.contextmanager
-def service(root, fresh=True, profile="small", extra=()):
-    binary = str(Path(sys.argv[1]).resolve())
+def service(root, fresh=True, profile="small", extra=(), executable=None):
+    binary = str(Path(executable or sys.argv[1]).resolve())
     args = [binary, "serve", "--data", str(root), "--port", "0"]
     if fresh:
         args += ["--init", "--profile", profile]

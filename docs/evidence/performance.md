@@ -139,3 +139,33 @@ cancellation at 0.009 s and termination at 0.013 s. The cgroup peaked at
 239,894,528 bytes. The saved backup was 126,753,198 bytes.
 The three restored studies reproduced on the same image. This smaller
 snapshot does not measure a 1 GiB recovery or a version transition.
+
+## Two-build recovery on macOS
+
+[This run](admin-a2c9c44.json) used the laptop profile. Eight synthetic
+128 MiB CSV sources alone totalled 1 GiB. The three study examples and
+the catalogue brought the verified backup payload to 1,097,667,636 bytes.
+The library, snapshot and recovery directory were distinct private paths
+on the same SSD. This measures local recovery, without the cost of copying
+an encrypted backup to another location. No measurement from this drill
+changes the 1 GiB saved limit on the small host.
+
+Stop through backup and two full byte checks took 4.866 s, including a
+separate Python read of each file. Update to readiness took 8.929 s from
+shutdown. Reverting to the previous build and an independently verified
+restored library took 6.100 s from the second shutdown. Both transitions
+and all readbacks and replays took 42.056 s. The longest individual replay
+was the assay during update at 16.021 s with concurrent workloads. The
+script required no interaction after launch. Human review, independent
+key storage, acquisition and manual operator time were not measured.
+
+Supply two independently verified executable paths with their sibling
+runtimes, built at `a365502` and `a2c9c44` respectively. Allow at least
+6 GiB free. The client uses disposable loopback libraries. It checks
+11 immutable version identities and the three original result hashes,
+replays all three studies on both builds and asserts that a withdrawal
+after backup survives reversion using newer controls.
+
+```sh
+python3 -B tests/performance/admin.py "$old" "$new"
+```

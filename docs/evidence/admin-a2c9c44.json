@@ -1,0 +1,41 @@
+{
+  "candidate": "a2c9c444741ff1cca0e7d257caaa502a3359fbe3",
+  "cpuSeconds": 53.610247,
+  "free": 67500576768,
+  "peak": {
+    "rss": 336510976,
+    "scratch": 151003136,
+    "spill": 0,
+    "staging": 134217728,
+    "total": 1232863232,
+    "worker": 302301184
+  },
+  "prior": "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604",
+  "processHighWater": 302415872,
+  "restoredReplays": {
+    "A": 0.08723,
+    "B": 2.2603,
+    "C": 4.25002
+  },
+  "saved": 1097897012,
+  "seconds": {
+    "backup": 3.186444,
+    "backupAndChecks": 4.865922,
+    "independentRead": 0.558381,
+    "prepare": 33.928341,
+    "rollbackToReady": 6.0995,
+    "updateAndRollback": 42.056012,
+    "updateToReady": 8.929245,
+    "verify": 1.116228
+  },
+  "snapshotBytes": 1097728000,
+  "sourceBytes": 1073741824,
+  "updatedReplays": {
+    "A": 0.08487,
+    "B": 16.021,
+    "C": 4.18834
+  },
+  "verifiedBytes": 1097667636,
+  "versionChecks": 11,
+  "withdrawalPreserved": true
+}
