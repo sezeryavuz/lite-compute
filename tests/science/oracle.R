@@ -207,3 +207,40 @@ for(n in c(250,525,600,50000)) {
 }
 emit("fixedInterior",tableLog(1,599,599,1))
 emit("fixedUnequal",tableLog(3,930,589,11))
+
+# At this scale a rounded two-sided probability has only a few hundred
+# representable steps from zero. Take logs directly in each distribution.
+edgeT <- function(label,t,v) {
+  emit(label,c(t,v,log(2)+pt(-abs(t),v,log.p=TRUE)))
+}
+u <- 1789 + c(0,rep(c(-1000,1000),512))
+r <- t.test(u)
+edgeT("edgeMean",r$statistic,r$parameter)
+r <- t.test(rep(c(-1000,1000),256)+3585, rep(c(-1000,1000),256))
+edgeT("edgeTwo",r$statistic,r$parameter)
+# 850 per arm, trim 170 observations from both ends. Winsorization
+# leaves the data unchanged. Both effective sizes are 510.
+edgeT("edgeTrim",4646/sqrt(2*850*1000^2/(510*509)),1018)
+x <- rep(c(-1,-1,1,1),256)
+e <- rep(c(-1000,1000),512)
+y <- 1793*x + e
+r <- summary(lm(y~x))
+edgeT("edgeSlope",r$coefficients[2,3],r$df[2])
+r <- cor.test(x,y)
+edgeT("edgeCorrelation",r$statistic,r$parameter)
+r <- lm((1200*x+e)~x)
+v <- sum((x*resid(r)/(1-hatvalues(r)))^2)/sum(x*x)^2
+z <- coef(r)[2]/sqrt(v)
+emit("edgeHC3",c(z,0,logTwo(z)))
+g <- factor(rep(1:3,each=512))
+for(equal in c(TRUE,FALSE)) {
+  response <- (if(equal) 1560 else 1802)*(as.numeric(g)-2)+rep(c(-1000,1000),768)
+  r <- oneway.test(response~g,var.equal=equal)
+  emit(if(equal) "edgeF" else "edgeWelchF",
+       c(r$statistic,r$parameter[2],pf(r$statistic,2,r$parameter[2],lower.tail=FALSE,log.p=TRUE)))
+}
+r <- chisq.test(diag(c(736,736)),correct=FALSE)
+emit("edgeTable",c(r$statistic,1,pchisq(r$statistic,1,lower.tail=FALSE,log.p=TRUE)))
+h <- rep(1:3,each=493)
+r <- kruskal.test(h~factor(h))
+emit("edgeK",c(r$statistic,2,pchisq(r$statistic,2,lower.tail=FALSE,log.p=TRUE)))

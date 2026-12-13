@@ -1,4 +1,4 @@
-"""Independent checks on the 14 precomputed small-probability references."""
+"""Independent checks on the precomputed small-probability references."""
 
 # SPDX-License-Identifier: Apache-2.0
 from decimal import Decimal as D
@@ -42,6 +42,55 @@ def fixed(a, b, c, d):
     return len(include), D(sum(include)).ln() - D(total).ln()
 
 
+def student(df, t2):
+    # For even df, integrate the power series for (1-x)^(-1/2) from
+    # zero to z against x^(df/2-1). All terms are positive. At z<1/4
+    # all omitted terms sum to less than the last included term.
+    assert df % 2 == 0
+    z = df / (df + t2)
+    assert 0 < z < D("0.25")
+    a = df // 2
+    series = D(1) / a
+    factor = D(1)
+    for k in range(1, 120):
+        factor *= (2 * k - 1) * z / (2 * k)
+        term = factor / (k + a)
+        series += term
+        if term < series * D("1e-45"):
+            break
+    else:
+        raise ArithmeticError("Student series did not converge")
+    inverse_beta = D(a * comb(2 * a, a)) / (4**a)
+    return a * z.ln() + (series * inverse_beta).ln()
+
+
+def subnormal(values):
+    def check(key, statistic, df, logp):
+        first, second, ref = values[key]
+        assert abs(first - statistic) < D("1e-10") and abs(df - second) < D("1e-10"), key
+        assert -744 < logp < -735 and abs(logp - ref) <= ORACLE_ERROR, key
+
+    for key, v, t2 in [
+        ("Mean", 1024, D("1.789") ** 2 * 1025),
+        ("Two", 1022, D("3.585") ** 2 * 511 / 2),
+        ("Trim", 1018, D("4.646") ** 2 * 509 * 510 / 1700),
+        ("Slope", 1022, D("1.793") ** 2 * 1022),
+        ("Correlation", 1022, D("1.793") ** 2 * 1022),
+    ]:
+        check("edge" + key, t2.sqrt(), v, student(v, t2))
+    for key, v, f in [
+        ("edgeF", 1533, D("1.560") ** 2 * 511),
+        ("edgeWelchF", 1022, D("1.802") ** 2 * 511 * 1533 / 1534),
+    ]:
+        # F with two numerator degrees of freedom has a power-law tail.
+        check(key, f, v, -D(v) / 2 * (1 + 2 * f / v).ln())
+    z = D("1.2") * 1022 / 32
+    check("edgeHC3", z, 0, normal(z * z))
+    check("edgeTable", 1472, 1, normal(D(1472)))
+    check("edgeK", 1478, 2, -739)
+    print("Ten near-underflow R values match decimal series and analytic tails")
+
+
 def verify():
     values = {
         k: list(map(D, t))
@@ -49,6 +98,7 @@ def verify():
             line.split() for line in Path(__file__).with_name("reference.tsv").read_text().splitlines()
         )
     }
+    subnormal(values)
     checked = set()
 
     def require(label, first, logp):
