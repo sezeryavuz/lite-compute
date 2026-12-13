@@ -111,6 +111,8 @@ def journey(browser, root):
         flat = sent.value.post_data_json["steps"][0]["expr"]["prefix"]
         assert flat == [dict(op="abs")] * 7 + [dict(column="x")]
         expect(el("changes")).to_contain_text("Magnitude (cm)")
+        expect(el("changes")).to_contain_text("used 24 scalar evaluations")
+        expect(el("changes")).to_contain_text("512 MiB")
         select("newOp", "group")
         select("summary0Fn", "quantile")
         select("summary0Value", "x")

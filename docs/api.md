@@ -192,6 +192,35 @@ The same operation is available at `GET /versions/{id}/records`. It requires
 
 See the [source and membership checks](../tests/contract/ancestry.py).
 
+## Reading the preparation estimate
+
+A preview returns `estimate` beside the table. Inspect `steps`, `joins` and
+`derived` across all dependencies, including the proposed steps. Shared
+ancestors count once. The maxima are 32 steps, two joins and 16 derived
+columns. One pivot can add up to 128 levels within the profile width.
+
+* `upstream` sums the recorded scalar work on existing inputs.
+  `evaluations` adds a conservative estimate for the new steps. Each
+  operation charges its input row count times its expression node count,
+  join or group output width, stacked column count, or pivot level count.
+  Other steps charge one per row. The total may reach one billion.
+  `table.quality.evaluations` reports the actual count for the new steps.
+* `rowsWritten` counts projected output rows across the new steps.
+  `peakRows` and `peakColumns` include both inputs and the intermediates.
+  Filters, pivots and inner joins may keep every row. Saving a reviewed
+  subset first makes its actual size available for later estimates.
+* `scratchBytes` reserves the profile scratch cap, including spills.
+  `savedBytes` caps the new materialization. The estimate uses the larger
+  of eight times the input file sizes or 24 bytes per output row plus
+  eight per cell, adds 4 MiB and respects the scratch and expansion
+  limits. Disk admission also retains journal headroom and the protected
+  reserve. Variable-width values and ancestry can exhaust these limits.
+  If the output is too large, select fewer columns and review again.
+
+The service checks admission again before freezing. Both preview and
+commit use the same estimate. The [budget tests](../tests/contract/budget.py)
+exercise a shared branch, two joins and a full-width pivot.
+
 ## Verify locally or transfer
 
 To recompute without exporting, send `{}` to

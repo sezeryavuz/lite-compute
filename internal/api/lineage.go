@@ -175,6 +175,7 @@ func (g graph) fingerprint(h map[string]string, r, env Map) {
 // sees only its input handles and its own scratch directory. Never open a
 // previous materialization, even when replaying in the original library.
 func (s *Service) rebuild(ctx context.Context, p Principal, g graph, dir string, limits *Limits) (string, *Fault) {
+	var actual prepareCost
 	paths := make([]string, len(g))
 	refs := make([]int, len(g))
 	for _, n := range g {
@@ -216,6 +217,15 @@ func (s *Service) rebuild(ctx context.Context, p Principal, g graph, dir string,
 		t := out.Table
 		if t == nil || t.Typed != n.Table.Typed || t.Rows != n.Table.Rows || Digest(t.Schema) != Digest(n.Table.Schema) {
 			return "", Fail("DIFFERENT", "Rebuilt values, row order or schema differ at source "+strconv.Itoa(i+1)+".")
+		}
+		if q.Action == "transform" {
+			cost := reportedCost(*t)
+			if cost == 0 || cost != reportedCost(n.Table) {
+				return "", Fail("DIFFERENT", "The replay transformation cost differs at source "+strconv.Itoa(i+1)+".")
+			}
+			if f := actual.charge(cost); f != nil {
+				return "", f
+			}
 		}
 		if n.Table.Schema.Format == "csv@1.0.0" {
 			return input, nil

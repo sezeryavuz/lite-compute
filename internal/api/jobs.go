@@ -92,6 +92,14 @@ func (q *queue) enqueue(j Job, v Version, p Principal, recovering bool, key stri
 	}
 	scratch := min(st.Limits.Scratch, estimate+v.Input().Bytes)
 	if j.Reference != nil && v.Table.Schema.Format != "csv@1.0.0" {
+		g, err := q.s.lineage(p, v.ID)
+		if err != nil {
+			return problem(err)
+		}
+		var cost prepareCost
+		if f := cost.inherit(g); f != nil {
+			return problem(f)
+		}
 		scratch = st.Limits.Scratch
 	}
 	release, e := st.Reserve(estimate, scratch)

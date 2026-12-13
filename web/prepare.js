@@ -190,6 +190,8 @@ function stepLabel(step){
 function stepReview(data){
   const t=data.table;
   const audit=t.quality.history;
+  const budget=data.estimate;
+  const fmt=n=>n.toLocaleString("en");
   return panel('<h2>After · '+t.rows+' rows</h2>'+
     table(["Step","Before","After","Changed","Changed records (first 64)"],audit.map(h=>[
       h.op,h.before,h.after,h.changedCount??"See lineage",(h.changed||[]).join(", ")]))+
@@ -200,7 +202,17 @@ function stepReview(data){
       table(["Source","Missing readings"],Object.entries(h.missingByMeasure))+
       (Object.keys(h.undefinedGroups).length?table(["Output","Groups with no defined value"],Object.entries(h.undefinedGroups)):"")+
       '<p>'+esc(h.missingKeys)+' observations have a missing group key.</p>').join("")+
-    sample(t)+details("Lineage and quality",t.quality)+details("Output schema",t.schema)+
+    sample(t)+
+    '<h3>Work and storage</h3><p>'+fmt(budget.steps)+' of 32 steps · '+fmt(budget.joins)+' of 2 joins · '+
+    fmt(budget.derived)+' of 16 derived columns, including saved steps on both inputs.</p>'+
+    '<p>This preview used '+fmt(t.quality.evaluations)+' scalar evaluations. Adding '+fmt(budget.upstream)+
+    ' upstream gives '+fmt(t.quality.evaluations+budget.upstream)+' of 1,000,000,000.</p>'+
+    '<details><summary>How much space is reserved?</summary><p>The estimate allows up to '+fmt(budget.evaluations)+
+    ' evaluations and '+fmt(budget.rowsWritten)+' rows written across the new steps. Peak dimensions include the inputs.</p>'+
+    table(["Capacity","Reserved or estimated"],[["Peak rows",fmt(budget.peakRows)],["Peak columns",fmt(budget.peakColumns)],
+      ["Output cap",humanBytes(budget.savedBytes)],["Scratch including spills",humanBytes(budget.scratchBytes)]])+
+    '<p>A filter can retain every row. To use the smaller count for later steps, freeze the filtered version first.</p></details>'+
+    details("Lineage and quality",t.quality)+details("Output schema",t.schema)+
     '<div class="actions">'+button("derive","Freeze prepared version",true)+button("extend","Keep steps and add another")+'</div>');
 }
 

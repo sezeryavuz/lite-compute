@@ -46,55 +46,20 @@ func (s *Service) transform(c *call) answer {
 		size += r.Input().Bytes
 		right = s.store.Path(r.Input())
 	}
-	for _, step := range x.Steps {
-		if step["op"] == "derive" || step["op"] == "filter" {
-			if _, f := packExpression(step); f != nil {
-				return problem(f)
-			}
+	var estimate prepareCost
+	var branches []graph
+	for _, id := range inputs {
+		g, err := s.lineage(c.p, id)
+		if err != nil {
+			return problem(err)
 		}
+		branches = append(branches, g)
 	}
-	// Count the whole computation graph, including transformations on both arms.
-	total, joins, derived := len(x.Steps), 0, 0
-	for _, step := range x.Steps {
-		if step["op"] == "join" {
-			joins++
-		}
-		if step["op"] == "derive" {
-			derived++
-		}
+	if f := estimate.inherit(branches...); f != nil {
+		return problem(f)
 	}
-	seen := map[string]bool{}
-	var visit func(Version) bool
-	visit = func(w Version) bool {
-		if seen[w.ID] {
-			return true
-		}
-		seen[w.ID] = true
-		if steps, ok := w.Transform["steps"].([]any); ok {
-			total += len(steps)
-			for _, v := range steps {
-				step, ok := v.(Map)
-				if !ok {
-					return false
-				}
-				if step["op"] == "join" {
-					joins++
-				}
-				if step["op"] == "derive" {
-					derived++
-				}
-			}
-		}
-		for _, id := range w.Inputs {
-			var parent Version
-			if !s.get(c, id, "version", &parent) || !visit(parent) {
-				return false
-			}
-		}
-		return true
-	}
-	if !visit(v) || x.Right != "" && !visit(r) || total > 32 || joins > 2 || derived > 16 {
-		return fail(422, "STEP_LIMIT", "Review all upstream steps, joins and derived columns.")
+	if f := estimate.propose(s.store.Limits, v.Table, r.Table, x.Steps, size); f != nil {
+		return problem(f)
 	}
 	if !s.queue.acquire("parquet") {
 		return busy()
@@ -103,8 +68,8 @@ func (s *Service) transform(c *call) answer {
 	if !s.store.Valid(v.Input()) {
 		return storage()
 	}
-	projected := min(s.store.Limits.Expanded, 8*size+4*MiB)
-	release, e := s.store.Reserve(projected, min(s.store.Limits.Scratch, projected*2))
+	projected := estimate.SavedBytes
+	release, e := s.store.Reserve(projected, estimate.ScratchBytes)
 	if e != nil {
 		return problem(e)
 	}
@@ -120,6 +85,10 @@ func (s *Service) transform(c *call) answer {
 		}
 		// The worker has no access to identities. Attribute the reviewed step
 		// here without passing a token or a session to the execution process.
+		work := reportedCost(*o.Table)
+		if work == 0 || work > estimate.Evaluations-estimate.Upstream || len(o.Table.Schema.Columns) > estimate.PeakColumns || o.Table.Rows > estimate.PeakRows {
+			return storage()
+		}
 		audit, found := o.Table.Quality["history"].([]any)
 		if !found || len(audit) != len(x.Steps) {
 			return storage()
@@ -146,7 +115,7 @@ func (s *Service) transform(c *call) answer {
 			item["author"] = author
 			item["inputs"] = inputs
 		}
-		preview := Map{"inputs": inputs, "recipe": q.Recipe, "before": v.Table.Rows, "table": o.Table, "note": x.Note}
+		preview := Map{"inputs": inputs, "recipe": q.Recipe, "before": v.Table.Rows, "table": o.Table, "note": x.Note, "estimate": estimate}
 		tag := s.ticket(c, preview)
 		if strings.HasSuffix(c.r.URL.Path, "/preview") {
 			c.tag(tag)

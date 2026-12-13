@@ -7021,9 +7021,75 @@
           "steps"
         ]
       },
+      "PreparationEstimate": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "joins": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "derived": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "upstream": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "evaluations": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "rowsWritten": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "peakRows": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "peakColumns": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "savedBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scratchBytes": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "steps",
+          "joins",
+          "derived",
+          "upstream",
+          "evaluations",
+          "rowsWritten",
+          "peakRows",
+          "peakColumns",
+          "savedBytes",
+          "scratchBytes"
+        ]
+      },
       "Prepared": {
         "type": "object",
         "properties": {
+          "estimate": {
+            "$ref": "#/components/schemas/PreparationEstimate"
+          },
           "inputs": {
             "type": "array",
             "items": {
@@ -7052,7 +7118,8 @@
           "recipe",
           "before",
           "table",
-          "note"
+          "note",
+          "estimate"
         ]
       },
       "Filter": {
