@@ -1,0 +1,18 @@
+{
+  "validate": {
+    "rows": 10000000,
+    "typed": "cc93d0c8809bee7621d6f6a6bac608e82d401f8b587cdc7e803b20cd22bbc830"
+  },
+  "filter": {
+    "rows": 100000,
+    "typed": "d40aabdf5391a52f40882e3c3733525e10e117230006b974c841f64c6864de54"
+  },
+  "sort": {
+    "rows": 10000000,
+    "typed": "b3e867c816393924167c0c9d5500354186ed908e77643aacaf662106140968d7"
+  },
+  "group": {
+    "rows": 100,
+    "typed": "98fd7a2b33165c4152341839e6b4aeb79c253c895fb58c5ec49c76d4e13b23ca"
+  }
+}
