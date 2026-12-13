@@ -66,6 +66,17 @@ the source and resource fields, wraps the events in `events` and adds
   p95 0.555 s, maximum 0.758 s. Idle RSS 31,182,848 bytes, CPU 0.043%.
   Both idle probes required the coordinator to be the only process.
 
+* [184f487](cold-184f487.jsonl) on the isolated Linux arm64 guest.
+  Median 0.685 s, p95 1.159 s, maximum 2.116 s. Over 300.007 s the
+  idle coordinator used 0.125938 CPU seconds (0.042% of one CPU).
+  RSS was 32,391,168 bytes and the cgroup charged 23,928,832 bytes at
+  the end of the interval. Startup during the 20 trials reached a
+  maximum cgroup peak of 52,047,872 bytes. The empty catalogue used
+  102,400 bytes. The idle probe found only the coordinator at both
+  ends. The guest had no swap. Other local build and test work ran
+  concurrently. This is a launch measurement only. The older rank
+  and Fisher procedures in this image are [retired](../methods/small-probabilities.md).
+
 ## Baseline timings
 
 The [Linux](run-linux-f301b41.jsonl) and [macOS](run-mac-f301b41.jsonl)

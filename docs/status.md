@@ -27,8 +27,9 @@ history to verify the revision references and count outcomes.
 | Centre and spread | 960241c | passed | `domain`, `reductions` and `translation`. Grouped results, NumAcc4, shifted inputs. |
 | Covariance and ranks | 960241c | passed | `matrix` and `ordinal`. Common rows, ties, Fisher intervals and constant columns. |
 | Mean contrasts | 960241c | passed | `math_checks` and `comparisons`. One sample, Welch, pooled and paired. Assay uses seven of ten observations. |
-| Trimmed and rank contrasts | 960241c | passed | `math_checks`, `comparisons`, `ordinal` and `secondary`. Yuen, U, signed rank and Kruskal–Wallis. |
-| Contingency tables | 960241c | passed | `secondary` and `comparisons`. Pearson departures and conditional odds with bounds. |
+| Trimmed and rank contrasts | 8475394 | passed | `comparisons`, `ordinal`, `secondary` and `rare_events`. Yuen, U, signed rank and Kruskal–Wallis with tied and separated groups. |
+| Contingency tables | 8475394 | passed | `secondary` and `comparisons`. Pearson departures and conditional odds. `ordering` enumerated 1,507 tables. `odds_fault` refused 13 solver faults. |
+| Extreme rank and Fisher probabilities | 8475394 | passed | [Independent log probabilities](methods/small-probabilities.md). Fifteen checks on macOS and Linux arm64. `rare_upgrade` verified historical warnings and the three replacement methods. |
 | One-way tests | 960241c | passed | `comparisons`, `models` and `translation`. Welch and classical F, AtmWtAg. |
 | Tukey and Kramer | 27ba249 | failed | Twelve interval limits and two probabilities missed the R tolerance across both cases. [Withheld](methods/discrepancies.md). |
 | Games–Howell | 27ba249 | failed | Six interval limits and two probabilities missed the R tolerance. [Withheld](methods/discrepancies.md). |
@@ -57,16 +58,16 @@ history to verify the revision references and count outcomes.
 | HP4 provider contention | 960241c | passed | Provider tests and `provider_access`. Races, delays, partial reads, repeated attempts, uncertain debits. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
-| HP6 small service | 27ba249 | passed | [Disconnected Docker rehearsal](evidence/disconnected.md#full-design-and-vector-boundaries). A–C, overload, both replacements and post-rollback replay. |
+| HP6 small service | 67db522 | passed | [Disconnected Docker rehearsal](evidence/disconnected.md#after-the-rare-probability-correction). A–C, overload, width and vector limits, replacements, migration and post-rollback replay. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
-| Repeated software builds | ebdd9ac | untested | Equal archive, provenance and inventory bytes on the next release candidate still require a fresh comparison. |
+| Repeated software builds | 67db522 | passed | [Two clean builds](evidence/rebuild.md) on the same macOS arm64 machine. Binary, archive, inventory, provenance and checksums identical. Wrong build rejected. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
 | Native Apple silicon | 960241c | passed | Clean checkout on a 16 GiB M1 Pro. Local build, offline archive, browser, isolation and package tests. |
-| Native Linux amd64 | 960241c | passed | [Branch checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49157223675) on a standard Ubuntu runner. |
-| Linux arm64 guest | ebdd9ac | passed | Six disconnected Docker contracts including `recovery`, `components` and `interface`. |
-| Cold and idle measurements | f301b41 | passed | [Local observations](evidence/performance.md#cold-starts). Twenty launches per profile and a five-minute idle sample. |
+| Native Linux amd64 | 184f487 | passed | [Branch checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49163314594) on a standard GitHub runner including the offline container rehearsal. Hardware qualification still open. |
+| Linux arm64 guest | 8475394 | passed | Disconnected Docker contracts for `rare_events`, `secondary`, `ordinal`, `comparisons` and `stages`. Numerical checks for ties and exact allocations. |
+| Cold and idle measurements | 184f487 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches. Five-minute idle trial with one process, 32,391,168 bytes RSS and 0.042% CPU. |
 | Repeated A to C | a365502 | passed | [Timing observations](evidence/performance.md#repeat-after-the-solver-correction). Two platforms, six cases, one warm-up and 30 trials each. |
 | Disk spill | f301b41 | passed | [Out-of-core trials](evidence/performance.md#out-of-core-operations). 1.5 million rows and three 10 million row trials. |
 | One GiB administration | ebdd9ac | passed | [Upgrade and recovery times](evidence/performance.md#format-2-and-one-gib-of-uploads). Two local binaries. |

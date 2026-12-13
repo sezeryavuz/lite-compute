@@ -273,3 +273,35 @@ The largest service peak was 238,661,632 bytes. In the separate
 [browser drill](browser-upgrade-27ba249.jsonl) the three original core
 digests matched after recovery with no browser errors. Both drills
 are single observations, separate from the repeated workload series.
+
+## After the rare probability correction
+
+The [single-image trial](hosted-current-67db522.jsonl) on `67db522`
+started in 0.754 s. A, B and C took 0.207, 5.524 and 6.428 s including
+persistence. C fit in 5.238 s. The full width, row, cell and queue
+boundaries passed. The service acknowledged cancellation in 0.004 s
+and stopped the job in 0.018 s. The next instance revalidated all four
+queued jobs. Replacements took 0.935 and 1.806 s. The backup held
+140,394,630 bytes. Recovery took 1.823 s before fresh replay.
+
+The four process trees reached 230,998,016 bytes of sampled RSS. Over
+73.635 s, the service used 67.262 CPU seconds. The cgroup charged a mean
+of 98,898,829 bytes and a maximum of 242,925,568. Independent scratch,
+staging and journal peaks reached 27,131,904, 19,857,408 and 45,056 bytes.
+The restored library held 160,318,517 saved bytes after replay.
+
+In the [browser trial](browser-current-67db522.jsonl), all three studies
+replayed with matching digests after recovery, in 0.625, 3.464 and 6.684 s.
+Service peak memory was 167,931,904 bytes. Browser and driver summed RSS
+reached 1,081,786,368 bytes separately.
+
+The [two-image trial](hosted-67db522.jsonl) started with `559e6dc`.
+Migration verified 131,440,747 bytes. The new service reported changes
+in B's parser, transform and method and in C's parser and method.
+The matching earlier snapshot and executable took 2.461 s to restore.
+Peak service memory was 241,782,784 bytes.
+The separate [browser recovery](browser-upgrade-67db522.jsonl) replayed
+all three studies with matching digests after rollback and recorded no
+browser errors. The service peak was 167,854,080 bytes. The browser and
+driver reached 1,141,755,904 bytes of summed RSS. These are four single
+trials on a disconnected Linux arm64 guest with no swap.

@@ -21,6 +21,9 @@ keys or grant a test job publication authority.
   target. Compare archive members and inputs before accepting differences.
   Inspect the SPDX inventory, licenses, sizes and unsigned provenance.
   Keep release artifacts out of Git and untrusted CI storage.
+  The quality script includes a [second offline build](../evidence/rebuild.md)
+  and an intentional rejection of a mismatched executable. Repeat on
+  independent hosts before release. A matching build ID is insufficient.
 * On a dedicated Docker host, run `sh tests/maintenance/container.sh`.
   Test prior-version input, denial, cancellation, failure during writes,
   repeated startup, replacement, rollback, withdrawal and replay from
