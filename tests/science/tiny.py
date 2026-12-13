@@ -96,6 +96,19 @@ def subnormal(values):
     print("Thirteen near-underflow R values match decimal series and analytic tails")
 
 
+def separated(values):
+    # Independent samples have the same size. Their variances 20/3
+    # and 80/3 give variance of the difference 10/3. F equals t^2.
+    for power in (18, 26, 32, 40):
+        delta, f, eta, common, unequal = values["split" + str(power)]
+        target = D(2**power + 3) ** 2 * 3 / 10
+        assert delta == 2**power + 3 and abs(f / target - 1) < D("1e-15")
+        assert abs(eta - target / (target + 18)) < D("1e-15")
+        assert abs(student(18, target) - common) < ORACLE_ERROR
+        assert common < unequal < 0
+    print("Four widely separated groups match F identities and direct Student log tails")
+
+
 def verify():
     values = {
         k: list(map(D, t))
@@ -104,6 +117,7 @@ def verify():
         )
     }
     subnormal(values)
+    separated(values)
     checked = set()
 
     def require(label, first, logp):

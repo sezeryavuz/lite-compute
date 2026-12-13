@@ -297,3 +297,13 @@ r <- cor.test(x,y)
 emit("ratiopair",c(cov(x,y),r$estimate,r$statistic,r$p.value,r$conf.int))
 f <- lm(y~x)
 emit("ratiomodel",c(coef(f),deviance(f),summary(f)$r.squared,coef(summary(f))[2,2:4],confint(f)[2,]))
+
+# Equal-sized arms with variances 60/9 and 240/9. The contrast is the
+# shifted arm mean. Compute the F statistic without subtracting two sums.
+for (power in c(18,26,32,40)) {
+  delta <- 2^power+3
+  f <- delta^2*3/10
+  emit(paste0("split",power),c(delta,f,f/(f+18),
+      pf(f,1,18,lower.tail=FALSE,log.p=TRUE),
+      pf(f,1,225/17,lower.tail=FALSE,log.p=TRUE)))
+}
