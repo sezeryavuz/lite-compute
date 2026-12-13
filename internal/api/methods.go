@@ -79,8 +79,8 @@ func (s *Service) methods(c *call) answer {
 		id := implementation(d.key)
 		exact := d.section == "C0"
 		reason := s.available(d.key)
-		if reason == "" && vid != "" && exact != (v.Table.Schema.Format == "csv@1.0.0") {
-			reason = "Use the matching table representation"
+		if reason == "" && vid != "" {
+			reason = compatibility(d, v.Table.Schema)
 		}
 		params := strings.Fields(d.parameters)
 		if d.design != "descriptive" {

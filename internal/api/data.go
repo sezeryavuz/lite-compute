@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -59,28 +58,24 @@ func (s *Service) datasets(c *call) answer {
 	if !yes {
 		return invalid()
 	}
-	q := c.r.URL.Query()
-	var items []Dataset
+	f, valid := s.searchSpec(c.r.URL.Query())
+	if !valid {
+		return invalid()
+	}
+	items := []Dataset{}
+	var searchErr error
 	err := s.recent("", "", func(id string) bool {
-		d, err := Data(db, id)
-		if err != nil || !c.p.sees(d.ID) || !c.p.Owner && !d.Rights.Metadata || q.Has("tag") && !slices.Contains(d.Tags, q.Get("tag")) || q.Get("rights") == "originals" && !d.Rights.Originals {
+		if !c.p.sees(id) {
 			return true
 		}
-		needle := strings.ToLower(q.Get("q"))
-		summary := strings.Contains(strings.ToLower(string(Canon(d))), needle)
-		matched := summary && q.Get("format") == ""
-		if !matched && c.p.has("data:read") {
-			_ = s.recent("version", id, func(key string) bool {
-				var v Version
-				if !s.get(c, key, "version", &v) {
-					return true
-				}
-				if format := q.Get("format"); format != "" && format != v.Table.Schema.Format {
-					return true
-				}
-				matched = summary || strings.Contains(strings.ToLower(v.Note+" "+string(Canon(v.Table.Schema))), needle)
-				return !matched
-			})
+		d, e := Data(db, id)
+		if e != nil || !c.p.Owner && !d.Rights.Metadata || !f.permitted(d) {
+			return true
+		}
+		matched, e := s.matches(c, d, f)
+		if e != nil {
+			searchErr = e
+			return false
 		}
 		if !matched {
 			return true
@@ -92,7 +87,7 @@ func (s *Service) datasets(c *call) answer {
 		items = append(items, d)
 		return len(items) < limit
 	})
-	if err != nil {
+	if err != nil || searchErr != nil {
 		return storage()
 	}
 	return ok(Map{"items": items})
