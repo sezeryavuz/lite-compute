@@ -18,11 +18,22 @@ def review_record(c, version, saved, package, replacement):
     updated = c.fit(version, req)
     assert c.get(path) == saved and saved["id"] != updated["id"]
     assert c.export(saved) == package
-    assert c.replay(version, c.export(updated))["verification"]["state"] == "exact match"
+    # The reviewed job reads the frozen table. A no-cache replay uses
+    # the active reader. Name this difference even for identical values.
+    pinned = version["table"]["quality"]["implementation"]
+    active = updated["environment"]["implementations"]["parser"]
+    expected = "different" if pinned != active else "exact match"
+    replay = c.replay(version, c.export(updated), expected=expected)
+    assert replay["result"]["estimates"] == updated["result"]["estimates"]
+    if pinned != active:
+        assert replay["verification"]["first"] == "parser"
+        assert set(replay["verification"]["differences"]) == {"parser", "environment"}
+        assert replay["environment"]["recomputedInputs"] is True
+        assert c.replay(version, c.export(replay))["result"]["hashes"] == replay["result"]["hashes"]
     return updated
 
 
-def review_screen(root, new, retired, replacement, warning, answer):
+def review_screen(root, new, retired, replacement, warning, answer, *, design=True, cells=()):
     with service(root, False, executable=new) as (host, code, _), sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", args=["--disable-background-networking"])
         try:
@@ -53,15 +64,21 @@ def review_screen(root, new, retired, replacement, warning, answer):
             expect(page.locator("#again")).to_have_text("Review " + replacement)
             press("again")
             expect(page.locator("#method")).to_have_value(replacement)
-            expect(page.locator("#designReview")).not_to_be_checked()
+            if design:
+                expect(page.locator("#designReview")).not_to_be_checked()
+            else:
+                expect(page.locator("#designReview")).to_have_count(0)
             assert not actions
             if page.locator("#binary64").count():
                 expect(page.locator("#binary64")).not_to_be_checked()
                 page.locator("#binary64").check()
-            page.locator("#designReview").check()
+            if design:
+                page.locator("#designReview").check()
             press("preview")
             press("run")
             expect(main).to_contain_text(answer, timeout=30000)
+            for text in cells:
+                expect(main.get_by_role("cell", name=text, exact=True).first).to_be_visible()
             assert [action["method"] for action in actions] == [replacement]
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             press("reopen")
