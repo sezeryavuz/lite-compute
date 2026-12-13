@@ -72,3 +72,16 @@ emit("ordinalU",wilcox.test(a,b,correct=FALSE,exact=FALSE)$statistic)
 emit("ordinalRho",cor(c(a,b),1:10,method="spearman"))
 kw <- kruskal.test(list(a,b,cgroup))
 emit("ordinalKW",c(kw$statistic,kw$p.value))
+# Missing group and missing outcome are separate from a literal "None".
+id <- c("a","a","b","b",NA,"d","e","f")
+arm <- factor(c("L","L","L","R","R",NA,"None","R"),levels=c("R","L","None","unused"))
+flag <- factor(c("yes","no",NA,"yes","yes","yes","no",NA),levels=c("no","yes","other"))
+observed <- table(arm,flag)
+emit("missingMargins",c(length(id),length(unique(na.omit(id))),sum(duplicated(na.omit(id))),
+  sum(is.na(id)),sum(complete.cases(arm,flag)),sum(complete.cases(id,arm,flag)),as.vector(t(observed))))
+emit("byArm",as.vector(t(sapply(split(seq_along(arm),arm),function(i)
+  c(length(i),length(unique(na.omit(id[i]))),sum(is.na(id[i])),sum(is.na(flag[i])))))))
+for (x in c(0L,8L)) {
+  out <- suppressWarnings(prop.test(x,8L,correct=FALSE))
+  emit(paste0("wilson",x),out$conf.int)
+}
