@@ -13,12 +13,7 @@ import (
 // Header feedback can only reduce capacity. Track it separately from the
 // rolling installation windows. Never turn an unknown provider day into a
 // claimed quota. Treat ambiguous feedback as shared by the whole origin.
-type feedback struct {
-	Known     bool  `json:"known"`
-	Remaining int   `json:"remaining"`
-	PerMinute int   `json:"perMinute"`
-	Until     int64 `json:"untilMs"`
-}
+type feedback ProviderWindow
 
 func observed(q query, provider string, now int64) (feedback, error) {
 	var data []byte
@@ -27,14 +22,14 @@ func observed(q query, provider string, now int64) (feedback, error) {
 	if e == sql.ErrNoRows {
 		return f, nil
 	}
-	if e != nil || !DecodeOptions(data, &f, 4) || f.Remaining < 0 || f.PerMinute < 0 || f.Until <= 0 ||
-		f.Remaining >= 1<<31 || f.PerMinute >= 1<<31 || !f.Known && (f.Remaining != 0 || f.PerMinute == 0) {
+	window, ok := ReadProviderWindow(data)
+	if e != nil || !ok {
 		return f, fmt.Errorf("invalid window")
 	}
-	if f.Until <= now {
-		return feedback{}, nil
+	if window.Until <= now {
+		return f, nil
 	}
-	return f, nil
+	return feedback(window), nil
 }
 func storeFeedback(tx *sql.Tx, provider string, f feedback) error {
 	_, e := tx.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", "feedback:"+provider, Canon(f))
@@ -63,8 +58,6 @@ func lowerHint(h http.Header, name string) (int, bool) {
 // Preserve very long valid delays even if they cannot be represented by
 // a native duration or by a JSON integer. Saturate at the last millisecond
 // with a four-digit year and keep validating every byte of the field.
-const lastReset int64 = 253402300799999
-
 func headerTime(field string, base int64) (int64, bool) {
 	if field == "" {
 		return 0, false
@@ -74,9 +67,9 @@ func headerTime(field string, base int64) (int64, bool) {
 		if field[i] < '0' || field[i] > '9' {
 			return 0, false
 		}
-		seconds = min(lastReset/1000+1, seconds*10+int64(field[i]-'0'))
+		seconds = min(LastProviderTime/1000+1, seconds*10+int64(field[i]-'0'))
 	}
-	return min(lastReset, base+seconds*1000), true
+	return min(LastProviderTime, base+seconds*1000), true
 }
 
 func latestReset(h http.Header, now int64) (next int64, invalid bool) {

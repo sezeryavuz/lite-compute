@@ -98,6 +98,10 @@ func count(q query, provider, search string, now int64) (usage, error) {
 	if e != nil {
 		return u, e
 	}
+	if u.Cooldown < 0 {
+		return u, fmt.Errorf("invalid cooldown")
+	}
+	u.Cooldown = min(u.Cooldown, LastProviderTime)
 	u.Feedback, e = observed(q, provider, now)
 	if e != nil {
 		return u, e

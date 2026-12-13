@@ -129,7 +129,12 @@ verifies repeated startup and policy retention.
 
 1. Stop writes and drain. Preserve the failed directory. Reconcile any later
    authorized writes and obtain current independent revocations and accounting.
-   Do not restore stale controls.
+   Do not restore stale controls. If the provider ledger changed after
+   the backup, regenerate controls from the stopped, intact current
+   library using the updated binary before rolling back. Verify that
+   any [longer provider pause](../operations/providers.md#credentials-and-recovery)
+   survives in the recovered provider settings. If the latest window
+   cannot be established, keep provider access disabled.
 2. Verify the previous binary, backup and separately stored digests. Choose
    a fresh private location on a volume with sufficient space.
 3. Use the matching prior binary to restore the paired snapshot.

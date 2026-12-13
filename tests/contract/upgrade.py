@@ -12,6 +12,7 @@ from client import Client, service, sha
 from comparisons import welch
 from domain import col, source
 from motion import raw, recipe, schema
+from recovery import check_pause, later_window
 from transform import assay, assay_schema, clean
 
 
@@ -132,6 +133,7 @@ def trial(data, older, candidate):
     base = data.parent
     restored = base / "prior"
     controls = base / "controls"
+    until = later_window(data)
     guard = admin(candidate, base, "controls", "--data", data, "--out", controls)
     admin(
         older,
@@ -150,6 +152,7 @@ def trial(data, older, candidate):
     )
     with service(restored, False, executable=older) as (host, code, _):
         c = Client(host, code)
+        check_pause(c, until)
         check(c, runs, versions)
         assert c.export(br) == archived
         assert c.export(chi, "recipe") == compact and c.export(chi) == full

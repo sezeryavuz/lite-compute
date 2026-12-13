@@ -21,6 +21,22 @@ def command(*args, ok=True):
     return proc.stdout.strip()
 
 
+def later_window(lib):
+    """Model a post-backup upstream balance on a stopped synthetic library."""
+    until = (int(time.time()) + 3 * 86400) * 1000
+    window = dict(known=True, remaining=2, perMinute=5, untilMs=until)
+    with sqlite3.connect(lib / "catalog.sqlite") as db:
+        db.execute("INSERT INTO settings VALUES ('feedback:zenodo',?)", (json.dumps(window).encode(),))
+    return until
+
+
+def check_pause(client, until):
+    settings = client.get("/settings/providers")
+    assert not settings["connected"]
+    assert settings["usage"]["cooldownMs"] == until
+    assert settings["earliestMs"]["lookup"] == until
+
+
 def main(d):
     lib, snapshot, controls = d / "primary", d / "snapshot", d / "controls"
     with service(lib) as (host, code, _):
@@ -82,6 +98,7 @@ def main(d):
         a.post("/datasets/" + ids[1] + "/revoke")
         for vid in other:
             a.get("/versions/" + vid, expected=404)
+    until = later_window(lib)
     guard = command("controls", "--data", lib, "--out", controls)
     assert guard == sha(controls.read_bytes())
     args = ["--from", snapshot, "--sha256", index, "--controls", controls, "--controls-sha256", guard]
@@ -95,6 +112,7 @@ def main(d):
         Client(host, bearer=grant).get("/versions/" + v["id"], expected=401)
         a = Client(host, code)
         assert a.get("/storage")["limits"] == limits
+        check_pause(a, until)
         restore = a.get("/storage")
         assert restore["restoreAgeSeconds"] is not None
         assert 0 <= restore["restoreAgeSeconds"] <= time.monotonic() - start + 1

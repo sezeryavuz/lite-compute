@@ -140,9 +140,34 @@ func (s *Store) ExportControls(file string) (string, error) {
 		}); e != nil {
 			return e
 		}
+		// A newer restriction may extend beyond the mandatory day after
+		// restore. An older snapshot cannot reconstruct the unused amount.
+		// Export a pause through the last active reset using the original
+		// control format, so even a rollback inherits the safe boundary.
+		if e := read("SELECT key,value FROM settings WHERE key GLOB 'feedback:*' ORDER BY key", func(r *sql.Rows) error {
+			var key string
+			var data []byte
+			if e := r.Scan(&key, &data); e != nil {
+				return e
+			}
+			window, ok := ReadProviderWindow(data)
+			if !ok || key != "feedback:zenodo" {
+				return ErrStorage
+			}
+			if window.Until > (c.Time+86400)*1000 {
+				c.Pauses = append(c.Pauses, cooldown{Bucket: "zenodo", Until: window.Until})
+			}
+			return nil
+		}); e != nil {
+			return e
+		}
 		return read("SELECT * FROM cooldown ORDER BY rowid", func(r *sql.Rows) error {
 			var x cooldown
 			e := r.Scan(&x.Bucket, &x.Until, &x.Strikes)
+			if x.Until < 0 || x.Strikes < 0 || x.Strikes > MaxJSONInteger {
+				return ErrStorage
+			}
+			x.Until = min(x.Until, LastProviderTime)
 			c.Pauses = append(c.Pauses, x)
 			return e
 		})

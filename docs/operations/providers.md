@@ -230,8 +230,15 @@ against such an operator, browser extensions, a compromised device or
 malicious proxies. Keep body capture, crash dumps and sensitive tracing
 disabled. Store independent withdrawal and accounting controls separately
 from a backup. Restore leaves every connection off and applies a conservative
-outbound pause. Review [the recovery procedure](../maintenance/release.md)
-before reconnecting.
+outbound pause for at least 24 hours. A longer provider window might
+have started after the backup. New controls preserve its reset as a
+pause for the entire origin, even if some allowance remained. They
+contain no raw header values. Missing or malformed fields in a stored
+window stop both dispatch and control export. Recreate controls with
+the updated binary from the intact library before rollback. Older
+control files cannot establish that a later window was captured.
+Review [the recovery procedure](../maintenance/release.md) before
+reconnecting.
 
 The simulation's first record has a string identifier with leading zeros.
 Record 2 has a valid advertised checksum and duplicate CSV headers.
