@@ -67,8 +67,14 @@ For arithmetic and scale conversions see [Quantities and calculations](units.md)
 
 * Use decimal with an explicit scale for up to 38 digits. For example,
   `1.2e-8` needs at least nine fractional places. Increasing the scale
-  reduces the available integer digits. Exponents have absolute value
-  at most 308 and numeric tokens at most 128 ASCII characters.
+  reduces the available integer digits. Numeric tokens allow at most
+  128 ASCII characters. The exact decimal reader limits the written
+  exponent to an absolute value of 308. For binary64 the exponent may
+  use up to three digits. After conversion the value must be finite and
+  a nonzero source must remain nonzero. For example, `5e-324` rounds
+  to the smallest positive number and requires rounding review.
+  `1e-324` rounds to zero and is refused. `5e-324` and `6e-324` in
+  a single column are refused because they would become equal.
 * Use text or an ID to distinguish `001` from `1`. Use a signed integer
   for whole numbers in range. Beyond 2⁵³ some integers cannot be
   represented exactly as binary64.

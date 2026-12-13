@@ -338,7 +338,9 @@ def convert(value, c):
         return str(n)
     m = NUMBER.fullmatch(s) if len(s) <= 128 else None
     need(
-        m and abs(int(m.group(1) or 0)) <= 308,
+        # NUMBER bounds the written exponent to three digits. A finite
+        # binary64 can need -324. Test range on the converted magnitude.
+        m and (t == "float64" or abs(int(m.group(1) or 0)) <= 308),
         "INVALID_DECIMAL",
         "Check finite ASCII numbers, censoring and locale.",
     )
