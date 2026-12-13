@@ -53,7 +53,7 @@ func TestEligibility(t *testing.T) {
 	limits := Defaults
 	limits.Metadata = 60
 	limits.Cache = 16
-	if !p.Allowance("owner", p.revision(), limits, false) {
+	if p.SetAllowance("owner", p.revision(), limits, false) != nil {
 		t.Fatal("preferences")
 	}
 	u := p.Status("owner")
@@ -230,5 +230,33 @@ func TestPartialAndDeadline(t *testing.T) {
 	}
 	if strings.Contains(string(Canon(p.Status("owner"))), a.Dataset) {
 		t.Fatal("identifier leak")
+	}
+}
+
+// Upper requests may exceed the effective ceiling. They must still be
+// exactly representable in canonical JSON and round-trip across restart.
+func TestPreferenceNumbers(t *testing.T) {
+	p, _ := setup(t)
+	original := p.revision()
+	for i := range 8 {
+		a := Defaults
+		v := 1 << 53
+		items := []*int{&a.Concurrent, &a.Page, &a.Attempts, &a.Metadata, &a.Transfers, &a.Cache, &a.CacheHours}
+		if i == 7 {
+			a.Bytes = int64(v)
+		} else {
+			*items[i] = v
+		}
+		if a.valid() {
+			t.Errorf("unsafe request field %d", i)
+		}
+	}
+	a := Defaults
+	a.Bytes = 1<<63 - 1
+	if p.SetAllowance("owner", original, a, false) == nil {
+		t.Fatal("stored a value which cannot be reopened")
+	}
+	if p.revision() != original {
+		t.Fatal("invalid change applied")
 	}
 }

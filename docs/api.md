@@ -336,7 +336,9 @@ columns. One pivot can add up to 128 levels within the profile width.
   `peakRows` and `peakColumns` include both inputs and the intermediates.
   Filters, pivots and inner joins may keep every row. Saving a reviewed
   subset first makes its actual size available for later estimates.
-* `membershipBytes` budgets the record maps separately, using one bit per\n  input row per applicable decision, padded to a byte boundary.\n* `scratchBytes` reserves the profile scratch cap, including spills.
+* `membershipBytes` budgets the record maps separately, using one bit per
+  input row per applicable decision, padded to a byte boundary.
+* `scratchBytes` reserves the profile scratch cap, including spills.
   `savedBytes` caps the new materialization. The estimate uses the larger
   of eight times the input file sizes or 24 bytes per output row plus
   eight per cell, adds 4 MiB and respects the scratch and expansion

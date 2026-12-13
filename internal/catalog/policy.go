@@ -2,7 +2,6 @@
 package catalog
 
 import (
-	"bytes"
 	"database/sql"
 	"errors"
 	"strings"
@@ -42,8 +41,13 @@ func Policy(root string, patch []byte, confirmation, backup string) (Map, error)
 	}
 	old := s.Limits
 	next := old
-	if !bytes.HasPrefix(bytes.TrimSpace(patch), []byte("{")) || Decode(patch, &next) != nil || !validPolicy(next) ||
-		next.Profile != old.Profile || next.Saved > max(Profiles[next.Profile].Saved, old.Saved) {
+	// A previously recorded, less restrictive policy may be retained or
+	// reduced. It does not authorize raising any other limit.
+	base := Profiles[old.Profile]
+	if !DecodeOptions(patch, &next, 0) || !validPolicy(next) ||
+		next.Profile != old.Profile || next.Saved > max(base.Saved, old.Saved) ||
+		next.DraftHours > max(base.DraftHours, old.DraftHours) ||
+		next.LogHours > max(base.LogHours, old.LogHours) {
 		return nil, errors.New("unsupported policy")
 	}
 	id, e := s.identity()

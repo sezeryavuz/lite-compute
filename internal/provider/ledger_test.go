@@ -86,7 +86,7 @@ func TestInstallationWindows(t *testing.T) {
 	if e != nil || u.Files != 2 || u.Bytes != 128*MiB || u.Metadata != 40 {
 		t.Fatal(u, e)
 	}
-	if !p.Allowance("owner", p.revision(), Defaults, true) {
+	if p.SetAllowance("owner", p.revision(), Defaults, true) != nil {
 		t.Fatal("reset")
 	}
 	p2, e := New(p.st, false, true)

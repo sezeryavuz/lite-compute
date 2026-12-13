@@ -304,3 +304,35 @@ func TestEarlierHeaderLocation(t *testing.T) {
 		}
 	}
 }
+
+func TestSmallRetentionLimits(t *testing.T) {
+	s := openTest(t)
+	s.Close()
+	for _, patch := range []string{`{"draftHours":7}`, `{"logHours":73}`, `{"queue":null}`, `{"cacheMiB":null}`, `{"reserve":9223372036854775807}`} {
+		if _, err := Policy(s.Root, []byte(patch), "", ""); err == nil {
+			t.Errorf("unsafe review %s", patch)
+		}
+	}
+	for _, patch := range []string{`{}`, `{"draftHours":6,"logHours":72,"queue":0,"cacheMiB":0}`} {
+		if _, err := Policy(s.Root, []byte(patch), "", ""); err != nil {
+			t.Error(err)
+		}
+	}
+	s, e := Open(s.Root, "", false)
+	require(t, e)
+	old := s.Limits
+	old.DraftHours, old.LogHours = 21, 150
+	_, e = s.DB.Exec("UPDATE settings SET value=? WHERE key='limits'", Canon(old))
+	require(t, e)
+	s.Close()
+	review, e := Policy(s.Root, []byte(`{"columns":60}`), "", "")
+	require(t, e)
+	if review["previous"].(Limits) != old || review["proposed"].(Limits).LogHours != 150 || review["proposed"].(Limits).DraftHours != 21 {
+		t.Fatal("changed earlier policy")
+	}
+	for _, patch := range []string{`{"draftHours":22}`, `{"logHours":151}`} {
+		if _, err := Policy(s.Root, []byte(patch), "", ""); err == nil {
+			t.Errorf("expanded earlier policy %s", patch)
+		}
+	}
+}

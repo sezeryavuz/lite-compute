@@ -31,7 +31,12 @@ type Allowance struct {
 var Defaults = Allowance{1000, 1, 10, 4, 40, 2, 128 * MiB, 0, 6}
 
 func (l Allowance) valid() bool {
-	return l.Pace >= 0 && l.Pace <= day && l.Concurrent >= 0 && l.Page >= 0 && l.Attempts >= 0 && l.Metadata >= 0 && l.Transfers >= 0 && l.Bytes >= 0 && l.Cache >= 0 && l.CacheHours >= 0
+	for _, n := range []int{l.Concurrent, l.Page, l.Attempts, l.Metadata, l.Transfers, l.Cache, l.CacheHours} {
+		if n < 0 || int64(n) > MaxJSONInteger {
+			return false
+		}
+	}
+	return l.Pace >= 0 && l.Pace <= day && l.Bytes >= 0 && l.Bytes <= MaxJSONInteger
 }
 func (l Allowance) min(b Allowance) Allowance {
 	return Allowance{max(l.Pace, b.Pace), min(l.Concurrent, b.Concurrent), min(l.Page, b.Page), min(l.Attempts, b.Attempts),

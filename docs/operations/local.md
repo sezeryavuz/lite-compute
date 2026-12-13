@@ -113,6 +113,52 @@ the expected signatures, digest, target and member list before extracting
 into a new directory. Keep the binary, worker files, runtime and notices
 together. The unpacked `litecompute` takes the same `serve` arguments.
 
+## Review a limit change offline
+
+Wait for jobs, provider requests and reviews to finish. Stop the service.
+Keep the installation, private proposal and snapshot in separate locations.
+Set `library` to the stopped library, `snapshot` to a new backup directory
+and `proposal` to an operator-reviewed JSON file outside the checkout.
+Use a trusted binary and a private terminal.
+
+For example, these settings reduce a laptop library to 8 GiB saved,
+256 MiB per input, a million rows, 128 columns and six places in the
+queue. Sizes in the JSON file are bytes. Missing fields retain their
+current values. `{}` inspects the current policy. Unknown fields, nulls,
+unsupported limits and changes of profile are refused.
+
+```json
+{"saved":8589934592,"source":268435456,"rows":1000000,"columns":128,"queue":6}
+```
+
+```sh
+indexDigest=$(./litecompute backup --data "$library" --out "$snapshot")
+./litecompute verify-backup --from "$snapshot" --sha256 "$indexDigest"
+./litecompute policy --data "$library" --file "$proposal"
+```
+
+Check the snapshot against a separately retained checksum. Read the
+`previous` and `proposed` values, saved excess, affected temporary
+artifacts, cutoffs, version and attempt excess and reclaimable classes.
+A lower saved quota can block new writes. Shorter expiry can make drafts
+or downloads inaccessible immediately. Neither permits deleting saved
+studies. Keep the prior build and backup for rollback. After approval, set
+`reviewDigest` to the exact `revision` from this preview and run
+
+```sh
+./litecompute policy --data "$library" --file "$proposal" \
+    --confirm "$reviewDigest" --backup-sha256 "$indexDigest"
+```
+
+The snapshot must be from this library within the preceding 24 hours.
+Check `applied`, reopen without `--init` and verify the recorded values.
+If the state changed, review a new preview. Reopening does not select a
+different profile. A small library retains its existing overrides, but
+an ordinary change cannot raise its retention above the higher of the
+recorded duration and that profile's default of six hours for temporary
+work or 72 hours for diagnostics. Provider limits have a
+[separate procedure](providers.md#free-use-controls).
+
 ## Understand a refused write
 
 Open **Settings → Storage**. Saved use counts the catalogue plus objects

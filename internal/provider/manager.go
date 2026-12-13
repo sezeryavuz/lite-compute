@@ -162,25 +162,38 @@ func (p *Manager) Remove(id, handle string) bool {
 func (p *Manager) revision() string {
 	return Digest([]any{p.requested, p.operator, p.current.generation, p.profile.Version})
 }
-func (p *Manager) Allowance(id, tag string, limits Allowance, reset bool) bool {
+func (p *Manager) SetAllowance(id, tag string, limits Allowance, reset bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if tag != p.revision() || !limits.valid() || p.current.id != "" && p.current.id != id {
-		return false
+	p.expire()
+	if tag != p.revision() || p.current.id != "" && p.current.id != id {
+		return catalog.ErrConflict
+	}
+	if !limits.valid() {
+		return Fail("LIMITS", "Use nonnegative safe integers and a pacing interval no longer than a day.")
 	}
 	if reset {
 		limits = Defaults
 	}
-	if _, e := p.st.DB.Exec("INSERT INTO settings VALUES('providerPreferences',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", Canon(limits)); e != nil {
-		return false
+	hold, e := p.st.ReserveUpload(65536)
+	if e != nil {
+		return e
+	}
+	defer hold.Release()
+	if e := hold.Publish(func(tx *sql.Tx) error {
+		_, err := tx.Exec("INSERT INTO settings VALUES('providerPreferences',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", Canon(limits))
+		return err
+	}); e != nil {
+		return e
 	}
 	p.requested = limits
 	clear(p.previews)
 	if reset {
 		p.clear()
 	}
-	return true
+	return nil
 }
+
 func (p *Manager) Status(id string) Map {
 	p.mu.Lock()
 	defer p.mu.Unlock()

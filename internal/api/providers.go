@@ -79,16 +79,24 @@ func (s *Service) settings(c *call) answer {
 			c.tag(rev)
 			return ok(Map{"reset": provider.Defaults, "disconnect": true, "retainsUsage": true})
 		}
-		if !c.match(rev) || !p.Allowance(id, rev, provider.Defaults, true) {
+		if !c.match(rev) {
 			return stale()
+		}
+		if err := p.SetAllowance(id, rev, provider.Defaults, true); err != nil {
+			return problem(err)
 		}
 	case strings.HasSuffix(path, "/limits"):
 		var l provider.Allowance
-		if !c.decode(&l) {
+		// A PUT replaces every dimension. Require the complete typed object
+		// so that omissions and nulls never turn into accidental zeroes.
+		if !DecodeOptions(c.body, &l, 9) {
 			return invalid()
 		}
-		if !c.match(rev) || !p.Allowance(id, rev, l, false) {
+		if !c.match(rev) {
 			return stale()
+		}
+		if err := p.SetAllowance(id, rev, l, false); err != nil {
+			return problem(err)
 		}
 	default:
 		return hidden()

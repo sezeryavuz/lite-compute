@@ -1,0 +1,54 @@
+"""Settings accept only an explicit whole replacement within JSON precision."""
+
+# SPDX-License-Identifier: Apache-2.0
+import tempfile
+from pathlib import Path
+
+from client import service
+from interface import Checked
+
+profile = "/settings/providers"
+put = profile + "/zenodo/limits"
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="lite-compute-dev-limits-") as tmp:
+        root = Path(tmp) / "library"
+        with service(root) as (host, code, _):
+            c = Checked(host, code)
+            before, headers = c.call("GET", profile)
+            tag = headers["ETag"]
+            prefs = before["requested"]
+            for key in prefs:
+                missing = dict(prefs)
+                del missing[key]
+                for invalid in (
+                    missing,
+                    dict(prefs, **{key: None}),
+                    dict(prefs, **{key: 1 << 53}),
+                    dict(prefs, **{key: -1}),
+                ):
+                    c.call("PUT", put, invalid, expected=422, match=tag)
+            c.call("PUT", put, dict(prefs, unknown=1), expected=422, match=tag)
+            c.call("PUT", put, dict(prefs, paceMs=86400001), expected=422, match=tag)
+            status, current = c.call("GET", profile)
+            assert status["requested"] == prefs and current["ETag"] == tag
+            assert status["usage"] == before["usage"]
+            assert status["effective"] == before["effective"]
+            approved = dict(prefs, metadataAttempts24h=60, bytes24h=(1 << 53) - 1)
+            state, headers = c.call("PUT", put, approved, match=tag)
+            assert state["requested"] == approved
+            assert state["effective"]["metadataAttempts24h"] == 40
+            assert state["effective"]["bytes24h"] == 128 * 1024 * 1024
+            assert headers["ETag"] != tag
+            c.call("PUT", put, prefs, expected=412, match=tag)
+        with service(root, fresh=False) as (host, code, _):
+            c = Checked(host, code)
+            after = c.get(profile)
+            assert after["requested"] == approved and after["usage"] == before["usage"]
+            assert not after["connected"] and not after["allowed"]
+    print("38 malformed preference replacements refused, exact upper value reopened within ceilings")
+
+
+if __name__ == "__main__":
+    main()

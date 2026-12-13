@@ -73,17 +73,8 @@ func OperatorLimits(path string) (Allowance, *Fault) {
 		return Allowance{}, bad
 	}
 	b, e := os.ReadFile(path)
-	var fields Map
-	if e != nil || Decode(b, &fields) != nil || len(fields) == 0 {
-		return Allowance{}, bad
-	}
-	for _, v := range fields {
-		if v == nil {
-			return Allowance{}, bad
-		}
-	}
 	a := Defaults
-	if Decode(b, &a) != nil || !a.valid() {
+	if e != nil || !DecodeOptions(b, &a, 1) || !a.valid() {
 		return Allowance{}, bad
 	}
 	return a.min(Defaults), nil

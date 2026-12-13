@@ -18,7 +18,7 @@ func validPolicy(l Limits) bool {
 	p, ok := Profiles[l.Profile]
 	return ok && l.Source > 0 && l.Source <= p.Source && l.Expanded >= l.Source && l.Expanded <= p.Expanded &&
 		l.Rows > 0 && l.Rows <= p.Rows && l.Columns > 0 && l.Columns <= p.Columns && l.Buffer > 0 && l.Buffer <= p.Buffer &&
-		l.Saved > 0 && l.Saved <= 1<<40 && l.Reserve >= min(p.Reserve, 512*MiB) && l.Scratch > 0 && l.Scratch <= p.Scratch &&
+		l.Saved > 0 && l.Saved <= 1<<40 && l.Reserve >= min(p.Reserve, 512*MiB) && l.Reserve <= MaxJSONInteger && l.Scratch > 0 && l.Scratch <= p.Scratch &&
 		l.Slots > 0 && l.Slots <= p.Slots && l.Queue >= 0 && l.Queue <= p.Queue && l.Deadline > 0 && l.Deadline <= p.Deadline &&
 		l.Attempts > 0 && l.Attempts <= p.Attempts && l.Versions > 0 && l.Versions <= p.Versions &&
 		l.V > 0 && l.V <= p.V && l.X > 0 && l.X <= p.X && l.Cells > 0 && l.Cells <= p.Cells &&

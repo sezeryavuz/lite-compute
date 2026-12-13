@@ -118,7 +118,11 @@ Allowed fields are `paceMs`, `concurrent`, `pageSize`, `searchAttempts`,
 `metadataAttempts24h`, `transfers24h`, `bytes24h`, `cacheMiB` and `cacheHours`.
 A longer interval or smaller allowance wins. Unknown fields, negative
 values, nulls or duplicate keys are refused. The file has no credential
-field. Owner preferences use the same names.
+field. Replace owner preferences with all nine fields and a matching
+revision. Values must be whole numbers between zero and 9,007,199,254,740,991
+so that a browser and the catalogue retain the same integer. Pacing is at
+most 86,400,000 milliseconds. A large request never raises the operator or
+provider ceiling. Invalid replacements leave all preferences intact.
 
 ## Client access
 
@@ -191,7 +195,7 @@ tests start their own temporary library in simulation mode.
 
 ```sh
 go test -race ./internal/provider
-for suite in providers provider_access provider_quarantine provider_browser record_browser
+for suite in providers provider_settings provider_access provider_quarantine provider_browser record_browser
 do
   python3 "tests/contract/$suite.py" "$exe"
 done

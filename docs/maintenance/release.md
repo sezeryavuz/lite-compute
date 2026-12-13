@@ -137,7 +137,8 @@ directories. With their absolute executable paths run
 `python3 -B tests/contract/upgrade.py "$old" "$exe"`. The test creates
 only disposable synthetic data. It checks byte-identical prior exports,
 an environment-only difference on the exact study, a changed typed
-reader, a second replay and rollback with the prior binary, its matching\nsnapshot and an independent withdrawal. Use the
+reader, a second replay and rollback with the prior binary, its matching
+snapshot and an independent withdrawal. Use the
 backup procedure above for real data.
 
 ## Interrupt commits locally

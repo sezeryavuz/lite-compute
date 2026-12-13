@@ -16,6 +16,10 @@ import (
 
 const MiB = 1 << 20
 
+// Integers in the catalogue and configuration must round-trip through
+// both canonical JSON and browser number fields.
+const MaxJSONInteger = 1<<53 - 1
+
 type Map = map[string]any
 
 func ID() string          { return rand.Text() }
@@ -50,6 +54,22 @@ func Decode(b []byte, v any) error {
 	}
 	return json.Unmarshal(b, v, json.RejectUnknownMembers(true))
 }
+
+// DecodeOptions rejects nulls before a scalar decoder can turn one into
+// an explicit zero. The typed pass checks field names, kinds and ranges.
+func DecodeOptions(b []byte, dst any, minimum int) bool {
+	var entries Map
+	if Decode(b, &entries) != nil || entries == nil || len(entries) < minimum {
+		return false
+	}
+	for _, v := range entries {
+		if v == nil {
+			return false
+		}
+	}
+	return Decode(b, dst) == nil
+}
+
 func Now() int64 { return time.Now().Unix() }
 
 type Fault struct {
