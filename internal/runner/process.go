@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: Apache-2.0
+// Package runner owns bounded worker IPC. No worker inherits server configuration.
+package runner
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime/debug"
+	"time"
+
+	"github.com/sezeryavuz/lite-compute/internal/exact"
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"golang.org/x/sys/unix"
+)
+
+func NoCore() error { return unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{}) }
+
+func ExactChild() int {
+	debug.SetMaxThreads(24)
+	debug.SetMemoryLimit(240 * MiB)
+	debug.SetTraceback("none")
+	for resource, n := range map[int]uint64{unix.RLIMIT_CPU: 30, unix.RLIMIT_FSIZE: 64 * MiB, unix.RLIMIT_NOFILE: 32} {
+		if unix.Setrlimit(resource, &unix.Rlimit{Cur: n, Max: n}) != nil {
+			return 70
+		}
+	}
+	if NoCore() != nil || isolate() != nil {
+		return 71
+	}
+	var q Request
+	b, e := io.ReadAll(io.LimitReader(os.Stdin, 2*MiB))
+	if e != nil || Decode(b, &q) != nil {
+		return 72
+	}
+	if q.Action == "probe" {
+		_, e = os.Stdout.Write([]byte("{}"))
+		if e != nil {
+			return 73
+		}
+		return 0
+	}
+	detail := bufio.NewWriterSize(os.NewFile(4, "detail"), 64*1024)
+	o := exact.Execute(q, os.NewFile(3, "source"), detail)
+	if detail.Flush() != nil {
+		return 74
+	}
+	if _, e := os.Stdout.Write(Canon(o)); e != nil {
+		return 75
+	}
+	return 0
+}
+
+type capped struct{ bytes.Buffer }
+
+func (c *capped) Write(p []byte) (int, error) {
+	if c.Len()+len(p) > 4*MiB {
+		return 0, errors.New("worker output too large")
+	}
+	return c.Buffer.Write(p)
+}
+
+type Engine struct {
+	Binary  string
+	Runtime string
+}
+
+func (e Engine) Probe() error {
+	o := e.Run(context.Background(), Request{Action: "probe", Schema: Schema{Format: "csv@1.0.0"}, Limits: Profiles["laptop"]}, "", "", "")
+	if o.Error != nil {
+		return o.Error
+	}
+	return nil
+}
+func (e Engine) Run(ctx context.Context, q Request, source, right, scratch string) Output {
+	failure := func(code string) Output {
+		return Output{Error: Fail(code, "Check isolation, runtime integrity and resource limits.")}
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(q.Limits.Deadline)*time.Second)
+	defer cancel()
+	var cmd *exec.Cmd
+	capBytes := int64(320 * MiB)
+	if q.Schema.Format == "csv@1.0.0" {
+		cmd = exec.CommandContext(ctx, e.Binary, "exact-child")
+		if q.Action != "probe" {
+			in, err := os.Open(source)
+			if err != nil {
+				return failure("SOURCE_UNAVAILABLE")
+			}
+			defer in.Close()
+			out, err := os.OpenFile(filepath.Join(scratch, "detail"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+			if err != nil {
+				return failure("SCRATCH")
+			}
+			defer out.Close()
+			cmd.ExtraFiles = []*os.File{in, out}
+		}
+	} else {
+		capBytes = 704 * MiB
+		if q.Limits.Profile == "large" {
+			capBytes = 1536 * MiB
+		}
+		cmd = exec.CommandContext(ctx, filepath.Join(e.Runtime, "python/bin/python3"), "-I", "-B", filepath.Join(e.Runtime, "workers/main.py"), source, right)
+	}
+	cmd.Dir = scratch
+	cmd.Env = []string{"TZ=UTC", "LANG=C", "LC_ALL=C", "GOMAXPROCS=1", "GOTRACEBACK=none", "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VECLIB_MAXIMUM_THREADS=1", "MKL_NUM_THREADS=1", "HOME=/nonexistent", "TMPDIR=" + scratch}
+	cmd.Stdin = bytes.NewReader(Canon(q))
+	var buf capped
+	cmd.Stdout = &buf
+	if err := cmd.Start(); err != nil {
+		return failure("WORKER_UNAVAILABLE")
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case err := <-done:
+			if ctx.Err() != nil {
+				return failure("INTERRUPTED")
+			}
+			if err != nil {
+				return failure("WORKER_FAILED")
+			}
+			var o Output
+			if Decode(buf.Bytes(), &o) != nil {
+				return failure("INVALID_WORKER_RESULT")
+			}
+			if o.Error != nil {
+				return Output{Error: o.Error}
+			}
+			if q.Action == "probe" {
+				return o
+			}
+			if q.Action == "validate" || q.Action == "transform" {
+				if o.Table == nil || o.Table.Rows < 1 || o.Table.Rows > q.Limits.Rows || len(o.Table.Typed) != 64 || len(o.Table.Sample) > 12 {
+					return failure("INVALID_TABLE")
+				}
+			} else if r := o.Result; r == nil || r.Counts.Used < 0 || r.Counts.Total > q.Limits.Rows || r.Counts.Used > r.Counts.Selected || r.Counts.Selected > r.Counts.Total || len(r.Diagnostics) > 40 || len(r.Hashes["used"]) != 64 {
+				return failure("INVALID_RESULT")
+			}
+			return o
+		case <-tick.C:
+			if rss(cmd.Process.Pid) > capBytes || scratch != "" && Size(scratch) > q.Limits.Scratch {
+				cancel()
+				<-done
+				return failure("RESOURCE_LIMIT")
+			}
+		}
+	}
+}
+func Size(dir string) int64 {
+	var n int64
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if info, e := d.Info(); e == nil {
+				n += info.Size()
+			}
+		}
+		return nil
+	})
+	return n
+}
