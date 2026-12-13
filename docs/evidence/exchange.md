@@ -1,6 +1,6 @@
 # Replaying synthetic exports across systems
 
-Both trials moved full exports from macOS arm64 into a fresh Linux arm64
+Three trials moved full exports from macOS arm64 into a fresh Linux arm64
 library. The Linux client and service ran inside a disconnected network
 namespace in a separate virtual machine. Both machines used one numerical
 thread and the same dependency versions. The operating systems, BLAS
@@ -13,9 +13,14 @@ the source and transfer. It does not establish authorship.
 | --- | --- | --- | --- | --- |
 | [7508f4c](exchange-7508f4c.json) | `f56085fbaab9560218b5eee657b832ee5811c0d44d9b3df4f834f602d6d6a8bc` | Exact | Within tolerance | Failed |
 | [a365502](exchange-a365502.json) | `8c969fef4aff675b0136772142ee216f4fa8dc9c8d3646e1a278740eea367a7e` | Exact | Within tolerance | Within tolerance |
+| [559e6dc](exchange-559e6dc.json) | `dae6cd3f7f2ae457be2270e5c4db0411a68b8427f66b308f687f217483390659` | Exact | Within tolerance | Within tolerance |
 
 The first harness was committed at `e05c499`. The second ran at `a365502`.
-Both result sets include individual differences, up to 64 examples per
+The third repeated the transfer after the [large baseline correction](../methods/translation.md).
+The Assay probability differed by 5.6 × 10⁻¹⁷. Zero of 240,006 changed
+Factorial diagnostic values exceeded the stated thresholds. The guest
+recorded a 187,076,608-byte cgroup peak over 10.68 seconds of verification.
+All three reports include individual differences, up to 64 examples per
 section, plus totals over the complete data. See the [solver comparison
 and review boundary](../methods/factorial.md). The second result leaves
 the first unresolved for independent review. Other architectures require

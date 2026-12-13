@@ -6,6 +6,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Cross-platform replay after baseline correction | 559e6dc | passed | [Three transfers](evidence/exchange.md). Mac to disconnected Linux arm64. Motion exact. Assay and Factorial within tolerance. All 120,000 diagnostics compared |
+| Linux arm64 numerical revision | 559e6dc | passed | Restaged exact checkout on dedicated test volume. `translation.py`, `thresholds.py`, `design_rules.py` and `secondary.py` passed in the disconnected image at 1 GiB and one CPU. The guest reports no swap-limit capability |
 | Insufficient space at first boot | 559e6dc | passed | Disconnected Linux arm64 trial refused to initialize the small profile with 3,034,516 KiB available. The launch harness expected success and stopped |
 | Guest test inputs | 559e6dc | failed | An older test archive omitted new R reference rows during the first eligible Linux run. No result admitted for the missing cases |
 | Large common datum | 559e6dc | passed | `translation.py` on macOS arm64. Both input orders, 12 calculations plus grouped IQR and MAD matched the [fixed comparisons](methods/translation.md). New implementation IDs require separate review |
