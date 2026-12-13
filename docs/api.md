@@ -129,6 +129,37 @@ The server performs further checks on types, units, design and design size.
    and `GET /runs/{id}/compare?with={other}` to check the changed record.
    See [motion.py](../tests/contract/motion.py) for both versions.
 
+## Account for a changed measurement
+
+Compare two authorized runs using `GET /runs/{id}/compare?with={other}`.
+The first run is the reference. `first` names the earliest differing
+layer and `differences` lists the rest along with that layer. Inspect both
+recipes and schemas before interpreting changes to estimates.
+
+`sampleEdits` contains at most 64 preview spelling or value differences
+at the same position. It cannot establish whether a record was corrected.
+When typed digests differ within compatible file families, `rowChanges`
+compares the full inputs. The exact reader compares source positions.
+The ordinary reader attempts the same declared sampling key only when
+both definitions agree and each side is complete and unique. Otherwise
+`alignment` explains the positional comparison. A reused position could
+belong to a different observation.
+
+* `changed` counts each addition, removal and move once and each changed
+  cell in a matched pair once. A row that moved and has two new values
+  contributes three edits. Columns present on only one side can be found
+  in the schemas. `skipped` identifies incompatible shared columns.
+* `edits` shows the first 64 in reference order followed by additions in
+  current order. Positions start at one. A null position means the row is
+  absent on that side. `operation` identifies changes to row position.
+  Its absence indicates a changed cell. A null cell value means missing.
+* `beforeClipped` and `afterClipped` mark text prefixes of 256 Unicode
+  code points. Comparison uses the complete values. `truncated` means
+  further edits exist. `changed` still includes them.
+
+See [the keyed examples](../tests/contract/compare_keys.py) for additions,
+removals, repeated keys, incompatible units and matching text prefixes.
+
 ## Resume or cancel an import
 
 Use `GET /datasets/{id}/drafts` to page through unexpired uploads. The list

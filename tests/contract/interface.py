@@ -163,6 +163,8 @@ def operations(c):
     c.post("/replays/inspect", request)
     fresh = c.replay(v, bundle)
     c.get(base + "/compare?with=" + fresh["id"])
+    correction = c.fit(c.upload(d, raw.replace(b"4,8", b"4,9"), schema, v["id"]), recipe)
+    assert c.get(base + "/compare?with=" + correction["id"])["rowChanges"]["changed"] == 1
     _, h = c.call("POST", base + "/replays/preview")
     c.wait(c.post(base + "/replays", {}, match=h["ETag"]))
     spec = dict(grants=["run:read"], datasets=[d], expires=int(time.time()) + 120)

@@ -18,6 +18,18 @@ const reasons={
 };
 const fixed=value=>value?.display?value.display.replace(/\.?0+$/,"")||"0":fmt(value?.value);
 const written=x=>x==null?"missing":String(x);
+const editValue=(row,side)=>written(row[side])+(row[side+"Clipped"]?"… (prefix)":"");
+function editCaption(diff){
+  const report=diff.rowChanges;
+  if(!report)return "";
+  const {changed,edits,alignment,key,skipped}=report;
+  let html='<p>'+esc(changed)+' '+(changed===1?'edit':'edits')+' in comparable fields and row positions'+
+    (alignment==="unique"?' · matched by <b>'+esc(key)+'</b>':'')+'.</p>';
+  if(skipped.length)html+='<p>Review these shared columns separately. Their definitions differ.</p>'+
+    table(["Column","Changed definition"],skipped.map(c=>[c.column,c.reason]));
+  if(edits.some(r=>r.beforeClipped||r.afterClipped))html+='<p>Long text shows its first 256 characters. The full values differ even when their prefixes match.</p>';
+  return html;
+}
 function explainDifference(diff){
   const {before,after,differences:layers,first}=diff;
   const has=key=>layers.includes(key);
@@ -30,7 +42,16 @@ function explainDifference(diff){
   const population=diff.counts.map((c,i)=>[i?"Current":"Reference",diff.methods[i],smallID(diff.versions[i]),c.total,c.selected,c.used]);
   let evidence=first?'<p>'+esc(reasons[first])+'</p>':'<p>All compared layers match.</p>';
   if(bytesOnly)evidence+='<p>The ordered typed values match despite different source bytes.</p>';
-  if(record&&record.column!=="ordinal"&&!bytesOnly){
+  if(record?.operation){
+    const description={
+      added:"Current row "+record.otherRecord+" was added.",
+      removed:"Reference row "+record.record+" was removed.",
+      moved:"Reference row "+record.record+" moved to row "+record.otherRecord+"."
+    };
+    evidence+='<p class="edit">'+esc(description[record.operation])+'</p>';
+  }else if(record&&!bytesOnly&&(record.beforeClipped||record.afterClipped)){
+    evidence+='<p class="edit">Record '+esc(record.record)+' · '+esc(record.column)+' changed. Review the full text in the source files.</p>';
+  }else if(record&&!bytesOnly){
     evidence+='<p class="edit">Record '+esc(record.record??record.otherRecord)+' · '+esc(record.column)+
       ' changed from <b>'+esc(written(record.before))+'</b> to <b>'+esc(written(record.after))+'</b>.</p>';
   }
@@ -57,9 +78,14 @@ function explainDifference(diff){
       evidence+=table(["Run","Method","Version","Present","Selected","Used"],population);
     }
     if(has("exclusions"))evidence+=details("Exclusion decisions",diff.exclusions);
+    evidence+=editCaption(diff);
     if(changes.length)evidence+='<details><summary>'+ (bytesOnly?"Preview spelling differences":"Changed positions")+'</summary>'+
-      table(["Reference row","Current row","Column","Reference","Current"],changes.map(r=>[r.record,r.otherRecord===undefined?r.record:r.otherRecord,r.column,r.before,r.after]))+
-      (diff.rowChanges?.truncated?"<p>Only the first 64 edits are shown.</p>":"")+'</details>';
+      table(["Reference row","Current row","Column","Reference","Current"],changes.map(r=>[
+        r.record??"absent",r.otherRecord===undefined?r.record:(r.otherRecord??"absent"),
+        r.operation?"Row "+r.operation:r.column,
+        r.record==null?"—":editValue(r,"before"),r.otherRecord===null?"—":editValue(r,"after")
+      ]))+
+      (diff.rowChanges?.truncated?"<p>Showing the first 64 edits, in reference order followed by new rows.</p>":"")+'</details>';
     evidence+='<p>'+esc(diff.basis)+'</p>';
     if((["raw","units","mapping","method","predicate","missing","design","formula","contrast"].filter(has).length>1)||edits.length>1){
       evidence+='<p class="notice">Several decisions or values changed. Rerun with one change at a time to check its contribution.</p>';

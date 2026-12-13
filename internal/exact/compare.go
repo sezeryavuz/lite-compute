@@ -29,7 +29,13 @@ func Compare(q Request, left, right io.Reader) Output {
 		}
 		return strings.TrimRight(strings.TrimRight(scaled(n).FloatString(6), "0"), ".")
 	}
-	var edits []Map
+	edits := []Map{}
+	skipped := []Map{}
+	for j := range min(len(a.cols), len(b.cols)) {
+		if a.cols[j].Unit != b.cols[j].Unit {
+			skipped = append(skipped, Map{"column": a.cols[j].ID, "reason": "unit"})
+		}
+	}
 	changed := 0
 	for i := range max(len(a.rows), len(b.rows)) {
 		if i >= len(a.rows) || i >= len(b.rows) {
@@ -38,17 +44,22 @@ func Compare(q Request, left, right io.Reader) Output {
 				continue
 			}
 			var x, y any
+			kind := "added"
 			if i < len(a.rows) {
+				kind = "removed"
 				x = i + 1
 			} else {
 				y = i + 1
 			}
-			edits = append(edits, Map{"record": x, "otherRecord": y, "column": "ordinal", "before": x, "after": y})
+			edits = append(edits, Map{"record": x, "otherRecord": y, "column": "ordinal", "operation": kind, "before": x, "after": y})
 			continue
 		}
 		// The exact contract assigns IDs by position. Compare only shared
 		// columns. Added or removed columns appear in the schema difference.
 		for j := range min(len(a.cols), len(b.cols)) {
+			if a.cols[j].Unit != b.cols[j].Unit {
+				continue
+			}
 			x, y := a.rows[i][j], b.rows[i][j]
 			if x == y {
 				continue
@@ -61,6 +72,6 @@ func Compare(q Request, left, right io.Reader) Output {
 	}
 	return Output{Result: &Result{
 		Hashes:    map[string]string{"used": Digest([]any{})},
-		Estimates: Map{"key": nil, "edits": edits, "changed": changed, "truncated": changed > len(edits)},
+		Estimates: Map{"key": nil, "alignment": "ordinal", "skipped": skipped, "edits": edits, "changed": changed, "truncated": changed > len(edits)},
 	}}
 }

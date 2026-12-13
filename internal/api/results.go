@@ -161,14 +161,14 @@ func (s *Service) compare(c *call) answer {
 	if len(changes) > 0 {
 		first = changes[0]
 	}
-	var edits []Map
+	edits := []Map{}
 	for i := 0; i < min(len(v.Table.Sample), len(w.Table.Sample)); i++ {
 		for j := 0; j < min(len(v.Table.Sample[i]), len(w.Table.Sample[i])); j++ {
 			if v.Table.Schema.Columns[j].ID != w.Table.Schema.Columns[j].ID {
 				continue
 			}
 			x, y := v.Table.Sample[i][j], w.Table.Sample[i][j]
-			if Digest(x) != Digest(y) {
+			if len(edits) < 64 && Digest(x) != Digest(y) {
 				edits = append(edits, Map{"record": i + 1, "column": v.Table.Schema.Columns[j].ID, "before": x, "after": y})
 			}
 		}
@@ -191,15 +191,21 @@ func (s *Service) compare(c *call) answer {
 		if key != right["unitKey"] {
 			key = ""
 		}
-		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key}}
+		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key, "leftRows": v.Table.Rows, "rightRows": w.Table.Rows}}
 		return s.requestWork(c, []string{a.ID, b.ID}, q, s.store.Path(v.Input()), s.store.Path(w.Input()), func(out Output, _ string) answer {
 			if !s.auth.valid(c.p) || !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
 				return hidden()
 			}
 			response["rowChanges"] = out.Result.Estimates
-			response["basis"] = "Compared shared columns by source ordinal. Positions may change after reordering. Up to 64 edits shown."
-			if key, ok := out.Result.Estimates["key"].(string); ok && key != "" {
-				response["basis"] = "Compared shared columns by the unique unit key. Up to 64 edits shown."
+			switch out.Result.Estimates["alignment"] {
+			case "unique":
+				response["basis"] = "Matched rows by the complete, unique sampling key. Each added, removed or moved row counts once, plus edits to shared values."
+			case "non_unique":
+				response["basis"] = "A sampling key was missing or repeated. Compared positions only. A different row may occupy the same position."
+			case "incompatible":
+				response["basis"] = "The key definitions differ. Compared positions only. A different row may occupy the same position."
+			default:
+				response["basis"] = "Compared source positions. Check row order before attributing an edit to an observation."
 			}
 			return ok(response)
 		})

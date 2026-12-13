@@ -31,6 +31,10 @@ def main():
             assert result["before"]["slope"]["unit"] == "m/s"
             assert result["after"]["slope"]["unit"] == "cm/s"
             assert result["lineage"][0][0]["typed"] == result["lineage"][1][0]["typed"]
+            corrected_cm = c.fit(c.upload(dataset, raw.replace(b"4,8", b"4,900"), units, v["id"]), recipe)
+            unit_report = compare(corrected_cm)["rowChanges"]
+            assert unit_report["skipped"] == [dict(column="c2", reason="unit")]
+            assert unit_report["changed"] == 0 and unit_report["edits"] == []
             subset = dict(recipe, where=[dict(recipe["where"][0], bounds=["1", "5"])])
             reduced = c.fit(v, subset)
             result = compare(reduced)

@@ -158,7 +158,10 @@ func validOutput(q Request, o Output) bool {
 	// omissions. The selected observations still contribute to unknowns.
 	emptyFrequency := q.Recipe["method"] == "frequency@1.0.0" &&
 		q.Recipe["missing"] == "available_cases" && r.Counts.Selected > 0
-	if q.Action != "compare" && (r.Counts.Used == 0 && !emptyFrequency || !digestOK(r.Hashes["selected"])) {
+	if q.Action == "compare" {
+		return validChanges(q, r)
+	}
+	if r.Counts.Used == 0 && !emptyFrequency || !digestOK(r.Hashes["selected"]) {
 		return false
 	}
 	for k, v := range r.Hashes {

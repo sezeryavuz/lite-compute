@@ -274,61 +274,134 @@ def execute(q, db, source, right):
         raise Reject("TABLE", "Check table encoding, types, value ranges and resource limits.") from None
 
 
+def incompatible(a, b):
+    """Comparison never coerces identifiers or subtracts unlike measurements."""
+    if (a["type"], a.get("scale", 0)) != (b["type"], b.get("scale", 0)):
+        return "type"
+    if a.get("unit") != b.get("unit"):
+        return "unit"
+    if a.get("levels", []) != b.get("levels", []) or a.get("reference") != b.get("reference"):
+        return "categories"
+    return None
+
+
+def changed_positions(db, paths, left, rhs, key, shared):
+    """Only ordinals and flags enter the sort. Values stay in the two files."""
+    i, j = (left[key], rhs[key]) if key else ("ordinal", "ordinal")
+    join = f" FROM read_parquet(?) l FULL JOIN read_parquet(?) r ON l.{i}=r.{j}"
+    found = []
+    changed = 0
+    # Bound the width of intermediate joins independently of the input width.
+    # Distinctness uses each column's native type and includes null transitions.
+    for start in range(0, max(1, len(shared)), 8):
+        fields = shared[start : start + 8]
+        flags = ["(l.ordinal IS DISTINCT FROM r.ordinal)" if not start else "false"]
+        flags.extend(
+            f"(l.ordinal IS NOT NULL AND r.ordinal IS NOT NULL AND l.{left[k]} IS DISTINCT FROM r.{rhs[k]})"
+            for k in fields
+        )
+        expr = ",".join(f"{f} AS changed{n}" for n, f in enumerate(flags))
+        tally = "+".join(f"CAST(changed{n} AS INTEGER)" for n in range(len(flags)))
+        # Count every edit before limiting the display. Each of the first 64
+        # edits must be among the first 64 affected records in its own block.
+        sql = (
+            "WITH comparisons AS (SELECT l.ordinal AS a,r.ordinal AS b," + expr + join + "),"
+            " counts AS (SELECT *,(" + tally + ") AS edits FROM comparisons)"
+            " SELECT *,sum(edits) OVER () FROM counts WHERE edits>0"
+            " ORDER BY a NULLS LAST,b NULLS LAST LIMIT 64"
+        )
+        rows = db.execute(sql, paths).fetchall()
+        if rows:
+            changed += int(rows[0][-1])
+        for row in rows:
+            a, b = row[:2]
+            if row[2]:
+                found.append((a, b, -1))
+            found.extend((a, b, start + n) for n, flag in enumerate(row[3:-2]) if flag)
+        found.sort(key=lambda row: (row[0] is None, row[0], row[1] is None, row[1], row[2]))
+        del found[64:]
+    return changed, found
+
+
+def display_values(db, path, indexed, physical, fields, edits, side):
+    # Up to 64 changed cells per side, even if one file has thousands of
+    # columns. Select at most one extra code point to detect truncation.
+    needed = {}
+    for index, item in enumerate(edits):
+        if item[2] < 0:
+            continue
+        field = fields[item[2]]
+        needed.setdefault(field, {})[item[side]] = index
+    values = {}
+    for field, positions in needed.items():
+        expr = physical[field]
+        if sql_type(indexed[field]) == "VARCHAR":
+            expr = f"substr({expr},1,257)"
+        params = ",".join("?" for _ in positions)
+        sql = f"SELECT ordinal,{expr} FROM read_parquet(?) WHERE ordinal IN ({params})"
+        for ordinal, value in db.execute(sql, [path, *positions]).fetchall():
+            values[positions[ordinal]] = string(value)
+    return values
+
+
 def compare(q, db, source, right):
-    """Compare every permitted value. Use a unit key only after proving uniqueness."""
     cols = q["schema"]["columns"]
     other = q["right"]["columns"]
     left = {c["id"]: f for c, f in zip(cols, sql_cols(cols))}
     rhs = {c["id"]: f for c, f in zip(other, sql_cols(other))}
-    shared = [k for k in left if k in rhs]
-    key = q["recipe"].get("key")
-    if key not in shared:
+    a = {c["id"]: c for c in cols}
+    b = {c["id"]: c for c in other}
+    shared, skipped = [], []
+    for k in left:
+        if k not in rhs:
+            continue
+        reason = incompatible(a[k], b[k])
+        if reason:
+            skipped.append(dict(column=k, reason=reason))
+        else:
+            shared.append(k)
+    key = q["recipe"].get("key") or None
+    alignment = "ordinal"
+    if key and key not in shared:
         key = None
+        alignment = "incompatible"
     if key:
+        alignment = "unique"
         for col, path in [(left[key], source), (rhs[key], right)]:
             if not db.execute(
                 "SELECT count(*)=count(DISTINCT " + col + ") FROM read_parquet(?)", [path]
             ).fetchone()[0]:
                 key = None
+                alignment = "non_unique"
                 break
-    i, j = (left[key], rhs[key]) if key else ("ordinal", "ordinal")
-    diff = " OR ".join(
-        "CAST(l." + left[k] + " AS VARCHAR) IS DISTINCT FROM CAST(r." + rhs[k] + " AS VARCHAR)"
-        for k in shared
-    )
-    projection = ",".join("l." + left[k] + ",r." + rhs[k] for k in shared)
-    sql = (
-        "SELECT l.ordinal,r.ordinal"
-        + ("," + projection if projection else "")
-        + " FROM read_parquet(?) l FULL JOIN read_parquet(?) r ON l."
-        + i
-        + "=r."
-        + j
-        + " WHERE l.ordinal IS DISTINCT FROM r.ordinal"
-        + (" OR " + diff if diff else "")
-        + " ORDER BY coalesce(l.ordinal,r.ordinal) LIMIT 65"
-    )
-    rows = db.execute(sql, [source, right]).fetchall()
+    changed, positions = changed_positions(db, [source, right], left, rhs, key, shared)
+    before = display_values(db, source, a, left, shared, positions, 0)
+    after = display_values(db, right, b, rhs, shared, positions, 1)
     edits = []
-    for row in rows[:64]:
-        if row[0] != row[1]:
-            edits.append(
-                dict(record=row[0], otherRecord=row[1], column="ordinal", before=row[0], after=row[1])
-            )
-        for m, k in enumerate(shared):
-            x, y = row[2 + 2 * m : 4 + 2 * m]
-            if x != y:
-                edits.append(
-                    dict(record=row[0], otherRecord=row[1], column=k, before=string(x), after=string(y))
-                )
-            if len(edits) >= 64:
-                break
-        if len(edits) >= 64:
-            break
+    for index, (first, second, n) in enumerate(positions):
+        edit = dict(record=first, otherRecord=second)
+        if n < 0:
+            kind = "added" if first is None else "removed" if second is None else "moved"
+            edit.update(column="ordinal", operation=kind, before=first, after=second)
+        else:
+            edit["column"] = shared[n]
+            for side, value in [("before", before[index]), ("after", after[index])]:
+                if isinstance(value, str) and len(value) > 256:
+                    edit[side + "Clipped"] = True
+                    value = value[:256]
+                edit[side] = value
+        edits.append(edit)
     return {
         "result": {
             "counts": {"total": 0, "selected": 0, "used": 0},
             "hashes": {"used": digest([])},
-            "estimates": {"edits": edits, "key": key, "truncated": len(rows) > 64 or len(edits) >= 64},
+            "estimates": dict(
+                edits=edits,
+                key=key,
+                alignment=alignment,
+                skipped=skipped,
+                changed=changed,
+                truncated=changed > len(edits),
+            ),
         }
     }

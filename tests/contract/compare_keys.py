@@ -20,7 +20,12 @@ def study(c):
 
     def fit(rows, *, key="text", unit="m", wide=0):
         extra = [col("v" + str(i), "text") for i in range(wide)]
-        cols = [col("sample", key), col("y", "int64", unit=unit), col("note", "text"), *extra]
+        cols = [
+            col("sample", key, **({"unit": "1"} if key == "int64" else {})),
+            col("y", "int64", unit=unit),
+            col("note", "text"),
+            *extra,
+        ]
         header = ",".join(col["id"] for col in cols)
         records = [",".join([str(k), str(y), row] + [row] * wide) for k, y, row in rows]
         b = ("\n".join([header, *records]) + "\n").encode()

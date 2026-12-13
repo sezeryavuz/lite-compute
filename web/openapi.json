@@ -10743,6 +10743,143 @@
           "items"
         ]
       },
+      "CellChange": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "otherRecord": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "column": {
+            "$ref": "#/components/schemas/ColumnId"
+          },
+          "operation": {
+            "enum": [
+              "added",
+              "removed",
+              "moved"
+            ]
+          },
+          "before": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "beforeClipped": {
+            "const": true
+          },
+          "afterClipped": {
+            "const": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "record",
+          "otherRecord",
+          "column",
+          "before",
+          "after"
+        ]
+      },
+      "ChangeReport": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alignment": {
+            "enum": [
+              "unique",
+              "ordinal",
+              "incompatible",
+              "non_unique"
+            ]
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "$ref": "#/components/schemas/ColumnId"
+                },
+                "reason": {
+                  "enum": [
+                    "unit",
+                    "type",
+                    "categories"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "column",
+                "reason"
+              ]
+            },
+            "maxItems": 1024
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CellChange"
+            },
+            "maxItems": 64
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "changed",
+          "truncated",
+          "key",
+          "alignment",
+          "skipped",
+          "edits"
+        ]
+      },
       "Difference": {
         "type": "object",
         "properties": {
@@ -10806,10 +10943,14 @@
             "items": {
               "type": "object",
               "additionalProperties": true
-            }
+            },
+            "maxItems": 64
           },
           "basis": {
             "type": "string"
+          },
+          "rowChanges": {
+            "$ref": "#/components/schemas/ChangeReport"
           }
         },
         "additionalProperties": true,

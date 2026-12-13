@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from client import Client, service, sha
+from formats import col
 from motion import raw, recipe, schema
 from playwright.sync_api import expect, sync_playwright
 
@@ -133,6 +134,34 @@ def run(browser, root):
         page.locator("#consentWithdrawal").check()
         press("Withdraw")
         expect(page.locator("#catalogue")).to_contain_text("No saved datasets")
+        ds = c.dataset("Match by sampling key")
+        columns = [col("sample", "id"), col("y", "int64", unit="m"), col("note", "text")]
+        measure = dict(
+            method="profile@1.0.0", columns=["y"], design=dict(kind="unknown", unitKey="sample")
+        )
+        prefix = "<i>synthetic</i>" + "Ω" * 280
+
+        def observe(rows):
+            data = ("sample,y,note\n" + rows).encode()
+            return c.fit(c.upload(ds, data, dict(format="csv", columns=columns)), measure)
+
+        prior = observe("a,1," + prefix + "A\nb,2,right\nc,3,last\n")
+        current = observe("a,1," + prefix + "B\nc,3,last\nb,2,right\n")
+        press("Library")
+        press("Match by sampling key")
+        press("Inspect " + current["id"][:8])
+        press("Compare runs")
+        page.locator("#reference").select_option(prior["id"])
+        press("Compare with current")
+        report = page.locator("#difference")
+        expect(report).to_contain_text("3 edits in comparable fields and row positions")
+        expect(report).to_contain_text("matched by sample")
+        expect(report).to_contain_text("first 256 characters")
+        report.get_by_text("Changed positions", exact=True).click()
+        expect(report.get_by_text("Row moved", exact=True)).to_have_count(2)
+        expect(report.locator("i")).to_have_count(0)
+        expect(report).to_contain_text("<i>synthetic</i>")
+        fit()
         assert not errors
         assert not any("/api/v1/providers/" in s for s in urls)
         page.close()
