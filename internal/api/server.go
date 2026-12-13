@@ -25,6 +25,7 @@ import (
 )
 
 type Service struct {
+	disabled     []string
 	providers    *provider.Manager
 	ticketKey    string
 	store        *catalog.Store
@@ -127,9 +128,9 @@ func send(w http.ResponseWriter, a answer) {
 	w.WriteHeader(a.status)
 	_, _ = w.Write(Canon(a.body))
 }
-func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map, live, sim bool) (*Service, error) {
+func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map, live, sim bool, disabled []string) (*Service, error) {
 	ctx, stop := context.WithCancel(context.Background())
-	s := &Service{ticketKey: ID(), store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
+	s := &Service{disabled: disabled, ticketKey: ID(), store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
 	s.origin = "http://" + host
 	if auth.hosted {
 		s.origin = "https://" + host

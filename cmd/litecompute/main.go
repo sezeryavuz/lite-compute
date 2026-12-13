@@ -60,6 +60,7 @@ func run() error {
 	init := fs.Bool("init", false, "create a new library")
 	profile := fs.String("profile", "", "laptop, small or large")
 	port := fs.Int("port", 8761, "loopback port, or zero for a free port")
+	disabled := fs.String("disable", "", "comma-separated versioned method IDs")
 	live := fs.Bool("zenodo", false, "permit separately confirmed public Zenodo operations")
 	sim := fs.Bool("simulate-providers", false, "synthetic in-process provider only")
 	hosted := fs.Bool("hosted", false, "hosted mode with a mounted volume and authenticated gateway")
@@ -120,7 +121,7 @@ func run() error {
 		host = ln.Addr().String()
 	}
 	auth, code := api.NewAccess(verifier)
-	app, e := api.New(st, engine, auth, host, env, *live, *sim)
+	app, e := api.New(st, engine, auth, host, env, *live, *sim, strings.Split(*disabled, ","))
 	if e != nil {
 		return errors.New("could not reconcile jobs")
 	}

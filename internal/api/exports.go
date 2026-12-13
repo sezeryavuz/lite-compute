@@ -193,6 +193,9 @@ func (s *Service) replay(c *call) answer {
 	if !c.decode(&x) {
 		return invalid()
 	}
+	if !s.installed(x.Plan.Recipe) {
+		return fail(422, "BLOCKED", "A required method version is unavailable.")
+	}
 	m := x.Manifest
 	if m.Mode == "receipt" || len(x.Plan.Sources) == 0 {
 		return fail(422, "INCOMPLETE", "A receipt has no reproducible inputs.")

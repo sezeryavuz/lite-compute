@@ -1,4 +1,5 @@
 """Numerical stage. Inputs are the bounded, ordered projection from the data worker."""
+import inference, linear
 import hashlib
 import json
 import math
@@ -68,6 +69,12 @@ class Analysis:
             if k=="moments":return self.moments()
             self.load()
             if k=="describe":return self.describe()
+            if k in ("linear","hc3"):return linear.fit(self)
+            if k in ("pearson","spearman","covariance"):return inference.association(self)
+            if k in ("one","paired","welch","student","yuen","mann_whitney","signed_rank"):return inference.independent_means(self)
+            if k in ("kruskal","anova","welch_anova","tukey","games_howell"):return inference.omnibus(self)
+            if k in ("holm","bh"):return inference.adjust(self)
+            if k=="distribution":return inference.distribution(self)
             if k in ("dot","norm"):
                 x=self.vector(self.r["x"])
                 u=unit(self.cols[self.r["x"]])
@@ -129,7 +136,7 @@ class Analysis:
             out["cells"]=[dict(group=g,level=y,n=cells[g,y],row=cells[g,y]/rows[g],
                        column=cells[g,y]/cols[y],total=cells[g,y]/self.n) for g in groups for y in levels]
             return out
-        raise Reject("METHOD","The method is not installed.")
+        return inference.categorical(self,cells,groups,levels,out)
 
     def moments(self):
         # Shift to the first observation before Welford updates to keep low

@@ -1,0 +1,327 @@
+"""Explicit effect directions and denominators for independent units and pairs."""
+from decimal import Decimal
+from itertools import combinations
+import math
+
+import numpy as np
+from scipy import stats
+from scipy.stats.contingency import odds_ratio
+
+from common import need, real, unit
+from expressions import product
+
+
+def probability(out,p,logp=None):
+    if p==0:
+        out.update(p=None,tail="Below binary64 resolution")
+        if logp is not None and math.isfinite(logp):out["logP"]=logp
+    else:
+        need(0<p<=1,"PROBABILITY")
+        out["p"]=p
+        if p<1e-8:out["logP"]=math.log(p)
+    return out
+
+
+def association(a):
+    r=a.r
+    ids=r["columns"]
+    columns=[a.vector(i) for i in ids]
+    need(a.n>=2,"INSUFFICIENT")
+    results=[]
+    for i,j in combinations(range(len(ids)),2):
+        x,y=columns[i],columns[j]
+        out=dict(left=ids[i],right=ids[j],n=a.n,unit="1")
+        if a.kind=="covariance":
+            out.update(estimate=np.cov(x,y,ddof=1)[0,1],
+                       unit=product(unit(a.cols[ids[i]]),unit(a.cols[ids[j]])),divisor=a.n-1)
+        else:
+            need(np.ptp(x)>0 and np.ptp(y)>0,"CONSTANT","Correlations need variation in both inputs.")
+            if a.kind=="spearman":
+                need(not r.get("inference"),"PERMUTATION_REQUIRED")
+                out.update(ties=[a.n-len(set(x)),a.n-len(set(y))],rank="average")
+                x=stats.rankdata(x,method="average")
+                y=stats.rankdata(y,method="average")
+                out["estimate"]=np.corrcoef(x,y)[0,1]
+            else:
+                estimate,p=stats.pearsonr(x,y)
+                out.update(estimate=estimate)
+                if r.get("inference"):
+                    need(len(ids)==2,"FAMILY","Predeclare a family before multiple inferential tests.")
+                    if a.n>=4 and abs(estimate)<1-2*np.finfo(float).eps:
+                        delta=stats.norm.ppf(.975)/math.sqrt(a.n-3)
+                        out.update(interval=np.tanh(np.arctanh(estimate)+np.array([-delta,delta])),
+                                   intervalType="Fisher z, 95%",df=a.n-2,null=0,alternative="two-sided")
+                        probability(out,p)
+                    else:out.update(interval=None,reason="At least four nonperfect pairs required.")
+        results.append(out)
+        if len(ids)==2:
+            for n,left,right in zip(a.data["_id"],x,y):
+                a.point(dict(record=n,x=left,y=right))
+    a.warnings.append("CHECK_MONOTONICITY_AND_TIES" if a.kind=="spearman" else "CHECK_LINEARITY_AND_OUTLIERS")
+    return dict(pairs=results,mask="common complete cases")
+
+
+def independent_means(a):
+    k=a.kind
+    r=a.r
+    paired=k in ("paired","signed_rank")
+    y=a.vector(a.y)
+    out=dict(unit=a.unit,alternative="two-sided",null=0,intervalType="marginal 95%")
+    if k=="one":
+        need(r["nullUnit"]==a.unit,"UNIT")
+        null=real(r["null"])
+        out.update(direction="mean minus reference",reference=null)
+        data=[y-null]
+        labels=["difference"]
+    elif paired:
+        labels=["difference"]
+        need(a.n%2==0)
+        # The projection writes exactly two visits in the reviewed order.
+        id_key=a.design["unitKey"]
+        ids=a.data[id_key]
+        need(ids[::2]==ids[1::2],"PAIR_KEY")
+        raw=a.data[a.y]
+        delta=[Decimal(str(x))-Decimal(str(b)) for x,b in zip(raw[::2],raw[1::2])]
+        if k=="signed_rank":
+            delta=[round(x,r["precision"]) for x in delta]
+        data=[np.array([real(x) for x in delta])]
+        out.update(direction=" minus ".join(r["contrast"]),independentUnits=a.n//2)
+    else:
+        labels,data=a.groups()
+        need(len(data)==2,"GROUPS")
+        out["direction"]=" minus ".join(labels)
+    out["groups"]={}
+    for idx,(label,v) in enumerate(zip(labels,data)):
+        n=len(v)
+        need(n>=2,"GROUP_SIZE","At least two observations are required per variance.")
+        mean=float(np.mean(v))
+        var=float(np.var(v,ddof=1))
+        out["groups"][label]=dict(n=n,mean=mean,variance=var,min=float(min(v)),max=float(max(v)))
+        if n>=3 and var>0:
+            out["groups"][label]["skewness"]=stats.skew(v,bias=False)
+        if max(abs(v))>100*max(abs(float(np.median(v))),1e-12):
+            a.warnings.append("REVIEW_UNIT_AND_SCALE")
+        ordered=np.argsort(v,kind="stable")
+        scores=np.empty(n)
+        scores[ordered]=stats.norm.ppf((np.arange(n)+.5)/n)
+        if paired:ordinals=a.data["_id"][::2]
+        elif k=="one":ordinals=a.data["_id"]
+        else:ordinals=[o for o,g in zip(a.data["_id"],a.data[a.group]) if str(g)==label]
+        for oid,x,z in zip(ordinals,v,scores):
+            a.point(dict(record=oid,group=label,value=x,normalQuantile=z,extreme=bool(var and abs(x-mean)>3*math.sqrt(var))))
+    if k in ("mann_whitney","signed_rank"):
+        return ranks(a,data,out)
+    if len(data)==1:
+        x=data[0]
+        estimate=np.mean(x)
+        sd=np.std(x,ddof=1)
+        se=sd/math.sqrt(len(x))
+        df=len(x)-1
+        if paired and sd>0:out.update(dz=estimate/sd)
+    else:
+        x,b=data
+        nx,nb=len(x),len(b)
+        vx,vb=np.var(x,ddof=1),np.var(b,ddof=1)
+        estimate=np.mean(x)-np.mean(b)
+        if k=="student":
+            df=nx+nb-2
+            sd=math.sqrt(((nx-1)*vx+(nb-1)*vb)/df)
+            se=sd*math.sqrt(1/nx+1/nb)
+            if sd>0:out.update(d=estimate/sd)
+        else:
+            if k=="yuen":
+                need(min(nx,nb)>=10,"TRIM_SIZE","The 20% trimmed comparison requires ten per group.")
+                def trimmed(z):
+                    z=np.sort(z)
+                    g=len(z)//5
+                    h=len(z)-2*g
+                    return np.mean(z[g:-g]),np.var(np.clip(z,z[g],z[-g-1]),ddof=2*g+1),h
+                mx,vx,nx=trimmed(x)
+                mb,vb,nb=trimmed(b)
+                estimate=mx-mb
+                out.update(trim=.2,trimmedMeans=[mx,mb],effectiveSizes=[nx,nb])
+            va=vx/nx
+            vd=vb/nb
+            need(va+vd>0,"ZERO_SE")
+            se=math.sqrt(va+vd)
+            df=(va+vd)**2/(va**2/(nx-1)+vd**2/(nb-1))
+    need(math.isfinite(se) and se>0,"ZERO_SE","Nonzero finite standard error required.")
+    statistic=estimate/se
+    bound=se*stats.t.ppf(.975,df)
+    out.update(estimate=estimate,se=se,df=df,statistic=statistic,
+               interval=[estimate-bound,estimate+bound],confidence=.95)
+    a.warnings.append("CHECK_INDEPENDENCE_NORMALITY_INFLUENCE")
+    return probability(out,2*stats.t.sf(abs(statistic),df),math.log(2)+stats.t.logsf(abs(statistic),df))
+
+
+def ranks(a,data,out):
+    out.pop("intervalType")
+    out.update(unit="1",interval=None,reason="Point estimate only")
+    a.warnings.append("DISTRIBUTION_COMPARISON")
+    if a.kind=="mann_whitney":
+        x,b=data
+        n=len(x)+len(b)
+        combined=np.r_[x,b]
+        ties=n-len(set(combined))
+        need(ties<n-1,"ALL_TIED")
+        u=stats.rankdata(combined)[:len(x)].sum()-len(x)*(len(x)+1)/2
+        out.update(estimate=u/(len(x)*len(b)),statistic=u,ties=ties,null=.5,
+                   direction="First group exceeds second, half credit for ties")
+        method="exact" if n<=24 and not ties else "asymptotic" if min(len(x),len(b))>=20 else None
+        if method:
+            p=stats.mannwhitneyu(x,b,alternative="two-sided",use_continuity=False,method=method).pvalue
+    else:
+        x=data[0]
+        v=x[x!=0]
+        n=len(v)
+        zeros=len(x)-n
+        ties=n-len(set(abs(v)))
+        need(n and (n==1 or ties<n-1),"ALL_TIED")
+        rank=stats.rankdata(abs(v))
+        plus=rank[v>0].sum()
+        minus=rank[v<0].sum()
+        out.update(estimate=(plus-minus)/(plus+minus),statistic=min(plus,minus),
+                   positiveRank=plus,negativeRank=minus,zeros=zeros,ties=ties,convention="Wilcox")
+        method="exact" if n<=20 and not (ties or zeros) else "asymptotic" if n>=20 else None
+        if method:
+            p=stats.wilcoxon(v,zero_method="wilcox",correction=False,alternative="two-sided",method=method).pvalue
+    out.update(calculation=method,continuityCorrection=False)
+    if method:return probability(out,p)
+    out.update(p=None,reason="Small tied or intermediate sample requires a reviewed permutation procedure.")
+    return out
+
+
+def categorical(a,cells,groups,levels,out):
+    need(len(groups)>=2 and len(levels)>=2,"MARGINS")
+    if a.kind=="fisher":
+        need(len(groups)==len(levels)==2 and a.r["event"] in levels,"TABLE_SHAPE")
+        groups=a.r["contrast"]
+        levels=[a.r["event"],next(y for y in levels if y!=a.r["event"])]
+    m=np.array([[cells[g,y] for y in levels] for g in groups],dtype=np.int64)
+    out.update(rows=groups,columns=levels,table=m,unit="1",alternative="two-sided",null="independence")
+    if a.kind=="chi_square":
+        chi,p,df,ex=stats.chi2_contingency(m,correction=False)
+        need(np.min(ex)>=5,"EXPECTED_COUNTS","Each expected count must reach five. Consider fixed-margin Fisher for a 2 by 2 table.")
+        out.update(statistic=chi,df=df,expected=ex,pearsonResiduals=(m-ex)/np.sqrt(ex),
+                   standardized=(m-ex)/np.sqrt(ex*(1-m.sum(axis=0)/a.n)*(1-m.sum(axis=1)[:,None]/a.n)),
+                   cramerV=math.sqrt(chi/(a.n*min(m.shape[0]-1,m.shape[1]-1))))
+        return probability(out,p,stats.chi2.logsf(chi,df))
+    p=stats.fisher_exact(m,alternative="two-sided").pvalue
+    fit=odds_ratio(m,kind="conditional")
+    ci=fit.confidence_interval(confidence_level=.95)
+    finite=lambda x:x if math.isfinite(x) else "infinite"
+    out.update(estimate=finite(fit.statistic),interval=[finite(ci.low),finite(ci.high)],
+               intervalType="Conditional exact odds ratio, 95%",ordering="probability",event=levels[0],
+               reference=levels[1],direction=groups[0]+" relative to "+groups[1],
+               boundary=bool(not m.all()),null=1)
+    return probability(out,p)
+
+def omnibus(a):
+    labels,groups=a.groups()
+    k=len(groups)
+    ns=np.array(list(map(len,groups)))
+    y=a.vector(a.y)
+    need(2<=k<=20 and min(ns)>=2,"GROUP_SIZE")
+    need(np.ptp(y)>0,"ALL_TIED")
+    if a.kind=="kruskal":
+        need(k>=3 and min(ns)>=5,"GROUP_SIZE")
+        h,p=stats.kruskal(*groups,nan_policy="raise")
+        return probability(dict(statistic=h,df=k-1,unit="1",tieCorrection=stats.tiecorrect(stats.rankdata(y)),
+                                groups=dict(zip(labels,ns)),null="same distributions"),p,stats.chi2.logsf(h,k-1))
+    equal=a.kind in ("anova","tukey")
+    allpairs=a.kind in ("tukey","games_howell")
+    if a.kind=="games_howell":need(min(ns)>=6,"GROUP_SIZE","Games–Howell requires at least six per group.")
+    need(not allpairs or k<=10,"PAIR_LIMIT")
+    means=np.array([np.mean(g) for g in groups])
+    var=np.array([np.var(g,ddof=1) for g in groups])
+    need(min(var)>0,"ZERO_VARIANCE","Review constant groups.")
+    diagnostics={}
+    for label,n,m,v in zip(labels,ns,means,var):
+        half=stats.t.ppf(.975,n-1)*math.sqrt(v/n)
+        diagnostics[label]=dict(n=n,mean=m,variance=v,interval=[m-half,m+half])
+    for i,value,g in zip(a.data["_id"],y,a.data[a.group]):
+        a.point(dict(record=i,value=value,group=str(g),residual=value-diagnostics[str(g)]["mean"]))
+    statistic,p=stats.f_oneway(*groups,equal_var=equal,nan_policy="raise")
+    out=dict(groups=diagnostics,df1=k-1,statistic=statistic,null="equal means",unit=a.unit,
+             intervalType="Marginal group mean t intervals, 95%")
+    if equal:
+        df=a.n-k
+        out.update(df2=df,etaSquared=np.sum(ns*(means-np.mean(y))**2)/np.sum((y-np.mean(y))**2))
+    else:
+        weights=ns/var
+        df=(k*k-1)/(3*np.sum((1-weights/weights.sum())**2/(ns-1)))
+        out["df2"]=df
+    if allpairs:
+        procedure=stats.tukey_hsd(*groups,equal_var=equal)
+        interval=procedure.confidence_interval(confidence_level=.95)
+        comparisons=[]
+        for i,j in combinations(range(k),2):
+            entry=dict(direction=labels[j]+" minus "+labels[i],estimate=procedure.statistic[j,i],
+                       interval=[interval.low[j,i],interval.high[j,i]])
+            p_adj=procedure.pvalue[j,i]
+            entry["adjustedP"]=p_adj if p_adj>0 else None
+            if not p_adj:entry["tail"]="Below numerical resolution"
+            comparisons.append(entry)
+        out.update(family="All pairs",simultaneous="95%",pairs=comparisons)
+    a.warnings.append("CHECK_INDEPENDENCE_NORMALITY_INFLUENCE")
+    return probability(out,p,stats.f.logsf(statistic,k-1,df))
+
+
+def adjust(a):
+    r=a.r
+    ids=r.get("hypotheses")
+    need(isinstance(ids,list) and 1<=len(ids)<=1000 and all(type(x) is str and x for x in ids)
+         and len(set(ids))==len(ids)==a.n and len(r["columns"])==1 and r.get("family"),"FAMILY")
+    key=r["columns"][0]
+    need(unit(a.cols[key])=="1" and a.n==a.result["counts"]["total"],"FAMILY")
+    v=a.vector(key)
+    need(np.all((0<v)&(v<=1)),"P_VALUES","Require one resolved unadjusted probability per hypothesis.")
+    if a.kind=="bh":
+        need(r["dependence"] in ("independent","positive"),"DEPENDENCE")
+        adjusted=stats.false_discovery_control(v,method="bh")
+    else:
+        order=np.argsort(v,kind="stable")
+        adjusted=np.empty_like(v)
+        adjusted[order]=np.minimum(1,np.maximum.accumulate(v[order]*np.arange(len(v),0,-1)))
+    return dict(family=r["family"],size=len(v),ids=ids,raw=v,adjusted=adjusted,
+                criterion="FDR" if a.kind=="bh" else "family-wise error",intervals="marginal only")
+
+
+def distribution(a):
+    r=a.r
+    family=r["distribution"]
+    op=r["operation"]
+    params=r["parameters"]
+    x=a.vector(a.y)
+    need(op in ("density","cdf","survival","quantile"))
+    names={"norm":["location","scale"],"t":["df"],"chisq":["df"],"f":["df1","df2"],
+           "binom":["n","probability"],"pois":["mean"]}
+    need(family in names and sorted(params)==sorted(names[family]),"PARAMETERS")
+    values=[real(params[key]) for key in names[family]]
+    discrete=family in ("binom","pois")
+    if family=="norm":
+        need(values[1]>0,"SCALE")
+    elif family=="binom":
+        need(0<=values[1]<=1 and 1<=values[0]<=10**9 and values[0].is_integer(),"PARAMETERS")
+    else:need(min(values)>0,"PARAMETERS")
+    if op=="quantile":
+        need(np.all((x>0)&(x<1)) and a.unit=="1","PROBABILITY")
+    elif family in ("chisq","f","binom","pois"):
+        need(min(x)>=0 and (not discrete or np.all(x==np.floor(x))) and (family!="binom" or max(x)<=values[0]),"SUPPORT")
+    if family!="norm":need(a.unit=="1","UNIT")
+    dist={"norm":stats.norm,"t":stats.t,"chisq":stats.chi2,"f":stats.f,"binom":stats.binom,"pois":stats.poisson}[family](*values)
+    fn={"density":"pmf" if discrete else "pdf","cdf":"cdf","survival":"sf","quantile":"ppf"}[op]
+    y=getattr(dist,fn)(x)
+    need(np.isfinite(y).all(),"NONFINITE","Boundary density or quantile is undefined.")
+    out_unit=r.get("quantileUnit","1") if op=="quantile" else "1/"+a.unit if op=="density" and a.unit!="1" else "1"
+    for i,v,z in zip(a.data["_id"],x,y):
+        row=dict(record=i,input=v,value=z)
+        if op!="quantile" and z==0:
+            log=getattr(dist,"log"+fn)(v)
+            if np.isfinite(log):
+                row.update(value=None,logValue=log)
+            elif not discrete and not (family in ("chisq","f") and v==0):
+                row.update(value=None,reason="Below numerical resolution")
+        a.point(row)
+    return dict(distribution=family,operation=fn,parameters=params,unit=out_unit,n=a.n,
+                values=[p["value"] for p in a.result["diagnostics"]],previewLimit=40)

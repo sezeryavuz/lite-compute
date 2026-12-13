@@ -177,7 +177,7 @@ func (q *queue) execute(t *task) {
 			return Update(tx, j.ID, j)
 		})
 	}()
-	if !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || !st.Valid(v.Input()) {
+	if !s.installed(j.Recipe) || !s.allowed(t.principal, v.ID) || !s.auth.valid(t.principal) || !st.Valid(v.Input()) {
 		return
 	}
 	dir, e := st.Scratch()
@@ -338,6 +338,12 @@ func (s *Service) analysis(c *call) answer {
 	var recipe Map
 	if !c.decode(&recipe) {
 		return invalid()
+	}
+	if recipe["method"] == "tukey@1.0.0" || recipe["method"] == "games_howell@1.0.0" {
+		return fail(422, "REFERENCE_HOLD", "Unresolved post-hoc reference.")
+	}
+	if !s.installed(recipe) {
+		return fail(422, "METHOD", "Choose an available implementation.")
 	}
 	tag := s.ticket(c, []any{v, recipe, s.env})
 	if strings.HasSuffix(c.r.URL.Path, "/jobs") {

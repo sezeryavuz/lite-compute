@@ -34,7 +34,7 @@ for k in MODELS:
     PARAMS[k]={"response","predictors","squares","interactions","references","confidence"}
 for k in ("holm","bh"):
     PARAMS[k]={"columns","dependence","hypotheses"}
-PARAMS["distribution"]={"distribution","response","operation","parameters"}
+PARAMS["distribution"]={"distribution","response","operation","parameters","quantileUnit"}
 
 
 def design(r,k,cols):
@@ -137,6 +137,7 @@ def project(q,db,source):
     key=r["method"]
     k,version=key.split("@")
     need(version=="1.0.0" and k in PARAMS,"METHOD","Select an installed method version.")
+    need(k not in ("tukey","games_howell"),"REFERENCE_HOLD","The post-hoc reference comparison is unresolved.")
     cols={c["id"]:c for c in q["schema"]["columns"]}
     names=dict(zip(cols,sql_cols(cols)))
     ids=columns(r,k,cols)
