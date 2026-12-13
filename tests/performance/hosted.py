@@ -258,6 +258,39 @@ def size(volume):
     return int(value)
 
 
+def upgrade_volume(both):
+    stage = now()
+    receipt = json.loads(
+        once("migrate", "migrate", "--data", "/data", "--out", "/saved/pre-upgrade", mounts=both)
+    )
+    assert receipt["schema"] == 2
+    if receipt["applied"]:
+        assert receipt["previous"] == 1
+        assert (
+            int(
+                once(
+                    "verify-upgrade",
+                    "verify-backup",
+                    "--from",
+                    "/saved/pre-upgrade",
+                    "--sha256",
+                    receipt["snapshot"],
+                    mounts=both,
+                )
+            )
+            == receipt["verifiedBytes"]
+        )
+    emit(
+        dict(
+            migration={
+                "applied": receipt["applied"],
+                "seconds": round(now() - stage, 5),
+                "verifiedBytes": receipt.get("verifiedBytes", 0),
+            }
+        )
+    )
+
+
 def run():
     global image
     updated = image
@@ -325,36 +358,7 @@ def run():
     env["LC_LIBRARY_ID"] = library
     image = updated
     if updated != baseline:
-        stage = now()
-        receipt = json.loads(
-            once("migrate", "migrate", "--data", "/data", "--out", "/saved/pre-upgrade", mounts=both)
-        )
-        assert receipt["schema"] == 2
-        if receipt["applied"]:
-            assert receipt["previous"] == 1
-            assert (
-                int(
-                    once(
-                        "verify-upgrade",
-                        "verify-backup",
-                        "--from",
-                        "/saved/pre-upgrade",
-                        "--sha256",
-                        receipt["snapshot"],
-                        mounts=both,
-                    )
-                )
-                == receipt["verifiedBytes"]
-            )
-        emit(
-            dict(
-                migration={
-                    "applied": receipt["applied"],
-                    "seconds": round(now() - stage, 5),
-                    "verifiedBytes": receipt.get("verifiedBytes", 0),
-                }
-            )
-        )
+        upgrade_volume(both)
     start(initial)
     emit(
         {

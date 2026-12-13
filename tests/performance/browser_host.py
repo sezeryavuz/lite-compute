@@ -69,6 +69,8 @@ def run():
         backup = h.once("save", "backup", "--data", "/data", "--out", "/saved/copy", mounts=pair)
         assert len(backup) == 64
         h.image = upstream
+        if baseline != upstream:
+            h.upgrade_volume(pair)
         update = h.start(initial)
         assert h.trial("provider-balance")["offline"]
         h.stop()
