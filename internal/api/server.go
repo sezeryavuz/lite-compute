@@ -144,6 +144,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 		s.auth.revoke(c.p.ID)
 		return ok(Map{"signedOut": true})
 	})
+	s.storageRoutes()
 	s.route("POST /clients", "owner", s.clients)
 	s.route("DELETE /clients/{id}", "owner", s.clients)
 	s.route("GET /datasets", "catalog:read", s.datasets)
@@ -179,6 +180,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 		s.Close()
 		return nil, e
 	}
+	s.queue.wait.Go(s.expiry)
 	return s, nil
 }
 func (s *Service) Close() { s.providers.Close(); s.stop(); s.queue.wait.Wait() }
@@ -206,7 +208,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(w, ok(Map{"status": "alive"}))
 		return
 	case "/readyz":
-		if s.store.DB.Ping() != nil || s.store.Free() < s.store.Limits.Reserve {
+		if !s.store.Healthy() {
 			send(w, answer{503, Map{"status": "unavailable"}})
 		} else {
 			send(w, ok(Map{"status": "ready"}))
@@ -241,6 +243,10 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		p, yes := s.auth.authorize(r)
 		if !yes {
 			send(w, fail(401, "AUTHENTICATION", "Pair a session or supply a valid scoped credential."))
+			return
+		}
+		if s.store.SpaceUnsafe() && path != "/storage" && path != "/session" {
+			send(w, storage())
 			return
 		}
 		if grant != "" && !p.has(grant) {

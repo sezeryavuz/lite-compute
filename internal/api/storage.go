@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+package api
+
+import (
+	"database/sql"
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"net/http"
+	"strings"
+	"time"
+)
+
+func (s *Service) storageRoutes() {
+	s.route("GET /storage", "owner", s.capacity)
+	s.route("POST /storage/cleanup/preview", "owner", s.sweep)
+	s.route("POST /storage/cleanup", "owner", s.sweep)
+	s.route("GET /datasets/{id}/deletion-preview", "owner", s.removal)
+	s.route("DELETE /datasets/{id}", "owner", s.removal)
+}
+func (s *Service) capacity(c *call) answer {
+	q := s.queue
+	q.mu.Lock()
+	counts := Map{"active": len(q.active), "slotsUsed": q.slots, "queued": len(q.pending)}
+	q.mu.Unlock()
+	x := s.store.Space()
+	var lastBackup, lastRestore, failed, replays int64
+	db := s.store.DB
+	if db.QueryRow("SELECT coalesce(max(time) FILTER(WHERE kind='backup'),0),coalesce(max(time) FILTER(WHERE kind='restore'),0) FROM events").Scan(&lastBackup, &lastRestore) != nil {
+		return storage()
+	}
+	if db.QueryRow(`SELECT count(*) FILTER(WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state')='failed'),count(*) FILTER(WHERE kind='run' AND json_extract(CAST(doc AS TEXT),'$.verification.state')='different') FROM records`).Scan(&failed, &replays) != nil {
+		return storage()
+	}
+	return ok(Map{"usage": x, "limits": s.store.Limits, "queue": counts, "healthy": s.store.Healthy(), "failedAttempts": failed, "replayDifferences": replays, "backup": lastBackup, "backupOverdue": lastBackup < Now()-86400, "restore": lastRestore, "cacheEnabled": false, "cacheHours": 6, "diagnosticMiB": 10})
+}
+func (s *Service) sweep(c *call) answer {
+	var x struct {
+		Revision string `json:"revision"`
+	}
+	preview := strings.HasSuffix(c.r.URL.Path, "/preview")
+	if len(c.body) > 0 && !c.decode(&x) {
+		return invalid()
+	}
+	if !preview && (x.Revision == "" || !c.match(x.Revision)) {
+		return stale()
+	}
+	state := s.store.Space()
+	r, e := s.store.Cleanup(preview, x.Revision, state.Saved*100 >= s.store.Limits.Saved*95)
+	if e != nil {
+		return problem(e)
+	}
+	c.tag(r.Revision)
+	return ok(r)
+}
+func (s *Service) removal(c *call) answer {
+	preview := c.r.Method == http.MethodGet
+	var x struct {
+		Confirmation string `json:"confirmation"`
+		Revision     string `json:"revision"`
+	}
+	if !preview && (!c.decode(&x) || x.Confirmation != "delete dataset and dependent records" || !c.match(x.Revision)) {
+		return stale()
+	}
+	r, e := s.store.Removal(c.id(), preview, x.Revision)
+	if e != nil {
+		return problem(e)
+	}
+	c.tag(r.Revision)
+	if !preview {
+		s.queue.recheck()
+	}
+	return ok(r)
+}
+
+// Expired records are invisible synchronously. Physical reclamation is
+// idempotent and runs while the library is open, including after a restart.
+func (s *Service) expiry() {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-t.C:
+			var n int
+			err := s.store.DB.QueryRow("SELECT 1 FROM records WHERE expires>0 AND expires<=? LIMIT 1", Now()).Scan(&n)
+			if err != nil && err != sql.ErrNoRows {
+				continue
+			}
+			if n == 1 || Now()%60 == 0 {
+				_, _ = s.store.Cleanup(false, "", false)
+			}
+		}
+	}
+}

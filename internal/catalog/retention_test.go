@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: Apache-2.0
+package catalog
+
+import (
+	"bytes"
+	"database/sql"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+)
+
+func openTest(t *testing.T) *Store {
+	t.Helper()
+	s, e := Open(filepath.Join(t.TempDir(), "private"), "small", true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(s.Close)
+	return s
+}
+func require(t *testing.T, e error) {
+	t.Helper()
+	if e != nil {
+		t.Fatal(e)
+	}
+}
+func sized(t *testing.T, path string, n, when int64) {
+	t.Helper()
+	f, e := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	require(t, e)
+	require(t, f.Truncate(n))
+	require(t, f.Close())
+	ts := time.Unix(when, 0)
+	require(t, os.Chtimes(path, ts, ts))
+}
+func saveFixture(t *testing.T, s *Store, body string) (string, string, Object) {
+	t.Helper()
+	o, e := s.Save(bytes.NewBufferString(body), MiB)
+	require(t, e)
+	d, v := ID(), ID()
+	require(t, s.Tx(func(tx *sql.Tx) error {
+		if _, e := tx.Exec("INSERT INTO datasets VALUES(?,?,?,0,0)", d, Canon(Dataset{ID: d, Title: "Synthetic"}), Now()); e != nil {
+			return e
+		}
+		if e := Put(tx, v, "version", d, Version{ID: v, Dataset: d, Raw: o}, 0); e != nil {
+			return e
+		}
+		return Attach(tx, v, "raw", o)
+	}))
+	return d, v, o
+}
+
+func TestExpiryAndProtection(t *testing.T) {
+	s := openTest(t)
+	now := Now()
+	d, v, original := saveFixture(t, s, "permanent")
+	old, e := s.Save(bytes.NewBufferString("temporary"), MiB)
+	require(t, e)
+	require(t, s.Tx(func(tx *sql.Tx) error {
+		_, e := tx.Exec("INSERT INTO ledger VALUES('event','simulation','read','',?,0,'complete')", now*1000)
+		if e != nil {
+			return e
+		}
+		if _, e = tx.Exec("INSERT INTO operations VALUES('key','intent',200,'',?)", now+6*86400); e != nil {
+			return e
+		}
+		if e = Put(tx, "draft", "draft", d, Map{}, now); e != nil {
+			return e
+		}
+		if e = Attach(tx, "draft", "raw", old); e != nil {
+			return e
+		}
+		if e = Attach(tx, "draft", "material", original); e != nil {
+			return e
+		}
+		return Put(tx, "link", "export", d, Map{}, now, v)
+	}))
+	for _, x := range []struct {
+		path   string
+		n, age int64
+	}{
+		{"cache/lc-fresh", 16 * MiB, 1}, {"cache/lc-over", 1, 2}, {"cache/lc-too-old", 1, 6 * 3600},
+		{"diagnostics/lc-current", 10 * MiB, 1}, {"diagnostics/lc-over", 1, 2}, {"diagnostics/lc-expired", 1, 72 * 3600},
+		{"diagnostics/unrecognized", 1, 80 * 3600},
+	} {
+		sized(t, filepath.Join(s.Root, x.path), x.n, now-x.age)
+	}
+	before := s.Space()
+	p, e := s.cleanupAt(true, "", false, now)
+	require(t, e)
+	if p.Classes["diagnostics"].Bytes != 2 || p.Classes["cache"].Bytes != 2 || p.Classes["unreferenced"].Bytes != old.Bytes || p.Classes["draft"].Count != 1 || p.Classes["export"].Count != 1 || !s.Valid(old) {
+		t.Fatalf("bad preview %+v", p)
+	}
+	if _, e = s.cleanupAt(false, p.Revision, false, now+6*3600+1); !errors.Is(e, ErrConflict) {
+		t.Fatal(e)
+	}
+	applied, e := s.cleanupAt(false, p.Revision, false, now)
+	require(t, e)
+	if applied.Revision != p.Revision || s.Valid(old) || !s.Valid(original) {
+		t.Fatal("bad cleanup")
+	}
+	after := s.Space()
+	if after.Cache != 16*MiB || after.Diagnostics != 10*MiB+1 || after.Saved < before.Saved || after.Drafts != 0 {
+		t.Fatalf("accounting %+v %+v", before, after)
+	}
+	_, e = s.cleanupAt(false, "", true, now)
+	require(t, e)
+	if x := s.Space(); x.Cache != 0 || x.Diagnostics != after.Diagnostics || x.Raw != original.Bytes || !s.Valid(original) {
+		t.Fatal("pressure purge")
+	}
+	var n int
+	require(t, s.DB.QueryRow("SELECT (SELECT count(*) FROM operations)+(SELECT count(*) FROM ledger)").Scan(&n))
+	if n != 2 {
+		t.Fatal("protected controls lost")
+	}
+	require(t, s.Verify())
+}
+
+func TestLimitsAndReserve(t *testing.T) {
+	s := openTest(t)
+	_, _, o := saveFixture(t, s, "retained")
+	for _, x := range []struct {
+		ratio   int64
+		warning string
+	}{{7999, ""}, {8000, "STORAGE_HIGH"}, {8001, "STORAGE_HIGH"}, {9499, "STORAGE_HIGH"}, {9500, "CLEAN_DISPOSABLE"}, {9501, "CLEAN_DISPOSABLE"}, {9999, "CLEAN_DISPOSABLE"}, {10000, "CAPACITY"}, {10001, "CAPACITY"}} {
+		s.Limits.Saved = s.Space().Saved * 10000 / x.ratio
+		if got := s.Space().Warning; got != x.warning {
+			t.Fatalf("%d %s", x.ratio, got)
+		}
+	}
+	if _, e := s.Reserve(1, 0); e == nil {
+		t.Fatal("overrun")
+	}
+	s.Limits.Saved = s.Space().Saved + MiB
+	available := s.Space().Admission
+	if _, e := s.Reserve(0, available); e == nil {
+		t.Fatal("journal not protected")
+	}
+	if _, e := s.Reserve(0, 1<<62); e == nil {
+		t.Fatal("overflow")
+	}
+	var wg sync.WaitGroup
+	results := make(chan func(), 20)
+	for range 20 {
+		wg.Go(func() {
+			if release, e := s.Reserve(MiB, 0); e == nil {
+				results <- release
+			}
+		})
+	}
+	wg.Wait()
+	close(results)
+	if len(results) != 1 {
+		t.Fatalf("%d reserved", len(results))
+	}
+	for f := range results {
+		f()
+		f()
+	}
+	if s.Space().Reserved != 0 || !s.Valid(o) {
+		t.Fatal("reservation leak")
+	}
+}
+
+func TestCascadeAndQuarantine(t *testing.T) {
+	s := openTest(t)
+	d1, v1, o1 := saveFixture(t, s, "first")
+	d2, v2, o2 := saveFixture(t, s, "second")
+	p, e := s.Removal(d1, true, "")
+	require(t, e)
+	require(t, s.Tx(func(tx *sql.Tx) error {
+		if e := Put(tx, "derived", "version", d2, Map{}, 0, v2, v1); e != nil {
+			return e
+		}
+		return Attach(tx, "derived", "raw", o2)
+	}))
+	if _, e = s.Removal(d1, false, p.Revision); !errors.Is(e, ErrConflict) {
+		t.Fatal("stale deletion")
+	}
+	p, e = s.Removal(d1, true, "")
+	require(t, e)
+	if p.Records["version"] != 2 || p.Objects.Count != 1 || len(p.AlsoAffects) != 1 || p.AlsoAffects[0] != d2 {
+		t.Fatal(p)
+	}
+	_, e = s.Removal(d1, false, p.Revision)
+	require(t, e)
+	if s.Valid(o1) || !s.Valid(o2) || !s.Healthy() {
+		t.Fatal("wrong graph")
+	}
+	require(t, s.Verify())
+	require(t, os.WriteFile(s.Path(o2), []byte("broken"), 0600))
+	if s.Valid(o2) || s.Healthy() {
+		t.Fatal("corruption accepted")
+	}
+	if _, e = s.Reserve(1, 0); e == nil {
+		t.Fatal("write in quarantine")
+	}
+}
+func TestNoImplicitUpgrade(t *testing.T) {
+	s := openTest(t)
+	if _, e := Open(s.Root, "", false); e == nil {
+		t.Fatal("lock")
+	}
+	l := s.Limits
+	l.Saved = 2048 * MiB
+	l.DraftHours = 18
+	l.LogHours = 120
+	_, e := s.DB.Exec("UPDATE settings SET value=? WHERE key='limits'", Canon(l))
+	require(t, e)
+	s.Close()
+	s2, e := Open(s.Root, "", false)
+	require(t, e)
+	if s2.Limits != l {
+		t.Fatal("preferences changed")
+	}
+	_, e = s2.DB.Exec("PRAGMA user_version=999")
+	require(t, e)
+	s2.Close()
+	if _, e := Open(s.Root, "", false); e == nil {
+		t.Fatal("future schema")
+	}
+	if _, e := Open(s.Root, "small", true); e == nil {
+		t.Fatal("destructive init")
+	}
+}
