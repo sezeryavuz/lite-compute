@@ -6,6 +6,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Typed byte limit | 3f9a751 | failed | The earlier reader honored the 8,192-row cut but missed all three byte cuts in `partitions.json`. Individual records were streamed. This affected partition identity on long fields |
+| Bounded partition identity | bcf975a | passed | `partition_reference.py` at ddb9930 fixed four independent targets. `partitions.py`, five formats, transformation, ancestry, replay and stage hashes passed on macOS arm64, including 8 MiB and one extra byte |
 | Complete families and individual intervals | 4eaf599 | passed | `families.py`, `family_browser.py` and `apispec.py` on macOS arm64. R Holm and BH comparisons with unsorted ties, ordinary inputs, six labelled intervals, 1,000 vs 1,001 tests, restricted receipts and replay. Three consecutive narrow runs and a fresh build passed after an initial development timeout |
 | Descriptive projection review | 4eaf599 | passed | `design_rules.py` rejected adjacent large integers collapsing to one binary64 value for a norm and a description, even when their measure also names the descriptive key |
 | Refreshed walkthrough | 4eaf599 | passed | Rebuilt on Apple silicon. `make check`, `motion.py` and `browser.py` with [local captures](assets/README.md). Fresh exact replays of four exports. Assay took 18.522 s end to end while other tests ran. This run verifies functionality only |
