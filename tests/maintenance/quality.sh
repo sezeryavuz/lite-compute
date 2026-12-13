@@ -26,6 +26,7 @@ python3 tests/science/range_reference.py | cmp - tests/science/range.json
 python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-unequal.json
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 python3 -IB tests/science/accumulator.py
+python3 -IB tests/science/tiny.py
 python3 -IB tests/science/conditional.py | cmp - tests/science/conditional.tsv
 python3 -IB tests/science/conditioning.py | cmp - tests/science/conditioning.json
 OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/solver_fault.py

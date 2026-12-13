@@ -168,3 +168,42 @@ for (eq in c(TRUE,FALSE)) {
   emit(if (eq) "twoCommon" else "twoWelch",
        c(-diff(pair$estimate),pair$conf.int,pair$p.value,pair$parameter))
 }
+
+# Tail references. Randomly allocate the pooled ranks without replacement.
+# Under paired sign permutations each nonzero rank receives an independent sign.
+logTwo <- function(z) log(2)+pnorm(abs(z),lower.tail=FALSE,log.p=TRUE)
+rankSum <- function(n, tied=FALSE) {
+  v <- if(tied) rep(0:1,each=n) else seq_len(2*n)
+  r <- rank(v)
+  z <- sum(r[seq_len(n)]-mean(r))/sqrt(n*var(r)/2)
+  c(z,logTwo(z))
+}
+signedSum <- function(d) {
+  v <- d[d!=0]
+  r <- rank(abs(v))
+  z <- sum(sign(v)*r)/sqrt(sum(r*r))
+  c(z,logTwo(z))
+}
+for(n in c(300,980,1200)) emit(paste0("rankU",n),rankSum(n))
+emit("rankUTied",rankSum(800,TRUE))
+for(n in c(500,1950,2048)) emit(paste0("rankSigned",n),signedSum(seq_len(n)))
+emit("rankSignedTied",signedSum(c(0,0,rep(1:2,1000))))
+
+# Compare log masses over the entire hypergeometric support. In the
+# balanced endpoint cases the two contributing tables are equally likely.
+tableLog <- function(a,b,c,d) {
+  draws <- a+b
+  support <- max(0,draws-b-d):min(draws,a+c)
+  logs <- dhyper(support,a+c,b+d,draws,log=TRUE)
+  left <- logs[support==a]
+  include <- logs<=left+1e-10
+  limit <- max(logs[include])
+  c(sum(include),limit+log(sum(exp(logs[include]-limit))))
+}
+for(n in c(250,525,600,50000)) {
+  ref <- tableLog(0,n,n,0)
+  stopifnot(ref[1]==2,abs(log(2)-lchoose(2*n,n)-ref[2])<1e-9)
+  emit(paste0("fixed",n),ref)
+}
+emit("fixedInterior",tableLog(1,599,599,1))
+emit("fixedUnequal",tableLog(3,930,589,11))
