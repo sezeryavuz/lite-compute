@@ -22,6 +22,7 @@ from options import (
 )
 from precision import projected
 from readers import NUMBERS, censored, convert
+from row_io import BUFFER, line
 from tallies import Frequencies, Profile, level_text
 from units import multiplicative
 
@@ -268,6 +269,12 @@ def project(q, db, source):
             "Review conversion to binary64, including decimal rounding.",
         )
         projected(db, selection, params, cols, names, numeric)
+    if k in MODELS:
+        # The sampling key has already been checked for every selected
+        # record, including those with missing measurements. Only the
+        # ordinal and model terms belong in the numerical projection.
+        need(ids[-1] == unitkey, "UNIT_KEY")
+        ids = ids[:-1]
     # Preserve the full selection bitmap through its digest and the reproducible predicate.
     sql = (
         "SELECT ordinal,ancestry,("
@@ -299,10 +306,12 @@ def project(q, db, source):
     label_bytes = 0
     if paired:
         need(selected <= 2 * limits["v"], "VECTOR_LIMIT")
-    with open("matrix", "wb") as out:
+    integer_terms = k in MODELS and all(cols[i]["type"] == "int64" for i in ids)
+    remaining = limits["scratch"] // 2
+    with open("matrix", "wb", buffering=BUFFER) as out:
 
         def use(row):
-            nonlocal used
+            nonlocal used, remaining
             used += 1
             if k in MODELS:
                 need(
@@ -335,8 +344,12 @@ def project(q, db, source):
                 index = row[0] - 1
                 members[plane + index // 8] |= 1 << (index % 8)
             if not preview and not tally:
-                out.write(canonical([row[0], *(string(v) for v in row[1:])]) + b"\n")
-                need(out.tell() <= limits["scratch"] // 2, "SCRATCH")
+                # Count the exact encoded bytes before writing. Asking
+                # for the file position per row defeats buffering on some hosts.
+                item = line([row[0], *map(str if integer_terms else string, row[1:])])
+                need(len(item) <= remaining, "SCRATCH")
+                remaining -= len(item)
+                out.write(item)
 
         # Keep variable-width text and ancestry to a single decoded row.
         for row in iter(cur.fetchone, None):
@@ -349,7 +362,8 @@ def project(q, db, source):
             if members is not None:
                 index = oid - 1
                 members[index // 8] |= 1 << (index % 8)
-            if None in vals:
+            incomplete = None in vals
+            if incomplete:
                 metadata = json.loads(trace)
                 if type(metadata) is dict:
                     for cell in metadata.get("missing", []):
@@ -381,7 +395,7 @@ def project(q, db, source):
                 continue
             if isinstance(tally, Frequencies):
                 tally.observe(g, vals)
-            if k != "profile" and any(v is None for v in vals):
+            if k != "profile" and incomplete:
                 if len(missing_ids) < 64:
                     missing_ids.append(oid)
                 counts[g]["missing"] += 1

@@ -9,17 +9,12 @@ from collections import Counter
 import inference
 import linear
 import numpy as np
-from common import Reject, canonical, digest, exact_bits, need, real, unit
+from common import Reject, digest, exact_bits, need, real, unit
 from reductions import Moments, exact_dot, origin
+from row_io import BUFFER, line, matrix
 from scipy import linalg, stats
 from tallies import level_text
 from units import ABSOLUTE, difference, power_unit, product
-
-
-def matrix():
-    with open("matrix", "rb") as f:
-        for line in f:
-            yield json.loads(line)
 
 
 class Analysis:
@@ -42,9 +37,10 @@ class Analysis:
 
     def load(self):
         self.data = {i: [] for i in ["_id", *self.ids]}
+        appenders = [values.append for values in self.data.values()]
         for row in matrix():
-            for key, v in zip(self.data, row, strict=True):
-                self.data[key].append(v)
+            for append, v in zip(appenders, row, strict=True):
+                append(v)
         need(len(self.data["_id"]) == self.n, "ROW_COUNT")
 
     def vector(self, i):
@@ -60,7 +56,7 @@ class Analysis:
     def point(self, row):
         if len(self.result["diagnostics"]) < 40:
             self.result["diagnostics"].append(row)
-        self.out.write(canonical(row) + b"\n")
+        self.out.write(line(row))
 
     def groups(self):
         labels = self.r.get("contrast") or sorted(set(map(level_text, self.data[self.group])))
@@ -70,7 +66,7 @@ class Analysis:
 
     def execute(self):
         k = self.kind
-        with open("detail", "wb") as self.out:
+        with open("detail", "wb", buffering=BUFFER) as self.out:
             if k == "profile":
                 return self.report
             if k in ("frequency", "wilson", "chi_square", "fisher"):

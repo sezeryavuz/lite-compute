@@ -16,20 +16,16 @@ from common import Reject
 
 def check():
     header = {
-        "ids": ["y", "x", "sample"],
+        "ids": ["y", "x"],
         "result": {"counts": {"used": 5}, "warnings": [], "diagnostics": [], "hashes": {}},
     }
     q = {
-        "schema": {
-            "columns": [
-                {"id": k, "type": "int64" if k != "sample" else "id", "unit": "1"} for k in header["ids"]
-            ]
-        },
+        "schema": {"columns": [{"id": k, "type": "int64", "unit": "1"} for k in header["ids"]]},
         "recipe": {"method": "linear@1.0.3", "response": "y", "predictors": ["x"]},
     }
     Path("population.json").write_text(json.dumps(header))
     Path("matrix").write_text(
-        "".join(json.dumps([i, y, i, str(i)]) + "\n" for i, y in enumerate([1, 2, 6, 7, 10], 1))
+        "".join(json.dumps([i, str(y), str(i)]) + "\n" for i, y in enumerate([1, 2, 6, 7, 10], 1))
     )
     actual = linear.linalg.lstsq
 
