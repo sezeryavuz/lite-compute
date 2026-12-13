@@ -45,6 +45,7 @@ history to verify the revision references and count outcomes.
 | HC3 intervals | 960241c | passed | `secondary` and `thresholds`. Two designs, leverage rejection and [independent references](methods/secondary.md). |
 | Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
 | Independent interval diagnostics | 27ba249 | passed | `range_check.py`. 48 values, mirrored contrasts, two-group t identities. The R holds remain in effect. |
+| Finite range probabilities | b11c853 | failed | [Finite-df comparison](methods/discrepancies.md#where-the-implementations-diverge) on macOS. SciPy missed seven of 18 probabilities and four cutoffs. Exact bounds exclude two reported tails. Both procedures remain disabled. |
 | Multiplicity | 960241c | passed | `families`. Planned family, Holm, Benjamini–Hochberg, marginal intervals. |
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
 | Distribution operations | d4360f4 | passed | `math_checks` and `tails` on macOS. Six families, four operations, including explicit support boundaries. See separate count and continuous checks. |
@@ -77,9 +78,9 @@ history to verify the revision references and count outcomes.
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
-| Repeated software builds | 08612c0 | passed | Separate clean macOS arm64 checkouts from local and public Git. Matching 57,528,028-byte archive, inventory, provenance and checksums. |
+| Repeated software builds | ca36f57 | passed | Separate clean macOS arm64 checkouts from local and public Git. Matching 57,531,929-byte archive, inventory, provenance and checksums. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
-| Native Apple silicon | 08612c0 | passed | Clean local and GitHub checkouts on a 16 GiB M1 Pro. Installation, startup, replay, external client and both validation suites. Later numerical discrepancies are recorded separately. |
+| Native Apple silicon | ca36f57 | passed | Two clean macOS builds on the 16 GiB M1 Pro. Installation, startup, replay, disposable client and complete validation suites. Hardware targets remain separate. |
 | Native Linux amd64 | ca36f57 | passed | [Branch checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49174424820) and [draft checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49174428116) on standard runners, including the disconnected container rehearsal. Reference hardware remains unverified. |
 | Linux arm64 guest | c7b7d03 | passed | Disconnected Docker, one core, one GiB. Twelve contracts including numerical cancellation, ordinal tests, scaling, per-unit differences and condition thresholds. |
 | Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |

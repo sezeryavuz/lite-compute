@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Range grid on macOS | b11c853 | failed | `range_grid.py --diagnose` with SciPy 1.18.0. Seven probability and four cutoff discrepancies. All 192 signed contrast comparisons matched the adaptive integrals. |
+| Range grid with R defaults | 322a9ed | failed | R 4.6.2 on Linux arm64. Sixteen of 18 probabilities, 17 default cutoffs and 13 more tightly inverted cutoffs missed the adaptive comparison. |
+| Finite-df independent checks | b11c853 | passed | `range_grid.py`. Algebraic two-group identity, 60 decimal comparisons, 24 contrasts and [rational bounds](methods/discrepancies.md#independent-bounds-for-two-very-small-tails). Two clean generations of each R table matched exactly. Excluded one wrapper error during concurrent script editing. |
+| Previous standalone build comparison | ca36f57 | passed | Both clean macOS arm64 builds completed all suites. Offline archive SHA-256 `1bac3dd9b86918783df5544c7da605b99d6ae7223386df4090b0053f66755849`. Repeated installation, served study, disposable client and checks from GitHub. |
 | Provider restrictions during restore | 1828cb0 | passed | `TestNewerProviderFeedbackSurvivesRestore`, nine invalid windows, three race-tested packages and `recovery`. `upgrade` with ea834f9 read the newer three-day pause, reproduced earlier outputs and preserved withdrawal. |
 | Missing provider restriction on restore | 231a17b | failed | Rebuilt with the restore test from 1828cb0. Newer controls lost a three-day provider signal after the first day. |
 | Overlapping provider responses | 1828cb0 | passed | `go test -race -count=1 ./internal/provider` plus ten offline contracts on macOS. Earlier and later windows, delay at 503, rollback during 429, delayed retries and canaries. [Rules](operations/providers.md#free-use-controls). |
