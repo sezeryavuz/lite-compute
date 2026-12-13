@@ -203,7 +203,20 @@ def exercise(chrome, root):
         catalogue = c.get("/methods?limit=200")["items"]
         available = {m["id"] for m in catalogue if m["available"]}
         retirements = {old: method["id"] for method in catalogue for old in method["retired"]}
-        assert len(retirements) == 35
+        # Verify each mapping independently, including all three superseded
+        # distribution versions. A count alone cannot detect a substitution.
+        revisions = {
+            3: "linear hc3 pearson anova welch_anova one distribution",
+            2: "covariance paired welch student yuen",
+            1: "describe dot mann_whitney signed_rank fisher",
+        }
+        expected = {
+            f"{key}@1.0.{n}": f"{key}@1.0.{last}"
+            for last, names in revisions.items()
+            for key in names.split()
+            for n in range(last)
+        }
+        assert len(expected) == 36 and retirements == expected
         # No substitution during rendering. The current version is an explicit choice.
         assert page.evaluate(
             "items=>items.map(id=>retiredMethod(id)?.replacement)", list(retirements)
