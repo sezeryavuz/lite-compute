@@ -3,6 +3,8 @@ package api
 
 import (
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
+	"os"
+	"strconv"
 	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -133,8 +135,13 @@ func (s *Service) remote(c *call) answer {
 	data, obj, f := p.Do(c.r.Context(), c.p.ID, x.Confirmation, x.Action)
 	if f != nil {
 		switch f.Code {
-		case "METADATA_LIMIT", "SEARCH_LIMIT", "TRANSFER_LIMIT", "PACING", "GLOBAL_RATE", "SEARCH_RATE", "COOLDOWN", "BYTE_LIMIT", "IN_FLIGHT":
-			return answer{429, Map{"error": f}}
+		case "METADATA_LIMIT", "SEARCH_LIMIT", "TRANSFER_LIMIT", "PACING", "GLOBAL_RATE", "SEARCH_RATE", "COOLDOWN", "BYTE_LIMIT", "IN_FLIGHT", "UPSTREAM_LIMIT":
+			state := p.Status(c.p.ID)
+			if next, ok := state["earliestMs"].(Map)[x.Op].(int64); ok && next > 0 {
+				seconds := max(1, (next-state["nowMs"].(int64)+999)/1000)
+				c.w.Header().Set("Retry-After", strconv.FormatInt(seconds, 10))
+			}
+			return answer{429, Map{"error": f, "budget": state}}
 		case "CONFIRMATION":
 			return stale()
 		case "RIGHTS", "DISCONNECTED":
@@ -145,13 +152,16 @@ func (s *Service) remote(c *call) answer {
 	if obj != nil {
 		d, e := catalog.Data(s.store.DB, c.id())
 		if e != nil {
+			os.Remove(s.store.Path(*obj))
 			return hidden()
 		}
 		result := s.newDraft(c, d, *obj, data, 202)
-		if result.status == 201 {
-			draft := result.body.(catalog.Draft)
-			c.w.Header().Set("Location", "/api/v1/drafts/"+draft.ID)
-			result.status = 202
+		if result.status >= 400 {
+			// Remove only a failed draft with no committed reference.
+			var refs int
+			if s.store.DB.QueryRow("SELECT count(*) FROM parts WHERE object=?", obj.ID).Scan(&refs) == nil && refs == 0 {
+				os.Remove(s.store.Path(*obj))
+			}
 		}
 		return result
 	}

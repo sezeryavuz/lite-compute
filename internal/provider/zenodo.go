@@ -17,7 +17,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -25,7 +24,6 @@ import (
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
-var reviewUntil = time.Date(2027, 3, 13, 0, 0, 0, 0, time.UTC)
 var number = regexp.MustCompile("^[1-9][0-9]{0,17}$")
 var filename = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9 ._-]{0,199}$")
 var checksum = regexp.MustCompile("^(md5:[a-f0-9]{32}|sha256:[a-f0-9]{64})$")

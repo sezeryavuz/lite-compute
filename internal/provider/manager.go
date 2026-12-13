@@ -9,11 +9,19 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
+
+type progress struct{ bytes *atomic.Int64 }
+
+func (p progress) Write(data []byte) (int, error) {
+	p.bytes.Add(int64(len(data)))
+	return len(data), nil
+}
 
 type Action struct {
 	Op       string `json:"operation"`
@@ -41,6 +49,7 @@ type intent struct {
 	expires    time.Time
 }
 type Manager struct {
+	profile             profile
 	st                  *catalog.Store
 	mu                  sync.Mutex
 	now                 func() time.Time
@@ -53,11 +62,24 @@ type Manager struct {
 	operator, requested Allowance
 	last                string
 	lastAt              int64
+	received            atomic.Int64
+	expected            int64
+	fileGeneration      string
 }
 
-func New(st *catalog.Store, enable, simulate bool) (*Manager, error) {
+func New(st *catalog.Store, enable, simulate bool, ceilings ...Allowance) (*Manager, error) {
 	p := &Manager{st: st, now: time.Now, enabled: enable || simulate, simulated: simulate, operator: Defaults, requested: Defaults, previews: map[string]intent{}, searches: map[string]string{}}
-	p.operator.Cache = st.Limits.CacheMiB
+	if enable && simulate {
+		return nil, catalog.ErrConflict
+	}
+	p.profile = zenodoPolicy()
+	for _, a := range ceilings {
+		if !a.valid() {
+			return nil, catalog.ErrConflict
+		}
+		p.operator = p.operator.min(a)
+	}
+	p.operator.Cache = min(p.operator.Cache, st.Limits.CacheMiB)
 	if simulate {
 		p.wire = fixture{}
 	} else if enable {
@@ -72,6 +94,9 @@ func New(st *catalog.Store, enable, simulate bool) (*Manager, error) {
 	_, e := st.DB.Exec("UPDATE ledger SET state='uncertain' WHERE state='pending'")
 	return p, e
 }
+
+// Expire zeroes the session credential even when the owner stays idle.
+func (p *Manager) Expire() { p.mu.Lock(); defer p.mu.Unlock(); p.expire() }
 func (p *Manager) expire() {
 	if p.current.id != "" && p.current.expiry <= p.now().Unix() {
 		p.clear()
@@ -83,6 +108,9 @@ func (p *Manager) clear() {
 	}
 	clear(p.current.key)
 	p.current = session{}
+	p.expected = 0
+	p.received.Store(0)
+	p.fileGeneration = ""
 	clear(p.previews)
 	clear(p.searches)
 }
@@ -98,7 +126,7 @@ func (p *Manager) Connect(id string, expires int64, handle string, key []byte) (
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire()
-	if !p.enabled || expires <= p.now().Unix() || p.current.id != "" && p.current.id != id ||
+	if p.eligible("test", p.now()) != nil || id == "" || expires <= p.now().Unix() || p.current.id != "" && p.current.id != id ||
 		p.current.handle != handle || len(key) > 0 && (!p.simulated || len(key) < 16 || len(key) > 512) ||
 		len(key) == 0 && handle != "" {
 		return nil, Fail("PROFILE", "Check owner, handle, session and supported access class.")
@@ -121,7 +149,9 @@ func (p *Manager) Remove(id, handle string) bool {
 	p.clear()
 	return true
 }
-func (p *Manager) revision() string { return Digest([]any{p.requested, p.current.generation}) }
+func (p *Manager) revision() string {
+	return Digest([]any{p.requested, p.operator, p.current.generation, p.profile.Version})
+}
 func (p *Manager) Allowance(id, tag string, limits Allowance, reset bool) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -145,7 +175,7 @@ func (p *Manager) Status(id string) Map {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire()
-	effective := p.operator.min(p.requested)
+	effective := p.effective()
 	now := p.now()
 	used, e := count(p.st.DB, "zenodo", "", now.UnixMilli())
 	connected := p.current.id == id && id != ""
@@ -153,29 +183,61 @@ func (p *Manager) Status(id string) Map {
 	switch {
 	case e != nil:
 		reason = "LEDGER"
-	case !p.enabled:
-		reason = "OPERATOR_OFFLINE"
-	case !p.simulated && now.After(reviewUntil):
-		reason = "REVIEW_EXPIRED"
+	case p.eligible("test", now) != nil:
+		reason = p.eligible("test", now).Code
 	case !connected:
 		reason = "DISCONNECTED"
 	case used.Cooldown > now.UnixMilli():
 		reason = "COOLDOWN"
 	case used.Latest > now.UnixMilli():
 		reason = "CLOCK"
+	case used.Feedback.Known && used.Feedback.Remaining == 0:
+		reason = "UPSTREAM_LIMIT"
 	case effective.Metadata <= used.Metadata:
 		reason = "METADATA_LIMIT"
 	}
-	data := Map{"provider": "zenodo", "simulated": p.simulated, "allowed": p.enabled, "connected": connected,
-		"profile": "anonymous-read@1", "reviewed": "2026-12-13", "reviewUntil": reviewUntil.Format(time.DateOnly), "reason": reason,
+	data := Map{"provider": "zenodo", "simulated": p.simulated, "allowed": p.eligible("test", now) == nil, "connected": connected,
+		"registry": p.profile, "profile": p.profile.Version, "reviewed": p.profile.Reviewed, "reviewUntil": p.profile.Expires, "reason": reason,
 		"requested": p.requested, "operator": p.operator, "effective": effective, "usage": used,
 		"localRemaining":    Map{"metadata": max(0, effective.Metadata-used.Metadata), "files": max(0, effective.Transfers-used.Files), "bytes": max(0, effective.Bytes-used.Bytes)},
 		"providerRemaining": "unknown", "currency": "USD", "payable": 0, "persistence": false, "cache": "off",
 		"lastCode": p.last, "lastAt": p.lastAt, "revision": p.revision(), "windows": Map{"globalMinute": 48, "globalHour": 1600, "searchMinute": 24, "searchPaceMs": 2500, "globalPaceMs": 1250}}
+	data["capacity"] = dimensions(effective, p.requested, p.operator, used)
+	data["nowMs"] = now.UnixMilli()
+	next, reasons := Map{}, Map{}
+	for _, op := range p.profile.Operations {
+		next[op] = used.eligibleTime(effective, op, now.UnixMilli())
+		f := budget(effective, used, event{Op: op, Provider: "zenodo", Bytes: 1}, now.UnixMilli())
+		switch {
+		case reason != "" && !(op == "file" && reason == "METADATA_LIMIT"):
+			reasons[op] = reason
+		case f != nil:
+			reasons[op] = f.Code
+		case op == "file" && effective.Metadata <= used.Metadata:
+			reasons[op] = "PREFLIGHT_LIMIT"
+		case op == "search" && (effective.Page == 0 || effective.Attempts == 0):
+			reasons[op] = "SEARCH_LIMIT"
+		default:
+			reasons[op] = ""
+		}
+	}
+	data["earliestMs"] = next
+	data["blocked"] = reasons
+	if used.Feedback.Known {
+		data["providerRemaining"] = used.Feedback.Remaining
+	}
 	if connected {
 		data["handle"] = p.current.handle
 		data["expires"] = p.current.expiry
 		data["credential"] = len(p.current.key) > 0
+		if len(p.current.key) > 0 {
+			for _, op := range []string{"search", "lookup", "file"} {
+				reasons[op] = "SYNTHETIC_TEST_ONLY"
+			}
+		}
+		if p.fileGeneration == p.current.generation && p.expected > 0 {
+			data["transfer"] = Map{"received": p.received.Load(), "expected": p.expected, "active": used.PendingFiles > 0}
+		}
 	}
 	return data
 }
@@ -186,7 +248,7 @@ func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
 	if p.current.id != id || id == "" {
 		return nil, Fail("DISCONNECTED", "Enable the connection for this session first.")
 	}
-	l := p.requested.min(p.operator)
+	l := p.effective()
 	if a.Op == "search" && a.Page == 1 && a.Search != "" {
 		return nil, Fail("SEARCH", "Begin with a new search.")
 	}
@@ -194,8 +256,11 @@ func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
 	if err != nil {
 		return nil, err
 	}
-	if !p.simulated && p.now().After(reviewUntil) {
-		return nil, Fail("REVIEW_EXPIRED", "Review current access terms.")
+	if f := p.eligible(a.Op, p.now()); f != nil {
+		return nil, f
+	}
+	if len(p.current.key) > 0 && a.Op != "test" {
+		return nil, Fail("PROFILE", "The synthetic credential can authorize only a simulated test. Disconnect before using keyless operations.")
 	}
 	if a.Op == "search" && a.Page > 1 && p.searches[a.Search] != Sum([]byte(a.Term)) {
 		return nil, Fail("SEARCH", "Supply the original query and search ID.")
@@ -204,6 +269,13 @@ func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
 		return nil, Fail("SEARCH", "Restart this search.")
 	}
 	now := p.now()
+	used, e := count(p.st.DB, "zenodo", a.Search, now.UnixMilli())
+	if e != nil {
+		return nil, Fail("LEDGER", "Accounting unavailable.")
+	}
+	if a.Op == "file" && (a.File.Size > p.st.Limits.Source || a.File.Size > l.Bytes-used.Bytes || l.Transfers <= used.Files) {
+		return nil, Fail("FILE_BUDGET", "Check file size and transfer capacity before requesting a fresh record.")
+	}
 	for key, val := range p.previews {
 		if !val.expires.After(now) {
 			delete(p.previews, key)
@@ -223,7 +295,7 @@ func (p *Manager) Preview(id string, a Action) (Map, *Fault) {
 		remote = "local fixture"
 	}
 	return Map{"confirmation": token, "action": a, "destination": remote, "path": destination.RequestURI(), "access": auth,
-		"metadataAttempts": 1, "fileTransfers": map[bool]int{true: 1, false: 0}[a.Op == "file"], "deadlineSeconds": p.st.Limits.Deadline, "expires": now.Add(2 * time.Minute).Unix()}, nil
+		"capacity": dimensions(l, p.requested, p.operator, used), "earliestMs": used.eligibleTime(l, a.Op, now.UnixMilli()), "metadataAttempts": 1, "fileTransfers": map[bool]int{true: 1, false: 0}[a.Op == "file"], "deadlineSeconds": p.st.Limits.Deadline, "expires": now.Add(2 * time.Minute).Unix()}, nil
 }
 
 func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *catalog.Object, *Fault) {
@@ -244,7 +316,7 @@ func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *cat
 		p.searches[a.Search] = Sum([]byte(a.Term))
 	}
 	deadline := time.Duration(p.st.Limits.Deadline) * time.Second
-	ctx, cancel := context.WithTimeout(ctx, min(deadline, time.Until(time.Unix(p.current.expiry, 0))))
+	ctx, cancel := context.WithTimeout(ctx, min(deadline, time.Unix(p.current.expiry, 0).Sub(p.now())))
 	stop := context.AfterFunc(p.current.ctx, cancel)
 	p.mu.Unlock()
 	defer stop()
@@ -265,7 +337,7 @@ func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *cat
 			return nil, nil, f
 		}
 		rec, ok := metadata["record"].(Record)
-		if !ok || rec.Digest != a.Metadata || rec.DOI != a.DOI || !slices.Contains(rec.Files, *a.File) {
+		if !ok || rec.Digest != a.Metadata || rec.DOI != a.DOI || rec.License != d.Rights.License || !slices.Contains(rec.Files, *a.File) {
 			return nil, nil, Fail("SOURCE_CHANGED", "Review the current version and file details again.")
 		}
 		select {
@@ -282,15 +354,19 @@ func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *cat
 func (p *Manager) pace() int64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.requested.min(p.operator).Pace
+	return p.effective().Pace
 }
 
 func (p *Manager) send(ctx context.Context, generation string, a Action) (out Map, obj *catalog.Object, fault *Fault) {
 	p.mu.Lock()
 	p.expire()
 	now := p.now()
-	l := p.requested.min(p.operator)
-	if ctx.Err() != nil || p.current.generation != generation || generation == "" || p.wire == nil || !p.simulated && now.After(reviewUntil) {
+	l := p.effective()
+	if f := p.eligible(a.Op, now); f != nil {
+		p.mu.Unlock()
+		return nil, nil, f
+	}
+	if ctx.Err() != nil || p.current.generation != generation || generation == "" || p.wire == nil {
 		p.mu.Unlock()
 		return nil, nil, Fail("DISCONNECTED", "Review identity, deadline and route eligibility.")
 	}
@@ -307,11 +383,11 @@ func (p *Manager) send(ctx context.Context, generation string, a Action) (out Ma
 	req.Header.Set("Accept-Encoding", "identity")
 	req.Header.Set("User-Agent", "LiteCompute/0 (https://github.com/sezeryavuz/lite-compute)")
 	if len(p.current.key) > 0 {
-		if !p.simulated {
+		if !p.simulated || a.Op != "test" {
 			p.mu.Unlock()
 			return nil, nil, Fail("PROFILE", "Keyless source.")
 		}
-		req.Header.Set("Authorization", "Bearer "+string(p.current.key))
+
 	}
 	ev := event{ID: ID(), Provider: "zenodo", Op: a.Op, Search: a.Search}
 	if a.Op == "file" {
@@ -320,6 +396,25 @@ func (p *Manager) send(ctx context.Context, generation string, a Action) (out Ma
 	if f := p.reserve(ev, l, now.UnixMilli()); f != nil {
 		p.mu.Unlock()
 		return nil, nil, f
+	}
+	// The ledger transaction may have waited for a writer. Revalidate at
+	// the dispatch boundary. Before dispatch a cancellation costs nothing.
+	check := p.now()
+	if ctx.Err() != nil || check.Unix() >= p.current.expiry || p.eligible(a.Op, check) != nil || check.Before(now) {
+		err := p.unreserve(ev, check.UnixMilli())
+		p.mu.Unlock()
+		if err != nil {
+			return nil, nil, Fail("LEDGER", "Reconcile the unsent reservation.")
+		}
+		return nil, nil, Fail("INTERRUPTED", "No provider request was dispatched.")
+	}
+	if a.Op == "file" {
+		p.fileGeneration = generation
+		p.expected = ev.Bytes
+		p.received.Store(0)
+	}
+	if len(p.current.key) > 0 {
+		req.Header.Set("Authorization", "Bearer "+string(p.current.key))
 	}
 	p.mu.Unlock()
 	var header http.Header
@@ -344,6 +439,9 @@ func (p *Manager) send(ctx context.Context, generation string, a Action) (out Ma
 		p.last = state
 		p.lastAt = p.now().Unix()
 		if p.finish(ev, size, state, header, status) != nil {
+			if obj != nil {
+				os.Remove(p.st.Path(*obj))
+			}
 			out = nil
 			obj = nil
 			fault = Fail("LEDGER", "Reconcile usage before retrying.")
@@ -367,7 +465,7 @@ func (p *Manager) send(ctx context.Context, generation string, a Action) (out Ma
 		if resp.ContentLength != ev.Bytes {
 			return nil, nil, Fail("LENGTH", "The provider changed the declared file size.")
 		}
-		o, n, f := receive(p.st, resp.Body, *a.File)
+		o, n, f := receive(p.st, io.TeeReader(resp.Body, progress{&p.received}), *a.File)
 		size = n
 		if f != nil {
 			return nil, nil, f

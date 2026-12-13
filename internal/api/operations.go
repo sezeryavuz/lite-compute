@@ -111,7 +111,7 @@ func (s *Service) prior(c *call, status int, target string) answer {
 		return ok(Map{"reachable": true, "credentialVerified": false, "previousStatus": status})
 	}
 	if strings.Contains(c.r.URL.Path, "/providers/zenodo/searches") || strings.Contains(c.r.URL.Path, "/records/") || strings.HasSuffix(c.r.URL.Path, "/preview") || strings.HasSuffix(c.r.URL.Path, "/previews") || strings.HasSuffix(c.r.URL.Path, "/clients") {
-		return expired
+		return answer{410, Map{"error": Fail("ARTIFACT_EXPIRED", "The result was not retained. Review before starting a new request."), "previousStatus": status, "replayed": true}}
 	}
 	return ok(Map{"previousStatus": status, "replayed": true})
 }

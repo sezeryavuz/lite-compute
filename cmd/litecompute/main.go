@@ -24,6 +24,7 @@ import (
 	"github.com/sezeryavuz/lite-compute/internal/api"
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/provider"
 	"github.com/sezeryavuz/lite-compute/internal/runner"
 	"github.com/sezeryavuz/lite-compute/internal/verification"
 )
@@ -76,6 +77,7 @@ func run() error {
 	profile := fs.String("profile", "", "laptop, small or large")
 	port := fs.Int("port", 8761, "loopback port, or zero for a free port")
 	disabled := fs.String("disable", "", "comma-separated versioned method IDs")
+	providerFile := fs.String("provider-limits", "", "non-secret JSON limits for public reads")
 	live := fs.Bool("zenodo", false, "permit separately confirmed public Zenodo operations")
 	sim := fs.Bool("simulate-providers", false, "synthetic in-process provider only")
 	hosted := fs.Bool("hosted", false, "hosted mode with a mounted volume and authenticated gateway")
@@ -84,6 +86,10 @@ func run() error {
 	}
 	if *live && *sim {
 		return errors.New("choose zero or one provider mode")
+	}
+	providerLimits, failure := provider.OperatorLimits(*providerFile)
+	if failure != nil {
+		return errors.New(failure.Message)
 	}
 	bind := "127.0.0.1"
 	host := ""
@@ -154,7 +160,7 @@ func run() error {
 	}
 	auth, code := api.NewAccess(verifier)
 	auth.Gateway = gateway
-	app, e := api.New(st, engine, auth, host, env, *live, *sim, strings.Split(*disabled, ","))
+	app, e := api.New(st, engine, auth, host, env, *live, *sim, strings.Split(*disabled, ","), providerLimits)
 	if e != nil {
 		return errors.New("could not reconcile jobs")
 	}

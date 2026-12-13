@@ -81,6 +81,7 @@ func (s *Service) expiry() {
 		case <-s.ctx.Done():
 			return
 		case <-t.C:
+			s.providers.Expire()
 			if Now()%60 == 0 {
 				s.auth.roster("")
 			}

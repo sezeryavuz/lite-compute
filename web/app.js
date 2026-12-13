@@ -27,6 +27,7 @@ const decoder = new TextDecoder("utf-8",{fatal:true});
 const hash = async data => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),
   n=>n.toString(16).padStart(2,"0")).join("");
 function show(html) {
+  if($("#secret"))$("#secret").value="";
   main.innerHTML=html;
   main.focus({preventScroll:true});
   window.scrollTo(0,0);
@@ -421,32 +422,42 @@ async function settings(){
   if(!el)return;
   const use=p.usage;
   const fields=Object.entries(p.requested).map(([k,v])=>field("pref-"+k,k,v,"number")).join("");
-  const rows=[["Metadata attempts",use.metadata,p.effective.metadataAttempts24h,p.localRemaining.metadata],
-    ["File attempts",use.transfers,p.effective.transfers24h,p.localRemaining.files],
-    ["Payload bytes",use.bytes,p.effective.bytes24h,p.localRemaining.bytes]];
+  const stamp=ms=>ms&&Number.isFinite(new Date(ms).getTime())?new Date(ms).toISOString():"—";
+  const labels={metadata:"Metadata attempts",transfers:"File attempts",bytes:"Payload bytes",concurrency:"In flight",paceMs:"Pace (ms)",pageSize:"Page size",searchAttempts:"Attempts per search",cacheMiB:"Cache MiB",cacheHours:"Cache hours"};
+  const rows=["metadata","transfers","bytes"].map(key=>{
+    const x=p.capacity[key];
+    return [labels[key],x.used,x.reserved,x.effective,x.remaining];
+  });
+  const blocking=Object.entries(p.blocked).map(([op,reason])=>[op,reason||"Ready for review",stamp(p.earliestMs[op])]);
   el.innerHTML='<div class="split"><div>'+panel('<span class="kicker">'+(p.simulated?"Local simulation":"Anonymous public reads")+'</span><h2>Zenodo</h2>'+
     '<p>'+(p.connected?"Connected for this session":"Local only")+' · USD 0 provider fees · '+esc(p.reason||"Ready for review")+'</p>'+
     '<p>Only explicit tests, public search terms and approved file requests can leave the installation. The provider sees your IP address. Use only for permitted non-military purposes.</p>'+
     '<p>Policy reviewed '+esc(p.reviewed)+'. File rights require separate review. No password or token is needed for public reads.</p>'+
     (p.connected?'<div class="actions">'+button("test","Preview test")+button("disconnect","Disconnect")+'</div>'+
-    field("term","Public search words")+button("find","Preview search",true):p.allowed?button("connect","Enable for this session",true):'<p>Network access is disabled by the operator.</p>')+
+    (p.credential?"<p>This synthetic credential supports only the local test. Disconnect to choose keyless public reads.</p>":field("term","Public search words")+button("find","Preview search",true)):p.allowed?button("connect","Enable for this session",true):'<p>Network access is disabled by the operator.</p>')+
     '<div id="confirmRemote"></div>')+
     (p.simulated?panel('<h2>Synthetic credential test</h2><p>Use a generated fake value only. Host operators can observe process memory. Session storage expires on sign-out or restart. Disconnect locally and revoke any real grants separately at the provider.</p>'+
       '<p>'+(p.credential?"Configured · masked":"No credential stored")+'</p>'+
       label("Synthetic token",'<input type="password" id="secret" autocomplete="off" spellcheck="false" minlength="16" maxlength="512">')+
       button("credential",p.credential?"Replace token":"Add fake token")+(p.credential?button("remove","Delete token"):"")):"")+
-      '</div><div>'+panel('<h2>Rolling 24 hours</h2>'+table(["Pool","Used","Limit","Left"],rows)+
+      '</div><div>'+panel('<h2>Rolling 24 hours</h2>'+table(["Pool","Used","Reserved","Limit","Left"],rows)+
       '<p>'+use.pending+' in flight · '+use.reservedBytes+' bytes reserved. Provider daily allowance unknown.</p>'+
-      '<p>Next local capacity · '+(use.nextCapacityMs?new Date(use.nextCapacityMs).toISOString():"No active window")+'</p>'+
+      '<p>Next local release · '+(use.nextCapacityMs?stamp(use.nextCapacityMs):"No active window")+'</p>'+
       '<p>Last attempt · '+esc(p.lastCode||"none")+' · Metadata cache off</p>'+
-      details("Active windows and limits",{usage:use,operator:p.operator,effective:p.effective,windows:p.windows})+
+      (p.transfer?'<p>Last file · '+p.transfer.received+' of '+p.transfer.expected+' bytes received.</p>':"")+
+      table(["Operation","Availability","Check again (UTC)"],blocking)+
+      '<details><summary>How limits are applied</summary>'+
+      table(["Pool","Requested","Operator","Effective","Bound by","Next release (UTC)"],Object.entries(p.capacity).map(([k,v])=>[labels[k],v.requested,v.operator,v.effective,v.binding,stamp(v.nextReleaseMs)]))+
+      '<p>Times show the next known release. Other users on the same IP can reduce the upstream balance.</p></details>'+
+      details("Current policy and rate windows",{policy:p.registry,usage:use,windows:p.windows})+
+      (p.connected?"<p>Expires · "+stamp(p.expires*1000)+". Disconnect stops pending transfers and discards the local session. Already sent requests still count.</p>":"")+
       '<details><summary>Change preferences</summary><p>Lower limits win. Changing settings retains earlier consumption.</p><div class="fields">'+fields+'</div>'+
       button("apply","Save limits")+button("reset","Review defaults")+'<div id="resetPreview"></div></details>')+'</div></div><div id="hits"></div>';
   if($("#connect"))bind("#connect",async()=>{await post(zen+"/connect",{confirm:true});await settings()});
   if(p.connected){
     bind("#disconnect",async()=>{await post(zen+"/disconnect");await settings()});
     bind("#test",()=>previewRemote({operation:"test"}));
-    bind("#find",()=>previewRemote({operation:"search",term:$("#term").value,page:1,size:p.effective.pageSize}));
+    if($("#find"))bind("#find",()=>previewRemote({operation:"search",term:$("#term").value,page:1,size:p.effective.pageSize}));
   }
   if(p.simulated){
     bind("#credential",async()=>{
@@ -477,7 +488,17 @@ async function previewRemote(action,dataset){
   $("#send").focus();
   bind("#send",async()=>{
     const path=testing?zen+"/tests":searching?online+"/searches":"/datasets/"+action.dataset+"/fetches";
-    const response=await post(path,{...action,confirmation});
+    if(action.operation==="file"){
+      target.insertAdjacentHTML("beforeend",button("progress","Check progress")+'<p id="transferStatus" role="status"></p>');
+      bind("#progress",async()=>{
+        const p=await get("/settings/providers");
+        $("#transferStatus").textContent=p.transfer?p.transfer.received+" of "+p.transfer.expected+" bytes received.":"Checking version and rights.";
+      });
+    }
+    let response;
+    try{response=await post(path,{...action,confirmation})}
+    catch(err){await settings();throw err}
+    if(!target.isConnected)return;
     await settings();
     if(testing){
       $("#hits").innerHTML=panel("<h2>Reachable</h2><p>A public response does not verify a credential.</p>");

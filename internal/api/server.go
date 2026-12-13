@@ -130,14 +130,14 @@ func send(w http.ResponseWriter, a answer) {
 	if a.status == 0 {
 		return
 	}
-	if a.status == 429 {
+	if a.status == 429 && w.Header().Get("Retry-After") == "" {
 		w.Header().Set("Retry-After", "2")
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(a.status)
 	_, _ = w.Write(Canon(a.body))
 }
-func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map, live, sim bool, disabled []string) (*Service, error) {
+func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env Map, live, sim bool, disabled []string, ceiling provider.Allowance) (*Service, error) {
 	ctx, stop := context.WithCancel(context.Background())
 	s := &Service{disabled: disabled, ticketKey: ID(), store: st, engine: engine, auth: auth, host: host, mux: http.NewServeMux(), env: env, ctx: ctx, stop: stop}
 	s.origin = "http://" + host
@@ -180,7 +180,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /methods/{id}", "methods:read", s.methods)
 	s.route("POST /datasets/{id}/revoke", "owner", s.revoke)
 	s.exportRoutes()
-	pm, err := provider.New(st, live, sim)
+	pm, err := provider.New(st, live, sim, ceiling)
 	if err != nil {
 		stop()
 		return nil, err

@@ -141,7 +141,9 @@ func (s *Service) newDraft(c *call, d Dataset, raw Object, origin Map, status in
 	if e != nil {
 		return problem(e)
 	}
-	return created(u)
+	c.w.Header().Set("Location", "/api/v1/drafts/"+u.ID)
+	c.tag(Digest(u))
+	return answer{status, u}
 }
 func (s *Service) draft(c *call) answer {
 	var u Draft

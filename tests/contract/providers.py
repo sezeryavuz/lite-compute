@@ -4,6 +4,7 @@
 import json
 import tempfile
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from client import Client, rights, service
@@ -61,11 +62,23 @@ def main():
             )
             preview = c.post(root + "/previews", action)
             time.sleep(1.3)
-            draft = c.post(
-                "/datasets/" + d + "/fetches",
-                dict(**action, confirmation=preview["confirmation"]),
-                expected=202,
-            )
+            fetch_key = uuid.uuid4().hex
+
+            def fetch(_):
+                response, h = c.call(
+                    "POST",
+                    "/datasets/" + d + "/fetches",
+                    dict(**action, confirmation=preview["confirmation"]),
+                    expected=202,
+                    key=fetch_key,
+                )
+                assert h["Location"] == "/api/v1/drafts/" + response["id"]
+                return response
+
+            with ThreadPoolExecutor(10) as pool:
+                attempts = list(pool.map(fetch, range(20)))
+            assert len({row["id"] for row in attempts}) == 1
+            draft = attempts[0]
             schema = dict(
                 format="csv",
                 columns=[
@@ -79,6 +92,26 @@ def main():
             assert v["origin"]["metadataDigest"] == rec["metadataDigest"]
             status = c.get(settings)
             assert status["usage"]["metadata"] == 3 and status["usage"]["transfers"] == 1
+            assert (
+                status["transfer"]["received"]
+                == status["transfer"]["expected"]
+                == rec["files"][0]["size"]
+            )
+            assert status["capacity"]["metadata"]["remaining"] == 37
+            assert status["effective"]["cacheMiB"] == 0
+            c.post(
+                "/datasets/" + d + "/fetches",
+                dict(**action, confirmation=preview["confirmation"]),
+                expected=410,
+                key=fetch_key,
+            )
+            c.post(
+                "/datasets/" + d + "/fetches",
+                dict(action, recordId="2", confirmation=preview["confirmation"]),
+                expected=409,
+                key=fetch_key,
+            )
+            assert c.get(settings)["usage"] == status["usage"]
             assert canary not in json.dumps(status)
             old, h = c.call("GET", settings)
             limits = dict(old["requested"], metadataAttempts24h=2)

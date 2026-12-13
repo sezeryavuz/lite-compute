@@ -38,21 +38,29 @@ func (l Allowance) min(b Allowance) Allowance {
 }
 
 type usage struct {
-	Metadata    int   `json:"metadata"`
-	Files       int   `json:"transfers"`
-	Bytes       int64 `json:"bytes"`
-	Pending     int   `json:"pending"`
-	Reserved    int64 `json:"reservedBytes"`
-	Minute      int   `json:"minute"`
-	Hour        int   `json:"hour"`
-	Searches    int   `json:"searchMinute"`
-	Attempts    int   `json:"searchAttempts"`
-	Latest      int64 `json:"latestMs"`
-	First       int64 `json:"firstMs"`
-	GlobalStart int64 `json:"globalStartMs"`
-	SearchStart int64 `json:"searchStartMs"`
-	Next        int64 `json:"nextCapacityMs"`
-	Cooldown    int64 `json:"cooldownMs"`
+	Feedback     feedback `json:"observed"`
+	PendingFiles int      `json:"pendingFiles"`
+	MetaNext     int64    `json:"metadataReleaseMs"`
+	FileNext     int64    `json:"transferReleaseMs"`
+	ByteNext     int64    `json:"byteReleaseMs"`
+	MinuteNext   int64    `json:"minuteReleaseMs"`
+	HourNext     int64    `json:"hourReleaseMs"`
+	SearchNext   int64    `json:"searchReleaseMs"`
+	Metadata     int      `json:"metadata"`
+	Files        int      `json:"transfers"`
+	Bytes        int64    `json:"bytes"`
+	Pending      int      `json:"pending"`
+	Reserved     int64    `json:"reservedBytes"`
+	Minute       int      `json:"minute"`
+	Hour         int      `json:"hour"`
+	Searches     int      `json:"searchMinute"`
+	Attempts     int      `json:"searchAttempts"`
+	Latest       int64    `json:"latestMs"`
+	First        int64    `json:"firstMs"`
+	GlobalStart  int64    `json:"globalStartMs"`
+	SearchStart  int64    `json:"searchStartMs"`
+	Next         int64    `json:"nextCapacityMs"`
+	Cooldown     int64    `json:"cooldownMs"`
 }
 type event struct {
 	ID, Provider, Op, Search string
@@ -79,6 +87,22 @@ func count(q query, provider, search string, now int64) (usage, error) {
 		return u, e
 	}
 	e = q.QueryRow("SELECT coalesce(max(until_ms),0) FROM cooldown WHERE bucket IN (?, '*')", provider).Scan(&u.Cooldown)
+	if e != nil {
+		return u, e
+	}
+	u.Feedback, e = observed(q, provider, now)
+	if e != nil {
+		return u, e
+	}
+	e = q.QueryRow(`SELECT count(*) FILTER (WHERE op='file' AND state='pending'),
+ coalesce(min(time+86400000) FILTER(WHERE op!='file' AND time>?),0),
+ coalesce(min(time+86400000) FILTER(WHERE op='file' AND time>?),0),
+ coalesce(min(time+86400000) FILTER(WHERE op='file' AND bytes>0 AND time>?),0),
+ coalesce(min(time+60000) FILTER(WHERE provider=? AND time>?),0),
+ coalesce(min(time+3600000) FILTER(WHERE provider=? AND time>?),0),
+ coalesce(min(time+60000) FILTER(WHERE provider=? AND op='search' AND time>?),0)
+ FROM ledger`, now-day, now-day, now-day, provider, now-60000, provider, now-hour, provider, now-60000).
+		Scan(&u.PendingFiles, &u.MetaNext, &u.FileNext, &u.ByteNext, &u.MinuteNext, &u.HourNext, &u.SearchNext)
 	if u.First > 0 {
 		u.Next = u.First + day
 	}
@@ -93,6 +117,9 @@ func budget(l Allowance, u usage, ev event, now int64) *Fault {
 	}
 	if u.Cooldown > now {
 		return Fail("COOLDOWN", "Wait for the provider cooldown.")
+	}
+	if f := u.Feedback; f.Until > now && (f.Known && f.Remaining == 0 || f.PerMinute > 0 && (u.Minute >= f.PerMinute || u.GlobalStart > 0 && (now-u.GlobalStart)*int64(f.PerMinute) < 60000)) {
+		return Fail("UPSTREAM_LIMIT", "Observed shared-IP capacity is lower. Wait for its next window.")
 	}
 	if u.Latest != 0 && now-u.Latest < l.Pace {
 		return Fail("PACING", "Wait for the shared start interval.")
@@ -135,6 +162,12 @@ func (p *Manager) reserve(ev event, l Allowance, now int64) *Fault {
 		if p.st.Free() < p.st.Limits.Reserve+8*MiB {
 			return fmt.Errorf("disk reserve")
 		}
+		if f := u.Feedback; f.Known {
+			f.Remaining--
+			if e = storeFeedback(tx, ev.Provider, f); e != nil {
+				return e
+			}
+		}
 		_, e = tx.Exec("INSERT INTO ledger VALUES (?,?,?,?,?,?,'pending')", ev.ID, ev.Provider, ev.Op, ev.Search, now, ev.Bytes)
 		return e
 	})
@@ -160,6 +193,9 @@ func cooldown(h http.Header, now int64, strikes int, jitter int64) int64 {
 }
 func (p *Manager) finish(ev event, n int64, state string, h http.Header, status int) error {
 	return p.st.Tx(func(tx *sql.Tx) error {
+		if e := observe(tx, ev.Provider, h, p.now().UnixMilli()); e != nil {
+			return e
+		}
 		if status == 429 || h.Get("X-RateLimit-Remaining") == "0" {
 			var strikes int
 			_ = tx.QueryRow("SELECT strikes FROM cooldown WHERE bucket='*'").Scan(&strikes)
@@ -169,7 +205,13 @@ func (p *Manager) finish(ev event, n int64, state string, h http.Header, status 
 				return e
 			}
 		}
-		_, e := tx.Exec("UPDATE ledger SET bytes=?,state=? WHERE id=? AND state='pending'", n, state, ev.ID)
-		return e
+		result, e := tx.Exec("UPDATE ledger SET bytes=?,state=? WHERE id=? AND state='pending'", n, state, ev.ID)
+		if e != nil {
+			return e
+		}
+		if changed, e := result.RowsAffected(); e != nil || changed != 1 {
+			return fmt.Errorf("missing reservation")
+		}
+		return nil
 	})
 }
