@@ -6,6 +6,16 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Implementation hashes | 9fde264 | passed | `stages.py` independently hashed source bytes, rejected damaged pins and identified reader, preparation and numerical changes on macOS arm64 |
+| Previous development build | 9fde264 | passed | `upgrade.py` opened records from ea834f9, checked unchanged exports, classified the new reader and verified both old replays after rollback |
+| Units and precision | 9fde264 | passed | `quantities.py` checked temperature differences, compound dimensions, precision, underflow and artificial ties. `interpretation.py` checked censoring, carried reasons and source offsets |
+| Linux arm64 interpretation | 4ed4b93 | passed | Disconnected local image b3f65114d34b, capped at 1 GiB. Interpretation, transformation, lineage and canary suites |
+| Import label | 4ed4b93 | failed | The browser contract expected the former sentinel label after a wording change |
+| Reviewed count and reason | ecf6609 | passed | Visible table cell verified during narrow-screen import, including the selected missingness reason and count |
+| Linux worker sampling | 2a6c93e | failed | [Branch job](https://github.com/sezeryavuz/lite-compute/actions/runs/49130151720) lost process visibility at one environment read. Aggregate failed closed |
+| PR worker sampling | 2a6c93e | passed | [Pull request](https://github.com/sezeryavuz/lite-compute/actions/runs/49130156599), four jobs successful. Neither event retained artifacts |
+| Complete canary sample | 8ecc5b4 | passed | Three isolated Linux arm64 trials with the 8d5f2e7 image. A partial or denied sample cannot count. macOS arm64 contract also passed |
+| Independent reference additions | 06860cc | passed | `tests/science/reference.sh` reproduced prior vectors and added three fractional tables and three ordinal statistics in R 4.6.2. The small Wilson reference emits an approximation warning |
 | Standalone development install | dc4e9a0 | passed | Fresh remote clone, macOS arm64. Documented start and reopen, full source, package, independent references, REST and seven browser suites. 57,253,064 archive bytes, 174,178,851 installed |
 | Native Ubuntu 24.04 amd64 | dc4e9a0 | passed | [Branch validation](https://github.com/sezeryavuz/lite-compute/actions/runs/49126863736) and [PR checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49126867769), four successes each including aggregate, zero retained artifacts. [Trial scope](evidence/disconnected.md#amd64-runner-trial) |
 | Reference graph damage | ea834f9 | passed | `damage.py` verified 22 independently damaged catalogues rejected before cleanup despite valid SQLite pages and foreign keys |
@@ -15,7 +25,7 @@ remain under review. Unmeasured targets stay open.
 | Source quickstart | c1ec458 | passed | Two starts with the documented launcher and default port on macOS arm64. Control-C, reopen, read the original and verify Motion exactly. Full standalone check suite including all seven browser suites |
 | Responsive walkthrough | c1ec458 | passed | Synthetic studies on 2b65241, 320 px and desktop, light and dark. `tests/maintenance/artwork.py` verifies the digest, labels and geometry |
 | Preparation form | c1ec458 | passed | `prepare_browser.py` covers calculated quantities, conversion, duplicate-key stop, multi-source replay and withdrawal |
-| REST description | ea834f9 | passed | [61 operations](api.md) and 133 schemas. `apispec.py` checks local references and route coverage, `interface.py` checks live local wire shapes and review headers |
+| REST description | 9fde264 | passed | [61 operations](api.md) and 135 schemas. `apispec.py` checks local references and route coverage, `interface.py` checks live local wire shapes and review headers |
 | Unsupported secret submission | e4d9945 | passed | `providers.py` withheld the entire body with Expect and received 403. Simulated credential rotation and canary checks on macOS |
 | Offline package | e4d9945 | passed | Clean macOS arm64 archive 57,250,952 bytes, installed 174,161,583. Verified checksums, SPDX inventory and unsigned provenance, unpacked example and fresh replay |
 | Gross service estimates | 732729c | passed | [Hypothetical scenarios](operations/hosting.md#gross-monthly-estimate-in-usd), unit prices and malformed inputs in `tests/maintenance/usage.py` |
