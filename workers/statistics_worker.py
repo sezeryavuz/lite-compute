@@ -1,0 +1,197 @@
+"""Numerical stage. Inputs are the bounded, ordered projection from the data worker."""
+import hashlib
+import json
+import math
+import warnings
+from collections import Counter, defaultdict
+from decimal import Decimal
+
+import numpy as np
+from scipy import stats, linalg, special
+from scipy.stats.contingency import odds_ratio
+from common import Reject, canonical, digest, exact_bits, need, real, unit
+from expressions import product
+from readers import NUMBERS
+
+
+def matrix():
+    with open("matrix","rb") as f:
+        for line in f:
+            yield json.loads(line)
+
+
+class Analysis:
+    def __init__(self,q):
+        with open("population.json","rb") as f:
+            header=json.load(f)
+        self.r=q["recipe"]
+        self.kind=self.r["method"].split("@")[0]
+        self.cols={c["id"]:c for c in q["schema"]["columns"]}
+        self.ids=header["ids"]
+        self.result=header["result"]
+        self.design=self.r.get("design",{})
+        self.warnings=self.result["warnings"]
+        self.n=self.result["counts"]["used"]
+        self.y=self.r.get("response")
+        self.unit=unit(self.cols[self.y]) if self.y else ""
+        self.group=self.r.get("group")
+        self.independent=self.design.get("kind") in ("independent","paired")
+
+    def load(self):
+        self.data={i:[] for i in ["_id",*self.ids]}
+        for row in matrix():
+            for key,v in zip(self.data,row,strict=True):
+                self.data[key].append(v)
+        need(len(self.data["_id"])==self.n,"ROW_COUNT")
+
+    def vector(self,i):
+        v=np.asarray(self.data[i],dtype=np.float64)
+        need(np.isfinite(v).all(),"NONFINITE")
+        return v
+
+    def point(self,row):
+        if len(self.result["diagnostics"])<40:
+            self.result["diagnostics"].append(row)
+        self.out.write(canonical(row)+b"\n")
+
+    def groups(self):
+        labels=self.r.get("contrast") or sorted(set(map(str,self.data[self.group])))
+        values=self.vector(self.y)
+        g=np.asarray(self.data[self.group],dtype=str)
+        return labels,[values[g==label] for label in labels]
+
+    def execute(self):
+        k=self.kind
+        with open("detail","wb") as self.out:
+            if k=="profile":return self.profile()
+            if k in ("frequency","wilson","chi_square","fisher"):return self.frequency()
+            if k=="moments":return self.moments()
+            self.load()
+            if k=="describe":return self.describe()
+            if k in ("dot","norm"):
+                x=self.vector(self.r["x"])
+                u=unit(self.cols[self.r["x"]])
+                if k=="dot":
+                    y=self.vector(self.r["y"])
+                    return dict(value=real(np.dot(x,y)),unit=product(u,unit(self.cols[self.r["y"]])),alignment="same row")
+                return dict(value=real(linalg.norm(x)),unit=u)
+            raise Reject("METHOD","The method is not installed.")
+
+    def profile(self):
+        patterns=Counter()
+        missing=Counter()
+        distinct=set()
+        overflow=unknown=0
+        key=self.design.get("unitKey")
+        for row in matrix():
+            pattern=[]
+            for i,v in zip(self.ids,row[1:],strict=True):
+                if v is None:
+                    pattern.append(i)
+                    missing[i]+=1
+                if i==key:
+                    if v is None:unknown+=1
+                    else:distinct.add(v)
+            k=tuple(pattern)
+            if len(patterns)<1000 or k in patterns:patterns[k]+=1
+            else:overflow+=1
+        return dict(records=self.n,distinctUnits=len(distinct) if key else None,
+                    duplicates=self.n-unknown-len(distinct) if key else None,unknownUnitKeys=unknown if key else None,
+                    missing=missing,patterns=[dict(columns=list(k),n=v) for k,v in patterns.items()],overflow=overflow)
+
+    def frequency(self):
+        rows=Counter()
+        cols=Counter()
+        cells=Counter()
+        i=self.ids.index(self.y)+1
+        j=self.ids.index(self.group)+1 if self.group else None
+        for record in matrix():
+            y=str(record[i])
+            g=str(record[j]) if j else "all"
+            rows[g]+=1
+            cols[y]+=1
+            cells[g,y]+=1
+            need(len(rows)<=100 and len(cols)<=(100 if j else 10000),"CATEGORY_LIMIT")
+        groups=sorted(rows)
+        levels=sorted(cols)
+        if self.kind=="wilson":
+            need(len(levels)<=2 and self.r["event"] in set(self.cols[self.y].get("levels",levels)),"EVENT")
+            count=cols[self.r["event"]]
+            n=self.n
+            z=stats.norm.ppf(.975)
+            p=count/n
+            center=(p+z*z/(2*n))/(1+z*z/n)
+            radius=z*math.sqrt(p*(1-p)/n+z*z/(4*n*n))/(1+z*z/n)
+            return dict(estimate=p,events=count,denominator=n,interval=[max(0.,center-radius),min(1.,center+radius)],
+                        intervalType="Wilson score, 95%",unit="1")
+        out=dict(rowMargins=rows,columnMargins=cols,eligible=self.n,unknown=self.result["counts"]["selected"]-self.n)
+        if self.kind=="frequency":
+            out["cells"]=[dict(group=g,level=y,n=cells[g,y],row=cells[g,y]/rows[g],
+                       column=cells[g,y]/cols[y],total=cells[g,y]/self.n) for g in groups for y in levels]
+            return out
+        raise Reject("METHOD","The method is not installed.")
+
+    def moments(self):
+        # Shift to the first observation before Welford updates to keep low
+        # variance with large offsets measurable in binary64.
+        ddof=self.r.get("ddof",1)
+        need(ddof in (0,1))
+        groups={}
+        for row in matrix():
+            g=str(row[self.ids.index(self.group)+1]) if self.group else "all"
+            x=real(row[self.ids.index(self.y)+1])
+            n,origin,mean,m2,lo,hi=groups.get(g,(0,x,0.,0.,x,x))
+            n+=1
+            dx=(x-origin)-mean
+            mean+=dx/n
+            m2+=dx*((x-origin)-mean)
+            groups[g]=(n,origin,mean,m2,min(lo,x),max(hi,x))
+        result={}
+        for g,(n,z,a,m2,lo,hi) in groups.items():
+            var=m2/(n-ddof) if n>ddof else None
+            result[g]=dict(n=n,mean=z+a,sum=n*(z+a) if self.unit not in ("°C","K") else None,
+                           min=lo,max=hi,variance=var,sd=math.sqrt(var) if var is not None else None)
+        return dict(groups=result,unit=self.unit,varianceUnit=self.unit+"^2",ddof=ddof)
+
+    def describe(self):
+        result=self.moments()
+        probs=list(map(real,self.r.get("quantiles",[.25,.5,.75])))
+        need(0<len(probs)<=100 and all(0<=p<=1 for p in probs),"QUANTILES")
+        values=self.vector(self.y)
+        for g,stats_g in result["groups"].items():
+            indices=[i for i in range(self.n) if not self.group or str(self.data[self.group][i])==g]
+            a=values[indices]
+            q1,mid,q3=np.quantile(a,[.25,.5,.75],method="linear")
+            iqr=q3-q1
+            lo=q1-1.5*iqr
+            hi=q3+1.5*iqr
+            stats_g.update(median=mid,mad=np.median(abs(a-mid)),iqr=iqr,q1=q1,q3=q3,
+                           probabilities=probs,quantiles=np.quantile(a,probs,method="linear").tolist(),
+                           lowerFence=lo,upperFence=hi,outside=int(np.sum((a<lo)|(a>hi))))
+            for idx,v in zip(indices,a):
+                self.point(dict(record=self.data["_id"][idx],group=g,value=v,outside=bool(v<lo or v>hi)))
+        return result
+
+
+def plain(v):
+    if isinstance(v,dict):return {k:plain(x) for k,x in v.items()}
+    if isinstance(v,(tuple,list)):return [plain(x) for x in v]
+    if isinstance(v,np.ndarray):return plain(v.tolist())
+    if isinstance(v,np.generic):return plain(v.item())
+    if isinstance(v,float):return real(v)
+    return v
+
+
+def execute(q,db,source,right):
+    a=Analysis(q)
+    try:
+        with warnings.catch_warnings(record=True) as caught,np.errstate(over="raise",invalid="raise",divide="raise"):
+            warnings.simplefilter("always")
+            estimates=plain(a.execute())
+            if caught:
+                raise Reject("NUMERICAL_WARNING","The numerical library reported a problem. Review inputs.")
+    except (ArithmeticError,linalg.LinAlgError):
+        raise Reject("NUMERICAL_FAILURE","Check scale, estimability and finite values.") from None
+    a.result["hashes"]["core"]=digest(exact_bits(estimates))
+    a.result["estimates"]=estimates
+    return {"result":a.result}

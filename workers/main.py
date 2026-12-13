@@ -19,7 +19,7 @@ def main():
     else:
         import _duckdb as duckdb
         import data_worker as worker
-        import transforms
+        import transforms, population
         restrict(inputs, large)
         db = duckdb.connect(config={
             "threads": "1", "autoinstall_known_extensions": "false",

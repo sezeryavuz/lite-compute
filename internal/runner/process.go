@@ -145,6 +145,10 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 			} else if r := o.Result; r == nil || r.Counts.Used < 0 || r.Counts.Total > q.Limits.Rows || r.Counts.Used > r.Counts.Selected || r.Counts.Selected > r.Counts.Total || len(r.Diagnostics) > 40 || len(r.Hashes["used"]) != 64 {
 				return failure("INVALID_RESULT")
 			}
+			if q.Action == "run" && q.Schema.Format != "csv@1.0.0" {
+				q.Action = "stats"
+				return e.Run(ctx, q, "", "", scratch)
+			}
 			return o
 		case <-tick.C:
 			if rss(cmd.Process.Pid) > capBytes || scratch != "" && Size(scratch) > q.Limits.Scratch {
