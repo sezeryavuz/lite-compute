@@ -81,6 +81,9 @@ func (s *Service) expiry() {
 		case <-s.ctx.Done():
 			return
 		case <-t.C:
+			if Now()%60 == 0 {
+				s.auth.roster("")
+			}
 			var n int
 			err := s.store.DB.QueryRow("SELECT 1 FROM records WHERE expires>0 AND expires<=? LIMIT 1", Now()).Scan(&n)
 			if err != nil && err != sql.ErrNoRows {

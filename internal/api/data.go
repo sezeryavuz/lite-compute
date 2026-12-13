@@ -35,8 +35,23 @@ func (s *Service) datasets(c *call) answer {
 		defer release()
 		d.ID = ID()
 		d.Created = Now()
-		if _, e = db.Exec("INSERT INTO datasets(id,doc,created,expires) VALUES(?,?,?,?)", d.ID, Canon(d), d.Created, d.Rights.Expires); e != nil {
-			return storage()
+		if !c.p.permitted(d) {
+			return denied()
+		}
+		e = s.store.Tx(func(tx *sql.Tx) error {
+			if _, e := tx.Exec("INSERT INTO datasets(id,doc,created,expires) VALUES(?,?,?,?)", d.ID, Canon(d), d.Created, d.Rights.Expires); e != nil {
+				return e
+			}
+			if err := finishOperation(tx, c.operation, 201, "dataset:"+d.ID); err != nil {
+				return err
+			}
+			if !s.auth.extend(c.p, d.ID) {
+				return ErrInvisible
+			}
+			return nil
+		})
+		if e != nil {
+			return problem(e)
 		}
 		return created(d)
 	}
@@ -84,7 +99,7 @@ func (s *Service) datasets(c *call) answer {
 }
 func (s *Service) upload(c *call) answer {
 	d, e := Data(s.store.DB, c.id())
-	if e != nil {
+	if e != nil || !c.p.sees(d.ID) || !c.p.permitted(d) {
 		return hidden()
 	}
 	n := c.r.ContentLength
@@ -109,6 +124,9 @@ func (s *Service) upload(c *call) answer {
 func (s *Service) newDraft(c *call, d Dataset, raw Object, origin Map, status int) answer {
 	u := Draft{ID: ID(), Dataset: d.ID, Raw: raw, Origin: origin}
 	e := s.store.Tx(func(tx *sql.Tx) error {
+		if !s.auth.valid(c.p) {
+			return ErrInvisible
+		}
 		if _, e := Data(tx, d.ID); e != nil {
 			return e
 		}
@@ -153,6 +171,9 @@ func (s *Service) draft(c *call) answer {
 		return s.store.Tx(func(tx *sql.Tx) error {
 			if _, e := Data(tx, u.Dataset); e != nil {
 				return e
+			}
+			if !s.auth.valid(c.p) {
+				return ErrInvisible
 			}
 			var current Draft
 			if Get(tx, u.ID, "draft", &current) != nil || Digest(current) != before {
@@ -256,6 +277,9 @@ func (s *Service) versions(c *call) answer {
 	defer release()
 	var v Version
 	e = s.store.Tx(func(tx *sql.Tx) error {
+		if !s.auth.valid(c.p) {
+			return ErrInvisible
+		}
 		var u Draft
 		if Get(tx, x.Draft, "draft", &u) != nil || u.Dataset != id {
 			return ErrInvisible

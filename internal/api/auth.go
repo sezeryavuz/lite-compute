@@ -3,13 +3,13 @@ package api
 
 import (
 	"crypto/subtle"
-	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
@@ -80,10 +80,10 @@ func (a *Access) authorize(r *http.Request) (Principal, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	p, ok := a.sessions[Sum([]byte(token))]
-	if !ok || p.Expires <= Now() {
+	if !ok || p.Expires <= Now() || browser != p.Owner {
 		return Principal{}, false
 	}
-	if browser && r.Method != "GET" && (p.CSRF == "" || r.Header.Get("X-CSRF-Token") != p.CSRF || r.Header.Get("Origin") == "") {
+	if browser && (r.Method != "GET" || r.Header.Get("X-Confirmation") != "") && (p.CSRF == "" || r.Header.Get("X-CSRF-Token") != p.CSRF || r.Header.Get("Origin") == "") {
 		return Principal{}, false
 	}
 	return p, true
@@ -104,30 +104,79 @@ func (a *Access) issue(p Principal) string {
 	a.sessions[Sum([]byte(token))] = p
 	return token
 }
+
+// extend only covers a dataset just created by this grant. Scope added to
+// a bearer is copied so a concurrent request sees an immutable list.
+func (a *Access) extend(p Principal, id string) bool {
+	if p.Owner {
+		return a.valid(p)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for key, current := range a.sessions {
+		if current.ID == p.ID && current.Expires > Now() && current.has("dataset:create") && len(current.Datasets) < 50 {
+			current.Datasets = append(slices.Clone(current.Datasets), id)
+			a.sessions[key] = current
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Access) roster(remove string) []Principal {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := []Principal{}
+	for key, p := range a.sessions {
+		if p.Expires <= Now() || (!p.Owner && remove != "" && p.ID == remove) {
+			delete(a.sessions, key)
+		} else if !p.Owner {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b Principal) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}
+
+func (p Principal) permitted(d catalog.Dataset) bool {
+	return p.Owner || (!p.has("data:read") || d.Rights.Rows) && (!p.has("run:read") || d.Rights.Results) && (!p.has("catalog:read") || d.Rights.Metadata)
+}
 func (s *Service) clients(c *call) answer {
-	if !c.p.Owner || Now()-c.p.Recent > 300 {
+	if c.r.Method == "GET" {
+		offset, limit, valid := c.page()
+		if !valid {
+			return invalid()
+		}
+		list := s.auth.roster("")
+		offset = min(len(list), offset)
+		return ok(Map{"items": list[offset:min(len(list), offset+limit)]})
+	}
+	if !c.p.Owner || c.r.Method == "POST" && Now()-c.p.Recent > 300 {
 		return denied()
 	}
 	if c.r.Method == "DELETE" {
-		s.auth.revoke(c.id())
+		s.auth.roster(c.id())
 		s.queue.recheck()
 		return ok(Map{"revoked": true})
 	}
 	var p Principal
-	if !c.decode(&p) || p.Owner || p.ID != "" || p.Expires <= Now() || p.Expires > Now()+3600 || len(p.Datasets) > 50 {
+	if !c.decode(&p) || p.Owner || p.ID != "" || p.Expires <= Now() || p.Expires > Now()+3600 || len(p.Datasets) > 50 || len(p.Grants) == 0 || len(p.Grants) > 10 {
 		return invalid()
+	}
+	if p.has("data:write") && !p.has("data:read") || p.has("dataset:create") && !p.has("data:write") || p.has("run:cancel") && !p.has("run:read") {
+		return denied()
 	}
 	for _, id := range p.Datasets {
 		d, e := catalog.Data(s.store.DB, id)
 		if e != nil {
 			return hidden()
 		}
-		if p.has("data:read") && !d.Rights.Rows || p.has("run:read") && !d.Rights.Results || p.has("catalog:read") && !d.Rights.Metadata {
+		if !p.permitted(d) {
 			return denied()
 		}
 	}
 	for _, g := range p.Grants {
-		if !slices.Contains([]string{"catalog:read", "methods:read", "data:read", "run:create", "run:read", "run:cancel", "export:result", "export:data"}, g) {
+		if !slices.Contains([]string{"catalog:read", "methods:read", "data:read", "data:write", "dataset:create", "run:create", "run:read", "run:cancel", "export:result", "export:data"}, g) {
 			return denied()
 		}
 	}

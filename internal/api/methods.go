@@ -99,7 +99,12 @@ func (s *Service) methods(c *call) answer {
 	if c.id() != "" {
 		return hidden()
 	}
-	return ok(Map{"items": methods})
+	off, limit, yes := c.page()
+	if !yes {
+		return invalid()
+	}
+	off = min(len(methods), off)
+	return ok(Map{"items": methods[off:min(len(methods), off+limit)]})
 }
 func (s *Service) installed(recipe Map) bool {
 	for _, d := range catalogue {

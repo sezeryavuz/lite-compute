@@ -57,11 +57,18 @@ func (c *call) tag(v string)        { c.w.Header().Set("ETag", strconv.Quote(v))
 func (c *call) page() (int, int, bool) {
 	q := c.r.URL.Query()
 	offset, limit := 0, 50
+	var err error
 	if q.Has("offset") {
-		offset, _ = strconv.Atoi(q.Get("offset"))
+		offset, err = strconv.Atoi(q.Get("offset"))
+		if err != nil || len(q["offset"]) != 1 {
+			return 0, 0, false
+		}
 	}
 	if q.Has("limit") {
-		limit, _ = strconv.Atoi(q.Get("limit"))
+		limit, err = strconv.Atoi(q.Get("limit"))
+		if err != nil || len(q["limit"]) != 1 {
+			return 0, 0, false
+		}
 	}
 	return offset, limit, offset >= 0 && limit > 0 && limit <= 200
 }
@@ -147,15 +154,16 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 		return ok(Map{"signedOut": true})
 	})
 	s.storageRoutes()
+	s.route("GET /clients", "owner", s.clients)
 	s.route("POST /clients", "owner", s.clients)
 	s.route("DELETE /clients/{id}", "owner", s.clients)
 	s.route("GET /datasets", "catalog:read", s.datasets)
-	s.route("POST /datasets", "owner", s.datasets)
+	s.route("POST /datasets", "dataset:create", s.datasets)
 	s.route("GET /datasets/{id}/versions", "data:read", s.versions)
-	s.route("POST /datasets/{id}/drafts", "owner", s.upload)
+	s.route("POST /datasets/{id}/drafts", "data:write", s.upload)
 	s.route("GET /drafts/{id}", "data:read", s.draft)
-	s.route("PUT /drafts/{id}/schema", "owner", s.draft)
-	s.route("POST /datasets/{id}/versions", "owner", s.versions)
+	s.route("PUT /drafts/{id}/schema", "data:write", s.draft)
+	s.route("POST /datasets/{id}/versions", "data:write", s.versions)
 	s.route("GET /versions/{id}", "data:read", s.version)
 	s.route("POST /versions/{id}/preview", "data:read", s.analysis)
 	s.route("POST /versions/{id}/jobs", "run:create", s.analysis)
@@ -166,8 +174,8 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /runs/{id}", "run:read", s.run)
 	s.route("GET /runs/{id}/compare", "run:read", s.compare)
 	s.route("GET /runs/{id}/diagnostics", "data:read", s.details)
-	s.route("POST /versions/{id}/transforms/preview", "owner", s.transform)
-	s.route("POST /versions/{id}/transforms", "owner", s.transform)
+	s.route("POST /versions/{id}/transforms/preview", "data:write", s.transform)
+	s.route("POST /versions/{id}/transforms", "data:write", s.transform)
 	s.route("GET /methods", "methods:read", s.methods)
 	s.route("GET /methods/{id}", "methods:read", s.methods)
 	s.route("POST /datasets/{id}/revoke", "owner", s.revoke)
@@ -283,6 +291,14 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		mu := &s.dedup[k[0]%64]
 		mu.Lock()
 		defer mu.Unlock()
+		// A concurrent creation may have added the new dataset to this
+		// principal while this request waited for its operation key.
+		refreshed, valid := s.auth.authorize(r)
+		if !valid || refreshed.ID != p.ID {
+			send(w, denied())
+			return
+		}
+		c.p = refreshed
 		isFile := strings.HasSuffix(path, "/drafts")
 		var fp, submission string
 		if isFile {
@@ -362,7 +378,7 @@ func (s *Service) allowed(p Principal, id string) bool {
 		return false
 	}
 	for _, d := range ds {
-		if !p.sees(d.ID) || !p.Owner && ((p.has("data:read") && !d.Rights.Rows) || (p.has("run:read") && !d.Rights.Results)) {
+		if !p.sees(d.ID) || !p.permitted(d) {
 			return false
 		}
 	}

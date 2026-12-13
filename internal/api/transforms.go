@@ -127,7 +127,15 @@ func (s *Service) transform(c *call) answer {
 			return problem(e)
 		}
 		w := Version{ID: ID(), Dataset: v.Dataset, Inputs: inputs, Transform: q.Recipe, Table: *o.Table, Material: obj, Note: x.Note, Created: Now()}
-		if e = s.store.Tx(func(tx *sql.Tx) error { return s.freeze(tx, w) }); e != nil {
+		if e = s.store.Tx(func(tx *sql.Tx) error {
+			if !s.auth.valid(c.p) {
+				return ErrInvisible
+			}
+			if err := s.freeze(tx, w); err != nil {
+				return err
+			}
+			return finishOperation(tx, c.operation, 201, "version:"+w.ID)
+		}); e != nil {
 			return problem(e)
 		}
 		return created(w)
