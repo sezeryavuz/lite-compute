@@ -65,6 +65,9 @@ def pivots(c):
     assert w["table"]["quality"]["evaluations"] == 128 * 128
     c.transform(v, [dict(step, levels=fields)], error="PIVOT_LIMIT")
 
+
+def sparse(c):
+    step = dict(op="wide", keys=["id"], variable="label", value="x")
     v = source(
         c,
         [
@@ -108,7 +111,9 @@ if __name__ == "__main__":
         limits(c)
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-pivots-") as tmp:
         with service(Path(tmp) / "library", profile="laptop") as (host, code, _):
-            pivots(Client(host, code))
+            c = Client(host, code)
+            pivots(c)
+            sparse(c)
     print(
         "32 steps, 16 derived columns, two joins, shared ancestors, replay and 128 pivot outputs passed"
     )
