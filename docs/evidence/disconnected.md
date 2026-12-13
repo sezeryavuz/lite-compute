@@ -91,3 +91,25 @@ archiving. These files use sorted keys and omit unset replay states on
 initial runs. Preserve the original errors, hardware details and any
 skipped assertions in the handoff. No provider or platform acceptance
 traffic was involved.
+
+## amd64 runner trial
+
+The [branch check](https://github.com/sezeryavuz/lite-compute/actions/runs/49126863736)
+ran on a standard GitHub-hosted Ubuntu 24.04.5 amd64 runner for
+`dc4e9a01232cfe9cc011baf97f37b471dd9a5f86`. The service, including its
+workers, used the same CPU, cgroup and no-network Docker limits. Readiness
+took 0.862 s. The trial checked the 125,000-row design boundary, width 128,
+one million cells and 20 repeated submissions under saturation. Cancellation
+was acknowledged in 0.0033 s and completed in 0.0059 s. Four queued jobs
+were revalidated. Two replacements took 0.986 s and 2.286 s. The second
+interval included backup (124,664,101 bytes, 0.642 s). Rollback to the
+restored library took 2.368 s. Fresh A, B and C replays took 0.053, 3.209
+and 6.294 s. Cgroup memory peaked at 228,954,112 bytes. The four active
+service windows used 51.463 CPU-seconds in 56.179 seconds. The runner
+had additional free space. The bounded-disk trial above used the arm64 VM.
+
+Outside Docker, the native installation passed sandbox and limit-file
+checks. Browser time through the original fits was 4.407, 3.994 and 6.812
+seconds. The unsigned archive occupied 97,037,215 bytes and expanded to
+295,102,550 bytes. These are single trial results from CI. Repeated
+reference hardware measurements and distribution review remain open.

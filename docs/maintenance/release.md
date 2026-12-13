@@ -96,3 +96,26 @@ erasure. An operator cannot recall exports that have already left the system.
 Rehearse safely with `python3 tests/contract/recovery.py "$exe"`. The first
 schema has no published predecessor. A simulated incompatible upgrade does
 not replace migration testing from a real previous release.
+
+## Interrupt commits locally
+
+After acquiring the check tools on a disposable checkout, run
+
+```sh
+. tests/maintenance/env.sh
+python3 -B tests/maintenance/fault_binary.py "$exe"
+python3 -B tests/contract/damage.py "$exe"
+```
+
+The first script uses a Go build overlay for a temporary executable and
+kills just its coordinator with SIGKILL at named writes and either side
+of commit. No crash controls are present in the installed executable.
+Every trial begins with a separate copy of a closed synthetic library.
+The stock build reopens it. An independent reader checks SQLite pages,
+foreign keys, linked payloads, hashes, successful job and run pointers,
+staging and scratch reclamation. Look for a whole old or new state.
+A request with an uncertain response cannot silently start new work.
+The separate damage test removes or redirects links in a copy and
+requires startup refusal before reclamation. Never run on a real library.
+A process exit leaves the kernel and disk powered. Test actual device
+durability independently on the intended storage.

@@ -6,6 +6,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Standalone development install | dc4e9a0 | passed | Fresh remote clone, macOS arm64. Documented start and reopen, full source, package, independent references, REST and seven browser suites. 57,253,064 archive bytes, 174,178,851 installed |
+| Native Ubuntu 24.04 amd64 | dc4e9a0 | passed | [Branch validation](https://github.com/sezeryavuz/lite-compute/actions/runs/49126863736) and [PR checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49126867769), four successes each including aggregate, zero retained artifacts. [Trial scope](evidence/disconnected.md#amd64-runner-trial) |
+| Reference graph damage | a76906d | passed | `damage.py` verified 17 independently damaged catalogues rejected before cleanup despite valid SQLite pages and foreign keys |
 | Source quickstart | c1ec458 | passed | Two starts with the documented launcher and default port on macOS arm64. Control-C, reopen, read the original and verify Motion exactly. Full standalone check suite including all seven browser suites |
 | Responsive walkthrough | c1ec458 | passed | Synthetic studies on 2b65241, 320 px and desktop, light and dark. `tests/maintenance/artwork.py` verifies the digest, labels and geometry |
 | Preparation form | c1ec458 | passed | `prepare_browser.py` covers calculated quantities, conversion, duplicate-key stop, multi-source replay and withdrawal |
@@ -48,7 +51,7 @@ remain under review. Unmeasured targets stay open.
 | Full rebuild performance | a365502 | passed | [372 observations](evidence/performance.md) across macOS arm64 and a disconnected arm64 Linux guest. Recorded warm-ups, all measured p95 limits and cgroup peaks |
 | Reference hardware | a365502 | untested | Remaining 8 GiB base M1, 8 GiB Intel laptop and four-core x86-64 larger workstation trials |
 | Administration at 1 GiB | a2c9c44 | passed | [Mac rehearsal](evidence/admin-a2c9c44.json) from a365502, independently checked 1,097,667,636 bytes, preserved withdrawals, reverified 11 versions and all three replays |
-| Native sandbox | f668efc | passed | Startup probes and `go test ./internal/runner` on macOS arm64, Linux arm64 probe in Docker. Native Linux amd64 still outstanding |
+| Native sandbox | f668efc | passed | Startup probes and `go test ./internal/runner` on macOS arm64, Linux arm64 probe in Docker. See later native Ubuntu trial |
 | Docker cross-build | 37d75d2 | passed | Linux amd64 image assembled on an arm64 host. Execution is a separate gate |
 | Clean acquisition | a7c2f18 | passed | Standalone macOS arm64 clone including acquisition, quality, performance references, offline package, scientific and browser contracts |
 | Offline archives | df7ea50 | passed | Two standalone macOS arm64 builds with identical archive, SBOM and provenance bytes. Archive 57,117,121 bytes, installed 173,554,345. Both unpacked copies passed the probe and motion replay |
@@ -59,13 +62,14 @@ remain under review. Unmeasured targets stay open.
 | Exact ID filter | 0e2f8fb | passed | Deterministic collision test and three fresh library contracts. Unit fragments still match human metadata |
 | Initial hosted native CI | 0f64368 | failed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49126288060) and [PR](https://github.com/sezeryavuz/lite-compute/actions/runs/49126295162) stopped at the native Ubuntu worker probe. Required check failed closed |
 | Initial hosted container CI | 0f64368 | passed | Both disconnected amd64 container checks completed |
-| Linux cgroup read scope | 8867e22 | passed | Dedicated arm64 guest, nested and root cgroups. Worker probes, sibling denials and 12 invalid memberships. Native Ubuntu retest pending |
+| Linux cgroup read scope | 8867e22 | passed | Dedicated arm64 guest, nested and root cgroups. Worker probes, sibling denials and 12 invalid memberships. Native Ubuntu retest recorded separately |
 | Repository enforcement | 0f64368 | untested | Branch definitions and controls are separate. Rulesets, contributor controls and reporting activation require an administrator |
 | Independent science review | ba38ad6 | blocked | Discrepancies and signatures outstanding |
 | Security and rights review | ba38ad6 | blocked | Independent reviewers and confidential reporting configuration required |
 | Release | ba38ad6 | blocked | No approval, tag, signature, publication or live validation |
 | Runtime inventory signature | e4d9945 | blocked | Local binary and worker hashes checked. Independent signing outstanding |
-| Crash cuts | e4d9945 | untested | Kill and restart during work tested. Exhaustive write-boundary interruption still outstanding |
+| Process interruption | a76906d | passed | 87 [test-only cuts](maintenance/release.md#interrupt-commits-locally) from temporary file creation through commit and lost acknowledgements on macOS arm64. Abrupt process loss only |
+| Physical power and filesystem failure | a76906d | untested | Durability across actual drive failure and hardware cache loss requires separate qualification |
 | E1 optional analysis and imports | e4d9945 | blocked | Core release approval, independent locks, references and rights needed |
 | E1 optional client bridge | e4d9945 | blocked | Requires the core release, explicit access and separate client review |
 | E2 extensions | e4d9945 | blocked | Core release and domain, matrix, random-number and model reviews outstanding |

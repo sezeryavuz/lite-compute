@@ -18,6 +18,14 @@ the default branch with no checkout. See [triage](triage.md). The tag workflow
 requires a platform-verified signed annotated tag and reruns validation
 read-only. It grants no signing or publication rights.
 
+The [development push](https://github.com/sezeryavuz/lite-compute/actions/runs/49126863736)
+and [incoming change](https://github.com/sezeryavuz/lite-compute/actions/runs/49126867769)
+for `dc4e9a0` each produced **Source and offline package**, **Scientific and
+browser contracts**, **Disconnected container rehearsal** and **LiteCompute
+required**. Both aggregates and all six prerequisites concluded successfully.
+A [prior run](https://github.com/sezeryavuz/lite-compute/actions/runs/49126288060)
+failed the aggregate on two failed prerequisites. No artifacts were uploaded.
+
 ## Administrator actions still required
 
 1. Verify a confidential security channel. Keep the default token read-only,
