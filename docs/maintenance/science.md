@@ -45,6 +45,11 @@ python3 tests/contract/centres.py "$exe"
 python3 tests/contract/nearly_affine.py "$exe"
 python3 tests/contract/contrast_bounds.py "$exe"
 python3 tests/contract/digits_browser.py "$exe"
+python3 -IB tests/science/continuous.py
+python3 tests/contract/inversion.py "$exe"
+python3 tests/contract/tiny_t.py "$exe"
+python3 tests/contract/wide_t.py "$exe"
+"build/$target/python/bin/python3" -IB tests/maintenance/student_fault.py
 python3 -IB tests/science/quantile_reference.py
 python3 -IB tests/science/count_bounds.py
 python3 tests/contract/quantiles.py "$exe"

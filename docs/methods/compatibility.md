@@ -52,10 +52,11 @@ load implementation code from an export.
 * [Rank and Fisher 1.0.1](small-probabilities.md) preserve small log
   probabilities and compare exact integer weights for Fisher. The 1.0.0
   contracts are retired. Recheck old small probabilities before reuse.
-* [Distribution 1.0.2](distributions.md#integer-cutoffs) checks discrete
-  cutoffs against the requested probability and preserves log tails.
-  Earlier versions can select the wrong count near a jump. In 1.0.0 a small
-  probability may also appear as zero. Neither earlier contract can run.
+* [Distribution 1.0.3](distributions.md#extreme-student-cutoffs) corrects
+  Student cutoffs that could coincide for distinct small probabilities,
+  along with missing tails and densities for large inputs. It retains
+  the [integer cutoff checks](distributions.md#integer-cutoffs) added in
+  1.0.2 and the log tails in 1.0.1. All three older versions are retired.
 * The typed float reader accepts reviewed subnormal values such as `5e-324`.
   The [reader check](../../tests/contract/binary_edges.py) covers both signs,
   all finite exponent fields, out-of-range inputs and loss of distinctions.

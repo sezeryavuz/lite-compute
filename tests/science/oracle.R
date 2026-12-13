@@ -335,6 +335,11 @@ emit("invertReverse",qf(extreme,2,12))
 emit("invertFinite",qf(extreme,7.5,13.5))
 emit("invertShape",qchisq(extreme,5.5))
 emit("invertT",qt(extreme,4.5))
+# The ordinary density used by the final qt refinement is unavailable
+# at these first two outputs, while the log density remains finite.
+student.edge <- qt(extreme[1:3],4.5)
+stopifnot(identical(dt(student.edge,4.5)==0,c(TRUE,TRUE,FALSE)),
+          all(is.finite(dt(student.edge,4.5,log=TRUE))))
 
 # Keep the qf result alongside a lower- or upper-tail beta inverse.
 # For the four fixed shapes, verify the exact arithmetic sequence

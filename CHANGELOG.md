@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Review [Student t cutoffs](docs/methods/distributions.md#extreme-student-cutoffs), tails and densities from distribution 1.0.2 or earlier. Two small probabilities could return a single cutoff. Version 1.0.3 checks the smaller tail and keeps earlier results intact.
+* Check the worker memory, query buffer, disk and time limit in the analysis preview. The large profile previously displayed a lower memory limit than the worker enforced.
 * Review [mean contrasts, covariance, Pearson and one-way tests](docs/methods/centering.md) after upgrading. Earlier calculations could lose small differences, depend on row order or stop at an intermediate power. Earlier records stay readable.
 * Show standardized differences and skewness alongside original-unit intervals. Distinguish adjacent probabilities. Position quartiles using offsets when the absolute values would round together.
 

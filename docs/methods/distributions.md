@@ -30,7 +30,7 @@ are about −3823.74 and −869.53. Chi-square and F values in the same
 check had no usable log result. Treat extreme tails from
 `distribution@1.0.0` as unreliable. That contract is withdrawn.
 Keep the original receipt and run a new, explicitly selected calculation
-with `distribution@1.0.2`. Both earlier versions are retired.
+with `distribution@1.0.3`. All three earlier versions are retired.
 
 Since version 1.0.1 the calculation calls the survival function directly. It records
 natural logarithms for tiny positive values and withholds normal-scale
@@ -47,6 +47,94 @@ power and exponential factors in log form. See
 The [tail tests](../../tests/contract/tails.py) compare the logs to
 R with a fixed absolute tolerance of 1e-6. They also require explicit zeros
 at genuine boundaries and refusal of the old contract.
+
+## Extreme Student cutoffs
+
+**Review very small Student probabilities and large t values calculated
+with distribution 1.0.2 or earlier.** A probability can have a finite
+cutoff even when its square cannot be stored. This affects the distribution
+calculator. Separate statistical tests have their [own version history](compatibility.md).
+
+For example, take a central Student distribution with 0.5 degrees of
+freedom. Enter two dimensionless lower-tail probabilities using reviewed
+binary64 input. Select **Quantile**. The values here are rounded for reading.
+
+| Probability | Historical result at `96218f9` | Checked cutoff |
+| ---: | ---: | ---: |
+| 1e−100 | −4.740376e153 | −1.028491e199 |
+| 1e−90 | −4.740376e153 | −1.028491e179 |
+
+The matching numbers in the middle column are a numerical error. Other
+studies may show an unavailable tail or refuse a finite cutoff. Keep
+the earlier receipt and select **Review distribution@1.0.3**. Compare
+the probability column, degrees of freedom and method before running again.
+An older version cannot be selected for a new calculation or replayed
+as the current one.
+
+### How the smaller tail is checked
+
+For df ν and magnitude x, let z = ν / (ν + x²) and a = ν / 2.
+The smaller tail is half the regularized incomplete beta integral
+I_z(a, 1/2). At large x, compute log z from the difference between
+2 log x and log ν, avoiding x². The [Student worker](../../workers/student.py)
+uses [SciPy's inverse beta](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.betaincinv.html)
+on the smaller tail when the probability is below 1e−8 or ν is below
+0.25. In this calculation it also checks the forward log probability
+to 1e−8. The median is zero. Other central inputs use the standard SciPy quantile.
+
+Two cases need additional care.
+
+* At exceptionally small z, the factor (1 − t)^(−1/2) inside the integral
+  lies between 1 and (1 − z)^(−1/2). Integrating just t^(a−1) bounds the
+  log error even when z rounds to zero. The worker only uses that bound
+  directly for an inverse when both z and z/a have upper bounds below
+  exp(−40).
+* When the target probability is subnormal and the previous bound is
+  insufficient, solve for log x with [Brent's method](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html)
+  over 0 through log of the largest finite float. Evaluate the residual
+  in log probability. Refuse an invalid bracket, failed convergence after
+  128 iterations, an out-of-range root or a failed forward check.
+  The lower limit applies only to these extreme targets.
+
+### Reference discrepancies
+
+The [R 4.6.2 script](../../tests/science/oracle.R) records the direct
+`qf` and `qt` values and an alternative inverse beta calculation.
+The [independent checks](../../tests/science/continuous.py) integrate
+the tails with decimal arithmetic. They use the gamma recurrence with
+two shifts and [Stirling corrections](https://dlmf.nist.gov/5.11.E1),
+a series for the [incomplete gamma function](https://dlmf.nist.gov/8.7.E1)
+and a binomial expansion for the beta integral. The normal check uses
+the complementary error function and a bounded expansion for the
+four smallest probabilities. The [values](../../tests/science/reference.tsv)
+include all original disagreements.
+
+* For F shapes (2, 2), (12, 2), (2, 12) and (7.5, 13.5), 34 of 88 direct
+  R cutoffs missed the log probability by more than 1e−6 or rounded to
+  zero. The R script exactly reproduced all 88 results by forming a
+  reciprocal of a complementary beta quantile and subtracting one.
+  Small values lose precision at that subtraction. Use the equivalent
+  [F and beta relation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Fdist.html)
+  on the smaller tail. All 88 of these alternatives pass the independent
+  integral check.
+* At ν = 4.5, direct `qt` on 2^−1000 and 2^−950 missed the reference
+  check of 1e−8 in log probability. The ordinary density is zero at
+  those outputs in R, while the log density is finite. The [R implementation](https://github.com/wch/r-source/blob/trunk/src/nmath/qt.c)
+  requires a positive density for its final refinement. The alternative
+  beta results passed independently. This reference check is stricter
+  than the application's 1e−6 limit on log probabilities.
+
+For a new comparison, follow the [reference setup](../maintenance/science.md)
+and keep the original output. Use a separate `96218f9` executable as
+`old` for the last command on macOS arm64.
+
+```sh
+python3 -IB tests/science/continuous.py
+python3 tests/contract/inversion.py "$exe"
+python3 tests/contract/wide_t.py "$exe"
+python3 tests/contract/tiny_t.py "$exe"
+python3 tests/contract/continuous_upgrade.py "$old" "$exe"
+```
 
 ## Integer cutoffs
 
