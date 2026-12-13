@@ -56,7 +56,13 @@ func run() error {
 	}
 	engine := runner.Engine{Binary: binary, Runtime: filepath.Dir(binary)}
 	if os.Args[1] == "probe" {
-		return engine.Probe()
+		if engine.Probe() != nil {
+			return errors.New("exact isolation unavailable")
+		}
+		if _, e = engine.Inventory(); e != nil {
+			return errors.New("runtime integrity unavailable")
+		}
+		return engine.ProbeRuntime("")
 	}
 	if os.Args[1] != "serve" {
 		return errors.New("unknown command")
@@ -99,11 +105,18 @@ func run() error {
 	if e := engine.Probe(); e != nil {
 		return errors.New("worker isolation unavailable")
 	}
+	inventory, e := engine.Inventory()
+	if e != nil {
+		return errors.New("runtime integrity unavailable. Verify the complete installation")
+	}
 	st, e := catalog.Open(*root, *profile, *init)
 	if e != nil {
 		return errors.New("cannot open library. Check --init, private permissions, lock, profile, schema and integrity")
 	}
 	defer st.Close()
+	if engine.ProbeRuntime(filepath.Join(st.Root, "scratch")) != nil {
+		return errors.New("numerical worker isolation unavailable")
+	}
 	input, e := os.Open(binary)
 	if e != nil {
 		return errors.New("binary unavailable")
@@ -117,7 +130,7 @@ func run() error {
 	if e = st.DB.QueryRow("SELECT sqlite_version() || ' ' || sqlite_source_id()").Scan(&sqlite); e != nil {
 		return errors.New("cannot identify SQLite")
 	}
-	env := Map{"build": revision, "binary": sum, "os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version(), "sqlite": sqlite, "threads": 1, "seed": nil, "timezone": "UTC", "locale": "C"}
+	env := Map{"runtime": inventory, "build": revision, "binary": sum, "os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version(), "sqlite": sqlite, "threads": 1, "seed": nil, "timezone": "UTC", "locale": "C"}
 	ln, e := net.Listen("tcp", net.JoinHostPort(bind, strconv.Itoa(*port)))
 	if e != nil {
 		return errors.New("port unavailable")

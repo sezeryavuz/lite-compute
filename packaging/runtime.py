@@ -1,49 +1,116 @@
-"""Acquire checksum-pinned binaries at build time. No dependency resolution."""
+"""Acquire pinned archives, prune development files and check the installed tree."""
+# SPDX-License-Identifier: Apache-2.0
 import hashlib
 import json
 import os
+from pathlib import Path
 import platform
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.request
 import zipfile
-from pathlib import Path
 
 here = Path(__file__).resolve().parent
-machine = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
-target = sys.argv[1] if len(sys.argv) > 1 else sys.platform + "-" + machine[platform.machine()]
-lock = json.loads((here / "runtime.lock.json").read_text())[target]
-dest = Path(sys.argv[2] if len(sys.argv) > 2 else "build") / target
-cache = Path(os.getenv("LC_DOWNLOADS", "build/downloads"))
-cache.mkdir(parents=True, exist_ok=True)
-dest.mkdir(parents=True, exist_ok=True)
-runtime = dest / "python"
-if runtime.exists():
-    sys.exit("Use an empty build directory for a new runtime")
-for expected, url in lock:
-    path = cache / url.split("/")[-1]
-    if not path.exists():
-        subprocess.run(["curl", "--proto", "=https", "--retry", "3", "-fsSL", url,
-                        "-o", str(path)], check=True)
-    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        sys.exit("Artifact digest mismatch")
-    if path.suffix == ".whl":
-        with zipfile.ZipFile(path) as wheel:
-            wheel.extractall(runtime / "lib/python3.13/site-packages")
-    else:
-        subprocess.run(["tar", "-xzf", str(path), "-C", str(dest)], check=True)
 
-for path in (runtime / "lib/python3.13/site-packages").glob("pip*"):
-    if path.is_dir():
-        shutil.rmtree(path)
-for path in (runtime / "bin").glob("pip*"):
-    path.unlink()
-for name in ["include", "lib/python3.13/ensurepip", "lib/python3.13/idlelib",
-             "lib/python3.13/tkinter", "lib/python3.13/turtledemo"]:
-    if (runtime / name).is_dir():
-        shutil.rmtree(runtime / name)
-for path in list(runtime.rglob("tests")) + list(runtime.rglob("__pycache__")):
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
-shutil.copyfile(here / "runtime.lock.json", dest / "runtime.lock.json")
-print(target, "runtime assembled")
+
+def sha(file):
+    with file.open("rb") as source:
+        digest = hashlib.sha256()
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def tree(root):
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*"), key=lambda p: p.relative_to(root).as_posix()):
+        if path.is_symlink():
+            target = os.readlink(path)
+            if "/" in target or target in {".", ".."}:
+                raise ValueError("unexpected symlink")
+            value = "L"+target
+        elif path.is_file():
+            value = "F"+sha(path)
+        elif path.is_dir():
+            continue
+        else:
+            raise ValueError("unexpected file")
+        digest.update((path.relative_to(root).as_posix()+"\0"+value+"\n").encode())
+    return digest.hexdigest()
+
+
+def fetch(path, url, expected):
+    if not path.exists() and not os.environ.get("LC_OFFLINE"):
+        with tempfile.TemporaryDirectory(prefix="acquire-", dir=path.parent) as tmp:
+            temp = Path(tmp)/"download"
+            if shutil.which("curl"):
+                subprocess.run(["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
+                                "--retry", "3", "-fsSL", url, "-o", str(temp)], check=True)
+            else:
+                class HTTPSOnly(urllib.request.HTTPRedirectHandler):
+                    def redirect_request(self, req, fp, code, msg, headers, newurl):
+                        if not newurl.startswith("https://"):
+                            raise ValueError("insecure redirect")
+                        return super().redirect_request(req, fp, code, msg, headers, newurl)
+                opener = urllib.request.build_opener(HTTPSOnly)
+                with opener.open(url, timeout=90) as stream, temp.open("xb") as output:
+                    shutil.copyfileobj(stream, output)
+            if sha(temp) != expected:
+                sys.exit("Artifact digest mismatch")
+            temp.replace(path)
+    if not path.is_file() or sha(path) != expected:
+        sys.exit("Missing archive or digest mismatch")
+
+
+def prune(runtime):
+    for path in (runtime / "lib/python3.13/site-packages").glob("pip*"):
+        if path.is_dir():
+            shutil.rmtree(path)
+    for path in (runtime / "bin").iterdir():
+        if path.name not in {"python3.13", "python3", "python"}:
+            path.unlink()
+    for path in (runtime / "lib").iterdir():
+        if path.name.startswith(("itcl", "tk", "tcl", "thread", "libtcl", "libncurses", "pkgconfig")):
+            if path.is_file() or path.is_symlink():
+                path.unlink()
+            else:
+                shutil.rmtree(path)
+    for name in ["include", "share", "lib/python3.13/ensurepip", "lib/python3.13/idlelib",
+                 "lib/python3.13/tkinter", "lib/python3.13/turtledemo", "lib/python3.13/venv"]:
+        if (runtime / name).is_dir():
+            shutil.rmtree(runtime / name)
+    for path in list(runtime.rglob("tests")) + list(runtime.rglob("__pycache__")):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+
+
+def main():
+    machine = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
+    target = sys.argv[1] if len(sys.argv) > 1 else sys.platform + "-" + machine[platform.machine()]
+    lock = json.loads((here / "runtime.lock.json").read_text())[target]
+    dest = Path(sys.argv[2] if len(sys.argv) > 2 else "build") / target
+    cache = Path(os.getenv("LC_DOWNLOADS", "build/downloads"))
+    cache.mkdir(parents=True, exist_ok=True)
+    dest.mkdir(parents=True, exist_ok=True)
+    runtime = dest / "python"
+    if runtime.exists():
+        sys.exit("Use an empty build directory for a new runtime")
+    for expected, url in lock:
+        path = cache / url.split("/")[-1]
+        fetch(path, url, expected)
+        if path.suffix == ".whl":
+            with zipfile.ZipFile(path) as wheel:
+                wheel.extractall(runtime / "lib/python3.13/site-packages")
+        else:
+            subprocess.run(["tar", "-xzf", str(path), "-C", str(dest)], check=True)
+    prune(runtime)
+    if tree(runtime) != json.loads((here / "runtime.tree.json").read_text())[target]:
+        sys.exit("Installed runtime differs from reviewed contents")
+    shutil.copyfile(here / "runtime.lock.json", dest / "runtime.lock.json")
+    print(target, "runtime assembled")
+
+
+if __name__ == "__main__":
+    main()

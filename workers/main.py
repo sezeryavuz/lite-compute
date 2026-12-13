@@ -12,7 +12,7 @@ def main():
     source, right, stage, profile = sys.argv[1:]
     inputs = [s for s in (source, right) if s]
     large = profile == "large"
-    if stage == "stats":
+    if stage in ("stats", "stats-probe"):
         import statistics_worker as worker
         db = None
         restrict(inputs, large)
@@ -36,7 +36,16 @@ def main():
         db.execute("SET lock_configuration=true")
         for setting in ("enable_external_access", "autoload_known_extensions", "autoinstall_known_extensions"):
             need(db.execute("SELECT current_setting(?)",[setting]).fetchone() == (False,))
-    if stage == "probe":
+    if stage in ("probe", "stats-probe"):
+        if db:
+            for sql in ("SET enable_external_access=true", "SELECT * FROM read_csv('/etc/passwd')",
+                        "LOAD 'litecompute_missing_extension'"):
+                try:
+                    db.execute(sql)
+                except duckdb.Error:
+                    continue
+                raise RuntimeError("engine isolation unavailable")
+            db.close()
         return {}
     q = json.loads(sys.stdin.buffer.read(2 << 20))
     try:

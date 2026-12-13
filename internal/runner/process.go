@@ -101,6 +101,9 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 			cmd.ExtraFiles = []*os.File{in, out}
 		}
 	} else {
+		if _, e := e.verifyWorkers(); e != nil {
+			return failure("WORKER_UNAVAILABLE")
+		}
 		capBytes = 704 * MiB
 		if q.Limits.Profile == "large" {
 			capBytes = 1536 * MiB
@@ -129,21 +132,11 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 				return failure("WORKER_FAILED")
 			}
 			var o Output
-			if Decode(buf.Bytes(), &o) != nil {
+			if Decode(buf.Bytes(), &o) != nil || !validOutput(q, o) {
 				return failure("INVALID_WORKER_RESULT")
 			}
 			if o.Error != nil {
-				return Output{Error: o.Error}
-			}
-			if q.Action == "probe" {
 				return o
-			}
-			if q.Action == "validate" || q.Action == "transform" {
-				if o.Table == nil || o.Table.Rows < 1 || o.Table.Rows > q.Limits.Rows || len(o.Table.Typed) != 64 || len(o.Table.Sample) > 12 {
-					return failure("INVALID_TABLE")
-				}
-			} else if r := o.Result; r == nil || r.Counts.Used < 0 || r.Counts.Total > q.Limits.Rows || r.Counts.Used > r.Counts.Selected || r.Counts.Selected > r.Counts.Total || len(r.Diagnostics) > 40 || len(r.Hashes["used"]) != 64 {
-				return failure("INVALID_RESULT")
 			}
 			if q.Action == "run" && q.Schema.Format != "csv@1.0.0" {
 				q.Action = "stats"

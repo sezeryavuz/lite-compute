@@ -14,13 +14,13 @@ runtime:
 	cp workers/*.py $(OUT)/workers/
 
 check:
-	test -z "$$(gofmt -l cmd internal migrations web)"
+	test -z "$$(gofmt -l cmd internal migrations web packaging workers)"
 	$(GO) mod verify
 	$(GO) vet ./...
 	$(GO) test -race ./...
 	$(PYTHON) tests/science/independent.py
 
-test: build
+test: build runtime
 	$(GO) test ./...
 	$(PYTHON) tests/contract/motion.py $(OUT)/litecompute
 

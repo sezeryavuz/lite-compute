@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: Apache-2.0
+package runner
+
+import (
+	"math"
+	"regexp"
+	"slices"
+	"strings"
+
+	. "github.com/sezeryavuz/lite-compute/internal/model"
+)
+
+var code = regexp.MustCompile("^[A-Z][A-Z0-9_]{0,80}$")
+var columnID = regexp.MustCompile("^[A-Za-z][A-Za-z0-9_]{0,63}$")
+
+func digestOK(s string) bool { return len(s) == 64 && strings.Trim(s, "0123456789abcdef") == "" }
+
+// Treat all child data as untrusted, even when the executable is verified.
+func validOutput(q Request, o Output) bool {
+	if o.Error != nil {
+		if o.Result != nil || o.Table != nil || !code.MatchString(o.Error.Code) || len(o.Error.Message) > 512 ||
+			len(o.Error.Records) > 64 || len(o.Error.Column) > 256 {
+			return false
+		}
+		for _, n := range o.Error.Records {
+			if n < 0 || n > q.Limits.Rows*8192+1 {
+				return false
+			}
+		}
+		return true
+	}
+	switch q.Action {
+	case "probe", "stats-probe":
+		return o.Table == nil && o.Result == nil
+	case "validate", "transform":
+		t := o.Table
+		if t == nil || o.Result != nil || t.Rows < 1 || t.Rows > q.Limits.Rows || !digestOK(t.Typed) ||
+			len(t.Sample) > min(t.Rows, 12) || len(t.Schema.Columns) == 0 || len(t.Schema.Columns) > q.Limits.Columns {
+			return false
+		}
+		if q.Action == "validate" && Digest(t.Schema) != Digest(q.Schema) {
+			return false
+		}
+		ids := map[string]bool{}
+		for _, col := range t.Schema.Columns {
+			if ids[col.ID] || !columnID.MatchString(col.ID) || len(col.Name) < 1 || len(col.Name) > 256 ||
+				!slices.Contains([]string{"int64", "decimal", "float64", "date", "timestamp", "text", "id", "category", "ordered", "bool"}, col.Type) {
+				return false
+			}
+			ids[col.ID] = true
+		}
+		for _, row := range t.Sample {
+			if len(row) != len(ids) {
+				return false
+			}
+			for _, x := range row {
+				switch x.(type) {
+				case nil, bool, float64, string:
+				default:
+					return false
+				}
+			}
+		}
+		return true
+	}
+	r := o.Result
+	if r == nil || o.Table != nil || r.Counts.Total > q.Limits.Rows || r.Counts.Used < 0 ||
+		r.Counts.Used > r.Counts.Selected || r.Counts.Selected > r.Counts.Total ||
+		len(r.Diagnostics) > 40 || len(r.Warnings) > 1000 || !digestOK(r.Hashes["used"]) {
+		return false
+	}
+	if q.Action != "compare" && (r.Counts.Used == 0 || !digestOK(r.Hashes["selected"])) {
+		return false
+	}
+	for k, v := range r.Hashes {
+		if !slices.Contains([]string{"typed", "used", "selected", "recipe", "core"}, k) || !digestOK(v) {
+			return false
+		}
+	}
+	for _, w := range r.Warnings {
+		if !code.MatchString(w) {
+			return false
+		}
+	}
+	for _, d := range r.Diagnostics {
+		if x, ok := d["record"]; ok {
+			v, ok := x.(float64)
+			if !ok || v != math.Trunc(v) || v < 1 || v > float64(r.Counts.Total) {
+				return false
+			}
+		}
+	}
+	if q.Action == "stats" || q.Action == "run" && q.Schema.Format == "csv@1.0.0" {
+		return len(r.Estimates) > 0 && digestOK(r.Hashes["core"])
+	}
+	return true
+}
