@@ -10,6 +10,7 @@ import (
 
 	"github.com/sezeryavuz/lite-compute/internal/api"
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
+	"github.com/sezeryavuz/lite-compute/internal/model"
 )
 
 func maintenance(operation string, args []string) error {
@@ -59,5 +60,29 @@ func maintenance(operation string, args []string) error {
 		return errors.New("maintenance failed. Check drain, space, integrity and destination")
 	}
 	fmt.Println(sum)
+	return nil
+}
+func policy(args []string) error {
+	fs := flag.NewFlagSet("policy", flag.ContinueOnError)
+	root := fs.String("data", "", "private library directory")
+	settings := fs.String("file", "", "reviewed JSON limits")
+	revision := fs.String("confirm", "", "dry-run revision")
+	backup := fs.String("backup-sha256", "", "verified rollback index")
+	if fs.Parse(args) != nil || fs.NArg() != 0 || *root == "" || *settings == "" {
+		return errors.New("supply a library and a policy file")
+	}
+	f, e := os.Lstat(*settings)
+	if e != nil || !f.Mode().IsRegular() || f.Size() > 16384 {
+		return errors.New("check policy file")
+	}
+	b, e := os.ReadFile(*settings)
+	if e != nil {
+		return errors.New("could not read policy")
+	}
+	review, e := catalog.Policy(*root, b, *revision, *backup)
+	if e != nil {
+		return errors.New("policy refused. Check limits, drain, revision and rollback snapshot")
+	}
+	fmt.Println(string(model.Canon(review)))
 	return nil
 }

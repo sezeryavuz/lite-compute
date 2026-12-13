@@ -35,8 +35,10 @@ type Store struct {
 	reserved, physical int64
 }
 
-func Open(root, profile string, init bool) (*Store, error) { return open(root, profile, init, false) }
-func open(root, profile string, init, restoring bool) (s *Store, err error) {
+func Open(root, profile string, init bool) (*Store, error) {
+	return open(root, profile, init, false, false)
+}
+func open(root, profile string, init, restoring, inspect bool) (s *Store, err error) {
 	root, err = filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -104,7 +106,7 @@ func open(root, profile string, init, restoring bool) (s *Store, err error) {
 	s.DB.SetMaxOpenConns(1)
 	if fresh {
 		if err = s.Tx(func(tx *sql.Tx) error {
-			if _, e := tx.Exec(migrations.Initial); e != nil {
+			if e := migration(tx, 0, migrations.Initial); e != nil {
 				return e
 			}
 			_, e := tx.Exec("INSERT INTO settings VALUES('limits',?),('schema',?),('library',?),('policyVersion',?)", Canon(s.Limits), []byte(Sum([]byte(migrations.Initial))), []byte(ID()), []byte("1"))
@@ -133,6 +135,9 @@ func open(root, profile string, init, restoring bool) (s *Store, err error) {
 	}
 	if err = s.Verify(); err != nil {
 		return nil, err
+	}
+	if inspect {
+		return s, nil
 	}
 	for _, name := range []string{"scratch", "staging"} {
 		list, e := os.ReadDir(file(name))

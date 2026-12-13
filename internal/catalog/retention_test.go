@@ -228,3 +228,54 @@ func TestNoImplicitUpgrade(t *testing.T) {
 		t.Fatal("destructive init")
 	}
 }
+func TestPolicyAndMigrationRollback(t *testing.T) {
+	s := openTest(t)
+	_, _, o := saveFixture(t, s, "preserve")
+	path := filepath.Join(filepath.Dir(s.Root), "rollback")
+	sum, e := s.Backup(path, "test", nil)
+	require(t, e)
+	// Both a mid-step fault and a failed end-of-step check must roll back.
+	for _, sqlText := range []string{"ALTER TABLE records ADD COLUMN change INT; UPDATE absent SET a=1;", "CREATE TABLE interrupted(id TEXT);", "PRAGMA user_version=2; DELETE FROM settings; SELECT * FROM absent;"} {
+		e = s.Tx(func(tx *sql.Tx) error { return migration(tx, 1, sqlText) })
+		if e == nil {
+			t.Fatal("failed migration accepted")
+		}
+		var v int
+		require(t, s.DB.QueryRow("PRAGMA user_version").Scan(&v))
+		if v != 1 || !s.Valid(o) {
+			t.Fatal("previous state not intact")
+		}
+	}
+	db := filepath.Join(s.Root, "catalog.sqlite")
+	s.Close()
+	before, e := os.ReadFile(db)
+	require(t, e)
+	bad := []string{`{"unknown":true}`, `{"columns":129}`, `{"profile":"large"}`, `{"saved":2147483648}`, `{"reserve":268435456}`, `null`}
+	for _, v := range bad {
+		if _, e := Policy(s.Root, []byte(v), "", ""); e == nil {
+			t.Fatal(v)
+		}
+	}
+	patch := []byte(`{"saved":32768,"cacheMiB":0,"logHours":48,"draftHours":2}`)
+	review, e := Policy(s.Root, patch, "", "")
+	require(t, e)
+	after, e := os.ReadFile(db)
+	require(t, e)
+	if review["savedExcess"].(int64) <= 0 || !bytes.Equal(before, after) {
+		t.Fatal("unsafe preview")
+	}
+	if _, e = Policy(s.Root, patch, review["revision"].(string), ""); !errors.Is(e, ErrConflict) {
+		t.Fatal("missing rollback")
+	}
+	_, e = Policy(s.Root, patch, review["revision"].(string), sum)
+	require(t, e)
+	r, e := Open(s.Root, "", false)
+	require(t, e)
+	defer r.Close()
+	if !r.Valid(o) || r.Limits.CacheMiB != 0 || r.Limits.DraftHours != 2 || r.Space().Warning != "CAPACITY" {
+		t.Fatal("policy not applied safely")
+	}
+	if _, e = r.Reserve(1, 1); e == nil {
+		t.Fatal("over capacity")
+	}
+}

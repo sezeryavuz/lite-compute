@@ -45,6 +45,8 @@ func run() error {
 		return errors.New("use litecompute serve [--init] --data DIRECTORY")
 	}
 	switch os.Args[1] {
+	case "policy":
+		return policy(os.Args[2:])
 	case "backup", "controls", "restore":
 		return maintenance(os.Args[1], os.Args[2:])
 	}
