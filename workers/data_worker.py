@@ -10,6 +10,7 @@ import os
 from collections import Counter
 from decimal import Decimal
 
+import inspection
 from common import MIB, Reject, canonical, digest, exact_bits, need
 from readers import MISSING, convert, records, schema_check
 
@@ -134,7 +135,9 @@ def materialize(q, db, rows, schema, quality, derived=False):
                 h = hashlib.sha256()
                 h.update(b"[")
                 batch = 0
-            if i <= 12 and sample_size + len(line) <= 256 * 1024:
+            # A preview is always a prefix. Omitting a large record must not
+            # relabel the next visible observation as an earlier ordinal.
+            if i == len(sample) + 1 and i <= 12 and sample_size + len(line) <= 256 * 1024:
                 sample.append(typed)
                 spans.append(span)
                 sample_size += len(line)
@@ -179,8 +182,10 @@ def materialize(q, db, rows, schema, quality, derived=False):
 
 def execute(q, db, source, right):
     schema = q["schema"]
-    schema_check(schema, q["limits"])
     try:
+        if q["action"] == "inspect":
+            return inspection.inspect(q, db, source)
+        schema_check(schema, q["limits"])
         if q["action"] == "validate":
             quality = {}
             rows = records(db, source, schema, quality, q["limits"])

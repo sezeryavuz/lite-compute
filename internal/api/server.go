@@ -162,6 +162,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /datasets/{id}/versions", "data:read", s.versions)
 	s.route("POST /datasets/{id}/drafts", "data:write", s.upload)
 	s.route("GET /drafts/{id}", "data:read", s.draft)
+	s.route("POST /drafts/{id}/inspect", "data:write", s.draftInspection)
 	s.route("PUT /drafts/{id}/schema", "data:write", s.draft)
 	s.route("POST /datasets/{id}/versions", "data:write", s.versions)
 	s.route("GET /versions/{id}", "data:read", s.version)

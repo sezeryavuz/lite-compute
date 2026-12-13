@@ -107,11 +107,17 @@ type Result struct {
 	Warnings    []string          `json:"warnings"`
 	Diagnostics []Map             `json:"diagnostics"`
 }
+type Inspection struct {
+	Proposal Schema  `json:"proposal"`
+	Sample   [][]any `json:"sample"`
+	Quality  Map     `json:"quality"`
+}
 type Output struct {
-	Comparison Map     `json:"comparison,omitempty"`
-	Error      *Fault  `json:"error,omitempty"`
-	Table      *Table  `json:"table,omitempty"`
-	Result     *Result `json:"result,omitempty"`
+	Inspection *Inspection `json:"inspection,omitempty"`
+	Comparison Map         `json:"comparison,omitempty"`
+	Error      *Fault      `json:"error,omitempty"`
+	Table      *Table      `json:"table,omitempty"`
+	Result     *Result     `json:"result,omitempty"`
 }
 type Limits struct {
 	Profile    string `json:"profile"`

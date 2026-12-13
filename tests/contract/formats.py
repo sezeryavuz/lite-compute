@@ -55,6 +55,18 @@ conn.execute("COPY (SELECT ['bad'] AS x) TO 'nested.parquet' (FORMAT parquet)")
         paths["parquet"] = (Path(tmp) / "t.parquet").read_bytes()
         typed = set()
         for fmt, data in paths.items():
+            draft = c.post("/datasets/" + d + "/drafts", data)
+            peek = c.post("/drafts/" + draft["id"] + "/inspect", dict(format=fmt))
+            assert peek["validated"] is False and "table" not in c.get("/drafts/" + draft["id"])
+            first, second = peek["inspection"]["proposal"]["columns"]
+            assert first["type"] == "id" and first["name"] == "key"
+            # 1.0e-8 carries one more fractional place than 1e-8. A suggestion
+            # preserves it. The explicitly reviewed scale-8 values agree below.
+            proposed_scale = 9 if fmt == "csv" else 8
+            assert (
+                second["type"] == "decimal" and second["scale"] == proposed_scale and "unit" not in second
+            )
+            assert peek["inspection"]["sample"][0][0] == "001"
             v = c.upload(d, data, dict(format=fmt, columns=cols))
             assert v["table"]["sample"] == [["001", "0.00000001"], ["002", None]]
             typed.add(v["table"]["typed"])
@@ -79,10 +91,32 @@ conn.execute("COPY (SELECT ['bad'] AS x) TO 'nested.parquet' (FORMAT parquet)")
         ]
         for fmt, data, code in bad:
             c.upload(d, data, dict(format=fmt, columns=cols), bad=code)
+        late = c.post("/datasets/" + d + "/drafts", b"key,n\n" + b"002,1.2\n" * 12 + b"003,2.04\n")
+        route = "/drafts/" + late["id"]
+        peek = c.post(route + "/inspect", dict(format="csv"))["inspection"]
+        proposed = peek["proposal"]
+        assert len(peek["sample"]) == 12 and proposed["columns"][1]["scale"] == 1
+        proposed["columns"][1]["unit"] = "s"
+        error, _ = c.call("PUT", route + "/schema", proposed, expected=422)
+        assert error["error"]["code"] == "PRECISION" and "table" not in c.get(route)
+        proposed["columns"][1]["scale"] = 2
+        fixed, _ = c.call("PUT", route + "/schema", proposed)
+        assert fixed["table"]["rows"] == 13
+        draft = c.post("/datasets/" + d + "/drafts", b'{}\n{"x":null}\n{"x":""}\n')
+        peek = c.post("/drafts/" + draft["id"] + "/inspect", dict(format="jsonl"))["inspection"]
+        assert peek["quality"]["absent"] == [[1, 1]] and peek["sample"] == [[None], [None], [""]]
+        assert peek["quality"]["possibleTokens"] == [[""]]
+        motion = c.post("/datasets/" + d + "/drafts", b"time,distance\n0,0\n1,2\n2,4\n")
+        p = c.post("/drafts/" + motion["id"] + "/inspect", dict(format="csv@1.0.0"))
+        assert p["inspection"]["sample"][-1] == ["2", "4"] and not p["validated"]
+        c.post("/drafts/" + motion["id"] + "/inspect", dict(format="xlsx"), expected=422)
         text = dict(format="jsonl", columns=[col("x", "text")], missingKeys=True)
         t = c.upload(d, b'{}\n{"x":null}\n{"x":""}\n', text)["table"]
         assert t["quality"]["missing"] == [dict(absent=1, null=1)]
         assert t["sample"] == [[None], [None], [""]]
+        long_record = b"x\n" + b"R" * 270000 + b"\nexample\n"
+        long_version = c.upload(d, long_record, dict(format="csv", columns=[col("x", "text")]))
+        assert long_version["table"]["rows"] == 2 and not long_version["table"]["sample"]
         dates = dict(
             format="csv",
             columns=[col("date", "date", format="YYYY-MM-DD"), col("utc", "timestamp", format="RFC3339")],

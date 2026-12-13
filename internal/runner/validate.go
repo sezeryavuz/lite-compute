@@ -5,6 +5,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -17,6 +18,37 @@ func digestOK(s string) bool { return len(s) == 64 && strings.Trim(s, "012345678
 
 // Treat all child data as untrusted, even when the executable is verified.
 func validOutput(q Request, o Output) bool {
+	if o.Inspection != nil {
+		p := o.Inspection
+		if q.Action != "inspect" || o.Error != nil || o.Result != nil || o.Table != nil || o.Comparison != nil || p.Proposal.Format != q.Schema.Format || len(p.Sample) < 1 || len(p.Sample) > 12 || p.Proposal.FloatReview || p.Proposal.MissingKeys {
+			return false
+		}
+		if len(p.Proposal.Columns) == 0 || len(p.Proposal.Columns) > q.Limits.Columns {
+			return false
+		}
+		seen := map[string]bool{}
+		for i, c := range p.Proposal.Columns {
+			if c.ID != "c"+strconv.Itoa(i+1) || len(c.Name) < 1 || len(c.Name) > 256 || seen[c.Name] || c.Unit != "" || len(c.Nulls) != 0 || len(c.Levels) != 0 || c.Reference != "" || c.Scale < 0 || c.Scale > 38 ||
+				!slices.Contains([]string{"int64", "decimal", "text", "id", "timestamp", "date", "bool"}, c.Type) {
+				return false
+			}
+			seen[c.Name] = true
+		}
+		for _, row := range p.Sample {
+			if len(row) != len(seen) {
+				return false
+			}
+			for _, v := range row {
+				if s, ok := v.(string); v != nil && (!ok || len(s) > 1028) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	if q.Action == "inspect" && o.Error == nil {
+		return false
+	}
 	if q.Action == "compare-diagnostics" {
 		r := o.Comparison
 		n, nOK := r["changed"].(float64)

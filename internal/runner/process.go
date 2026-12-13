@@ -46,6 +46,13 @@ func ExactChild() int {
 		}
 		return 0
 	}
+	if q.Action == "inspect" {
+		o := exact.Inspect(os.NewFile(3, "source"))
+		if _, e := os.Stdout.Write(Canon(o)); e != nil {
+			return 75
+		}
+		return 0
+	}
 	if q.Action == "compare-diagnostics" {
 		r, e := verification.Rows(os.NewFile(3, "reference"), os.NewFile(4, "observed"), q.Limits.Rows)
 		if e != nil {
