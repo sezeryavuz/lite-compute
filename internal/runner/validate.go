@@ -117,7 +117,11 @@ func validOutput(q Request, o Output) bool {
 		len(r.Diagnostics) > 40 || len(r.Warnings) > 1000 || !digestOK(r.Hashes["used"]) {
 		return false
 	}
-	if q.Action != "compare" && (r.Counts.Used == 0 || !digestOK(r.Hashes["selected"])) {
+	// A descriptive count can have an empty denominator after explicit
+	// omissions. The selected observations still contribute to unknowns.
+	emptyFrequency := q.Recipe["method"] == "frequency@1.0.0" &&
+		q.Recipe["missing"] == "available_cases" && r.Counts.Selected > 0
+	if q.Action != "compare" && (r.Counts.Used == 0 && !emptyFrequency || !digestOK(r.Hashes["selected"])) {
 		return false
 	}
 	for k, v := range r.Hashes {

@@ -70,7 +70,15 @@ def exercise(chrome, root):
         ]
         v = source(c, values, cols)
         check(v, "profile", "24 distinct units", columns=["x", "y"], design=independent)
+        check(v, "profile", "Missing values by group", columns=["x", "y"], group="g", design=independent)
         check(v, "frequency", "Total fraction", response="event", group="g")
+        counts = source(
+            c,
+            [("one", "yes"), ("", "yes")],
+            [col("day", "text", nulls=[""]), col("v", "category", levels=["yes", "no"], reference="no")],
+        )
+        check(counts, "frequency", "No denominator", response="v", group="day", missing="available_cases")
+        check(counts, "profile", "No group label", columns=["v"], group="day")
         check(v, "wilson", "Wilson score", response="event", event="yes", design=independent)
         check(v, "describe", "Raw MAD", response="y", group="g")
         check(v, "moments", "sample divisor", response="y", group="g", ddof=1)

@@ -202,7 +202,7 @@ function variableControls(ui,r,m,cols){
       if(required("predictors")){r.predictors=[];delete r.references;delete r.squares;delete r.interactions}
     },true);
   }
-  if(required("group")||["frequency","moments","describe"].includes(k)){
+  if(required("group")||["frequency","moments","describe","profile"].includes(k)){
     const items=all.filter(([id])=>id!==r.response);
     body+=ui.choose("group",m.design==="paired"?"Visit label":"Group",
       [required("group")?explicitChoice:["","All observations"],...items],r.group,v=>{
@@ -212,7 +212,8 @@ function variableControls(ui,r,m,cols){
       },true);
   }
   function level(id,name,c,value,update){
-    return c?.levels?.length?ui.choose(id,name,[explicitChoice,...labelsOf(c.levels)],value,update):ui.input(id,name,value,update);
+    const levels=c?.type==="bool"?["false","true"]:c?.levels;
+    return levels?.length?ui.choose(id,name,[explicitChoice,...labelsOf(levels)],value,update):ui.input(id,name,value,update);
   }
   if(required("contrast")){
     const hint=k==="fisher"?"The odds ratio compares event odds in the first group with the second.":k==="mann_whitney"?
@@ -328,5 +329,6 @@ function reviewSelection(r,v,policy,pop,estimate){
     '<h3>Missing required values</h3><p>'+esc(policy)+'</p>'+
     '<p>'+esc(pop.counts.used)+' of '+esc(pop.counts.total)+' records contribute. Review the counts and exclusions before running.</p>'+
     (pop.exclusions.byGroup?details("Counts by group",pop.exclusions.byGroup):"")+
+    (pop.exclusions.unknownGroup?details("Records with no group label",pop.exclusions.unknownGroup):"")+
     '<p class="cost">'+esc(r.method)+' · up to '+estimate.memoryMiB+' MiB · '+estimate.deadlineSeconds+' s limit</p>';
 }

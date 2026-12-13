@@ -7374,6 +7374,9 @@
             "uniqueItems": true,
             "maxItems": 1024,
             "minItems": 1
+          },
+          "group": {
+            "$ref": "#/components/schemas/ColumnId"
           }
         },
         "additionalProperties": false,

@@ -9,6 +9,7 @@ import numpy as np
 from common import need, real, unit
 from scipy import stats
 from scipy.stats.contingency import odds_ratio
+from tallies import level_text
 from units import difference, product, quotient
 
 
@@ -87,7 +88,9 @@ def empirical(a, labels, data, paired=False, diagnostics=True):
         if paired:
             ids = a.data["_id"][::2]
         else:
-            ids = [i for i, g in zip(a.data["_id"], a.data[a.group], strict=True) if str(g) == label]
+            ids = [
+                i for i, g in zip(a.data["_id"], a.data[a.group], strict=True) if level_text(g) == label
+            ]
         unique, counts = np.unique(x, return_counts=True)
         cumulative = counts.cumsum()
         indices = (
@@ -195,7 +198,7 @@ def independent_means(a):
         elif k == "one":
             ordinals = a.data["_id"]
         else:
-            ordinals = [o for o, g in zip(a.data["_id"], a.data[a.group]) if str(g) == label]
+            ordinals = [o for o, g in zip(a.data["_id"], a.data[a.group]) if level_text(g) == label]
         for oid, x, z in zip(ordinals, v, scores):
             a.point(
                 dict(
@@ -402,7 +405,14 @@ def omnibus(a):
         half = stats.t.ppf(0.975, n - 1) * math.sqrt(v / n)
         diagnostics[label] = dict(n=n, mean=m, variance=v, interval=[m - half, m + half])
     for i, value, g in zip(a.data["_id"], y, a.data[a.group]):
-        a.point(dict(record=i, value=value, group=str(g), residual=value - diagnostics[str(g)]["mean"]))
+        a.point(
+            dict(
+                record=i,
+                value=value,
+                group=level_text(g),
+                residual=value - diagnostics[level_text(g)]["mean"],
+            )
+        )
     statistic, p = stats.f_oneway(*groups, equal_var=equal, nan_policy="raise")
     out = dict(
         groups=diagnostics,

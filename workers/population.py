@@ -10,6 +10,7 @@ from common import canonical, fields, need, unit
 from data_worker import sql_cols, string
 from precision import projected
 from readers import NUMBERS, censored, convert
+from tallies import Frequencies, Profile, level_text
 from units import multiplicative
 
 COMPARISONS = {
@@ -33,7 +34,7 @@ PAIRED = {"paired", "signed_rank"}
 BASE = {"method", "design", "missing", "where", "floatReview", "family", "exploratory"}
 TAILS = {"alternative", "confidence"}
 PARAMS = {
-    "profile": {"columns"},
+    "profile": {"columns", "group"},
     "frequency": {"response", "group"},
     "wilson": {"response", "event", "confidence"},
     "describe": {"response", "group", "ddof", "quantiles"},
@@ -211,7 +212,7 @@ def columns(r, k, cols):
     if group:
         need(group in cols and unit(cols[group]) != "mixed", "GROUP")
         ids.append(group)
-    if key and key not in ids:
+    if key and key not in ids and (k in INFERENCE or k == "profile" or r.get("inference")):
         ids.append(key)
     need(
         k in ("profile", "frequency") or not any(censored(cols[i]) for i in ids),
@@ -381,6 +382,12 @@ def project(q, db, source):
     used = 0
     labels = set()
     preview = q["action"] == "preview"
+    tally = None
+    if k == "profile":
+        tally = Profile(r, cols, ids)
+    if k in ("frequency", "wilson", "chi_square", "fisher"):
+        tally = Frequencies(k, r, cols, ids)
+    label_bytes = 0
     if paired:
         need(selected <= 2 * limits["v"], "VECTOR_LIMIT")
     with open("matrix", "wb") as out:
@@ -405,7 +412,7 @@ def project(q, db, source):
             if k == "fisher":
                 need(used <= 100000, "FISHER_LIMIT")
             used_hash.update(row[0].to_bytes(8, "big"))
-            if not preview:
+            if not preview and not tally:
                 out.write(canonical([row[0], *(string(v) for v in row[1:])]) + b"\n")
                 need(out.tell() <= limits["scratch"] // 2, "SCRATCH")
 
@@ -423,13 +430,17 @@ def project(q, db, source):
                         for cell in metadata.get("missing", []):
                             if cell["column"] in positions:
                                 reasons[positions[cell["column"]]][cell["reason"]] += 1
-                g = str(vals[ids.index(group)]) if group else "all"
-                if group:
+                g = level_text(vals[ids.index(group)]) if group else "all"
+                if group and g is not None and g not in labels:
+                    label_bytes += len(g.encode())
+                    need(label_bytes <= 1 << 20, "LABEL_SIZE", "Use shorter group labels.")
                     labels.add(g)
                     need(
                         len(labels)
                         <= (
-                            100
+                            10000
+                            if k == "profile"
+                            else 100
                             if k in ("frequency", "chi_square")
                             else 10
                             if k in ("tukey", "games_howell")
@@ -443,12 +454,16 @@ def project(q, db, source):
                     need(g in r["contrast"], "VISITS")
                     pairs.setdefault(pk, {})[g] = [oid, *vals]
                     continue
+                if isinstance(tally, Frequencies):
+                    tally.observe(g, vals)
                 if k != "profile" and any(v is None for v in vals):
                     if len(missing_ids) < 64:
                         missing_ids.append(oid)
                     counts[g]["missing"] += 1
                     continue
                 counts[g]["used"] += 1
+                if tally:
+                    tally.add(g, vals)
                 use([oid, *vals])
         for pk, visits in pairs.items():
             if len(visits) != 2 or any(None in row for row in visits.values()):
@@ -466,13 +481,19 @@ def project(q, db, source):
         "Review missing values and select " + allowed + ".",
         records=missing_ids,
     )
-    need(used, "EMPTY", "No observations remain after exclusions.")
+    need(used or k == "frequency", "EMPTY", "No observations remain after exclusions.")
     if r.get("contrast"):
         need(labels == set(r["contrast"]), "DIRECTION", "Contrast and observed levels differ.")
+    report = None
+    if k == "profile":
+        report = tally.finish(db, selection, params, names, used, counts)
+    elif tally:
+        report = tally.finish(r)
     warnings = []
     if missing_ids:
         warnings.append("MISSING_VALUES")
-    if any(c["used"] < 10 for c in counts.values()):
+    unknown = counts.pop(None, None)
+    if not counts or any(c["used"] < 10 for c in counts.values()):
         warnings.append("SMALL_N")
     if r.get("exploratory"):
         warnings.append("EXPLORATORY")
@@ -495,9 +516,11 @@ def project(q, db, source):
         estimates={},
         diagnostics=[],
     )
+    if unknown:
+        result["exclusions"]["unknownGroup"] = unknown
     if reasons:
         result["exclusions"]["reasons"] = reasons
     if not preview:
         with open("population.json", "wb") as f:
-            f.write(canonical(dict(ids=ids, result=result)))
+            f.write(canonical(dict(ids=ids, result=result, report=report)))
     return {"result": result}

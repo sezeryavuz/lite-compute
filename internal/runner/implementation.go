@@ -31,7 +31,7 @@ const readerSources = "common main parquet_guard precision readers units data_wo
 var revisions = Map{
 	"parser":    sourceID(readerSources),
 	"transform": sourceID(readerSources + " expressions grouping provenance reductions transforms"),
-	"analysis":  sourceID("common inference linear main population precision readers reductions statistics_worker units"),
+	"analysis":  sourceID("common data_worker inference linear main population precision readers reductions statistics_worker tallies units"),
 }
 
 func Implementations() Map { return maps.Clone(revisions) }

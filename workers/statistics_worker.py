@@ -12,6 +12,7 @@ import numpy as np
 from common import Reject, canonical, digest, exact_bits, need, real, unit
 from reductions import Moments
 from scipy import linalg, stats
+from tallies import level_text
 from units import ABSOLUTE, difference, power_unit, product
 
 
@@ -30,6 +31,7 @@ class Analysis:
         self.cols = {c["id"]: c for c in q["schema"]["columns"]}
         self.ids = header["ids"]
         self.result = header["result"]
+        self.report = header.get("report")
         self.design = self.r.get("design", {})
         self.warnings = self.result["warnings"]
         self.n = self.result["counts"]["used"]
@@ -61,16 +63,16 @@ class Analysis:
         self.out.write(canonical(row) + b"\n")
 
     def groups(self):
-        labels = self.r.get("contrast") or sorted(set(map(str, self.data[self.group])))
+        labels = self.r.get("contrast") or sorted(set(map(level_text, self.data[self.group])))
         values = self.vector(self.y)
-        g = np.fromiter(map(str, self.data[self.group]), dtype=object, count=self.n)
+        g = np.fromiter(map(level_text, self.data[self.group]), dtype=object, count=self.n)
         return labels, [values[g == label] for label in labels]
 
     def execute(self):
         k = self.kind
         with open("detail", "wb") as self.out:
             if k == "profile":
-                return self.profile()
+                return self.report
             if k in ("frequency", "wilson", "chi_square", "fisher"):
                 return self.frequency()
             if k == "moments":
@@ -103,58 +105,17 @@ class Analysis:
                 return dict(value=real(linalg.norm(x)), unit=u)
             raise Reject("METHOD", "The method is not installed.")
 
-    def profile(self):
-        patterns = Counter()
-        missing = Counter()
-        distinct = set()
-        overflow = unknown = 0
-        key = self.design.get("unitKey")
-        for row in matrix():
-            pattern = []
-            for i, v in zip(self.ids, row[1:], strict=True):
-                if v is None:
-                    pattern.append(i)
-                    missing[i] += 1
-                if i == key:
-                    if v is None:
-                        unknown += 1
-                    else:
-                        distinct.add(v)
-            k = tuple(pattern)
-            if len(patterns) < 1000 or k in patterns:
-                patterns[k] += 1
-            else:
-                overflow += 1
-        return dict(
-            records=self.n,
-            distinctUnits=len(distinct) if key else None,
-            duplicates=self.n - unknown - len(distinct) if key else None,
-            unknownUnitKeys=unknown if key else None,
-            missing=missing,
-            patterns=[dict(columns=list(k), n=v) for k, v in patterns.items()],
-            overflow=overflow,
-        )
-
     def frequency(self):
-        rows = Counter()
-        cols = Counter()
-        cells = Counter()
-        i = self.ids.index(self.y) + 1
-        j = self.ids.index(self.group) + 1 if self.group else None
-        for record in matrix():
-            y = str(record[i])
-            g = str(record[j]) if j else "all"
-            rows[g] += 1
-            cols[y] += 1
-            cells[g, y] += 1
-            need(len(rows) <= 100 and len(cols) <= (100 if j else 10000), "CATEGORY_LIMIT")
-        groups = sorted(rows)
-        levels = sorted(cols)
+        groups, levels = self.report["groups"], self.report["levels"]
+        rows, cols, cells = Counter(), Counter(), Counter()
+        for g, row in zip(groups, self.report["counts"], strict=True):
+            rows[g] = sum(row)
+            for y, count in zip(levels, row, strict=True):
+                cols[y] += count
+                cells[g, y] = count
+        for y in levels:
+            cols.setdefault(y, 0)
         if self.kind == "wilson":
-            need(
-                len(levels) <= 2 and self.r["event"] in set(self.cols[self.y].get("levels", levels)),
-                "EVENT",
-            )
             count = cols[self.r["event"]]
             n = self.n
             z = stats.norm.ppf(0.975)
@@ -165,7 +126,10 @@ class Analysis:
                 estimate=p,
                 events=count,
                 denominator=n,
-                interval=[max(0.0, center - radius), min(1.0, center + radius)],
+                interval=[
+                    0.0 if not count else max(0.0, center - radius),
+                    1.0 if count == n else min(1.0, center + radius),
+                ],
                 intervalType="Wilson score, 95%",
                 unit="1",
             )
@@ -181,9 +145,9 @@ class Analysis:
                     group=g,
                     level=y,
                     n=cells[g, y],
-                    row=cells[g, y] / rows[g],
-                    column=cells[g, y] / cols[y],
-                    total=cells[g, y] / self.n,
+                    row=cells[g, y] / rows[g] if rows[g] else None,
+                    column=cells[g, y] / cols[y] if cols[y] else None,
+                    total=cells[g, y] / self.n if self.n else None,
                 )
                 for g in groups
                 for y in levels
@@ -198,7 +162,7 @@ class Analysis:
         index = self.ids.index(self.y) + 1
         group = self.ids.index(self.group) + 1 if self.group else 0
         for row in matrix():
-            g = str(row[group]) if group else "all"
+            g = level_text(row[group]) if group else "all"
             if g not in groups:
                 groups[g] = Moments()
             groups[g].add(row[index])
@@ -227,7 +191,9 @@ class Analysis:
         need(0 < len(probs) <= 100 and all(0 <= p <= 1 for p in probs), "QUANTILES")
         values = self.vector(self.y)
         for g, stats_g in result["groups"].items():
-            indices = [i for i in range(self.n) if not self.group or str(self.data[self.group][i]) == g]
+            indices = [
+                i for i in range(self.n) if not self.group or level_text(self.data[self.group][i]) == g
+            ]
             a = values[indices]
             q1, mid, q3 = np.quantile(a, [0.25, 0.5, 0.75], method="linear")
             iqr = q3 - q1

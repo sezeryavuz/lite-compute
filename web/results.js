@@ -138,7 +138,10 @@ function comparisonView(e,k,r){
 function categoricalView(e,k){
   if(k==="wilson")return '<h2>Proportion</h2>'+metric(e.events+" events among "+e.denominator+" eligible units",fmt(e.estimate))+band(e);
   if(k==="frequency")return '<h2>Frequencies</h2><p>Eligible · '+e.eligible+' · Unknown · '+e.unknown+'</p>'+
-    resultTable(["Group","Value","Count","Row fraction","Column fraction","Total fraction"],e.cells.map(c=>[c.group,c.level,c.n,fmt(c.row),fmt(c.column),fmt(c.total)]));
+    '<p>Fractions with an empty denominator are unavailable. Each total fraction uses the eligible count.</p>'+
+    resultTable(["Group","Value","Count","Row n","Column n","Row fraction","Column fraction","Total fraction"],
+      e.cells.map(c=>[c.group,c.level,c.n,e.rowMargins[c.group],e.columnMargins[c.level],
+        ...[c.row,c.column,c.total].map(f=>f==null?"No denominator":fmt(f))]));
   const fisher=k==="fisher";
   let text=fisher?'<h2>'+esc(e.direction)+'</h2>'+metric("Conditional odds ratio for "+e.event,estimateNumber(e.estimate))+band(e,1)+
     "<p>Both margins fixed. The two-sided p-value uses probability ordering. "+(e.boundary?"A zero cell places the estimate at a boundary.":"")+"</p>":
@@ -160,15 +163,31 @@ function associationView(e,k,rows){
       p.left,p.right,p.n,fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]))+
     (pair.interval?band(pair)+testEvidence(pair):'<p>'+esc(pair.reason||"Estimate only. No population inference was requested.")+'</p>')+plot;
 }
+function profileView(e,recipe){
+  const unitCount=e.distinctUnits!=null;
+  let page='<h2>Missing values and units</h2><p>'+e.records+' records. '+
+    (unitCount?e.distinctUnits+' distinct units · '+e.duplicates+' repeated · '+e.unknownUnitKeys+' unidentified.':
+     "Choose a unit key to count distinct units.")+'</p>';
+  if(e.complete!=null)page+='<p>'+e.complete+' records complete across the chosen columns. Missing rows remain in this profile.</p>';
+  page+=table(["Column ID","Present","Missing"],recipe.columns.map(i=>[i,e.records-(e.missing[i]??0),e.missing[i]??0]));
+  if(e.byGroup){
+    const names=["Group","Records","Complete",...(unitCount?["Distinct units","Repeated","Unknown key"]:[]),
+      ...recipe.columns.map(i=>i+" missing")];
+    const row=(g,s)=>[g,s.records,s.complete,...(unitCount?[s.distinctUnits,s.duplicates,s.unknownUnitKeys]:[]),
+      ...recipe.columns.map(i=>s.missing[i])];
+    page+='<h3>Missing values by group</h3>'+resultTable(names,Object.entries(e.byGroup).map(([g,s])=>row(g,s)));
+    if(e.unknownGroup)page+='<h4>No group label</h4>'+table(names,[row("Missing",e.unknownGroup)]);
+    if(unitCount)page+='<p>A unit in two groups counts once in each group and once in the study total.</p>';
+  }
+  const omitted=p=>p.columns||recipe.columns.filter((_,i)=>p.mask[i]==="1");
+  return page+'<h3>Missing patterns</h3>'+resultTable(["Missing together","Records"],e.patterns.map(p=>[omitted(p).join(", ")||"Complete",p.n]))+
+    (e.overflow?'<p>'+e.overflow+' records fell beyond the pattern limit. Column totals still include them.</p>':"");
+}
 function estimateView(e,recipe,rows){
   const k=recipe.method.split("@")[0];
   if(k==="summary")return '<h2>Exact summary</h2><p>'+e.n+' used · '+e.missing+' missing</p>'+
     table(["Quantity","Exact value",e.unit],[["Minimum",e.min,fmt(e.min)],["Maximum",e.max,fmt(e.max)],["Sum",e.sum,fmt(e.sum)],["Mean",e.mean,fmt(e.mean)]]);
-  if(k==="profile")return '<h2>Missing values and units</h2><p>'+e.records+' records. '+
-    (e.distinctUnits==null?"Choose a unit key to count distinct units.":e.distinctUnits+' distinct units · '+e.duplicates+' repeated · '+e.unknownUnitKeys+' unidentified.')+'</p>'+
-    table(["Column ID","Missing"],recipe.columns.map(i=>[i,e.missing[i]??0]))+
-    resultTable(["Missing together","Records"],e.patterns.map(p=>[p.columns.join(", ")||"Complete",p.n]))+
-    (e.overflow?'<p>'+e.overflow+' records fell beyond the pattern limit.</p>':"");
+  if(k==="profile")return profileView(e,recipe);
   if(["frequency","wilson","chi_square","fisher"].includes(k))return categoricalView(e,k);
   if(k==="moments"||k==="describe")return descriptiveView(e,rows);
   if(k==="linear"||k==="hc3")return coefficientView(e);
