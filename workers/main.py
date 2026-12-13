@@ -9,7 +9,7 @@ import zoneinfo
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from common import Reject, canonical, need
-from guard import restrict
+from guard import restrict, supervise, watch_parent
 
 
 def fixed_utc():
@@ -26,18 +26,21 @@ def fixed_utc():
 
 def main():
     source, right, stage, profile = sys.argv[1:]
+    supervise(profile)
     inputs = [s for s in (source, right) if s]
     large = profile == "large"
     if stage == "stats-probe":
         # Verify the stats confinement path. Inventory verification covers
         # every numerical library, which loads only for an actual analysis.
         restrict(inputs, large)
+        watch_parent()
         return {}
     if stage == "stats":
         import statistics_worker as worker
 
         db = None
         restrict(inputs, large)
+        watch_parent()
     else:
         import _duckdb as duckdb
         import data_worker as worker
@@ -45,6 +48,7 @@ def main():
         import transforms  # noqa: F401 - load reviewed code before confinement
 
         restrict(inputs, large)
+        watch_parent()
         utc = fixed_utc()
         db = duckdb.connect(
             config={

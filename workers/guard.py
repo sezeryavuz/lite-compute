@@ -6,8 +6,11 @@ import json
 import os
 import platform
 import resource
+import signal
 import socket
+import stat
 import sys
+import threading
 
 lib = C.CDLL(None, use_errno=True)
 
@@ -15,6 +18,39 @@ lib = C.CDLL(None, use_errno=True)
 def require(ok):
     if not ok:
         raise RuntimeError("isolation unavailable")
+
+
+def supervise(profile):
+    """Require the parent binding before importing a reader or a numerical library."""
+    require(os.environ.get("LC_SUPERVISOR") == str(os.getppid()))
+    if sys.platform == "linux":
+        death = C.c_int()
+        require(lib.prctl(2, C.byref(death), 0, 0, 0) == 0 and death.value == signal.SIGKILL)
+        return
+    require(sys.platform == "darwin" and os.environ.get("LC_PARENT_FD") == "3")
+    require(stat.S_ISFIFO(os.fstat(3).st_mode))
+    os.set_inheritable(3, False)
+    # The OS wall timer still applies when native code delays a Python
+    # thread. Keep its default terminating disposition and never dump.
+    signal.signal(signal.SIGALRM, signal.SIG_DFL)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGALRM])
+    signal.alarm({"large": 600, "laptop": 120, "small": 90}[profile])
+
+
+def watch_parent():
+    if sys.platform != "darwin":
+        return
+    ready = threading.Event()
+
+    def watch():
+        ready.set()
+        try:
+            os.read(3, 1)
+        finally:
+            os._exit(76)
+
+    threading.Thread(target=watch, daemon=True).start()
+    require(ready.wait(1))
 
 
 def process_limits(membership):

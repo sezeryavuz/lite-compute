@@ -3,6 +3,7 @@
 
 import os
 import select
+import subprocess
 import sys
 import tempfile
 import time
@@ -34,6 +35,31 @@ def listen(pid):
             )
             kq.control([event], 0)
             yield lambda seconds: bool(kq.control(None, 1, seconds))
+
+
+def detached(directory):
+    binary = Path(sys.argv[1]).resolve()
+    home = binary.parent
+    exact = [binary, "exact-child"]
+    python = [
+        home / "python/bin/python3",
+        "-I",
+        "-B",
+        home / "workers/main.py",
+        "",
+        "",
+        "stats-probe",
+        "small",
+    ]
+    for args in (exact, python):
+        # Naming the correct parent cannot substitute for a kernel binding.
+        for env in ({}, {"LC_SUPERVISOR": str(os.getpid())}):
+            test = subprocess.run(
+                args, cwd=directory, env=env, input=b'{"action":"probe"}', capture_output=True, timeout=10
+            )
+            assert test.returncode != 0 and not test.stdout and not test.stderr
+    assert not list(directory.iterdir())
+    print("Four unsupervised worker starts denied")
 
 
 def supervised(root):
@@ -70,4 +96,5 @@ def supervised(root):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-worker-exit-") as tmp:
+        detached(Path(tmp))
         supervised(Path(tmp) / "library")

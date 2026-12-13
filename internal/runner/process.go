@@ -31,7 +31,7 @@ func ExactChild() int {
 			return 70
 		}
 	}
-	if NoCore() != nil || isolate() != nil {
+	if NoCore() != nil || !attached() || isolate() != nil {
 		return 71
 	}
 	var q Request
@@ -153,6 +153,11 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 	cmd.Stdin = bytes.NewReader(Canon(q))
 	var buf capped
 	cmd.Stdout = &buf
+	finish, err := supervise(cmd)
+	if err != nil {
+		return failure("WORKER_UNAVAILABLE")
+	}
+	defer finish()
 	if err := cmd.Start(); err != nil {
 		return failure("WORKER_UNAVAILABLE")
 	}
