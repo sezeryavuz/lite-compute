@@ -51,6 +51,47 @@ def log_probability(out, logp):
     return out
 
 
+def pearson_test(out, coefficient, squared, df):
+    """Test a nonperfect association without squaring an overflowing statistic."""
+    delta = stats.norm.ppf(0.975) / math.sqrt(df - 1)
+    if squared >= 1 << 960:
+        # z = 1/(1+squared) <= 2^-960. In I_z(df/2,1/2),
+        # replacing (1-u)^(-1/2) by 1 changes the log integral by
+        # at most -log(1-z)/2. Keep the exact ratio through the log.
+        with localcontext() as ctx:
+            ctx.prec = 48
+            n, d = squared.numerator, squared.denominator
+            log_ratio = (Decimal(n) / d).ln()
+            leading = float(-df * (Decimal(n + d) / d).ln() / 2)
+        log_probability(out, leading - student.shape(df))
+        # asinh(x) - log(2x) is bounded above by 1/(4x²) for x>0.
+        fisher = math.copysign(float(log_ratio) / 2 + math.log(2), coefficient)
+        t2 = squared * df
+        if t2 <= int(sys.float_info.max) ** 2:
+            out["statistic"] = math.copysign(root(t2), coefficient)
+        else:
+            out.update(
+                statistic=None,
+                logAbsStatistic=(float(log_ratio) + math.log(df)) / 2,
+                reason="The t statistic exceeds binary64 range. Use the log of its magnitude.",
+            )
+    else:
+        ratio = math.copysign(root(squared), coefficient)
+        fisher = math.asinh(ratio)
+        t = ratio * math.sqrt(df)
+        need(math.isfinite(t), "NUMERICAL_FAILURE")
+        out["statistic"] = t
+        p = 2 * stats.t.sf(abs(t), df)
+        probability(out, p, log_student_two_sided(abs(t), df) if p < MIN_NORMAL else None)
+    out.update(
+        interval=np.tanh(fisher + np.array([-delta, delta])),
+        intervalType="Fisher z, 95%",
+        df=df,
+        null=0,
+        alternative="two-sided",
+    )
+
+
 def association(a):
     r = a.r
     ids = r["columns"]
@@ -87,9 +128,9 @@ def association(a):
                     divisor=a.n - 1,
                 )
             else:
-                coefficient, ratio = centering.association(cross, left, right)
+                coefficient, squared = centering.association(cross, left, right)
                 out["estimate"] = coefficient
-                if ratio is not None and abs(coefficient) == 1:
+                if squared is not None and abs(coefficient) == 1:
                     out["roundedToBoundary"] = True
                     if "ROUNDED_CORRELATION" not in a.warnings:
                         a.warnings.append("ROUNDED_CORRELATION")
@@ -97,25 +138,8 @@ def association(a):
                     need(
                         len(ids) == 2, "FAMILY", "Predeclare a family before multiple inferential tests."
                     )
-                    if a.n >= 4 and ratio is not None:
-                        delta = stats.norm.ppf(0.975) / math.sqrt(a.n - 3)
-                        # asinh(r/sqrt(1-r²)) equals atanh(r), but keeps the
-                        # nonzero departure from a line before r is rounded.
-                        z = math.asinh(ratio)
-                        t = ratio * math.sqrt(a.n - 2)
-                        need(math.isfinite(t), "NUMERICAL_FAILURE")
-                        out.update(
-                            interval=np.tanh(z + np.array([-delta, delta])),
-                            intervalType="Fisher z, 95%",
-                            df=a.n - 2,
-                            null=0,
-                            alternative="two-sided",
-                            statistic=t,
-                        )
-                        p = 2 * stats.t.sf(abs(t), a.n - 2)
-                        probability(
-                            out, p, log_student_two_sided(abs(t), a.n - 2) if p < MIN_NORMAL else None
-                        )
+                    if a.n >= 4 and squared is not None:
+                        pearson_test(out, coefficient, squared, a.n - 2)
                     else:
                         out.update(interval=None, reason="At least four nonperfect pairs required.")
         results.append(out)

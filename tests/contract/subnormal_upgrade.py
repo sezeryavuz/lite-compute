@@ -49,7 +49,7 @@ def original(c):
         assert abs(test["logP"] - references["edge" + key][2]) > 1e-6
         runs.append((v, r, c.export(r), replacement, key))
 
-    keep(v, "Correlation", PAIRS, "pearson@1.0.3")
+    keep(v, "Correlation", PAIRS, "pearson@1.0.4")
     keep(v, "Slope", dict(MODEL, method="linear@1.0.2"), "linear@1.0.3")
     keep(paired_vectors(c, 1200), "HC3", dict(MODEL, method="hc3@1.0.2"), "hc3@1.0.3")
     for name, shift, ref in [("anova", 1560, "F"), ("welch_anova", 1802, "WelchF")]:
@@ -108,6 +108,6 @@ if __name__ == "__main__":
             c = Client(host, code)
             c.fit(paired_vectors(c, 1793), PAIRS)
         review_screen(
-            ui, new, PAIRS["method"], "pearson@1.0.3", "logarithm can lose precision", "log p = -738.6873"
+            ui, new, PAIRS["method"], "pearson@1.0.4", "logarithm can lose precision", "log p = -738.6873"
         )
         print("Old association opened, reviewed and recalculated through the keyboard")

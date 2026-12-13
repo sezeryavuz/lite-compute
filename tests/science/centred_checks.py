@@ -55,13 +55,15 @@ def check():
             assert (first.mean, second.mean, first.ss, second.ss) == (mx, my, sx, sy)
             cross = cross_sum(a, b, first, second)
             assert cross == xy
-            r, ratio = association(cross, first, second)
+            r, squared = association(cross, first, second)
             q = xy**2 / (sx * sy)
             want = math.copysign(expected_root(q), -1 if xy < 0 else 1)
             assert abs(r - want) <= math.ulp(want)
             if q == 1:
-                assert ratio is None and r == want
+                assert squared is None and r == want
             else:
+                assert squared == q / (1 - q)
+                ratio = math.copysign(root(squared), r)
                 want = math.copysign(expected_root(q / (1 - q)), want)
                 assert abs(ratio - want) <= math.ulp(want)
     for power in (-1074, -1022, -1000, -500, 0, 500, 1000, 1023):

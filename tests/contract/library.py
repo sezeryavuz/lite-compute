@@ -89,7 +89,7 @@ def main():
         assert find(method="ols1@1.0.0") == {first}
         assert find(rights="private") == {limited}
         assert find(format="csv", rights="metadata") == {other}
-        m = a.get("/methods/pearson@1.0.3?version=" + x["id"])
+        m = a.get("/methods/pearson@1.0.4?version=" + x["id"])
         assert not m["available"] and "two numeric" in m["blocked"]
         assert not a.get("/methods/one@1.0.3?version=" + x["id"])["blocked"]
         assert "sampling key" in a.get("/methods/welch@1.0.2?version=" + x["id"])["blocked"]

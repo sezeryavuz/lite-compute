@@ -120,7 +120,7 @@ func numeric(parent, key string, x, y float64) (bool, string) {
 		}
 	case "logP", "logValue":
 		return math.Abs(x-y) <= logLimit, "absolute log probability"
-	case "estimate", "statistic", "se", "interval", "df", "df1", "df2", "mean", "variance", "sd", "min", "max", "median", "mad", "iqr", "sum", "q1", "q3", "lowerFence", "upperFence", "quantiles", "skewness", "trimmedMeans", "dz", "d", "row", "column", "total", "expected", "pearsonResiduals", "standardized", "cramerV", "etaSquared", "omegaSquared", "sse", "tss", "r2", "adjustedR2", "rmse", "residualSD", "rawCondition", "scaledCondition", "orthogonality", "qrDifference", "fitted", "residual", "leverage", "cook", "normalQuantile", "value", "values":
+	case "estimate", "statistic", "logAbsStatistic", "se", "interval", "df", "df1", "df2", "mean", "variance", "sd", "min", "max", "median", "mad", "iqr", "sum", "q1", "q3", "lowerFence", "upperFence", "quantiles", "skewness", "trimmedMeans", "dz", "d", "row", "column", "total", "expected", "pearsonResiduals", "standardized", "cramerV", "etaSquared", "omegaSquared", "sse", "tss", "r2", "adjustedR2", "rmse", "residualSD", "rawCondition", "scaledCondition", "orthogonality", "qrDifference", "fitted", "residual", "leverage", "cook", "normalQuantile", "value", "values":
 	default:
 		return false, "exact"
 	}

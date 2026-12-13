@@ -43,7 +43,9 @@ function retiredMethod(id){
   const model=key==="linear"||key==="hc3";
   const tests=["pearson","anova","welch_anova"].includes(key);
   const centres=["one","welch","student","yuen","covariance"].includes(key);
-  const replacement=key+(model||tests||key==="one"?"@1.0.3":centres||key==="paired"?"@1.0.2":"@1.0.1");
+  const replacement=key+(key==="pearson"?"@1.0.4":model||tests||key==="one"?"@1.0.3":centres||key==="paired"?"@1.0.2":"@1.0.1");
+  if(key==="pearson"&&version==="1.0.3")return {replacement,
+    reason:"Retired calculation. For a nearly perfect association, a log probability could be missing. Review the measurements and calculate again."};
   if(key==="one"&&version==="1.0.2"||key==="paired"&&version==="1.0.1")
     return {replacement,reason:"Retired calculation. Rounding the individual differences could change their mean. Review the measurements and calculate again."};
   if(tests&&version==="1.0.2"||centres&&version==="1.0.1"||key==="paired"&&version==="1.0.0"){
@@ -68,7 +70,7 @@ function resultTable(headers,rows,limit=40){
 }
 function testEvidence(e,stat="Statistic"){
   const data=[
-    ["Null",e.null],["Alternative",e.alternative],["Standard error",e.se], [stat,e.statistic],
+    ["Null",e.null],["Alternative",e.alternative],["Standard error",e.se], [stat,e.statistic],["Log |t|",e.logAbsStatistic],
     ["Degrees of freedom",e.df],["Numerator df",e.df1],["Denominator df",e.df2],
     ["p-value","p" in e?probabilityText(e):null],["Log p",e.logP],["Computation",e.calculation],
     ["Independent units",e.independentUnits],["Ties",e.ties],["Zero differences",e.zeros],
@@ -264,7 +266,9 @@ function associationView(e,k,rows){
   return '<h2>'+esc(title)+'</h2><p>'+esc(e.mask)+'.</p>'+
     resultTable(["First","Second","n","Estimate","Unit",...(k==="spearman"?["Tied observations beyond the first"]:[])],e.pairs.map(p=>[
       p.left,p.right,p.n,p.roundedToBoundary?"Rounded to "+String(p.estimate)+" · imperfect association":fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]),120)+
-    (pair.interval?band(pair)+testEvidence(pair):'<p>'+esc(pair.reason||"Estimate only. No population inference was requested.")+'</p>')+plot;
+    (pair.interval?band(pair)+testEvidence(pair)+
+      (pair.reason?"<p>"+esc(pair.reason)+"</p>":"")+
+      (pair.roundedToBoundary&&pair.interval[0]===pair.interval[1]?"<p>Both endpoints round to the same number. The measurements still depart from a straight line.</p>":""):'<p>'+esc(pair.reason||"Estimate only. No population inference was requested.")+'</p>')+plot;
 }
 function profileView(e,recipe){
   const unitCount=e.distinctUnits!=null;

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Student distribution evaluations at large magnitudes and small tail areas.
 
-These routines serve the distribution calculator. The statistics used in
-other procedures keep their separately versioned inference contracts.
+The distribution calculator uses the direct and inverse tails. Pearson
+inference also uses the log beta normalizer in shape().
 """
 
 import math

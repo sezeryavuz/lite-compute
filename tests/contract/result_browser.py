@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from affine_limits import series as almost_linear
 from client import Client, service
 from domain import col, independent, method_id, source
 from motion import raw, schema
@@ -157,6 +158,17 @@ def exercise(chrome, root):
                 inference=infer,
                 design=dict(independent, bivariateNormal=infer),
             )
+        check(
+            almost_linear(c, 2097, 2, 1),
+            "pearson",
+            "Log |t|",
+            columns=["x", "y"],
+            inference=True,
+            design=dict(independent, bivariateNormal=True),
+        )
+        edge = page.locator("main").inner_text()
+        assert "imperfect association" in edge and "exceeds binary64 range" in edge
+        assert "Both endpoints round" in edge and "log p =" in edge and "Infinity" not in edge
         check(v, "norm", "Euclidean", x="x")
         check(v, "dot", "same row", x="x", y="y")
         check(
@@ -206,7 +218,8 @@ def exercise(chrome, root):
         # Verify each mapping independently, including all three superseded
         # distribution versions. A count alone cannot detect a substitution.
         revisions = {
-            3: "linear hc3 pearson anova welch_anova one distribution",
+            4: "pearson",
+            3: "linear hc3 anova welch_anova one distribution",
             2: "covariance paired welch student yuen",
             1: "describe dot mann_whitney signed_rank fisher",
         }
@@ -216,7 +229,7 @@ def exercise(chrome, root):
             for key in names.split()
             for n in range(last)
         }
-        assert len(expected) == 36 and retirements == expected
+        assert len(expected) == 37 and retirements == expected
         # No substitution during rendering. The current version is an explicit choice.
         assert page.evaluate(
             "items=>items.map(id=>retiredMethod(id)?.replacement)", list(retirements)

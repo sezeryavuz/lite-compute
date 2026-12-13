@@ -8317,7 +8317,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "pearson@1.0.3"
+            "const": "pearson@1.0.4"
           },
           "where": {
             "type": "array",

@@ -66,7 +66,7 @@ def cross_sum(x, y, sx, sy):
 
 
 def association(cross, sx, sy):
-    """Return r and, for a nonperfect association, r/sqrt(1-r²)."""
+    """Return r and the exact squared ratio for a possible test of zero r."""
     total = sx.ss * sy.ss
     need(total > 0, "CONSTANT", "Correlations need variation in both inputs.")
     numerator = cross * cross
@@ -77,7 +77,8 @@ def association(cross, sx, sy):
         return float(sign), None
     # Compute the small residual term from the exact centred sums.
     # 1-r² from a rounded coefficient would be ill conditioned.
-    return sign * root(numerator / total), sign * root(numerator / remaining)
+    # Only an inferential request needs the ratio as a floating value.
+    return sign * root(numerator / total), numerator / remaining
 
 
 def two_sample(left, right, pooled):
