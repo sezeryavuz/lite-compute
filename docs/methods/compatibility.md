@@ -43,6 +43,9 @@ load implementation code from an export.
   denominator in an earlier build. Exact values and source bytes survive.
   Recomputing a corrected label changes the estimates digest. Inspect older
   absolute temperature sums and reimport any mixed-unit table before use.
+* [Rank and Fisher 1.0.1](small-probabilities.md) preserve small log
+  probabilities and compare exact integer weights for Fisher. The 1.0.0
+  contracts are retired. Recheck old small probabilities before reuse.
 * [Distribution 1.0.1](distributions.md) preserves log tails. Contract 1.0.0
   can report an underflow as zero. It is unavailable for new runs and replays.
 * [Large baselines and cancellation](translation.md) affect historical

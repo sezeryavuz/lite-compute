@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Retired `fisher@1.0.0`, `mann_whitney@1.0.0` and `signed_rank@1.0.0`.
+  Check earlier [small probabilities](docs/methods/small-probabilities.md).
+  The replacements compare exact Fisher weights, retain tiny log probabilities
+  and reject invalid conditional odds.
 * **Library format 2** adds private record memberships. Existing format 1
   development libraries require a [stopped migration](docs/maintenance/release.md#migrate-a-format-1-library).
   Rollback requires the matching prior binary and snapshot.

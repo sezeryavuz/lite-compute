@@ -33,6 +33,10 @@ python3 tests/science/range_reference.py | cmp - tests/science/range.json
 python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-unequal.json
 LC_STRD=build/standards python3 tests/contract/models.py "$exe"
 python3 tests/contract/comparisons.py "$exe"
+python3 -IB tests/science/tiny.py
+OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/science/ordering.py
+OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/odds_fault.py
+python3 tests/contract/rare_events.py "$exe"
 python3 tests/contract/width.py "$exe"
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 "build/$target/python/bin/python3" -IB tests/science/posthoc.py

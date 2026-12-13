@@ -9,6 +9,8 @@
 
 **Development build for a single owner.** Use the [current checks and platform limits](docs/status.md) before installing. The build targets Apple silicon and Linux arm64 or amd64. The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns, with lower analysis limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion. Independent scientific, security and distribution reviews remain open.
 
+**Returning to an earlier result?** Check the [retired methods](docs/methods/compatibility.md#comparison-notes). In particular, Fisher 1.0.0 could omit one tail of a very small two-sided probability. [Review the example](docs/methods/small-probabilities.md) before reusing an older test.
+
 ## Run your first study
 
 1. **Build a clean checkout.** Start with Git, Python 3.12 or 3.13, make, a C toolchain, curl and tar. Review the [pinned build inputs](packaging). Initial acquisition needs network access. For an existing archive, [verify and unpack it offline](docs/operations/local.md#assemble-and-unpack-a-local-archive). There is no official signed release.

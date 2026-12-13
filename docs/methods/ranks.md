@@ -62,6 +62,10 @@ two-sided test. Otherwise at least 20 nonzero pairs are needed for
 the normal approximation without continuity correction. An unavailable
 p-value remains unavailable. Rank effects are point estimates.
 
+For very small U or signed-rank probabilities, check the
+[log probability and method version](small-probabilities.md) before
+interpretation.
+
 ## Read and reproduce
 
 The graph shows cumulative fraction at or below each value. The
