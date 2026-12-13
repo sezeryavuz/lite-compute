@@ -43,3 +43,29 @@ on each specified finite value. Missing output, a lost observation,
 a changed decision about definedness or an unexpected refusal fails
 the case. No rounding before comparison. Use the same targets for
 reversed row order after matching residuals to their original records.
+
+## First results and follow-up
+
+The first run at `b2c617d` on macOS arm64 failed 11 of 12 cases in
+both row orders. See [the executable comparison](../../tests/contract/translation.py).
+This table shows a selected quantity per case. For exact comparisons use
+the full-precision references above.
+
+| Implementation | Observation | Independent expectation |
+| --- | ---: | ---: |
+| describe 1.0.0, IQR | 4 | 3.75 |
+| covariance 1.0.0 | 6.428571428571428 | 46/7 |
+| pearson 1.0.0 | numerical warning and refusal | r near 0.920184 |
+| one 1.0.0, difference | 3.75 | 3.25 |
+| linear and hc3 1.0.1, SSE | 14 | 383/42 |
+| welch and student 1.0.0, difference | 6 | 299/60 |
+| welch_anova 1.0.0, F | 2.6877533206198123 | 1.707456016223603 |
+| yuen 1.0.0, difference | −2 | −0.6 |
+| dot 1.0.0 | 0 | 1 |
+
+The classical F, both degrees of freedom and probability matched in
+both orders. Test the ancillary output independently by comparing
+group sample variances, classical eta squared and every signed residual
+with `shiftWithin` from the translated R fit. Compare the grouped
+preparation IQR and MAD with the same `shiftOrder` targets already
+used for the descriptive method. The same tolerances apply.

@@ -120,3 +120,6 @@ fit <- lm(z~x)
 hc3 <- sum(((x-mean(x))/sum((x-mean(x))^2)*residuals(fit)/(1-hatvalues(fit)))^2)
 emit("shiftLinear",c(coef(fit)[2],deviance(fit),summary(fit)$r.squared,
      summary(fit)$coefficients[2,2],sqrt(hc3),residuals(fit)))
+
+shiftGroups <- lm(s~g)
+emit("shiftWithin",c(var(a),var(b),summary(shiftGroups)$r.squared,residuals(shiftGroups)))
