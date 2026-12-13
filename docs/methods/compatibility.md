@@ -42,8 +42,9 @@ load implementation code from an export.
   review after cancellation, large group separation, rescaling or a
   near-perfect association. The version table lists all nine procedures.
 * [Coefficient, Pearson and ANOVA log probabilities](log-tests.md)
-  can lose precision near underflow. Version 1.0.3 of all five methods
-  retains the corrections for very small tails.
+  can lose precision near underflow. All five retain the corrections for
+  very small tails. [Pearson 1.0.4](centering.md#beyond-a-finite-squared-statistic)
+  also reports the log probability when squaring t would overflow.
 * [Units and interval quantities](units.md#exact-tables) need review on
   historical data. A slope with a compound predictor can have an ambiguous
   denominator in an earlier build. Exact values and source bytes survive.

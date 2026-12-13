@@ -16,7 +16,7 @@ versions are blocked.
 | Independent means, `welch` and `student` | 1.0.0 and 1.0.1 | 1.0.2 | Contrast, equal variance assumption, SE and df |
 | Trimmed means, `yuen` | 1.0.0 and 1.0.1 | 1.0.2 | Trimmed locations, effective sizes and sampling variance |
 | Sample covariance, `covariance` | 1.0.0 and 1.0.1 | 1.0.2 | Paired observations, product units and divisor |
-| Linear association, `pearson` | 1.0.0 through 1.0.2 | 1.0.3 | Departure from a straight line, interval and test |
+| Linear association, `pearson` | 1.0.0 through 1.0.3 | 1.0.4 | Departure from a straight line, interval and test |
 | One-way comparisons, `anova` and `welch_anova` | 1.0.0 through 1.0.2 | 1.0.3 | Group locations, within-group spread and F |
 
 Also check the [earlier translation](translation.md) and
@@ -104,6 +104,33 @@ and inspect the diagnostics. Exactly collinear observations have no
 finite test or Fisher interval. Even a very small p cannot justify the
 independence or bivariate normal assumptions on its own.
 
+## Beyond a finite squared statistic
+
+In a second fixture, x = (−1, 0, 1, 0) and y = (−M, e, M, −e).
+Append zero pairs to increase the degrees of freedom without changing
+the correlation. Use exact powers of two with M/e = 2ᵏ and k from
+31 to 2097. Negating y changes the direction. In either direction, the
+absolute test statistic is √df × 2ᵏ. With four pairs and k = 600 the
+two-sided log probability is about −832.47. Version 1.0.3 could lose
+that value while squaring a finite statistic. At still larger ratios it
+could also refuse a request for just the coefficient.
+
+Pearson 1.0.4 retains the exact squared ratio until inference is requested.
+The Student probability is the regularized incomplete beta integral
+at z = 1 / (1 + 4ᵏ), with shapes df/2 and 1/2. For ratios of at least 2⁴⁸⁰,
+replacing the factor (1 − u)⁻¹ᐟ² by 1 changes the log integral by at most
+−log(1 − z)/2. The [decimal check](../../tests/science/affine_limits.py)
+uses both endpoint bounds. At df = 2 the null correlation is uniform
+and the independent formula for p is 1 − |r|. Compute this difference
+by rationalization to avoid subtracting two rounded numbers.
+
+When |t| itself is outside binary64, read `logAbsStatistic`, the natural
+logarithm of |t|. The statistic is null. Read the sign from the estimate.
+A missing decimal p with a finite `logP` indicates a small, positive
+probability. Both rounded Fisher interval endpoints can coincide. This
+does not establish an exact fit. The examples test arithmetic and make
+no claim about a population from four synthetic rows.
+
 ## Reproduce
 
 Use the [fixed references and tolerances](verification.md). The independent
@@ -118,20 +145,22 @@ and explicit pairwise distances give separate comparisons.
 python3 -IB tests/science/unit_scale.py
 python3 -IB tests/science/centred_checks.py
 python3 -IB tests/science/tiny.py
-for test in unit_scale centres nearly_affine contrast_bounds subnormal translation
+python3 -IB tests/science/affine_limits.py
+for test in unit_scale centres nearly_affine affine_limits contrast_bounds subnormal translation
 do
   python3 -B "tests/contract/$test.py" ./litecompute || exit 1
 done
 ```
 
-For the historical checks build separate local binaries at `08612c0`
-and `965604e`. Use the [test environment](../maintenance/implementation.md)
-with Chrome and the development dependencies. Set `prior` and `intermediate`
-to those respective executables. Use empty test libraries only.
+For the historical checks build separate local binaries at `08612c0`,
+`965604e` and `0e7c184`. Use the [test environment](../maintenance/implementation.md)
+with Chrome and the development dependencies. Set `prior`, `intermediate` and
+`projection` to those respective executables. Use empty test libraries only.
 
 ```sh
 python3 -B tests/contract/centering_upgrade.py "$prior" ./litecompute
 python3 -B tests/contract/difference_upgrade.py "$intermediate" ./litecompute
+python3 -B tests/contract/affine_upgrade.py "$projection" ./litecompute
 python3 -B tests/contract/digits_browser.py ./litecompute
 ```
 
