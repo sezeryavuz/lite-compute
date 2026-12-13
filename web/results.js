@@ -4,8 +4,12 @@
 // All values in text and tables are escaped, including labels imported from data.
 // Keep untouched numerical values in the full-precision result underneath.
 const estimateNumber=v=>v==="infinite"?"∞":fmt(v);
-const rangeText=v=>v?.map(estimateNumber).join(" to ")||"unavailable";
-const probabilityText=e=>e.p!=null?fmt(e.p):e.logP!=null?"log p = "+fmt(e.logP):e.tail||e.reason||"unavailable";
+function rangeText(v){
+  if(!v)return "unavailable";
+  return (v.every(Number.isFinite)?axisRange(v[0],v[1]):v.map(estimateNumber)).join(" to ");
+}
+// Keep p-values at round-trip precision, including values adjacent to a decision threshold.
+const probabilityText=e=>e.p!=null?String(e.p):e.logP!=null?"log p = "+fmt(e.logP):e.tail||e.reason||"unavailable";
 const metric=(title,value)=>'<p class="measure">'+esc(title)+'</p><div class="big">'+esc(value)+'</div>';
 function intervalUnit(unit){
   return unit==="K"?"deltaK":unit==="°C"?"deltaC":unit;
@@ -66,7 +70,8 @@ function testEvidence(e,stat="Statistic"){
     ["Degrees of freedom",e.df],["Numerator df",e.df1],["Denominator df",e.df2],
     ["p-value","p" in e?probabilityText(e):null],["Log p",e.logP],["Computation",e.calculation],
     ["Independent units",e.independentUnits],["Ties",e.ties],["Zero differences",e.zeros],
-    ["Tie correction",e.tieCorrection],["Paired standardized difference",e.dz],["η²",e.etaSquared],["Cramér’s V",e.cramerV]
+    ["Tie correction",e.tieCorrection],["Pooled standardized difference d",e.d],
+    ["Paired standardized difference dz",e.dz],["η²",e.etaSquared],["Cramér’s V",e.cramerV]
   ].filter(([,value])=>value!=null&&!Array.isArray(value));
   return data.length?table(["Test quantity","Value"],data.map(([label,value])=>[label,typeof value==="number"?fmt(value):value])):"";
 }
@@ -74,8 +79,7 @@ function band(e,baseline=0){
   const text='<p>'+esc(e.intervalType||"Interval")+' · '+esc(rangeText(e.interval))+' '+esc(e.unit||"")+'</p>';
   const [a,b]=e.interval||[];
   if(![a,b,e.estimate].every(Number.isFinite))return text;
-  const lo=Math.min(a,baseline,e.estimate),hi=Math.max(b,baseline,e.estimate),x=v=>40+(v-lo)/(hi-lo||1)*380;
-  if(!Number.isFinite(hi-lo))return text;
+  const lo=Math.min(a,baseline,e.estimate),hi=Math.max(b,baseline,e.estimate),x=v=>40+scaledPosition(v,lo,hi)*380;
   return '<figure><svg viewBox="0 0 460 78" role="img" aria-label="Point estimate and interval">'+
     '<path d="M'+x(baseline)+' 6V62" stroke="currentColor" stroke-dasharray="4 3"/>'+
     '<path d="M'+x(a)+' 24v24m0 -12H'+x(b)+'m0 -12v24" stroke="var(--accent)" stroke-width="3"/>'+
@@ -113,36 +117,51 @@ function descriptiveView(e,rows){
   const head='<h2>Descriptive statistics</h2><p>Location in '+esc(e.unit)+'. Spread in '+esc(e.spreadUnit||e.unit)+'. Variance in '+esc(e.varianceUnit)+
     ' with '+(e.ddof===0?"population divisor n":"sample divisor n − 1")+'.</p>';
   const metrics=table(["Group","n","Sum","Mean","Minimum","Maximum","Variance","SD"],groups.map(([g,t])=>
-    [g,t.n,fmt(t.sum),fmt(t.mean),fmt(t.min),fmt(t.max),fmt(t.variance),fmt(t.sd)]))+
+    [g,t.n,t.sum??"withheld",t.mean,t.min,t.max,fmt(t.variance),fmt(t.sd)]))+
     (groups.some(([,g])=>g.n<=e.ddof)?"<p>Variance needs more observations than the chosen divisor adjustment.</p>":"")+
     (groups.some(([,g])=>g.sum==null)?"<p>A sum is withheld for non-additive quantities.</p>":"");
   if(!ordered)return head+metrics;
   const range=groups.flatMap(([,g])=>[g.min,g.max]);
   const lo=Math.min(...range),hi=Math.max(...range);
-  const x=v=>lo===hi?230:20+(v-lo)/(hi-lo)*420;
+  const [left,right]=axisRange(lo,hi);
+  const x=(value,origin=0)=>{
+    // Place the quartile before adding the baseline. Its absolute value
+    // may be unrepresentable even though its offset is known.
+    const pos=Number.isFinite(lo-origin)&&Number.isFinite(hi-origin)?
+      scaledPosition(value,lo-origin,hi-origin):scaledPosition(value+origin,lo,hi);
+    return 20+420*pos;
+  };
+  const shifted=groups.filter(([,g])=>g.relative);
+  const relative=shifted.length?
+    '<h3>Positions from the working origin</h3><p>Absolute locations can round together. Add the working origin to each offset in this table to recover its location. The box plot uses the offsets.</p>'+
+    table(["Group","Working origin","Q1 offset","Median offset","Q3 offset","Lower fence offset","Upper fence offset"],
+      shifted.map(([name,g])=>[name,g.relative.origin,g.relative.q1,g.relative.median,g.relative.q3,g.relative.lowerFence,g.relative.upperFence])):"";
   const plots=groups.map(([group,g])=>{
     const points=rows.filter(p=>p.group===group);
-    return '<figure><h3>'+esc(group)+'</h3><svg role="img" viewBox="0 0 460 108" aria-label="Box and observed dots">'+
+    const q=g.relative||g,first=x(q.q1,q.origin),last=x(q.q3,q.origin);
+    return '<figure><h3>'+esc(group)+'</h3><svg role="img" viewBox="0 0 460 84" aria-label="Box and observed dots">'+
       '<path d="M'+x(g.min)+' 29H'+x(g.max)+'" stroke="currentColor"/>'+
-      '<rect x="'+x(g.q1)+'" y="12" width="'+(x(g.q3)-x(g.q1))+'" height="34" stroke="var(--teal)" fill="var(--tint)"/>'+
-      '<path d="M'+x(g.median)+' 9V49" stroke="var(--teal)" stroke-width="3"/>'+
+      '<rect x="'+first+'" y="12" width="'+(last-first)+'" height="34" stroke="var(--teal)" fill="var(--tint)"/>'+
+      '<path d="M'+x(q.median,q.origin)+' 9V49" stroke="var(--teal)" stroke-width="3"/>'+
       points.map(p=>'<circle cx="'+x(p.value)+'" cy="67" r="'+(p.outside?6:4)+'" fill="'+(p.outside?"var(--accent)":"var(--teal)")+'"/>').join("")+
-      '<text x="10" y="98" fill="currentColor">'+fmt(lo)+'</text><text x="450" y="98" fill="currentColor" text-anchor="end">'+fmt(hi)+'</text></svg>'+
-      '<figcaption>Box from Q1 to Q3, median bar and full range. Dots show '+points.length+' of '+g.n+' values in this group from the first diagnostic page. Repeats overlap. Larger orange dots fall beyond the 1.5 IQR fences.</figcaption></figure>';
+      '</svg><figcaption>Horizontal · '+esc(left)+' to '+esc(right)+' '+esc(e.unit)+
+      '<br>Box from Q1 to Q3, median bar and full range. Dots show '+points.length+' of '+g.n+' values in this group from the first diagnostic page. Repeats overlap. Larger orange dots fall beyond the 1.5 IQR fences.</figcaption></figure>';
   }).join("");
-  return head+metrics+plots+
+  return head+metrics+plots+relative+
     table(["Group","Q1","Median","Q3","IQR","Raw MAD","Lower fence","Upper fence","Outside"],groups.map(([g,t])=>
-      [g,fmt(t.q1),fmt(t.median),fmt(t.q3),fmt(t.iqr),fmt(t.mad),fmt(t.lowerFence),fmt(t.upperFence),t.outside]))+
+      [g,t.q1,t.median,t.q3,fmt(t.iqr),fmt(t.mad),t.lowerFence,t.upperFence,t.outside]))+
     '<p>No value was removed for crossing a fence.</p>'+
-    resultTable(["Group","Probability","Linear quantile"],groups.flatMap(([g,t])=>t.quantiles.map((v,i)=>[g,fmt(t.probabilities[i]),fmt(v)])));
+    resultTable(["Group","Probability","Linear quantile",...(shifted.length?["Offset from origin"]:[])],
+      groups.flatMap(([g,t])=>t.quantiles.map((v,i)=>[g,t.probabilities[i],v,...(shifted.length?[t.relative?.quantiles[i]??"—"]:[])])));
 }
 function distributionSteps(e){
   const entries=Object.entries(e.empirical||{});
   if(!entries.length)return "";
   const data=entries.flatMap(([,s])=>s.points.map(row=>row[0]));
-  const min=Math.min(...data),max=Math.max(...data),span=max-min;
-  const x=v=>span===0?188:40+296*((v-min)/span),y=f=>132-110*f;
-  const label=v=>e.order?e.order[v-1]:fmt(v);
+  const min=Math.min(...data),max=Math.max(...data);
+  const x=v=>40+296*scaledPosition(v,min,max),y=f=>132-110*f;
+  const label=v=>e.order?e.order[v-1]:String(v);
+  const [left,right]=axisRange(min,max);
   const description=e.order?"Level in the declared order":"Value"+(e.locationUnit?" ("+e.locationUnit+")":"");
   return '<h3>Empirical distributions</h3><p>Vertical axis · fraction at or below each value. Horizontal axis · '+esc(description)+'. All groups share the same scale.</p>'+
     (e.order?details("Declared order, from lowest to highest",e.order):"")+
@@ -150,12 +169,11 @@ function distributionSteps(e){
       const path=s.shortened?s.points.map(([a,n])=>'<circle r="2.6" cx="'+x(a)+'" cy="'+y(n/s.n)+'" fill="var(--teal)"/>').join(""):
         '<path d="M40 132'+s.points.map(([a,n])=>' H'+x(a)+' V'+y(n/s.n)).join("")+' H336" stroke="var(--teal)" stroke-width="2.7" fill="none"/>';
       const caption=g+" · n = "+s.n+" · "+s.distinct+" distinct values";
-      return '<figure><h4>'+esc(g)+'</h4>'+(Number.isFinite(span)?
-        '<svg role="img" aria-label="'+esc("Empirical distribution · "+caption)+'" viewBox="0 0 360 166">'+
+      return '<figure><h4>'+esc(g)+'</h4>'+
+        '<svg role="img" aria-label="'+esc("Empirical distribution · "+caption)+'" viewBox="0 0 360 146">'+
         '<path d="M40 22V132H336M40 77H336" stroke="currentColor" stroke-opacity=".35" fill="none"/>'+path+
         '<g fill="currentColor" font-size="13"><text x="15" y="27">1</text><text x="9" y="81">.5</text><text x="15" y="135">0</text>'+
-        '<text x="38" y="155">'+esc(fmt(min))+'</text><text x="338" text-anchor="end" y="155">'+esc(fmt(max))+'</text></g></svg>':"")+
-        '<figcaption>'+esc(caption)+(s.shortened?". Showing 128 positions. All rows are available in diagnostics.":"")+
+        '</g></svg><figcaption>Horizontal · '+esc(left)+' to '+esc(right)+'<br>'+esc(caption)+(s.shortened?". Showing 128 positions. All rows are available in diagnostics.":"")+
         (e.order?" Horizontal positions are level numbers.":"")+'</figcaption>'+
         '<details><summary>Distribution table</summary>'+table([description,"Cumulative count","Fraction"],s.points.map(([v,n])=>[label(v),n,fmt(n/s.n)]))+'</details></figure>';
     }).join("")+'</div>';
@@ -166,10 +184,11 @@ function comparisonView(e,k,r){
   const title=e.direction||(k==="kruskal"?"Kruskal–Wallis":"One-way ANOVA");
   let text='<h2>'+esc(title)+'</h2>';
   if(e.direction){
-    const name={one:"Mean difference from "+fmt(e.reference)+" "+(r.nullUnit||e.locationUnit||e.unit),paired:"Mean paired difference",
+    const name={one:"Mean difference from "+String(e.reference)+" "+(r.nullUnit||e.locationUnit||e.unit),paired:"Mean paired difference",
       signed_rank:"Signed rank-biserial correlation",mann_whitney:"Estimated probability · "+r.contrast?.join(" versus "),yuen:"Difference of 20% trimmed means"}[k]||"Difference of means";
     text+=metric(name,fmt(e.estimate)+(rank?"":" "+e.unit));
     if(e.interval)text+=band(e);
+    if(e.d!=null||e.dz!=null)text+='<p>The interval describes the mean difference in the original units. The standardized difference below is a point estimate in units of the '+(e.d!=null?"pooled standard deviation":"standard deviation of the paired differences")+'.</p>';
     if(trim)text+=table(["Group","Trimmed mean","Effective n"],r.contrast.map((label,i)=>[label,fmt(e.trimmedMeans[i]),e.effectiveSizes[i]]));
     if(rank)text+="<p>"+esc(e.reason)+" No continuity correction.</p>";
   }
@@ -177,7 +196,15 @@ function comparisonView(e,k,r){
   if(k==="kruskal")text+=table(["Group","n"],groups);
   else if(rank&&e.empirical)text+=table(["Group","n"],groups.map(([g,v])=>[g,v.n]));
   else text+=table(["Group","n","Mean · "+(e.locationUnit||e.unit),"Variance · "+varianceUnit(e.locationUnit||e.unit),...(e.df1?["95% interval"]:[])],
-    groups.map(([g,t])=>[g,t.n,fmt(t.mean),fmt(t.variance),...(e.df1?[rangeText(t.interval)]:[])]));
+    groups.map(([g,t])=>[g,t.n,t.mean,fmt(t.variance),...(e.df1?[rangeText(t.interval)]:[])]));
+  if(groups.some(([,t])=>t.min!=null&&t.max!=null)){
+    text+=table(["Group","Minimum","Maximum","Skewness"],groups.map(([name,t])=>[
+      name,t.min,t.max,t.skewness!=null?fmt(t.skewness):t.n<3?"Needs three observations":"No variation"]));
+  }
+  const shifted=groups.filter(([,t])=>t.meanFromOrigin!=null);
+  if(shifted.length)text+='<p>Read these offsets when rounding at a large baseline hides a difference.</p>'+
+    table(["Group","Working origin","Mean from origin",...(e.df1?["Interval from origin"]:[])],
+      shifted.map(([g,t])=>[g,e.workingOrigin??e.workingOrigins?.[g],t.meanFromOrigin,...(e.df1?[rangeText(t.intervalFromOrigin)]:[])]));
   if(e.rounding)text+="<p>Paired differences rounded to "+esc(e.precision)+" decimal places using "+esc(e.rounding)+". Zero differences are excluded from the ranks.</p>";
   text+=distributionSteps(e);
   if(e.df1)text+="<p>"+esc(e.intervalType)+" in "+esc(e.unit)+". The omnibus test does not identify which pairs differ.</p>";
@@ -234,7 +261,7 @@ function associationView(e,k,rows){
     '<div id="pairPlot" aria-live="polite">'+pairPlot(e,k,rows,0)+'</div>';
   return '<h2>'+esc(title)+'</h2><p>'+esc(e.mask)+'.</p>'+
     resultTable(["First","Second","n","Estimate","Unit",...(k==="spearman"?["Tied observations beyond the first"]:[])],e.pairs.map(p=>[
-      p.left,p.right,p.n,fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]),120)+
+      p.left,p.right,p.n,p.roundedToBoundary?"Rounded to "+String(p.estimate)+" · imperfect association":fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]),120)+
     (pair.interval?band(pair)+testEvidence(pair):'<p>'+esc(pair.reason||"Estimate only. No population inference was requested.")+'</p>')+plot;
 }
 function profileView(e,recipe){
@@ -271,7 +298,7 @@ function estimateView(e,recipe,rows){
       'Each supplied interval describes a single effect. These are marginal intervals without simultaneous coverage.':
       'No marginal intervals supplied.')+'</p>'+
     resultTable(["Hypothesis","Original p","Adjusted p",...(e.marginal?["Supplied marginal 95% interval · "+e.marginal.unit]:[])],
-      e.ids.map((id,i)=>[id,fmt(e.raw[i]),fmt(e.adjusted[i]),...(e.marginal?[e.marginal.bounds[i].map(fmt).join(" to ")]:[])]),1000);
+      e.ids.map((id,i)=>[id,String(e.raw[i]),String(e.adjusted[i]),...(e.marginal?[rangeText(e.marginal.bounds[i])]:[])]),1000);
   if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
     "<p>Log values use the natural logarithm. A boundary zero is exact. Below the normal binary64 range, read the log value.</p>"+

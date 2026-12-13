@@ -17,7 +17,12 @@ const check = (id,title,checked=false) => '<label><input type="checkbox" id="'+i
 const editor = (id,title,v) => label(title,'<textarea id="'+id+'" spellcheck="false">'+pretty(v)+'</textarea>');
 const select = (id,title,items) => label(title,'<select id="'+id+'">'+items.map(([v,name])=>'<option value="'+esc(v)+'">'+esc(name)+'</option>').join("")+'</select>');
 const numeric = x => {const [n,d=1]=String(x).split("/");return Number(n)/Number(d)};
-const fmt = x => x==null?"undefined":Number(numeric(x).toPrecision(7)).toString();
+function fmt(x){
+  if(x==null)return "unavailable";
+  const n=numeric(x),rounded=Number(n.toPrecision(7));
+  // Avoid presenting a near-perfect fit or probability as the endpoint.
+  return String(Math.abs(rounded)===1&&n!==rounded?n:rounded);
+}
 const table = (headers,rows,flag=()=>false) => '<div class="scroll" tabindex="0" role="region" aria-label="Data table"><table><thead><tr>'+
   headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+
   rows.map((row,i)=>'<tr'+(flag(i)?' class="excluded"':"")+'>'+row.map(x=>'<td>'+esc(x??"missing")+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
