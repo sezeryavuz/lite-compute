@@ -166,14 +166,38 @@ function categoricalView(e,k){
     (fisher?"":cells("Expected under independence",e.expected,true)+cells("Pearson residuals",e.pearsonResiduals,true)+cells("Standardized residuals",e.standardized,true))+
     testEvidence(e,"χ²");
 }
+function pairPlot(e,k,rows,position){
+  const pair=e.pairs[position];
+  if(!pair||!rows.length)return "";
+  const rank=k==="spearman";
+  const axis=key=>[key,rank?"average rank":e.axisUnits?.[key]].filter(Boolean).join(" · ");
+  const i=e.variables?.indexOf(pair.left),j=e.variables?.indexOf(pair.right);
+  const points=rows.map(p=>({record:p.record,x:p.coordinates?.[i]??p.x,y:p.coordinates?.[j]??p.y}));
+  const horizontal=axis(pair.left), vertical=axis(pair.right);
+  return diagnosticChart(points,"x","y",rank?"Paired average ranks":"Paired values",{horizontal,vertical})+
+    '<p>This page shows '+points.length+' of '+pair.n+' complete pairs. Coincident values overlap. Use diagnostic positions to inspect other rows.</p>'+
+    '<details><summary>Coordinates in this plot</summary>'+
+    table(["Record",horizontal,vertical],points.map(p=>[p.record,p.x,p.y]))+'</details>';
+}
+function attachAssociation(run){
+  const picker=$("#pairChoice");
+  if(!picker)return;
+  const e=run.result.estimates,k=run.recipe.method.split("@")[0];
+  picker.onchange=()=>{
+    const i=Number(picker.value);
+    $("#pairPlot").innerHTML=pairPlot(e,k,run.result.diagnostics,i);
+    const current=$("#pairPage");
+    if(current)current.innerHTML=pairPlot(e,k,current.points,i);
+  };
+}
 function associationView(e,k,rows){
   const title={covariance:"Sample covariance",spearman:"Spearman rank correlation",pearson:"Pearson correlation"}[k];
   const pair=e.pairs[0];
-  const plot=e.pairs.length===1?diagnosticChart(rows,"x","y",k==="spearman"?"Paired average ranks":"Paired values")+
-    '<p>First '+rows.length+' of '+pair.n+' pairs. Coincident values overlap. Full ordered observations are available by diagnostic position.</p>':"";
+  const plot=(e.pairs.length>1&&rows.length?select("pairChoice","Horizontal and vertical variables",e.pairs.map((p,i)=>[i,p.left+" and "+p.right])):"")+
+    '<div id="pairPlot" aria-live="polite">'+pairPlot(e,k,rows,0)+'</div>';
   return '<h2>'+esc(title)+'</h2><p>'+esc(e.mask)+'.</p>'+
     resultTable(["First","Second","n","Estimate","Unit",...(k==="spearman"?["Tied observations beyond the first"]:[])],e.pairs.map(p=>[
-      p.left,p.right,p.n,fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]))+
+      p.left,p.right,p.n,fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]),120)+
     (pair.interval?band(pair)+testEvidence(pair):'<p>'+esc(pair.reason||"Estimate only. No population inference was requested.")+'</p>')+plot;
 }
 function profileView(e,recipe){

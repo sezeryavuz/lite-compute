@@ -128,18 +128,30 @@ function populationNotes(a){
       Object.entries(items).map(([name,n])=>[id,name.replaceAll("_"," "),n]))):"")+
     (a.warnings.length?'<ul class="notes">'+a.warnings.map(w=>'<li>'+esc(warnings[w]||w.replaceAll("_"," ").toLowerCase())+'</li>').join("")+'</ul>':"");
 }
-function diagnosticChart(rows,xKey,yKey,title){
-  const pairs=rows.filter(p=>p[xKey]!=null&&p[yKey]!=null).map(p=>[numeric(p[xKey]),numeric(p[yKey]),p.influential]);
+function scaledPosition(value,lo,hi){
+  if(lo===hi)return .5;
+  const span=hi-lo;
+  return Number.isFinite(span)?(value-lo)/span:(value/2-lo/2)/(hi/2-lo/2);
+}
+function axisRange(lo,hi){
+  const first=fmt(lo),last=fmt(hi);
+  return first===last&&lo!==hi?[String(lo),String(hi)]:[first,last];
+}
+function diagnosticChart(rows,xKey,yKey,title,axis={}){
+  const pairs=rows.filter(p=>p[xKey]!=null&&p[yKey]!=null).map(p=>[numeric(p[xKey]),numeric(p[yKey]),p.influential||p.extreme||p.outside])
+    .filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y));
   if(!pairs.length)return "";
   const xs=pairs.map(p=>p[0]),ys=pairs.map(p=>p[1]);
-  const loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys,0),hiY=Math.max(...ys,0);
-  const x=n=>loX===hiX?180:35+(n-loX)/(hiX-loX)*289;
-  const y=n=>loY===hiY?66:116-(n-loY)/(hiY-loY)*100;
-  return '<figure class="diagnostic"><h3>'+esc(title)+'</h3><svg viewBox="0 0 360 148" role="img" aria-label="'+esc(title)+'">'+
-    '<path d="M26 12V121H334M26 '+y(0)+'H334" fill="none" stroke="currentColor" stroke-opacity=".55"/>'+
+  const loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys),hiY=Math.max(...ys);
+  const x=n=>35+scaledPosition(n,loX,hiX)*289,y=n=>116-scaledPosition(n,loY,hiY)*100;
+  const xLabel=axis.horizontal||xKey,yLabel=axis.vertical||yKey;
+  const [left,right]=axisRange(loX,hiX),[bottom,top]=axisRange(loY,hiY);
+  const zero=loY<0&&hiY>0?'M26 '+y(0)+'H334':"";
+  return '<figure class="diagnostic"><h3>'+esc(title)+'</h3><svg viewBox="0 0 360 132" role="img" aria-label="'+esc(title+' · '+yLabel+' by '+xLabel)+'">'+
+    '<path d="M26 12V121H334'+zero+'" fill="none" stroke="currentColor" stroke-opacity=".55"/>'+
     pairs.map(p=>'<circle cx="'+x(p[0])+'" cy="'+y(p[1])+'" r="'+(p[2]?5:3.5)+'" fill="'+(p[2]?"var(--accent)":"var(--teal)")+'"/>').join("")+
-    '<text x="26" y="142" fill="currentColor">'+esc(fmt(loX))+'</text><text x="334" text-anchor="end" y="142" fill="currentColor">'+esc(fmt(hiX))+'</text></svg>'+
-    '<figcaption>Vertical range '+esc(fmt(loY))+' to '+esc(fmt(hiY))+'.</figcaption></figure>';
+    '</svg><figcaption>Horizontal · '+esc(xLabel)+' from '+esc(left)+' to '+esc(right)+
+    '<br>Vertical · '+esc(yLabel)+' from '+esc(bottom)+' to '+esc(top)+'.</figcaption></figure>';
 }
 function diagnosis(result){
   const rows=result.diagnostics;
@@ -155,7 +167,8 @@ async function diagnosticPage(run,offset){
   if(!target.isConnected)return;
   const rows=items.slice(0,40);
   const keys=Array.from(new Set(rows.flatMap(Object.keys)));
-  const chart=keys.includes("residual")?
+  const association=run.result.estimates.pairs&&["spearman","pearson","covariance"].includes(run.recipe.method.split("@")[0]);
+  const chart=association?"" :keys.includes("residual")?
     diagnosticChart(rows,"fitted","residual","Residual by fitted value")+
     diagnosticChart(rows,"record","residual","Residual by record")+
     diagnosticChart(rows,"normalQuantile","residual","Residual by normal quantile")+
@@ -164,9 +177,15 @@ async function diagnosticPage(run,offset){
     diagnosticChart(rows,"normalQuantile","value","Value by normal quantile")+
     diagnosticChart(rows,"record","value","Value by record");
   target.innerHTML='<p>Showing '+rows.length+' diagnostic rows from position '+(offset+1)+'.</p>'+
+    (association?'<div id="pairPage"></div>':"")+
     (chart?'<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p><div class="fields">'+chart+'</div>':"")+
     (rows.length?table(keys,rows.map(p=>keys.map(k=>p[k]!=null&&typeof p[k]==="object"?JSON.stringify(p[k]):p[k]))):"")+
     pager("details",offset,items.length>40);
+  const page=$("#pairPage");
+  if(page){
+    page.points=rows;
+    page.innerHTML=pairPlot(run.result.estimates,run.recipe.method.split("@")[0],rows,Number($("#pairChoice")?.value||0));
+  }
   $("#position").value=offset+1;
   turnPage("details",offset,40,n=>diagnosticPage(run,n));
 }

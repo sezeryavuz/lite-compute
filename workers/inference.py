@@ -37,6 +37,12 @@ def association(a):
         a.warnings.append("WORKING_ORIGIN")
     columns = [v - offset if offset else v for v, offset in zip(observed, offsets, strict=True)]
     need(a.n >= 2, "INSUFFICIENT")
+    if a.kind == "spearman":
+        # Rank once per column on the single common mask. This also fixes
+        # every plotted rank to the full population when paging a matrix.
+        need(not r.get("inference"), "PERMUTATION_REQUIRED")
+        ties = [a.n - len(np.unique(v)) for v in columns]
+        columns = [stats.rankdata(v, method="average") for v in columns]
     results = []
     for i, j in combinations(range(len(ids)), 2):
         x, y = columns[i], columns[j]
@@ -52,10 +58,7 @@ def association(a):
                 np.ptp(x) > 0 and np.ptp(y) > 0, "CONSTANT", "Correlations need variation in both inputs."
             )
             if a.kind == "spearman":
-                need(not r.get("inference"), "PERMUTATION_REQUIRED")
-                out.update(ties=[a.n - len(set(x)), a.n - len(set(y))], rank="average")
-                x = stats.rankdata(x, method="average")
-                y = stats.rankdata(y, method="average")
+                out.update(ties=[ties[i], ties[j]], rank="average")
                 out["estimate"] = np.corrcoef(x, y)[0, 1]
             else:
                 estimate, p = stats.pearsonr(x, y)
@@ -73,18 +76,27 @@ def association(a):
                             null=0,
                             alternative="two-sided",
                         )
-                        probability(out, p)
+                        t = float(estimate) * math.sqrt((a.n - 2) / ((1 - estimate) * (1 + estimate)))
+                        out["statistic"] = t
+                        probability(out, p, log_student_two_sided(abs(t), a.n - 2) if p == 0 else None)
                     else:
                         out.update(interval=None, reason="At least four nonperfect pairs required.")
         results.append(out)
-        if len(ids) == 2:
-            horizontal, vertical = (x, y) if a.kind == "spearman" else observed
-            for n, left, right in zip(a.data["_id"], horizontal, vertical, strict=True):
-                a.point(dict(record=n, x=left, y=right))
+    plotting = columns if a.kind == "spearman" else observed
+    for n, *coords in zip(a.data["_id"], *plotting, strict=True):
+        if len(coords) == 2:
+            a.point(dict(record=n, x=coords[0], y=coords[1]))
+        else:
+            a.point(dict(record=n, coordinates=coords))
     a.warnings.append(
         "CHECK_MONOTONICITY_AND_TIES" if a.kind == "spearman" else "CHECK_LINEARITY_AND_OUTLIERS"
     )
-    output = dict(pairs=results, mask="common complete cases")
+    output = dict(
+        pairs=results,
+        mask="common complete cases",
+        variables=ids,
+        axisUnits={key: unit(a.cols[key]) for key in ids},
+    )
     if any(offsets):
         output["workingOrigins"] = dict(zip(ids, offsets, strict=True))
     return output

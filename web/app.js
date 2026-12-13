@@ -261,6 +261,7 @@ async function result(r,d,v){
       details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(a));
   attachObservations(v);
+  attachAssociation(r);
   bind("#compareRuns",()=>selectReference(r));
   bind("#reopen",()=>versions(d));
   if($("#diagnose")){

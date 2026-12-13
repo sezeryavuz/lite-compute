@@ -78,3 +78,30 @@ python3 -B tests/contract/comparisons.py ./litecompute
 The [R calculations](../../tests/science/oracle.R) and the independent
 [enumeration of all 70 allocations](../../tests/contract/ordinal.py)
 provide checks on directions and conventions.
+
+## Plot a correlation matrix
+
+Choose two to sixteen columns. The covariance and Pearson methods
+require numeric variables. Spearman also accepts ordered categories.
+Start with the missing-data preview. With the common complete-case
+choice, a missing third measurement removes the record from **every**
+pair, including the first two. Changing the set of variables can
+therefore change both the sample and the ranks.
+
+Read the table of unique pairs and choose the horizontal and vertical
+variables for a plot. Open **Coordinates in this plot** for the same
+record numbers and numbers used in the graphic. Open **Inspect diagnostic
+rows** to move to a different position, then change the plotted pair
+without refitting. Each page shows up to 40 complete observations.
+The coefficient uses all complete observations. Spearman ranks are
+computed once on that population, with average ranks for ties.
+
+The diagnostic stream contains one row per used observation.
+For two variables it has `x` and `y`. For a matrix, `coordinates`
+follow the `variables` order in the estimates. The
+[51-record comparison](../../tests/contract/matrix.py) excludes three
+different incomplete rows, checks every point against the original
+measurement or the [independent R ranks](../../tests/science/oracle.R)
+and replays each result. A single prespecified Pearson pair can request
+a 95% Fisher interval under the stated sampling assumptions. A matrix
+of many pairs is descriptive.
