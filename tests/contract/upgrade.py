@@ -34,7 +34,7 @@ def trial(data, older, candidate):
         b = c.transform(original, clean)
         assert "implementation" not in original["table"]["quality"]
         versions = [a, original, b]
-        ar, br = c.fit(a, recipe), c.fit(b, welch)
+        ar, br = c.fit(a, recipe), c.fit(b, dict(welch, method="welch@1.0.0"))
         v, chi = study(c)
         old_tail = source(c, [(200,)], [col("value", "int64", unit="1")])
         tail_run = c.fit(
@@ -71,15 +71,23 @@ def trial(data, older, candidate):
         assert same["verification"]["state"] == "exact match"
         assert same["verification"]["environmentChanged"]
         assert same["result"]["hashes"] == ar["result"]["hashes"]
-        current = again(c, br)
-        evidence = current["verification"]
-        assert evidence["state"] == "different" and evidence["first"] == "parser"
-        assert set(evidence["differences"]) >= {"parser", "method", "transform", "environment"}
+        c.replay(b, archived, bad="BLOCKED")
+        assert (
+            c.post("/runs/" + br["id"] + "/replays/preview", expected=422)["error"]["code"] == "BLOCKED"
+        )
+        # An explicit request for a new method begins a separate run.
+        assert welch["method"] != br["recipe"]["method"]
+        current = c.fit(b, welch)
+        assert current["id"] != br["id"]
         assert current["result"]["estimates"]["estimate"] == 2
         assert current["result"]["hashes"]["typed"] == br["result"]["hashes"]["typed"]
-        assert current["environment"]["recomputedInputs"] is True
+        assert current["recipe"]["method"] == welch["method"]
         repeated = again(c, current)
-        assert repeated["verification"]["state"] == "exact match"
+        assert repeated["verification"]["state"] == "different"
+        assert repeated["verification"]["first"] == "parser"
+        assert set(repeated["verification"]["differences"]) >= {"parser", "transform", "environment"}
+        assert repeated["environment"]["recomputedInputs"] is True
+        assert again(c, repeated)["verification"]["state"] == "exact match"
         check(c, runs, versions)
     with service(data, False, executable=older) as (host, code, _):
         c = Client(host, code)

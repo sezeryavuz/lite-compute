@@ -13,6 +13,27 @@ TWO_ARM = {"welch", "student", "mann_whitney", "yuen"}
 OMNIBUS = {"anova", "welch_anova", "kruskal", "tukey", "games_howell"}
 COMPARISONS = TWO_ARM | PAIRED | OMNIBUS | {"one"}
 MODELS = {"linear", "hc3"}
+REVISED = {
+    "describe",
+    "covariance",
+    "pearson",
+    "one",
+    "welch",
+    "student",
+    "yuen",
+    "anova",
+    "welch_anova",
+    "dot",
+    "distribution",
+}
+
+
+def current_version(key):
+    if key in MODELS:
+        return "1.0.2"
+    return "1.0.1" if key in REVISED else "1.0.0"
+
+
 ASSOCIATIONS = {"covariance", "pearson", "spearman"}
 INFERENCE = COMPARISONS | MODELS | {"chi_square", "fisher", "wilson"}
 BASE = {"method", "design", "missing", "where", "floatReview", "family", "exploratory"}

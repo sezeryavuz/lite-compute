@@ -142,6 +142,10 @@ def order_statistics(db, source, keys, names, spec, groups):
     outputs = []
     parameters = []
     projections = keys.copy()
+    # A close pair of large quartiles can round to the same number. Use
+    # exactly representable differences for spreads in each group.
+    bounds = {}
+    window = " OVER (" + ("PARTITION BY " + ",".join(keys) if keys else "") + ")"
     for a in spec:
         fn = a["fn"]
         if fn not in ORDER:
@@ -150,6 +154,36 @@ def order_statistics(db, source, keys, names, spec, groups):
         # Decimal input to a fixed-scale median can lose a fractional
         # place. Use the reviewed projection for every order statistic.
         x = "CAST(CAST(" + field + " AS VARCHAR) AS DOUBLE)"
+        if fn in ("iqr", "mad"):
+            if field not in bounds:
+                index = str(len(bounds))
+                bounds[field] = (x, "lo" + index, "hi" + index)
+            _, lo, hi = bounds[field]
+            x = (
+                "("
+                + x
+                + " - CASE WHEN "
+                + lo
+                + ">0 AND "
+                + hi
+                + "-"
+                + lo
+                + "<="
+                + lo
+                + "/8 THEN "
+                + lo
+                + " WHEN "
+                + hi
+                + "<0 AND "
+                + hi
+                + "-"
+                + lo
+                + "<=-"
+                + hi
+                + "/8 THEN "
+                + hi
+                + " ELSE 0 END)"
+            )
         if fn == "quantile":
             projections.append("quantile_cont(" + x + ",?)")
             parameters.append(a["probability"])
@@ -160,7 +194,14 @@ def order_statistics(db, source, keys, names, spec, groups):
         outputs.append(a)
     if not outputs:
         return
-    sql = "SELECT " + ",".join(projections) + BASE
+    relation = BASE
+    if bounds:
+        extrema = [
+            "min(" + x + ")" + window + " AS " + lo + ",max(" + x + ")" + window + " AS " + hi
+            for x, lo, hi in bounds.values()
+        ]
+        relation = " FROM (SELECT *," + ",".join(extrema) + BASE + ")"
+    sql = "SELECT " + ",".join(projections) + relation
     if keys:
         sql += " GROUP BY " + ",".join(keys)
     cur = db.execute(sql, [*parameters, source])
@@ -196,7 +237,7 @@ def aggregate(db, source, step, cols, names, limits, audit):
         order="First source record per key. Missing keys kept in their own groups.",
         missingKeys=missing_keys,
         undefinedGroups=undefined,
-        convention="Binary64 inputs, exact integer accumulators, linear quantiles (type 7), raw MAD. Sample SD and variance unless ddof is 0.",
+        convention="Binary64 inputs, exact integer accumulators, linear quantiles (type 7), raw MAD. IQR and MAD use exact endpoint shifts for narrow ranges. Sample SD and variance unless ddof is 0.",
     )
     positions = {k: i for i, k in enumerate(used)}
 

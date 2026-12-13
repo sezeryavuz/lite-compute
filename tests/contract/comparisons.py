@@ -5,7 +5,7 @@ from formats import assay_schema, col
 from transform import assay, clean
 
 welch = dict(
-    method="welch@1.0.0",
+    method="welch@1.0.1",
     response="level",
     group="arm",
     contrast=["B", "A"],
@@ -28,7 +28,7 @@ def study(c):
     preview_error(c, w, "welch", "CENSORED", **dict(req, design={**req["design"], "censoring": "left"}))
     preview_error(c, w, "student", "VARIANCE", **req)
     for k in ("welch", "student"):
-        r = c.fit(w, {**welch, "method": k + "@1.0.0", "commonVariance": k == "student"})
+        r = c.fit(w, {**welch, "method": k + "@1.0.1", "commonVariance": k == "student"})
         assert r["result"]["counts"] == dict(total=10, selected=9, used=7)
         e = r["result"]["estimates"]
         assert e["direction"] == "B minus A" and e["unit"] == "mg/L" and e["estimate"] == 2

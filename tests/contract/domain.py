@@ -43,11 +43,31 @@ def source(c, rows, cols, title="Synthetic data", grant=rights):
     return c.upload(c.dataset(title, grant), b.encode(), dict(format="csv", columns=cols))
 
 
+def method_id(k):
+    if k in ("linear", "hc3"):
+        return k + "@1.0.2"
+    if k in (
+        "describe",
+        "covariance",
+        "pearson",
+        "one",
+        "welch",
+        "student",
+        "yuen",
+        "anova",
+        "welch_anova",
+        "dot",
+        "distribution",
+    ):
+        return k + "@1.0.1"
+    return k + "@1.0.0"
+
+
 def fit(c, v, k, **args):
     return c.fit(
         v,
         dict(
-            method=k + ("@1.0.1" if k in ("linear", "hc3", "distribution") else "@1.0.0"),
+            method=method_id(k),
             floatReview=True,
             **args,
         ),
@@ -58,7 +78,7 @@ def preview_error(c, v, k, code, **args):
     err = c.post(
         "/versions/" + v["id"] + "/preview",
         dict(
-            method=k + ("@1.0.1" if k in ("linear", "hc3", "distribution") else "@1.0.0"),
+            method=method_id(k),
             floatReview=True,
             **args,
         ),
@@ -73,7 +93,7 @@ def descriptive(c):
     preview_error(c, v, "describe", "UNIT", **args)
     w = c.transform(v, clean)
     preview_error(c, w, "describe", "MISSING_REQUIRED", **args)
-    r = c.fit(w, dict(method="describe@1.0.0", floatReview=True, missing="available_cases", **args))[
+    r = c.fit(w, dict(method="describe@1.0.1", floatReview=True, missing="available_cases", **args))[
         "result"
     ]
     assert r["counts"] == dict(total=10, selected=9, used=7)

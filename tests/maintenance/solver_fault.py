@@ -25,7 +25,7 @@ def check():
                 {"id": k, "type": "int64" if k != "sample" else "id", "unit": "1"} for k in header["ids"]
             ]
         },
-        "recipe": {"method": "linear@1.0.1", "response": "y", "predictors": ["x"]},
+        "recipe": {"method": "linear@1.0.2", "response": "y", "predictors": ["x"]},
     }
     Path("population.json").write_text(json.dumps(header))
     Path("matrix").write_text(

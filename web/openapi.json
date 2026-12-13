@@ -7197,6 +7197,15 @@
       "Method": {
         "type": "object",
         "properties": {
+          "retired": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "minItems": 0
+          },
           "question": {
             "type": "string",
             "minLength": 1
@@ -7345,7 +7354,8 @@
           "warnings",
           "designs",
           "samplingUnit",
-          "missingChoice"
+          "missingChoice",
+          "retired"
         ]
       },
       "Recipe_summary": {
@@ -7687,7 +7697,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "describe@1.0.0"
+            "const": "describe@1.0.1"
           },
           "where": {
             "type": "array",
@@ -7753,7 +7763,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "covariance@1.0.0"
+            "const": "covariance@1.0.1"
           },
           "where": {
             "type": "array",
@@ -7808,7 +7818,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "pearson@1.0.0"
+            "const": "pearson@1.0.1"
           },
           "where": {
             "type": "array",
@@ -7987,7 +7997,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "one@1.0.0"
+            "const": "one@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8055,7 +8065,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "welch@1.0.0"
+            "const": "welch@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8128,7 +8138,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "student@1.0.0"
+            "const": "student@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8329,7 +8339,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "yuen@1.0.0"
+            "const": "yuen@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8716,7 +8726,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "welch_anova@1.0.0"
+            "const": "welch_anova@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8776,7 +8786,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "anova@1.0.0"
+            "const": "anova@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8960,7 +8970,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "linear@1.0.1"
+            "const": "linear@1.0.2"
           },
           "where": {
             "type": "array",
@@ -9052,7 +9062,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "hc3@1.0.1"
+            "const": "hc3@1.0.2"
           },
           "where": {
             "type": "array",
@@ -9277,7 +9287,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "dot@1.0.0"
+            "const": "dot@1.0.1"
           },
           "where": {
             "type": "array",
@@ -9745,7 +9755,7 @@
             "missing": "complete_pairs"
           },
           {
-            "method": "welch@1.0.0",
+            "method": "welch@1.0.1",
             "design": {
               "kind": "independent",
               "allocation": "specimen",

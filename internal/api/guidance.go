@@ -140,6 +140,9 @@ func (d descriptor) guidance(l Limits) Map {
 			warnings = append(warnings, "HC3_ASYMPTOTIC_NOT_CLUSTER_ROBUST")
 		}
 	}
+	if slices.Contains([]string{"describe", "covariance", "pearson", "one", "welch", "student", "yuen", "anova", "welch_anova", "linear", "hc3", "paired"}, d.key) {
+		warnings = append(warnings, "WORKING_ORIGIN")
+	}
 	return Map{"question": g.question, "units": g.units, "eligibility": g.eligibility, "references": refs,
 		"warnings": warnings, "designs": designs, "samplingUnit": sampling, "missingChoice": missing, "limits": limits}
 }

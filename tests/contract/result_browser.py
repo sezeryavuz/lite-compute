@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from client import Client, service
-from domain import col, independent, source
+from domain import col, independent, method_id, source
 from motion import raw, schema
 from playwright.sync_api import sync_playwright
 
@@ -25,7 +25,7 @@ def exercise(chrome, root):
         seen = set()
 
         def check(v, k, expected, **options):
-            method = k + ("@1.0.1" if k in ("linear", "hc3", "distribution") else "@1.0.0")
+            method = method_id(k)
             recipe = dict(method=method, **options)
             if k != "summary":
                 recipe["floatReview"] = True
@@ -139,7 +139,15 @@ def exercise(chrome, root):
                 hypotheses=["test<em>one</em>", "other"],
                 dependence="independent",
             )
-        available = {m["id"] for m in c.get("/methods?limit=200")["items"] if m["available"]}
+        catalogue = c.get("/methods?limit=200")["items"]
+        available = {m["id"] for m in catalogue if m["available"]}
+        retirements = {old: method["id"] for method in catalogue for old in method["retired"]}
+        assert len(retirements) == 15
+        # No substitution during rendering. The current version is an explicit choice.
+        assert page.evaluate(
+            "items=>items.map(id=>retiredMethod(id)?.replacement)", list(retirements)
+        ) == list(retirements.values())
+        assert page.evaluate("ids=>ids.every(id=>retiredMethod(id)===null)", list(available))
         assert available - seen == {"ols1@1.0.0"} and seen <= available
         page.close()
         print(len(seen), "result renderers with real synthetic data, escaped labels and narrow tables")

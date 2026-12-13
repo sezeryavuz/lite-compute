@@ -3,6 +3,7 @@
 
 import math
 
+from ancestry import rows
 from client import lab
 from domain import col, independent, references, source
 from secondary import secondary
@@ -55,6 +56,11 @@ def trials(c, reverse, errors):
         [(i, DATUM + i, DATUM + t, i) for i, t in enumerate(z)],
         [col("id", "id"), num("x"), num("y"), num("w")],
     )
+    if not reverse:
+        for method in catalogue:
+            for retired in method["retired"]:
+                err = c.post("/versions/" + v["id"] + "/preview", dict(method=retired), expected=422)
+                assert err["error"]["code"] == "METHOD"
     measure(
         "describe",
         v,
@@ -77,6 +83,18 @@ def trials(c, reverse, errors):
         dict(columns=["x", "y"], design=dict(independent, bivariateNormal=True), inference=True),
         pearson,
     )
+
+    step = dict(
+        op="group",
+        keys=[],
+        floatReview=True,
+        aggregates=[dict(id=fn, fn=fn, column="y") for fn in ("iqr", "mad")],
+    )
+    prepared = c.transform(v, [step])
+    grouped = list(map(float, rows(c, prepared)["items"][0]["values"]))
+    if grouped != references["shiftOrder"][:2]:
+        errors.append("grouped")
+        print("Grouped IQR and MAD discrepancy", grouped, flush=True)
 
     def t(e, d):
         return [e["estimate"], e["statistic"], e["df"], e["se"], e["p"], *e["interval"]]
@@ -115,13 +133,24 @@ def trials(c, reverse, errors):
     group = arms([0, 1, 2, 3, 5, 8, 13, 19, 20, 30], [5, 6, 8, 9, 13, 14, 17, 18, 19, 21, 22, 29])
     for k, ref in (("welch", "shiftWelch"), ("student", "shiftStudent")):
         measure(k, group, references[ref], dict(directed, commonVariance=k == "student"), t)
+
+    def omnibus(e, d):
+        p = [e[key] for key in ("statistic", "df1", "df2", "p")]
+        p += [e["groups"][label]["variance"] for label in ("A", "B")]
+        if "etaSquared" in e:
+            p.append(e["etaSquared"])
+        return [*p, *[x["residual"] for x in (d[::-1] if reverse else d)]]
+
     for k, ref in (("anova", "shiftF"), ("welch_anova", "shiftWelchF")):
+        within = references["shiftWithin"]
+        if k == "welch_anova":
+            within = [*within[:2], *within[3:]]
         measure(
             k,
             group,
-            references[ref],
+            [*references[ref], *within],
             dict(two, commonVariance=k == "anova"),
-            lambda e, d: [e[key] for key in ("statistic", "df1", "df2", "p")],
+            omnibus,
         )
     w = arms([-1000, *range(4, 21, 2), 100, 16], [*range(0, 21, 2), 23, 160, 1800])
     effect, stat, df, p, left, right = secondary["yuen20"]
@@ -138,7 +167,8 @@ def trials(c, reverse, errors):
 
 if __name__ == "__main__":
     with lab() as c:
-        versions = {m["id"].split("@")[0]: m["id"] for m in c.get("/methods?limit=200")["items"]}
+        catalogue = c.get("/methods?limit=200")["items"]
+        versions = {m["id"].split("@")[0]: m["id"] for m in catalogue}
         errors = []
         for backwards in [False, True]:
             trials(c, backwards, errors)

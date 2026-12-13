@@ -11,7 +11,7 @@ import (
 func TestVerificationRequiresCompleteEvidence(t *testing.T) {
 	e := Map{"estimate": 2., "groups": Map{"A": Map{"n": 3.}}, "p": 1e-20}
 	h := map[string]string{"core": Digest("bits"), "estimates": Digest(e), "diagnostics": Digest("rows")}
-	run := Run{Environment: Map{"os": "alpha"}, Recipe: Map{"method": "welch@1.0.0"}, Result: Result{Estimates: e, Hashes: h}}
+	run := Run{Environment: Map{"os": "alpha"}, Recipe: Map{"method": "welch@1.0.1"}, Result: Result{Estimates: e, Hashes: h}}
 	reference := func() Reference {
 		return Reference{Hashes: maps.Clone(h), Environment: Digest(Map{"os": "beta"}), Estimates: maps.Clone(e)}
 	}

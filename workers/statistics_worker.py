@@ -10,7 +10,7 @@ import inference
 import linear
 import numpy as np
 from common import Reject, canonical, digest, exact_bits, need, real, unit
-from reductions import Moments
+from reductions import Moments, exact_dot, origin
 from scipy import linalg, stats
 from tallies import level_text
 from units import ABSOLUTE, difference, power_unit, product
@@ -98,7 +98,7 @@ class Analysis:
                 if k == "dot":
                     y = self.vector(self.r["y"])
                     return dict(
-                        value=real(np.dot(x, y)),
+                        value=exact_dot(x, y),
                         unit=product(u, unit(self.cols[self.r["y"]])),
                         alignment="same row",
                     )
@@ -194,26 +194,46 @@ class Analysis:
             indices = [
                 i for i in range(self.n) if not self.group or level_text(self.data[self.group][i]) == g
             ]
-            a = values[indices]
+            original = values[indices]
+            datum = origin(original)
+            a = original - datum
             q1, mid, q3 = np.quantile(a, [0.25, 0.5, 0.75], method="linear")
             iqr = q3 - q1
             lo = q1 - 1.5 * iqr
             hi = q3 + 1.5 * iqr
+            quantiles = np.quantile(a, probs, method="linear")
+            if datum:
+                if "WORKING_ORIGIN" not in self.warnings:
+                    self.warnings.append("WORKING_ORIGIN")
+                stats_g["relative"] = dict(
+                    origin=datum,
+                    median=mid,
+                    q1=q1,
+                    q3=q3,
+                    quantiles=quantiles.tolist(),
+                    lowerFence=lo,
+                    upperFence=hi,
+                )
             stats_g.update(
-                median=mid,
+                median=mid + datum,
                 mad=np.median(abs(a - mid)),
                 iqr=iqr,
-                q1=q1,
-                q3=q3,
+                q1=q1 + datum,
+                q3=q3 + datum,
                 probabilities=probs,
-                quantiles=np.quantile(a, probs, method="linear").tolist(),
-                lowerFence=lo,
-                upperFence=hi,
+                quantiles=(quantiles + datum).tolist(),
+                lowerFence=lo + datum,
+                upperFence=hi + datum,
                 outside=int(np.sum((a < lo) | (a > hi))),
             )
             for idx, v in zip(indices, a):
                 self.point(
-                    dict(record=self.data["_id"][idx], group=g, value=v, outside=bool(v < lo or v > hi))
+                    dict(
+                        record=self.data["_id"][idx],
+                        group=g,
+                        value=values[idx],
+                        outside=bool(v < lo or v > hi),
+                    )
                 )
         return result
 

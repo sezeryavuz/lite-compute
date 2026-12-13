@@ -47,10 +47,14 @@ var catalogue = []descriptor{
 }
 
 func implementation(key string) string {
-	if key == "linear" || key == "hc3" || key == "distribution" {
+	switch key {
+	case "linear", "hc3":
+		return key + "@1.0.2"
+	case "describe", "covariance", "pearson", "one", "welch", "student", "yuen", "anova", "welch_anova", "dot", "distribution":
 		return key + "@1.0.1"
+	default:
+		return key + "@1.0.0"
 	}
-	return key + "@1.0.0"
 }
 func (s *Service) available(key string) string {
 	if key == "tukey" || key == "games_howell" {
@@ -100,6 +104,14 @@ func (s *Service) methods(c *call) answer {
 		m := Map{"id": id, "schema": "/api/v1/openapi.json#/components/schemas/Recipe_" + d.key, "name": d.title, "category": d.section, "required": params, "design": d.design,
 			"cost": d.work, "precision": precision, "assumptions": d.assumptions, "blocked": reason, "available": reason == "",
 			"missingDefault": "stop", "status": "development", "version": vid}
+		retired := []string{}
+		if !strings.HasSuffix(id, "@1.0.0") {
+			retired = append(retired, d.key+"@1.0.0")
+		}
+		if strings.HasSuffix(id, "@1.0.2") {
+			retired = append(retired, d.key+"@1.0.1")
+		}
+		m["retired"] = retired
 		for field, value := range d.guidance(s.store.Limits) {
 			m[field] = value
 		}

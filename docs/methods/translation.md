@@ -69,3 +69,51 @@ group sample variances, classical eta squared and every signed residual
 with `shiftWithin` from the translated R fit. Compare the grouped
 preparation IQR and MAD with the same `shiftOrder` targets already
 used for the descriptive method. The same tolerances apply.
+
+The ancillary checks at `5312ce4` found 25 differences for classical
+ANOVA in each order. Both group variances, eta squared and all
+22 residuals differed beyond tolerance. The grouped preparation IQR
+and MAD were 4 and 2.5 respectively. A check of F alone would have
+missed all these errors.
+
+## Reading a result across the change
+
+The following statistical implementations are withdrawn. A saved run
+and its receipt remain readable. The methods response reports the older
+IDs under `retired`. New jobs and replay require an available implementation.
+To investigate, preserve the earlier result, review the new method and
+submit a separate calculation. Keep the difference in implementation
+visible when comparing the runs.
+
+| Procedures | Withdrawn | Replacement under review |
+| --- | --- | --- |
+| describe, covariance, pearson, one, welch, student, yuen, anova, welch_anova, dot | 1.0.0 | 1.0.1 |
+| linear, hc3 | 1.0.1 and the [earlier solver](factorial.md) | 1.0.2 |
+
+Where the numerical span is at most one eighth of the magnitude of
+the endpoint nearest zero, shift a same-sign series by that endpoint.
+The subtraction is exact in binary64 because the two operands differ
+by less than a factor of two. This origin is unchanged when reordering
+observations. Other series retain the original working scale.
+Center the response and columns for regression and carry out residual,
+uncertainty and rank checks before restoring the original location.
+For an independent two-arm contrast the origins can differ. Combine
+the relative means and both origins with compensated summation. The
+one-sample calculation subtracts the reference in decimal arithmetic
+before forming a vector of differences. An inner product accumulates
+exact products of the binary inputs with integer numerators and a common
+power-of-two denominator. Only the final dot product is rounded.
+
+The `WORKING_ORIGIN` warning calls out shifted calculations. Inspect
+the original records and the `relative`, `workingOrigin` or
+`workingOrigins` fields under the full-precision estimates. A
+displayed fitted value or quartile at the original large location can
+still round to the nearest represented value. Use the residual or spread
+from the calculation instead of subtracting these rounded locations.
+The grouped preparation path uses the corresponding per-group shift
+before DuckDB computes the interquartile range or raw MAD. Rebuild any
+affected aggregate version from the source before using it again.
+
+Run `python3 tests/contract/translation.py ./litecompute` and
+`python3 -IB tests/science/accumulator.py`. Independent human review
+of these comparisons remains a release requirement.

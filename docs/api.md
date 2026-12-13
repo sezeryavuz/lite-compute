@@ -23,6 +23,8 @@ units, precision, cost, limits, possible warning codes and paths to
 reference tests. The latter are relative to the source checkout at the
 reported build revision. Withheld entries stay visible for diagnosis.
 The client should preserve the selected ID and surface its blocked reason.
+Check the `retired` array for older versions. Never silently select a
+replacement when opening a historical receipt.
 
 * `missingDefault` is the default request value. `missingChoice`
   describes the permitted alternative or fixed behavior. For a profile,

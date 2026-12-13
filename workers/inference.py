@@ -3,10 +3,11 @@
 
 import math
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
-from itertools import combinations
+from itertools import combinations, repeat
 
 import numpy as np
 from common import need, real, unit
+from reductions import origin
 from scipy import stats
 from scipy.stats.contingency import odds_ratio
 from tails import log_gamma_tail, log_student_two_sided, log_survival_f, preserve
@@ -30,7 +31,11 @@ def probability(out, p, logp=None):
 def association(a):
     r = a.r
     ids = r["columns"]
-    columns = [a.vector(i) for i in ids]
+    observed = [a.vector(i) for i in ids]
+    offsets = [0.0 if a.kind == "spearman" else origin(v) for v in observed]
+    if any(offsets):
+        a.warnings.append("WORKING_ORIGIN")
+    columns = [v - offset if offset else v for v, offset in zip(observed, offsets, strict=True)]
     need(a.n >= 2, "INSUFFICIENT")
     results = []
     for i, j in combinations(range(len(ids)), 2):
@@ -73,12 +78,16 @@ def association(a):
                         out.update(interval=None, reason="At least four nonperfect pairs required.")
         results.append(out)
         if len(ids) == 2:
-            for n, left, right in zip(a.data["_id"], x, y):
+            horizontal, vertical = (x, y) if a.kind == "spearman" else observed
+            for n, left, right in zip(a.data["_id"], horizontal, vertical, strict=True):
                 a.point(dict(record=n, x=left, y=right))
     a.warnings.append(
         "CHECK_MONOTONICITY_AND_TIES" if a.kind == "spearman" else "CHECK_LINEARITY_AND_OUTLIERS"
     )
-    return dict(pairs=results, mask="common complete cases")
+    output = dict(pairs=results, mask="common complete cases")
+    if any(offsets):
+        output["workingOrigins"] = dict(zip(ids, offsets, strict=True))
+    return output
 
 
 def empirical(a, labels, data, paired=False, diagnostics=True):
@@ -121,12 +130,12 @@ def empirical(a, labels, data, paired=False, diagnostics=True):
     return out
 
 
-def paired_difference(raw, precision=None):
+def differences(first, second, precision=None):
     # Exact subtraction of admitted decimal strings, even with a large
     # common offset. A signed-rank rule applies to the differences.
     with localcontext() as ctx:
         ctx.prec = 700
-        v = [Decimal(str(x)) - Decimal(str(y)) for x, y in zip(raw[::2], raw[1::2], strict=True)]
+        v = [Decimal(str(x)) - Decimal(str(y)) for x, y in zip(first, second, strict=True)]
         if precision is not None:
             q = Decimal(1).scaleb(-precision)
             v = [x.quantize(q, rounding=ROUND_HALF_EVEN) for x in v]
@@ -140,11 +149,14 @@ def paired_difference(raw, precision=None):
         return values
 
 
+def paired_difference(raw, precision=None):
+    return differences(raw[::2], raw[1::2], precision)
+
+
 def independent_means(a):
     k = a.kind
     r = a.r
     paired = k in ("paired", "signed_rank")
-    y = a.vector(a.y)
     out = dict(
         unit=difference(a.unit),
         locationUnit=a.unit,
@@ -154,9 +166,8 @@ def independent_means(a):
     )
     if k == "one":
         need(r["nullUnit"] == a.unit, "UNIT")
-        null = real(r["null"])
-        out.update(direction="mean minus reference", reference=null)
-        data = [y - null]
+        out.update(direction="mean minus reference", reference=r["null"], locationUnit=difference(a.unit))
+        data = [differences(a.data[a.y], repeat(r["null"], a.n))]
         labels = ["difference"]
     elif paired:
         labels = ["difference"]
@@ -181,15 +192,31 @@ def independent_means(a):
         out.update(empirical(a, labels, data, paired))
         return ranks(a, data, out)
     out["groups"] = {}
-    for idx, (label, v) in enumerate(zip(labels, data)):
+    original = data
+    if k == "yuen":
+        out.update(empirical(a, labels, original, diagnostics=False))
+    offsets = [origin(v) for v in data]
+    if any(offsets):
+        out["workingOrigins"] = dict(zip(labels, offsets, strict=True))
+        a.warnings.append("WORKING_ORIGIN")
+        data = [v - datum for v, datum in zip(original, offsets, strict=True)]
+    for idx, (label, v) in enumerate(zip(labels, data, strict=True)):
         n = len(v)
         need(n >= 2, "GROUP_SIZE", "At least two observations are required per variance.")
         mean = float(np.mean(v))
         var = float(np.var(v, ddof=1))
-        out["groups"][label] = dict(n=n, mean=mean, variance=var, min=float(min(v)), max=float(max(v)))
+        out["groups"][label] = dict(
+            n=n,
+            mean=mean + offsets[idx],
+            variance=var,
+            min=float(min(original[idx])),
+            max=float(max(original[idx])),
+        )
+        if offsets[idx]:
+            out["groups"][label]["meanFromOrigin"] = mean
         if n >= 3 and var > 0:
             out["groups"][label]["skewness"] = stats.skew(v, bias=False)
-        if max(abs(v)) > 100 * max(abs(float(np.median(v))), 1e-12):
+        if max(abs(original[idx])) > 100 * max(abs(float(np.median(original[idx]))), 1e-12):
             a.warnings.append("REVIEW_UNIT_AND_SCALE")
         ordered = np.argsort(v, kind="stable")
         scores = np.empty(n)
@@ -205,14 +232,14 @@ def independent_means(a):
                 dict(
                     record=oid,
                     group=label,
-                    value=x,
+                    value=x + offsets[idx],
                     normalQuantile=z,
                     extreme=bool(var and abs(x - mean) > 3 * math.sqrt(var)),
                 )
             )
     if len(data) == 1:
         x = data[0]
-        estimate = np.mean(x)
+        estimate = offsets[0] + np.mean(x)
         sd = np.std(x, ddof=1)
         se = sd / math.sqrt(len(x))
         df = len(x) - 1
@@ -222,7 +249,7 @@ def independent_means(a):
         x, b = data
         nx, nb = len(x), len(b)
         vx, vb = np.var(x, ddof=1), np.var(b, ddof=1)
-        estimate = np.mean(x) - np.mean(b)
+        estimate = math.fsum([offsets[0], np.mean(x), -offsets[1], -np.mean(b)])
         if k == "student":
             df = nx + nb - 2
             sd = math.sqrt(((nx - 1) * vx + (nb - 1) * vb) / df)
@@ -239,11 +266,12 @@ def independent_means(a):
                     h = len(z) - 2 * g
                     return np.mean(z[g:-g]), np.var(np.clip(z, z[g], z[-g - 1]), ddof=2 * g + 1), h
 
-                out.update(empirical(a, labels, data, diagnostics=False))
                 mx, vx, nx = trimmed(x)
                 mb, vb, nb = trimmed(b)
-                estimate = mx - mb
-                out.update(trim=0.2, trimmedMeans=[mx, mb], effectiveSizes=[nx, nb])
+                estimate = math.fsum([offsets[0], mx, -offsets[1], -mb])
+                out.update(
+                    trim=0.2, trimmedMeans=[mx + offsets[0], mb + offsets[1]], effectiveSizes=[nx, nb]
+                )
             va = vx / nx
             vd = vb / nb
             need(va + vd > 0, "ZERO_SE")
@@ -405,20 +433,30 @@ def omnibus(a):
     if a.kind == "games_howell":
         need(min(ns) >= 6, "GROUP_SIZE", "Games–Howell requires at least six per group.")
     need(not allpairs or k <= 10, "PAIR_LIMIT")
+    datum = origin(y)
+    if datum:
+        a.warnings.append("WORKING_ORIGIN")
+        y = y - datum
+        groups = [g - datum for g in groups]
     means = np.array([np.mean(g) for g in groups])
     var = np.array([np.var(g, ddof=1) for g in groups])
     need(min(var) > 0, "ZERO_VARIANCE", "Review constant groups.")
     diagnostics = {}
     for label, n, m, v in zip(labels, ns, means, var):
         half = stats.t.ppf(0.975, n - 1) * math.sqrt(v / n)
-        diagnostics[label] = dict(n=n, mean=m, variance=v, interval=[m - half, m + half])
-    for i, value, g in zip(a.data["_id"], y, a.data[a.group]):
+        diagnostics[label] = dict(
+            n=n, mean=m + datum, variance=v, interval=[datum + (m - half), datum + (m + half)]
+        )
+        if datum:
+            diagnostics[label].update(meanFromOrigin=m, intervalFromOrigin=[m - half, m + half])
+    relativeMeans = dict(zip(labels, means, strict=True))
+    for i, value, g in zip(a.data["_id"], y, a.data[a.group], strict=True):
         a.point(
             dict(
                 record=i,
-                value=value,
+                value=value + datum,
                 group=level_text(g),
-                residual=value - diagnostics[level_text(g)]["mean"],
+                residual=value - relativeMeans[level_text(g)],
             )
         )
     statistic, p = stats.f_oneway(*groups, equal_var=equal, nan_policy="raise")
@@ -427,9 +465,12 @@ def omnibus(a):
         df1=k - 1,
         statistic=statistic,
         null="equal means",
+        alternative="at least one mean differs",
         unit=a.unit,
         intervalType="Marginal group mean t intervals, 95%",
     )
+    if datum:
+        out["workingOrigin"] = datum
     if equal:
         df = a.n - k
         out.update(

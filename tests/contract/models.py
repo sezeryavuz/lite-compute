@@ -34,7 +34,7 @@ schema = dict(
     ],
 )
 recipe = dict(
-    method="linear@1.0.1",
+    method="linear@1.0.2",
     response="y",
     predictors=["x", "z"],
     floatReview=True,
@@ -97,7 +97,8 @@ def factorial_study(c):
             parent = v["id"]
             files = c.export(r)
             factorial_diagnostics.check(e, files[0]["diagnostics.jsonl"])
-            c.post("/versions/" + v["id"] + "/preview", dict(recipe, method="linear@1.0.0"), expected=422)
+            for retired in ("linear@1.0.0", "linear@1.0.1", "hc3@1.0.0", "hc3@1.0.1"):
+                c.post("/versions/" + v["id"] + "/preview", dict(recipe, method=retired), expected=422)
             with lab() as second:
                 begin = time.monotonic()
                 w = second.upload(second.dataset("Replay"), files[0]["source-01.csv"], s)

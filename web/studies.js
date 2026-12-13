@@ -8,11 +8,11 @@ const assaySteps=[
   {op:"convert",column:"level",to:"mg/L",scale:3,unitColumn:"unit"}
 ];
 const independentDesign={kind:"independent",unitKey:"sample",allocation:"specimen",independent:true};
-const assayRecipe={method:"welch@1.0.0",response:"level",group:"arm",contrast:["B","A"],design:independentDesign,
+const assayRecipe={method:"welch@1.0.1",response:"level",group:"arm",contrast:["B","A"],design:independentDesign,
   missing:"stop",where:[{column:"role",op:"eq",value:"specimen"}],alternative:"two-sided",confidence:"0.95",floatReview:true};
 const factorSchema={format:"csv",columns:[column("sample","sample","id"),column("x","x","int64","1"),
   column("z","z","int64","1"),column("y","y","int64","mV")]};
-const factorRecipe={method:"linear@1.0.1",response:"y",predictors:["x","z"],design:independentDesign,missing:"stop",floatReview:true};
+const factorRecipe={method:"linear@1.0.2",response:"y",predictors:["x","z"],design:independentDesign,missing:"stop",floatReview:true};
 function factorial(){
   const lines=["sample,x,z,y\n"];
   for(let i=0;i<120000;i++){

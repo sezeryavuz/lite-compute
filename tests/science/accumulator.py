@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workers"))
 from common import Reject
-from reductions import Moments
+from reductions import Moments, exact_dot
 
 
 def reference(values):
@@ -31,6 +31,11 @@ def run():
             for case in [a, a + tiny + [-x for x in a], shifted]:
                 expected = reference(case)
                 for sequence in [case, list(reversed(case))]:
+                    b = list(reversed(sequence))
+                    # Divide the magnitudes into separate signed terms. Python
+                    # fractions multiply exactly before reducing the inner product.
+                    target = sum(Fraction(x) * Fraction(y) for x, y in zip(sequence, b, strict=True))
+                    assert exact_dot(sequence, b) == float(target)
                     stats = Moments()
                     for value in sequence:
                         stats.add(value)
@@ -53,6 +58,14 @@ def run():
             assert exc.error["code"] == "NUMERICAL_FAILURE"
         else:
             raise AssertionError("Unrepresentable reduction")
+    assert exact_dot([1e300, 1e300, 1], [1e300, -1e300, 1]) == 1
+    for value in (1e-300, 1e300):
+        try:
+            exact_dot([value], [value])
+        except Reject as exc:
+            assert exc.error["code"] == "NUMERICAL_FAILURE"
+        else:
+            raise AssertionError("Unrepresentable dot product")
     print(count, "ordered reductions agree with centered fractions. Overflow and underflow refused.")
 
 

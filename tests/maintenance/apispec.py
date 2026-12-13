@@ -51,7 +51,7 @@ def routes():
 def recipe_contract(schema):
     # Public schemas and the data-stage validator must accept the same field sets.
     sys.path.insert(0, str(Path("workers").resolve()))
-    from options import BASE, FLAGS, NOTES, PARAMS
+    from options import BASE, FLAGS, NOTES, PARAMS, current_version
 
     assert {key[7:] for key in schema if key.startswith("Recipe_")} == set(PARAMS) | {"ols1", "summary"}
     assert set(schema["Design"]["properties"]) == FLAGS | NOTES | {
@@ -65,6 +65,7 @@ def recipe_contract(schema):
     }
     for key, extra in PARAMS.items():
         properties = schema["Recipe_" + key]["properties"]
+        assert properties["method"]["const"] == key + "@" + current_version(key)
         assert set(properties) == BASE | extra, (key, set(properties) ^ (BASE | extra))
 
     recipe = jsonschema_rs.Draft202012Validator(

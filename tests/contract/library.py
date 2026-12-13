@@ -46,14 +46,14 @@ def main():
         assert find(creator="Assem") == find(tag="motion") == find(format="csv@1.0.0") == {first}
         assert find(q="marker-05") == find(q="internal clock") == find(q="distance") == {first}
         assert find(q=first) == find(q=v["id"]) == {first}
-        assert find(q="kg") == find(q="quantity") == find(method="describe@1.0.0") == {other}
+        assert find(q="kg") == find(q="quantity") == find(method="describe@1.0.1") == {other}
         assert find(method="ols1@1.0.0") == {first}
         assert find(rights="private") == {limited}
         assert find(format="csv", rights="metadata") == {other}
-        m = a.get("/methods/pearson@1.0.0?version=" + x["id"])
+        m = a.get("/methods/pearson@1.0.1?version=" + x["id"])
         assert not m["available"] and "two numeric" in m["blocked"]
-        assert not a.get("/methods/one@1.0.0?version=" + x["id"])["blocked"]
-        assert "sampling key" in a.get("/methods/welch@1.0.0?version=" + x["id"])["blocked"]
+        assert not a.get("/methods/one@1.0.1?version=" + x["id"])["blocked"]
+        assert "sampling key" in a.get("/methods/welch@1.0.1?version=" + x["id"])["blocked"]
         assert "dimensionless" in a.get("/methods/holm@1.0.0?version=" + x["id"])["blocked"]
         assert a.get("/methods?q=half%20credit&version=" + x["id"])["items"][0]["available"] is False
         a.get("/methods?q=a&q=b", expected=422)

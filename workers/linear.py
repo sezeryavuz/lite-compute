@@ -6,6 +6,7 @@ import math
 import numpy as np
 from common import need, real, unit
 from inference import probability
+from reductions import exact_dot, origin
 from scipy import linalg, special, stats
 from units import difference, product, quotient
 
@@ -104,13 +105,21 @@ def fit(a):
     y = a.vector(a.y)
     eps = np.finfo(float).eps
     cutoff = max(n, p) * eps
+    # Subtract a single exactly representable origin before estimating
+    # each center. Keep the solve, residuals and covariance on this scale.
+    offsets = np.array([0.0, *[origin(raw[:, j]) for j in range(1, p)]])
+    datum = origin(y)
+    raw_condition = np.linalg.cond(raw)
+    if datum or offsets.any():
+        a.warnings.append("WORKING_ORIGIN")
+        raw -= offsets
+        y -= datum
     center = np.mean(raw, axis=0)
     scale = np.std(raw, axis=0)
     center[0] = 0.0
     scale[0] = 1.0
     need(np.all(scale > 0), "RANK_LOSS", "Remove or reconsider a constant design column.")
     x = (raw - center) / scale
-    raw_condition = np.linalg.cond(raw)
     if raw_condition > 1e8:
         a.warnings.append("RAW_SCALING")
     # Centre the response too, so a large common offset does not contaminate slopes.
@@ -137,8 +146,13 @@ def fit(a):
         need(disagreement <= bound, "SOLVER_DISAGREEMENT", "Corrected fits disagree.")
     b[0] += baseline
     back = np.diag(1 / scale)
-    back[0, 1:] = -center[1:] / scale[1:]
+    back[0, 1:] = -(center[1:] + offsets[1:]) / scale[1:]
     beta = back @ b
+    if datum or offsets.any():
+        # Combine location terms with a separate exact product accumulation.
+        beta[0] = exact_dot(
+            [1.0, 1.0, *(-offsets[1:]), *(-center[1:])], [float(b[0]), datum, *beta[1:], *beta[1:]]
+        )
     fitted = x @ b
     residual = y - fitted
     orthogonality = linalg.norm(stationarity(x, residual), ord=np.inf)
@@ -194,7 +208,8 @@ def fit(a):
         a.point(
             dict(
                 record=record,
-                fitted=yhat,
+                fitted=yhat + datum,
+                **({"fittedFromOrigin": yhat} if datum else {}),
                 residual=err,
                 leverage=lev,
                 cook=influence if math.isfinite(influence) else None,
@@ -204,6 +219,16 @@ def fit(a):
         )
     return dict(
         coefficients=coefficients,
+        **(
+            {
+                "workingOrigins": {
+                    "response": datum,
+                    "predictors": dict(zip(names[1:], offsets[1:], strict=True)),
+                }
+            }
+            if datum or offsets.any()
+            else {}
+        ),
         covariance="HC3" if robust else "classical",
         sse=sse,
         tss=tss,

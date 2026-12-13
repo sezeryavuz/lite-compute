@@ -13,7 +13,7 @@ from domain import col, here, independent, source
 def threshold(c):
     frozen = json.loads((here / "conditioning.json").read_text())
     args = dict(
-        design=independent, response="y", predictors=["x", "w"], floatReview=True, method="linear@1.0.1"
+        design=independent, response="y", predictors=["x", "w"], floatReview=True, method="linear@1.0.2"
     )
     for bound in frozen["conditions"]:
         d = bound["digits"]
@@ -53,7 +53,7 @@ def threshold(c):
         gap = 1 - ols["diagnostics"][-1]["leverage"]
         assert abs(gap - float(Fraction(bound["gap"]))) <= 1e-12
         assert (gap <= 1e-12) == (bound["class"] == "LEVERAGE")
-        robust = dict(args, predictors=["x"], method="hc3@1.0.1")
+        robust = dict(args, predictors=["x"], method="hc3@1.0.2")
         if gap <= 1e-12:
             c.fit(v, robust, error="LEVERAGE")
         else:

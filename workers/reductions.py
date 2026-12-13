@@ -65,3 +65,32 @@ class Moments:
         denominator = (self.n * (self.n - ddof)) << (2 * self.shift)
         value = rounded(numerator, denominator)
         return sqrt(value) if key == "sd" else value
+
+
+def exact_dot(left, right):
+    """Multiply integer numerators and add on a common power-of-two grid."""
+    total = shift = 0
+    for x, y in zip(left, right, strict=True):
+        a, b = float(x).as_integer_ratio()
+        c, d = float(y).as_integer_ratio()
+        scale = b.bit_length() + d.bit_length() - 2
+        if scale > shift:
+            total <<= scale - shift
+            shift = scale
+        total += (a * c) << (shift - scale)
+    return rounded(total, 1 << shift)
+
+
+def origin(values):
+    """Subtract the endpoint nearest zero on narrowly spaced, same-sign data.
+
+    Every value lies within a factor of two of the chosen datum. Sterbenz's
+    lemma then ensures that subtraction is exact, including subnormals.
+    Choosing by extrema is deterministic under permutations.
+    """
+    lo, hi = float(values.min()), float(values.max())
+    if 0 < lo and hi - lo <= lo / 8:
+        return lo
+    if hi < 0 and hi - lo <= -hi / 8:
+        return hi
+    return 0.0

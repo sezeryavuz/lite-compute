@@ -40,9 +40,11 @@ load implementation code from an export.
 
 * [Distribution 1.0.1](distributions.md) preserves log tails. Contract 1.0.0
   can report an underflow as zero. It is unavailable for new runs and replays.
-* Regression and HC3 contracts at 1.0.1 supersede the withheld 1.0.0
-  solvers. See the [numerical investigation](factorial.md). Previously
-  stored results remain readable.
+* [Large baselines and cancellation](translation.md) affect historical
+  spread, association, comparison, ANOVA, dot product and regression
+  calculations. The replacement regression and HC3 contracts at 1.0.2
+  retain the [earlier solver corrections](factorial.md). Review every
+  affected prepared table and run before reuse.
 * Typed interpretation now preserves reviewed missingness reasons and
   source offsets, checks UTC at microsecond precision and refuses
   collapsed binary64 values. Some previously accepted input needs review.

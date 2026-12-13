@@ -16,6 +16,7 @@ from options import (
     PAIRED,
     PARAMS,
     check_input,
+    current_version,
     method_options,
     model_terms,
 )
@@ -166,7 +167,7 @@ def project(q, db, source):
     key = r["method"]
     k, version = key.split("@")
     need(
-        version == ("1.0.1" if k in MODELS or k == "distribution" else "1.0.0") and k in PARAMS,
+        k in PARAMS and version == current_version(k),
         "METHOD",
         "Select an installed method version.",
     )

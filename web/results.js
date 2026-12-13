@@ -10,8 +10,14 @@ const metric=(title,value)=>'<p class="measure">'+esc(title)+'</p><div class="bi
 function retiredMethod(id){
   if(id==="distribution@1.0.0")return {replacement:"distribution@1.0.1",
     reason:"Retired calculation. A tiny probability may have been displayed as zero or without a reliable log value."};
-  if(id==="linear@1.0.0"||id==="hc3@1.0.0")return {replacement:id.split("@")[0]+"@1.0.1",
+  const [key,version]=id.split("@");
+  const model=key==="linear"||key==="hc3";
+  if(model&&version==="1.0.0")return {replacement:key+"@1.0.2",
     reason:"Retired solver. Diagnostic positions differed across systems for repeated residuals."};
+  if(model&&version==="1.0.1"||version==="1.0.0"&&["describe","covariance","pearson","one","welch","student","yuen","anova","welch_anova","dot"].includes(key)){
+    return {replacement:key+(model?"@1.0.2":"@1.0.1"),
+      reason:"Retired calculation. Rounding can obscure small differences on a large measurement baseline or lose cancelling products."};
+  }
   return null;
 }
 function resultTable(headers,rows,limit=40){
