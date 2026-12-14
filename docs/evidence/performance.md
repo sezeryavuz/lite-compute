@@ -367,6 +367,40 @@ staging file cannot bound the memory charged for a backing file or a
 separate client. This storage configuration still fails the ceiling.
 The failure check above covers both revisions.
 
+### Direct I/O on the same loop volume
+
+A [second series at 403d624](spill-direct-linux-403d624.jsonl) used the
+same ext4 volume with direct I/O enabled on its loop device. The setting
+applies to the backing file. Application reads and writes still use the
+filesystem cache. The service, client, fixture, 1 GiB limit and two-CPU
+allocation were unchanged. There was no earlier reclaim threshold or swap.
+The local image ID was
+`a828617ae42662913e35d46a2476783afebd3e308489d5f06c51a9d442e6bd01`.
+Each row also identifies the executable and measurement code.
+
+All 31 fresh trials matched the input and result digests, used spill,
+rejected the dense fit and cleared staging and scratch. Peak cgroup
+charge by the end of upload was 619,765,760 bytes. The sort reached
+**1,073,741,824 bytes** on all 30 timed runs. This leaves no measured
+headroom. The 31 final counters sum to 17,129 max events and zero
+out-of-memory events. Do not apply this result to other storage drivers
+or discard the buffered-storage failure above.
+
+| Seconds | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Upload | 1.913 | 7.732 | 9.814 |
+| Validate and hash | 31.648 | 68.843 | 75.148 |
+| Filter | 12.059 | 21.668 | 39.404 |
+| Group | 3.306 | 8.831 | 9.164 |
+| Sort | 24.306 | 44.861 | 51.561 |
+
+On the 30 timed trials the service and workers used 2,595.219 CPU
+seconds in total. Across all launches, sampled tree RSS reached
+520,888,320 bytes, worker RSS 489,336,832 bytes, library allocation
+722,345,984 bytes and steady storage 423,489,536 bytes. Scratch reached
+309,280,768 bytes, including up to 63,016,960 spill bytes. The minimum
+starting free space was 7,279,468,544 bytes.
+
 ## Spill with earlier reclaim
 
 At `96218f9` we repeated the laptop study with a fresh library and client

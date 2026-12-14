@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Spill on direct loop storage | 403d624 | passed | [31 trials](evidence/performance.md#direct-io-on-the-same-loop-volume) with 1.5 million rows, two CPUs and 1 GiB. All result digests agreed. Peak reached the ceiling on 30 sorts. The separate buffered configuration still fails. |
+| Earlier startup record verification | 8463f08 | failed | `report.py` accepted each of six altered records. Missing, duplicate, internally inconsistent and over-budget resource data could pass. |
+| Startup record verification | d083b71 | passed | `guards.py` rejected 12 malformed guest series, five invalid native series and resource excesses. Four historical guest archives still passed. |
 | Hosted runner branch and draft checks | 050a1eb | passed | Standard Ubuntu [branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49190803239), [synchronization](https://github.com/sezeryavuz/lite-compute/actions/runs/49190805823) and [draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49190815740). Fifteen successful jobs including three required aggregates. The longest numerical job took 28 min 42 s. |
 | Budget UI regression coverage | ecb9aaf | passed | `record_browser`, `provider_browser`, `provider_edits`, `effects_browser` and `choices_browser` on macOS. Assay and Factorial summaries, cohort sizes and rows were stable after sharing the narrow layout. |
 | Local clean checkout through distribution upgrades | 28b0151 | passed | macOS arm64 clean clone, independent rebuild, `quality.sh` and `studies.sh`. The 64 REST operations, browser runs, abrupt exits and numerical comparisons completed with zero script errors. |
