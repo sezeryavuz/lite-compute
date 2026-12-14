@@ -254,6 +254,34 @@ this period and ended at 16,203,776 bytes. Total idle CPU time was
 and loopback only for LiteCompute. Other tests ran concurrently.
 The host could reach the network and filesystem caches were retained.
 
+### Startup after adding the diagnostic overview
+
+At `4a083817ccb887bf202183445d74613e15b21148` we started 20 fresh
+libraries on each platform. Each last launch included a five-minute idle
+interval. Both startup and idle tests passed. The host was a 16 GiB
+M1 Pro with other checks running. We left power settings and filesystem
+caches unchanged. The guest used a dedicated volume in the same
+[disconnected configuration](disconnected.md#recovery-with-full-diagnostic-navigation).
+The macOS service used loopback with host networking available.
+
+| Measurement | [One-CPU Linux arm64 container](cold-4a08381.jsonl) | [Native macOS arm64](cold-mac-4a08381.jsonl) |
+| --- | ---: | ---: |
+| Readiness median / p95 / maximum, s | 0.624 / 0.660 / 0.665 | 0.654 / 1.045 / 1.167 |
+| Maximum empty library bytes | 110,592 | 102,400 |
+| Total CPU s including idle | 9.903 | 11.702 |
+| Idle s | 300.006 | 300.013 |
+| Idle CPU s | 0.13548 | 0.08046 |
+| Idle % of one CPU | 0.0452 | 0.0268 |
+| Final RSS bytes | 31,203,328 | 16,203,776 |
+
+The Linux cgroup peaked at 51,138,560 bytes during startup and ended at
+22,773,760 bytes. At both idle checks only the coordinator remained.
+On macOS the child process high-water mark reached 64,045,056 bytes
+across all launches. The idle sampler saw no worker in 300 readings and
+a peak of 31,850,496 bytes RSS. The executable SHA-256 was
+`b4517617d94a719450e3becce58a1af470911243d94137b16452cbd29a4c094e`.
+Recompute with `python3 -B tests/performance/report.py docs/evidence/cold*-4a08381.jsonl`.
+
 ## Baseline timings
 
 The [Linux](run-linux-f301b41.jsonl) and [macOS](run-mac-f301b41.jsonl)

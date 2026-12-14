@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Startup and idle with the whole-fit overview | 4a08381 | passed | [40 cold libraries and two idle periods](evidence/performance.md#startup-after-adding-the-diagnostic-overview) on Linux arm64 and macOS arm64. No active worker at the idle checks. Readiness p95 at most 1.046 s and empty storage at most 110,592 bytes. |
+| Self-comparison by the disposable receipt example | 6fe60d5 | failed | A single actual Motion ID used twice returned sameSummary true. This did not establish that a second run existed. The service honors repeated receipt requests. A comparison client must check the two identifiers. |
 | Case variation and supported numerical targets | 93087ec | passed | Corrected a label that was unclassified at c17a3a7. Both OpenBLAS libraries reported NeoverseN1 on disconnected Linux arm64. All feature presence and absence checks passed on macOS and Linux arm64. No native x86 invocation in this test. |
 | Emulated two-target comparison | c17a3a7 | passed | [Linux amd64 under QEMU 11.1.4](methods/factorial.md#observations-with-both-solvers) using the locked runtime. Both Katmai and Haswell produced the smaller of two historical gaps. The Zen request selected Haswell. No AVX-512 support in this emulation. |
 | Direct execution on an unlike architecture | c17a3a7 | failed | The arm64 guest refused to run the amd64 numerical interpreter directly. A separately verified emulator ran the synthetic trace. This provides no native support proof. |
