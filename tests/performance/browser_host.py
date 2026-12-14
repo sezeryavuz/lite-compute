@@ -17,7 +17,7 @@ def journey(folder, replay):
     entry = Path(__file__).with_name("offline_browser.py").resolve()
     result = subprocess.run(
         ["nsenter", "-t", pid, "-n", "python3", "-IB", entry, folder],
-        input=json.dumps(dict(code=h.owner, replay=replay)),
+        input=json.dumps(dict(code=h.owner, replay=replay, current=not os.getenv("LC_PRIOR_IMAGE"))),
         text=True,
         capture_output=True,
         env={"PATH": "/usr/bin:/bin"},

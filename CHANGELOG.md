@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Check [replay differences](docs/api.md#verify-locally-or-transfer) at full precision. Compare the environment checksums even when estimates agree. Linux statistical runs now record recognized OpenBLAS targets for each calculation.
+
 * Review [shared unit labels](docs/methods/units.md#two-measurements-share-one-unit-column) before reusing older preparations. Converting one field could change the interpretation of a second field. Rebuild an affected version from the original source. The service preserves its stored evidence and withholds new calculations and exports.
 
 * [Compare distinct receipts](docs/api.md#compare-two-exact-line-receipts) with the standalone example. It verifies each numerical core independently and reports changes to units even when the numerical hashes match.

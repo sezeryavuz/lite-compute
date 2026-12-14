@@ -246,6 +246,57 @@ function changedIntent([a,b]){
   return [...keys].every(k=>["exploratory","where","missing"].includes(k)||
     JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
+// The calculation can be identical even when the executable or library
+// target changes. Show reference and observed values at round-trip precision.
+function libraryNames(labels){
+  if(!Array.isArray(labels))return "Not recorded";
+  return labels.length?labels.join(" · "):"No complete report";
+}
+function libraryReport(labels){
+  if(!Array.isArray(labels))return "";
+  return '<p>OpenBLAS targets · '+esc(libraryNames(labels))+'</p>';
+}
+function replayReview(report){
+  const layers=report.differences||[];
+  if(!layers.length&&!report.reason)return "";
+  const first=report.first||layers[0];
+  let text='<h2>Replay differences</h2>';
+  if(first)text+='<p>First difference · '+esc(reasons[first]||first)+'</p>';
+  if(report.environmentChanged){
+    if(report.state==="exact match"&&layers.length===1)
+      text+='<p>The calculations agree exactly. Check the build and numerical libraries before comparing other results.</p>';
+    else if(first!=="environment")text+='<p>The numerical environment also changed.</p>';
+    if(report.environmentDigests?.length===2){
+      const [reference,observed]=report.environmentDigests;
+      text+='<details><summary>Environment checksums</summary><p>Reference SHA-256</p><code>'+esc(reference)+
+        '</code><p>Replay SHA-256</p><code>'+esc(observed)+'</code></details>';
+    }
+  }
+  if(layers.length>1)text+='<details><summary>'+layers.length+' differing layers</summary><ol>'+
+    layers.map(key=>'<li>'+esc(reasons[key]||key)+'</li>').join("")+'</ol></details>';
+  if(report.reason)text+='<p class="notice">'+esc(report.reason)+'</p>';
+  for(const [key,title] of [["estimates","Estimates"],["diagnostics","Diagnostics"]]){
+    const section=report[key];
+    if(!section?.changed)continue;
+    const sample=section.sample||[];
+    text+='<h3>'+title+'</h3><p>'+esc(section.changed.toLocaleString("en"))+' changed · '+
+      esc(section.failed.toLocaleString("en"))+' outside the rule</p>';
+    if(!sample.length)continue;
+    text+='<p>Showing '+sample.length+' of '+esc(section.changed.toLocaleString("en"))+
+      ' changes. Positions in paths start at zero.'+
+      (key==="diagnostics"?" Rows refer to diagnostic output order.":"")+'</p>';
+    const rows=sample.map(item=>[item.path,item.reference??"Unavailable",item.observed??"Unavailable",
+      item.rule,item.within?"Within rule":"Outside rule"]);
+    // Keep the first failed field in view even if many other fields passed.
+    const shown=rows.slice(0,3),failed=sample.findIndex(item=>!item.within);
+    if(failed>=shown.length)shown[shown.length-1]=rows[failed];
+    const columns=["Field","Reference","Replay","Rule","Decision"];
+    text+=responsiveTable(title+" differences",columns,shown);
+    if(rows.length>shown.length)text+='<details><summary>All '+rows.length+' recorded examples</summary>'+
+      responsiveTable(title+" examples",columns,rows)+'</details>';
+  }
+  return panel(text);
+}
 function explainDifference(diff){
   const {before,after,differences:layers,first}=diff;
   const has=key=>layers.includes(key);
@@ -264,6 +315,12 @@ function explainDifference(diff){
   const record=changes[0];
   const population=diff.counts.map((c,i)=>[i?"Current":"Reference",diff.methods[i],smallID(diff.versions[i]),c.total,c.selected,c.used]);
   let evidence=first?'<p>'+esc(reason(first))+'</p>':'<p>All compared layers match.</p>';
+  if(has("environment")&&diff.blasTargets){
+    const [reference,current]=diff.blasTargets;
+    evidence+=responsiveTable("OpenBLAS targets",["Library reports","Reference","Current"],
+      [["OpenBLAS",libraryNames(reference),libraryNames(current)]]);
+    evidence+="<p>Each pair lists the two library reports in arrival order. Check other environment settings before attributing a numerical change.</p>";
+  }
   if(bytesOnly)evidence+='<p>The ordered typed values match despite different source bytes.</p>';
   if(record?.operation){
     const description={

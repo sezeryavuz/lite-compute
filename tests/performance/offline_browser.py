@@ -248,7 +248,7 @@ class Driver:
         self.request("POST", self.element(selector) + "/value", {"text": value})
 
 
-def run(d, folder, code, replay):
+def run(d, folder, code, replay, current):
     start = now()
     d.request("POST", "/url", {"url": origin + "/"})
     d.fill("#pair input", code)
@@ -269,6 +269,11 @@ def run(d, folder, code, replay):
             d.click("#replay")
             d.fill("#bundle", str(file))
             d.click("#inspect")
+            if current:
+                d.element("#permit")
+                review = d.text("#transfer")
+                assert ("selects its targets" in review) == (name != "A")
+                assert ("reference diagnostics as a temporary draft" in review) == (name != "A")
             d.click("#permit")
             d.click("#recompute")
         else:
@@ -286,7 +291,11 @@ def run(d, folder, code, replay):
             d.click("#preview")
             d.click("#run")
         d.element("#export")
-        assert heading in d.text("main")
+        answer = d.text("main")
+        assert heading in answer
+        if current:
+            assert ("OpenBLAS targets" in answer) == (name != "A")
+            assert "No complete report" not in answer
         observations[name] = {"seconds": round(now() - t, 5)}
         sample = observations["runs"][index]
         assert [sample["counts"][k] for k in ("total", "selected", "used")] == counts
@@ -356,7 +365,7 @@ def main():
         try:
             driver = Driver(pin, folder)
             try:
-                run(driver, folder, spec["code"], spec["replay"])
+                run(driver, folder, spec["code"], spec["replay"], spec["current"])
             finally:
                 try:
                     driver.request("DELETE", "")

@@ -357,9 +357,10 @@ async function result(r,d,v,fresh=false){
   const a=r.result, e=a.estimates, fit=r.recipe.method==="ols1@1.0.0";
   const match=r.verification;
   const historyWarning=earlierReplayWarning(r);
+  const held=retiredMethod(r.recipe.method);
   const unitHold=r.reviewUnits||v.reviewUnits;
   const outcome=unitHold?sharedUnitNotice():historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
-    match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
+    match&&!held?'<p class="'+(match.state==="exact match"&&!match.environmentChanged?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
   let change="",comparison;
   if(previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
@@ -369,7 +370,6 @@ async function result(r,d,v,fresh=false){
   const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
   const available=selectedMethods.has(r.recipe.method);
   const canCorrect=available&&fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
-  const held=retiredMethod(r.recipe.method);
   const quantityNotice=previousQuantityWarning(e,r.recipe.method.split("@")[0]);
   const actions=unitHold?"":button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
     (canCorrect?button("correct","Correct record 5"):"");
@@ -379,7 +379,7 @@ async function result(r,d,v,fresh=false){
   show('<div class="row"><div>'+heading(r.recipe.method+" · "+v.id.slice(0,8),title)+'</div><div class="actions">'+actions+'</div></div>'+
     '<div class="row"><p>Run '+esc(smallID(r.id))+' · '+esc(d.title)+' · '+dayStamp(r.created)+'</p><div class="actions">'+
       button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
-    outcome+(match?details("Verification report",match):"")+
+    outcome+(match&&!held&&!unitHold&&!historyWarning?replayReview(match):"")+(match?details("Verification report",match):"")+
     (quantityNotice?'<p class="notice" role="alert">'+esc(quantityNotice)+'</p>':"")+
     (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
@@ -389,7 +389,7 @@ async function result(r,d,v,fresh=false){
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
       membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+
-      details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
+      libraryReport(r.environment?.blasTargets)+details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(r));
   attachFitComparison($("#comparison"),comparison);
   const openRecord=attachObservations(v,r);
@@ -414,7 +414,7 @@ async function result(r,d,v,fresh=false){
     show(heading("Verification","Replay in this library")+
       panel("<p>Rebuild from "+esc(data.originalBytes)+" original bytes, without a cache. No export will be created.</p>"+
         (data.environmentChanged?'<p class="notice">The runtime changed. Review all differences, including numeric tolerances.</p>':"")+
-        details("Version and recipe",{version:data.version,recipe:data.recipe})+
+        libraryPreview(data)+details("Version and recipe",{version:data.version,recipe:data.recipe})+
         '<div class="actions">'+button("localReplay","Confirm local replay",true)+button("cancelReplay","Back to run")+"</div>"));
     bind("#cancelReplay",()=>result(r,d,v));
     bind("#localReplay",async()=>wait(await post(path,{},tag),d,v));

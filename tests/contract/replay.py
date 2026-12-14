@@ -95,21 +95,28 @@ def original():
         )
 
 
-def diagnostic_comparison(c, v, bundle):
+def shifted(bundle, delta):
     files, _ = bundle
     label = "diagnostics.jsonl"
+    rows = [json.loads(row) for row in files[label].splitlines()]
+    rows[-1]["normalQuantile"] += delta
+    content = b"".join(encode(row) + b"\n" for row in rows)
+    changed = rewrite(bundle, "result.json", lambda z: z["hashes"].update(diagnostics=sha(content)))
+    updated, sums = rewrite(
+        changed,
+        "manifest.json",
+        lambda m: next(part for part in m["parts"] if part["label"] == label).update(
+            bytes=len(content), sha256=sha(content)
+        ),
+    )
+    updated[label] = content
+    return updated, sums
+
+
+def diagnostic_comparison(c, v, bundle):
     for delta, expected in [(1e-13, "within tolerance"), (1e-5, "different")]:
-        rows = [json.loads(row) for row in files[label].splitlines()]
-        rows[-1]["normalQuantile"] += delta
-        content = b"".join(encode(row) + b"\n" for row in rows)
-        changed = rewrite(bundle, "result.json", lambda z: z["hashes"].update(diagnostics=sha(content)))
-        updated, sums = rewrite(
-            changed,
-            "manifest.json",
-            lambda m: next(part for part in m["parts"] if part["label"] == label).update(
-                bytes=len(content), sha256=sha(content)
-            ),
-        )
+        updated, sums = shifted(bundle, delta)
+        content = updated["diagnostics.jsonl"]
         req = dict(
             manifest=json.loads(updated["manifest.json"]),
             plan=json.loads(updated["recipe.json"]),

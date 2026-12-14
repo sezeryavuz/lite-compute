@@ -185,3 +185,27 @@ The earlier client runs did not record kernel names. They cannot be
 assigned a kernel from their instruction flags or results alone.
 [Two distinct core digests](../evidence/exchange.md#checking-the-two-amd64-clients)
 remain a failure of bitwise identity. Neither core is a numerical oracle.
+
+## Inspect the reported library targets
+
+For a new Linux statistical result, look under **Analysis population** or
+open **Digests and environment**. The worker runs with the [OpenBLAS
+diagnostic option](https://www.openmathlib.org/OpenBLAS/docs/runtime_variables/)
+during that calculation. The service never requests a specific kernel.
+It keeps only two recognized names for the processor family, in the order
+reported. It cannot determine from that order which library made each
+choice. The names describe a library implementation. They do not identify
+the physical processor or prove the cause of a numerical difference.
+
+An empty list in `blasTargets` means the observer could not confirm a
+pair. Extra text, an unknown name or an incomplete report clears the
+pair. No diagnostic text is copied into the result or forwarded to a log.
+Exact runs, Apple silicon builds using Accelerate and older results
+do not have this field. An absent field cannot establish a target.
+
+Review the original reference and [repeat the calculation](../api.md#verify-locally-or-transfer).
+For identical inputs, compare the two environment checksums,
+coefficient estimates, `qrDifference` and diagnostic rows. A changed
+environment appears in the result even on exact agreement. A report
+within tolerance keeps the original discrepancies. Check the first failed
+field before using any result marked different.

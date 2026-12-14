@@ -178,6 +178,13 @@ function filePicker(index,item){
     label("Matching bytes for "+sourceName(index,item),'<input type="file" id="match'+index+'">');
 }
 
+function libraryPreview(review){
+  return review.blasPending?"<p>OpenBLAS selects its targets during calculation. Replay will compare the recorded environment after the worker finishes.</p>":"";
+}
+function referenceBytes(bundle){
+  if(!bundle.review.environmentChanged&&!bundle.review.blasPending)return 0;
+  return bundle.files.get("diagnostics.jsonl")?.size||0;
+}
 function bundleSummary(bundle,trusted){
   const {digest,m,reference}=bundle;
   const intro='<h2>'+esc(m.mode[0].toUpperCase()+m.mode.slice(1))+' · '+esc(m.audience)+'</h2>'+
@@ -191,9 +198,13 @@ function bundleSummary(bundle,trusted){
       '<h3>Reported estimates</h3><pre>'+pretty(reference.estimates)+'</pre>'+details("Receipt and warnings",reference);
   }
   const {review,req:{plan}}=bundle;
+  const stage=referenceBytes(bundle);
+  const environment=review.environmentChanged?"The calculation environment differs. Inspect the two records after replay.":
+    review.blasPending?"The known installation settings match.":"The reported calculation environment matches this library.";
   const sources=plan.sources.flatMap((item,i)=>item.transform?[]:[[i,item]]);
   return intro+'<p>'+esc(plan.recipe.method)+' · '+sources.length+' original files · '+plan.sources.length+' versions</p>'+
-    '<p>'+(review.environmentChanged?"The calculation environment differs. Inspect the two records after replay.":"The reported calculation environment matches this library.")+'</p>'+
+    '<p>'+environment+'</p>'+libraryPreview(review)+libraryReport(bundle.req.environment.blasTargets)+
+    (stage?'<p>Replay will store '+humanBytes(stage)+' of reference diagnostics as a temporary draft to compare any changed values.</p>':"")+
     details("Source rights and recipe",plan)+details("Reference environment",bundle.req.environment)+
     (m.mode==="recipe"?'<p>Obtain all originals independently. Select each matching file before authorizing a new import. No source bytes are included.</p>'+
       sources.map(([i,item])=>filePicker(i,item)).join(""):'<p>Originals · '+humanBytes(review.originalBytes)+' including any reference diagnostics.</p>')+
@@ -209,7 +220,7 @@ async function matchingFiles(bundle,current){
   const {limits,usage}=await get("/storage");
   current();
   const originals=new Map();
-  let total=bundle.review.environmentChanged?(files.get("diagnostics.jsonl")?.size||0):0;
+  let total=referenceBytes(bundle);
   for(const [i,item] of req.plan.sources.entries()){
     if(item.transform)continue;
     const name=sourceName(i,item);
@@ -231,12 +242,13 @@ async function matchingFiles(bundle,current){
   current();
   const review=await post("/replays/inspect",req);
   current();
-  if(review.environmentChanged!==bundle.review.environmentChanged)replayCapacity("The environment changed. Inspect this bundle again.");
+  if(review.environmentChanged!==bundle.review.environmentChanged||review.blasPending!==bundle.review.blasPending)
+    replayCapacity("The environment changed. Inspect this bundle again.");
   return originals;
 }
 async function rebuildStudy(bundle,current){
   const originals=await matchingFiles(bundle,current),rebuilt=[];
-  const {req,review,files}=bundle;
+  const {req,files}=bundle;
   for(const [i,item] of req.plan.sources.entries()){
     current();
     let d,v;
@@ -263,7 +275,7 @@ async function rebuildStudy(bundle,current){
   }
   current();
   const {d,v}=rebuilt.at(-1),request={...req,version:v.id};
-  if(review.environmentChanged&&files.has("diagnostics.jsonl")){
+  if(referenceBytes(bundle)){
     const draft=await post("/datasets/"+d.id+"/drafts",files.get("diagnostics.jsonl"));
     current();
     request.diagnosticDraft=draft.id;

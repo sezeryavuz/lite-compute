@@ -567,6 +567,23 @@ returned job. Inspect `verification`, including `cache`, `environmentChanged`,
 environments. A numerical match within tolerance has its own state. Keep
 the raw differences and original run in either case.
 
+For a Linux statistical run, look for `environment.blasTargets`. The
+[recorded targets](methods/factorial.md#inspect-the-reported-library-targets)
+may differ even on machines with similar CPU flags. When comparing two
+stored runs, `blasTargets` lists the reference and current reports if
+either exists. Within that pair, `null` means absent and `[]` means no
+complete report. A summary receipt omits the environment.
+
+During inspection or either preview, `environmentChanged` covers the
+settings known before the job. A true `blasPending` means that the
+statistical worker must run before its library choices are known.
+An identical preview cannot establish identical execution. After
+execution, `verification.environmentChanged` covers the complete
+records. When they differ, new reports include `environmentDigests`
+in reference and replay order. Compare the two SHA-256 values
+with the corresponding canonical `environment.json` files.
+A difference here alone leaves the calculation an exact match.
+
 Read `GET /runs` as recorded history. An item with `reviewTransfer: true`
 requires [another comparison of the original transfer](methods/precision.md#review-a-distribution-transfer)
 before relying on its earlier verdict. The stored result is unchanged.
@@ -633,7 +650,13 @@ source needs a Parquet schema and one or two distinct earlier inputs.
 Rebuild any missing
 versions in source order under independently reviewed local permissions.
 Use the final local `version` and, where required, the uploaded diagnostic
-reference as `diagnosticDraft`. Review `POST /replays/preview` and confirm
+reference as `diagnosticDraft`. If the environment differs or library
+selection is pending, the browser includes the size of any full
+diagnostic reference in its storage review and saves the file as a
+draft after consent. Other clients can supply the reference whenever
+diagnostic rows are included. A changed diagnostic digest without
+the rows cannot pass a numerical comparison.
+Review `POST /replays/preview` and confirm
 `POST /replays` with that ETag. The [offline client](../tests/contract/replay.py)
 demonstrates this with a derived table. Review an unavailable or incomplete
 reference separately. A summary alone cannot establish equality of rows.
