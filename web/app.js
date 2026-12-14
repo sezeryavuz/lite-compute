@@ -372,9 +372,10 @@ async function result(r,d,v,fresh=false){
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
       membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+
       details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
-      diagnosis(a));
+      diagnosis(r));
   attachFitComparison($("#comparison"),comparison);
-  attachObservations(v,r);
+  const openRecord=attachObservations(v,r);
+  attachDiagnosticOverview(r,openRecord);
   attachAssociation(r);
   bind("#compareRuns",()=>selectReference(r));
   bind("#reopen",()=>versions(d));

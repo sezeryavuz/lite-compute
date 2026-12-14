@@ -1,0 +1,161 @@
+"""Navigate from the complete diagnostic overview to the original observation."""
+
+# SPDX-License-Identifier: Apache-2.0
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import models
+import motion
+from client import Client, service
+from overview import targets
+from playwright.sync_api import expect, sync_playwright
+
+
+def saved(path, exact):
+    with service(path) as (host, code, _):
+        c = Client(host, code)
+        d = c.dataset("Synthetic fit")
+        if exact:
+            data, _ = targets.grouped_pairs()
+            run = c.fit(c.upload(d, data, motion.schema), motion.recipe)
+        else:
+            data = "".join(models.factorial(delta=8)).encode()
+            run = c.fit(c.upload(d, data, models.schema), models.recipe)
+        return run["id"]
+
+
+def visit(browser, path, exact):
+    rid = saved(path, exact)
+    with service(path, False) as (host, code, _):
+        page = browser.new_page(
+            viewport={"width": 320 if exact else 1180, "height": 760},
+            color_scheme="dark" if exact else "light",
+        )
+        errors, scans = [], []
+        fault = ""
+
+        def requests(route):
+            url = urlsplit(route.request.url)
+            if url.netloc != host or url.scheme != "http":
+                errors.append("unexpected request")
+                return route.abort()
+            if url.path.endswith("/diagnostics/overview"):
+                assert url.path == "/api/v1/runs/" + rid + "/diagnostics/overview" and not url.query
+                scans.append(True)
+                if fault:
+                    request = route.fetch(max_redirects=0)
+                    assert request.ok
+                    info = request.json()
+                    if fault == "binding":
+                        info["sha256"] = "0" * 64
+                    else:
+                        info["blocks"][-1]["maximum"]["position"] += info["count"]
+                    return route.fulfill(json=info)
+            route.continue_()
+
+        page.route("**/*", requests)
+        page.on("pageerror", lambda exc: errors.append(exc.name))
+        page.goto("http://" + host + "/")
+        page.get_by_label("Owner code").fill(code)
+        page.keyboard.press("Enter")
+
+        def key(name):
+            page.locator("#" + name).press("Enter")
+
+        def fitted():
+            return page.evaluate("""()=>{
+              const frame=document.querySelector("#fitOverview");
+              const chart=frame.querySelector("svg");
+              if(!chart||/NaN|Infinity|undefined/.test(chart.innerHTML))return false;
+              const rect=chart.querySelector("rect");
+              const position=Number(rect.getAttribute("x"));
+              const width=Number(rect.getAttribute("width"));
+              return document.documentElement.scrollWidth<=innerWidth&&
+                frame.scrollWidth<=frame.clientWidth+1&&position>=18&&position+width<=342.0001;
+            }""")
+
+        key("dataset0")
+        key("run0")
+        key("diagnose > summary")
+        assert not scans
+        if exact:
+            for fault in ("binding", "position"):
+                key("scanFit")
+                expect(page.locator("#fitOverview [role=alert]")).to_contain_text("does not match")
+                expect(page.locator("#fitOverview svg")).to_have_count(0)
+            fault = ""
+        key("scanFit")
+        heading = page.locator("#fitSummaryHeading")
+        expect(heading).to_have_text(
+            "All 66 fitted rows" if exact else "All 120,000 fitted rows", timeout=30000
+        )
+        expect(heading).to_be_focused()
+        assert len(scans) == (3 if exact else 1)
+        chart = page.locator("#fitOverview svg[role=img]")
+        expect(chart).to_have_count(1)
+        expect(chart.locator("g")).to_have_count(24)
+        assert fitted()
+        picker = page.locator("#rangeBlock")
+        expect(picker).to_have_value("1" if exact else "24")
+        picker.press("Home")
+        expect(picker).to_have_value("1")
+        picker.press("ArrowRight")
+        expect(picker).to_have_value("2")
+        picker.press("End")
+        expect(picker).to_have_value("24")
+        summary = "64–66 · 0 flagged" if exact else "115001–120000 · 1 flagged"
+        assert picker.get_attribute("aria-valuetext").endswith(summary)
+        assert fitted()
+        if exact:
+            expect(page.locator("#fitOverview")).to_contain_text("32 m")
+            expect(page.locator("#fitOverview")).to_contain_text("first of 66 tied")
+            expect(page.locator("#peakDistance")).to_have_count(0)
+            expect(page.locator("#jumpFlag")).to_have_count(0)
+            expect(page.locator("#jumpHigh")).to_contain_text("record 68")
+        else:
+            expect(page.locator("#fitOverview")).to_contain_text("1 flagged for review")
+            expect(page.locator(".peakRows strong").first).to_contain_text("8.9998 mV")
+            for card in page.locator(".peakRows>div").all():
+                if card.locator("strong").text_content().startswith("≈"):
+                    expect(card.locator(".savedNumber")).to_contain_text("Stored")
+            expect(page.locator("#peakDistance")).to_contain_text("record 120000")
+            expect(page.locator("#jumpFlag")).to_contain_text("record 120000")
+            page.set_viewport_size({"width": 320, "height": 740})
+            assert fitted()
+        target = "jumpHigh" if exact else "jumpFlag"
+        key(target)
+        row = page.locator("#locatedRow")
+        expect(row).to_be_focused()
+        expect(row).to_have_text(
+            "Record 68 · diagnostic position 66"
+            if exact
+            else "Record 120000 · diagnostic position 120000"
+        )
+        expect(page.locator("#diagnosticRows")).to_contain_text("Showing 1 diagnostic rows")
+        key("backToOverview")
+        expect(page.locator("#" + target)).to_be_focused()
+        key("peakError")
+        expect(row).to_be_focused()
+        key("inspectInput")
+        expect(page.locator("#recordHeading")).to_be_focused(timeout=30000)
+        expect(page.locator("#recordHeading")).to_contain_text(
+            "68–68 of 68" if exact else "120000–120000 of 120000"
+        )
+        expect(page.locator("#observationWindow td").last).to_have_text("35" if exact else "18")
+        assert fitted()
+        assert not errors
+        page.close()
+        print("Keyboard inspection reached input record", 68 if exact else 120000)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="lite-compute-dev-overview-") as tmp, sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            channel="chrome", headless=True, args=["--disable-background-networking"]
+        )
+        try:
+            visit(browser, Path(tmp) / "motion", True)
+            visit(browser, Path(tmp) / "factorial", False)
+        finally:
+            browser.close()

@@ -117,7 +117,7 @@ figure svg{display:block;width:100%;height:auto;color:var(--quiet);font:14px sys
 .fitChange figcaption,.fitReadout p{font-size:.88rem;margin:8px 0}
 .fitChange figcaption{max-width:none}
 .fitReadout label{margin:0}
-.fitReadout input[type=range]{accent-color:var(--teal);cursor:pointer;padding:4px;margin:6px 0;min-height:34px;box-shadow:none}
+.fitReadout input[type=range],.fitRange input[type=range]{accent-color:var(--teal);cursor:pointer;padding:4px;margin:6px 0;min-height:34px;box-shadow:none}
 .fitReadout dl{margin:6px 0 12px}
 .fitReadout dl>div{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;
  gap:3px 10px;padding:7px 0;border-bottom:1px solid var(--rule);color:var(--teal)}
@@ -181,3 +181,24 @@ input[type=file]::file-selector-button{background:var(--paper);color:var(--teal)
 #operation textarea{min-height:6rem}
 #changes h3,#ordered{margin:12px 0}
 @media(max-width:480px){.operand{padding-left:5px}#operation fieldset{padding:8px}}
+
+.fitSummary{margin:24px 0 32px;padding:26px 0;border-block:1px solid var(--rule)}
+.peakRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,246px),1fr));
+  gap:12px;margin:22px 0 10px}
+.peakRows>div{background:var(--paper);border-radius:18px;padding:20px;display:flex;
+  flex-direction:column;align-items:start;min-width:0}
+.peakRows h4{margin:0 0 8px;font-weight:570;color:var(--quiet)}
+.peakRows strong{font:500 clamp(1.25rem,2vw,1.7rem)/1.3 Georgia,serif;max-width:100%}
+.peakRows p{font-size:.91rem}
+.peakRows .savedNumber{color:var(--quiet);font-size:.84rem;max-width:100%;margin-top:4px}
+#diagnose .fitRange{align-items:start}
+.peakRows button{margin-top:auto;border-radius:16px;text-align:left}
+#diagnose .fitRange{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:25px}
+.fitRange label{margin-top:0}
+.fitRange .scroll{margin-bottom:6px}
+.fitRange .actions{margin-top:8px}
+.fitRange .actions button{padding:9px 15px;font-size:.9rem}
+#fitSummaryHeading,#locatedRow{scroll-margin-top:22px}
+#locatedRow{margin-top:24px}
+#locatedRow+.actions{margin-top:6px}
+@media(max-width:880px){#diagnose .fitRange{grid-template-columns:minmax(0,1fr);gap:16px}}

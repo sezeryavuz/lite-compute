@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Find residual extremes and flags](docs/api.md#locate-unusual-fitted-rows) across a whole saved regression. Move from the overview to a diagnostic position and the corresponding record in its input version.
+
 * Review [regression and HC3 through 1.0.3](docs/methods/regression-units.md) before relying on estimates in very large or small units. Version 1.0.4 uses reversible scaling and preserves the saved calculation for review.
 * Compare [two fitted lines](docs/api.md#account-for-a-changed-measurement) across the predictor values they share. Inspect how a correction changes predictions as well as the slope.
 * Recompute the numerical worker digest before accepting a result. Compare the installed files from a [disconnected Docker rebuild](docs/operations/hosting.md#rebuild-a-container-without-network-access).

@@ -108,11 +108,12 @@ function attachObservations(version,run=null){
     }
     if(focus)$("#recordHeading").focus();
   };
-  if(run&&$("#membership"))attachMembership(run,version,ordinal=>{
+  const openRecord=ordinal=>{
     path.length=0;
     toggle.open=true;
     return draw(version.id,ordinal);
-  });
+  };
+  if(run&&$("#membership"))attachMembership(run,version,openRecord);
   toggle.ontoggle=()=>{
     if(toggle.open&&!box.children.length)draw(version.id,1,false).catch(e=>{if(box.isConnected)notify(e.message)});
     if(!toggle.open){
@@ -121,6 +122,7 @@ function attachObservations(version,run=null){
       box.replaceChildren();
     }
   };
+  return openRecord;
 }
 
 function membershipControl(r,v){

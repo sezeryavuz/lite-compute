@@ -411,18 +411,31 @@ function diagnosticChart(rows,xKey,yKey,title,axis={}){
     '</svg><figcaption>Horizontal · '+esc(xLabel)+' from '+esc(left)+' to '+esc(right)+
     '<br>Vertical · '+esc(yLabel)+' from '+esc(bottom)+' to '+esc(top)+'.</figcaption></figure>';
 }
-function diagnosis(result){
-  const rows=result.diagnostics;
+function diagnosis(run){
+  const rows=run.result.diagnostics;
   if(!rows?.length)return "";
   return '<details id="diagnose"><summary>Inspect diagnostic rows</summary>'+
+    overviewControl(run)+
     '<p>Use the position in the diagnostic file to jump to a page. Each record number locates the original observation in this version.</p>'+
     field("position","Start at diagnostic position",1,"number")+button("readPage","Show rows")+
     '<div id="diagnosticRows"></div></details>';
 }
-async function diagnosticPage(run,offset){
+async function diagnosticPage(run,offset,mark=null){
   const target=$("#diagnosticRows");
-  const {items}=await get("/runs/"+run.id+"/diagnostics?limit=41&offset="+offset);
-  if(!target.isConnected)return;
+  // Ignore a slow page if the user has already picked another location.
+  const request=Symbol();
+  target.request=request;
+  target.innerHTML='<p role="status">Reading diagnostic rows…</p>';
+  let items;
+  try{
+    ({items}=await get("/runs/"+run.id+"/diagnostics?limit=41&offset="+offset));
+    if(!target.isConnected||target.request!==request)return;
+    if(mark&&items[0]?.record!==mark.record)throw new Error("The row and the selected position disagree. Reopen the result.");
+  }catch(err){
+    if(!target.isConnected||target.request!==request)return;
+    target.replaceChildren();
+    throw err;
+  }
   const rows=items.slice(0,40);
   const keys=Array.from(new Set(rows.flatMap(Object.keys)));
   const association=run.result.estimates.pairs&&["spearman","pearson","covariance"].includes(run.recipe.method.split("@")[0]);
@@ -438,7 +451,10 @@ async function diagnosticPage(run,offset){
     diagnosticChart(rows,"x","y","Paired values")+
     diagnosticChart(rows,"normalQuantile","value","Value by normal quantile",{vertical:tagged("value",e.locationUnit||e.unit)})+
     diagnosticChart(rows,"record","value","Value by record",{vertical:tagged("value",e.locationUnit||e.unit)});
-  target.innerHTML='<p>Showing '+rows.length+' diagnostic rows from position '+(offset+1)+'.</p>'+
+  target.innerHTML=(mark?'<h3 id="locatedRow" tabindex="-1">Record '+esc(mark.record)+' · diagnostic position '+esc(mark.position)+'</h3>'+
+    '<div class="actions">'+(mark.openRecord?button("inspectInput","Inspect input record "+mark.record):"")+
+    button("backToOverview","Back to overview")+'</div>':"")+
+    '<p>Showing '+rows.length+' diagnostic rows from position '+(offset+1)+'.</p>'+
     (association?'<div id="pairPage"></div>':"")+
     (chart?'<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p><div class="fields">'+chart+'</div>':"")+
     (rows.length?table(keys,rows.map(p=>keys.map(k=>p[k]!=null&&typeof p[k]==="object"?JSON.stringify(p[k]):p[k]))):"")+
@@ -450,4 +466,9 @@ async function diagnosticPage(run,offset){
   }
   $("#position").value=offset+1;
   turnPage("details",offset,40,n=>diagnosticPage(run,n));
+  if(mark){
+    if(mark.openRecord)bind("#inspectInput",()=>mark.openRecord(mark.record));
+    bind("#backToOverview",()=>mark.origin.isConnected?mark.origin.focus():$("#scanFit").focus());
+    $("#locatedRow").focus();
+  }
 }

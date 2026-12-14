@@ -87,7 +87,7 @@ Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep
 
 ### Check a model at full size
 
-**Factorial** fits all **120,000 observations**. The intercept and two coefficients are **10, 2 and −3**. R² is **13/14**. Open the table for the narrow intervals and use the diagnostic position control to inspect the last observation.
+**Factorial** fits all **120,000 observations**. The intercept and two coefficients are **10, 2 and −3**. R² is **13/14**. Open the table for the narrow intervals. Expand **Inspect diagnostic rows** and select **Scan all fitted rows** to [locate unusual observations](docs/api.md#locate-unusual-fitted-rows) across the whole fit. Choose a block with the arrow keys, go to a diagnostic row and select **Inspect input record** to trace it back to the measurements.
 
 ![Coefficient plot and numerical intervals for the intercept, x and z, with the same 120,000 rows present, selected and used](docs/assets/factorial.png)
 
