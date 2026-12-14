@@ -663,3 +663,57 @@ repeated workload series.
 Run `python3 -IB tests/maintenance/evidence.py` to review the archived
 counters. See [cross-system estimates](exchange.md#comparing-the-same-estimates-after-the-method-change)
 for the comparison with independent expectations.
+
+## Recovery with full diagnostic navigation
+
+Four trials exercised `4a083817ccb887bf202183445d74613e15b21148` on
+Linux arm64. The image was built from the archived checkout using the
+offline inputs, native guest storage and a disconnected builder. Its
+manifest SHA-256 was `6056f354fb6a80d45fadf529f5d6cfab7545735e3d68a24b050f7cff94b786b4`.
+The same-format tests used it throughout. The two migration trials started
+and rolled back at `559e6dc`. All runs used one CPU, a 1 GiB service
+cgroup and the same test mount with 3,225,411,584 bytes initially
+available. No swap space or external network connection was present.
+
+| Trial | Services | Samples | Elapsed s | CPU s | Earlier CPU s | Mean memory bytes | Peak bytes | Mean tracked disk bytes | Peak tracked disk bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST, same format](hosted-current-4a08381.jsonl) | 4 | 2,318 | 75.502 | 68.783 | 0.364 | 102,673,647 | 232,894,464 | 70,723,411 | 175,738,880 |
+| [REST, migration](hosted-4a08381.jsonl) | 4 | 2,758 | 92.297 | 86.625 | 0.224 | 112,064,342 | 270,512,128 | 116,943,862 | 214,331,392 |
+| [Browser, same format](browser-current-4a08381.jsonl) | 3 | 1,332 | 39.706 | 23.194 | 0.281 | 49,550,538 | 158,765,056 | 15,325,787 | 66,965,504 |
+| [Browser, migration](browser-upgrade-4a08381.jsonl) | 3 | 1,171 | 31.862 | 19.985 | 0.233 | 51,620,371 | 166,129,664 | 14,699,618 | 47,976,448 |
+
+Run `python3 -B tests/performance/report.py docs/evidence/browser*-4a08381.jsonl docs/evidence/hosted*-4a08381.jsonl`.
+Earlier CPU gives usage between launch and the first observations,
+outside the sampled elapsed time. The longest sampling gap was 86.58 ms.
+Worker high-water memory reached 195,518,464 bytes. Scratch, staging
+and the catalogue journal peaked separately at 26,116,096, 19,857,408
+and 61,440 bytes. Disk excludes backup storage. A new library started
+with 102,400 bytes allocated. Saved data totalled 22,060,411 bytes after A, B and C
+on the same-format REST path.
+
+| REST trial | Ready s | First replacement s | Backup bytes | Backup s | Second replacement with backup s | Rollback s | Replay A / B / C s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Same format | 0.722 | 1.105 | 140,394,630 | 1.274 | 3.686 | 3.538 | 0.068 / 2.925 / 5.445 |
+| Migration | 0.708 | 0.709 | 101,509,802 | 0.482 | 2.647 | 2.122 | 0.053 / 2.370 / 5.160 |
+
+Both REST trials checked the 125,000 and 125,001 design boundary, widths,
+one million cells, one busy slot, four queued jobs, 20 duplicate requests
+and four revalidations. Acknowledgement took at most 7.65 ms and execution
+stopped in at most 12.66 ms. The upgrade test verified 101,506,861 bytes
+during migration, checked both explicit method replacements and counted
+the three changed Factorial tail labels. The earlier image replayed
+all three studies after restoration.
+
+The browser journeys took 19.906 s and 17.264 s through export including
+startup. They returned 23,475,922 and 23,062,910 bytes in response bodies
+including replay. The combined browser and driver RSS peaks were
+1,076,477,952 and 1,134,452,736 bytes outside the service. Shared pages
+can count more than once. The three browser replays on each path were
+exact and the provider balance remained offline.
+
+The separate Linux contract tests in the same image covered 65 REST
+operations, scoped reads, withdrawal, both regressions, 66 scale cases
+and the [changed final record](../api.md#inspect-a-possible-recording-error).
+Those tests had their own clients and temporary libraries. The end-to-end
+browser traces above used the unmodified examples. Neither trial contacted
+a hosted platform.
