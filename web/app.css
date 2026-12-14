@@ -138,6 +138,10 @@ figure svg{display:block;width:100%;height:auto;color:var(--quiet);font:14px sys
 .responsive th,.responsive td{white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
 .responsive th[scope=row]{color:var(--ink)}
 .compactLabel{display:none}
+.countNav{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin:10px 0}
+.countNav label{margin:0;max-width:6.5rem}
+.countNav input[type=number]{margin-bottom:0}
+.countNav button:disabled{cursor:default}
 @container (max-width:46rem) {
  .responsive table,.responsive tbody,.responsive tr{display:block}
  .responsive thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

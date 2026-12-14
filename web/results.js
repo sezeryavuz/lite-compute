@@ -303,23 +303,24 @@ function comparisonView(e,k,r){
   return text+testEvidence(e,k==="kruskal"?"H":k==="signed_rank"?"Minimum rank sum":k==="mann_whitney"?"U":e.df1?"F":"t");
 }
 
-function categoricalView(e,k){
-  if(k==="wilson")return '<h2>Proportion</h2>'+metric(e.events+" events among "+e.denominator+" eligible units",fmt(e.estimate))+band(e);
-  if(k==="frequency")return '<h2>Frequencies</h2><p>Eligible · '+e.eligible+' · Unknown · '+e.unknown+'</p>'+
-    '<p>Fractions with an empty denominator are unavailable. Each total fraction uses the eligible count.</p>'+
-    resultTable(["Group","Value","Count","Row n","Column n","Row fraction","Column fraction","Total fraction"],
-      e.cells.map(c=>[c.group,c.level,c.n,e.rowMargins[c.group],e.columnMargins[c.level],
-        ...[c.row,c.column,c.total].map(f=>f==null?"No denominator":fmt(f))]));
-  const fisher=k==="fisher";
-  let text=fisher?'<h2>'+esc(e.direction)+'</h2>'+metric("Conditional odds ratio for "+e.event,estimateNumber(e.estimate))+band(e,1)+
-    "<p>Both margins fixed. The two-sided p-value uses probability ordering. "+(e.boundary?"A zero cell places the estimate at a boundary.":"")+"</p>":
-    '<h2>Pearson chi-square</h2><p>Independence test without continuity correction.</p>';
-  function cells(title,data,decimals){
-    return "<h3>"+esc(title)+"</h3>"+table(["Group",...e.columns],e.rows.map((g,i)=>[g,...(decimals?data[i].map(fmt):data[i])]));
-  }
-  return text+cells("Observed counts",e.table,false)+
-    (fisher?"":cells("Expected under independence",e.expected,true)+cells("Pearson residuals",e.pearsonResiduals,true)+cells("Standardized residuals",e.standardized,true))+
-    testEvidence(e,"χ²");
+function categoricalView(e,k,recipe){
+  if(k==="wilson")return '<h2>Proportion</h2>'+whitespaceNote([[recipe.event]])+
+    '<p>Event · '+esc(reviewText(recipe.event))+'</p>'+
+    metric(e.events+" events among "+e.denominator+" eligible units",fmt(e.estimate))+band(e);
+  if(k==="frequency")return '<h2>Frequency table</h2><p>Eligible · '+e.eligible+' · Unknown · '+e.unknown+'</p>'+
+    '<p>Row fractions use the group count. Column fractions use the count for that value across groups. '+
+    'Fractions with an empty denominator are unavailable. Each total fraction uses the eligible count.</p>'+
+    countResults(e,recipe);
+  if(k==="chi_square")return '<h2>Pearson chi-square</h2><p>Independence test without continuity correction.</p>'+
+    testEvidence(e,"χ²")+
+    '<p>A positive residual means more observations than expected under independence. '+
+    'Standardized residuals also account for row and column totals.</p>'+countResults(e,recipe);
+  return '<h2>'+esc(e.rows.map(reviewText).join(" relative to "))+'</h2>'+whitespaceNote([e.rows,e.columns])+
+    metric("Conditional odds ratio for "+reviewText(e.event)+" versus "+reviewText(e.reference??e.columns[1]),estimateNumber(e.estimate))+
+    band(e,1)+"<p>Both margins fixed. The two-sided p-value uses probability ordering."+
+    (e.boundary?" A zero cell places the estimate at a boundary.":"")+"</p>"+
+    '<h3>Observed counts</h3>'+responsiveTable("Observed counts",["Group",...e.columns.map(reviewText)],
+      e.rows.map((g,i)=>[reviewText(g),...e.table[i]]))+testEvidence(e);
 }
 function pairPlot(e,k,rows,position){
   const pair=e.pairs[position];
@@ -367,26 +368,17 @@ function profileView(e,recipe){
      "Choose a unit key to count distinct units.")+'</p>';
   if(unitCount&&recipe.method==="profile@1.0.1")page+='<p>Missing and blank keys count as unidentified. Empty or whitespace-only text remains present unless declared missing on import.</p>';
   if(e.complete!=null)page+='<p>'+e.complete+' records complete across the chosen columns. Missing rows remain in this profile.</p>';
-  page+=table(["Column ID","Present","Missing"],recipe.columns.map(i=>[i,e.records-(e.missing[i]??0),e.missing[i]??0]));
-  if(e.byGroup){
-    const names=["Group","Records","Complete",...(unitCount?["Distinct units","Repeated","Unknown key"]:[]),
-      ...recipe.columns.map(i=>i+" missing")];
-    const row=(g,s)=>[g,s.records,s.complete,...(unitCount?[s.distinctUnits,s.duplicates,s.unknownUnitKeys]:[]),
-      ...recipe.columns.map(i=>s.missing[i])];
-    page+='<h3>Missing values by group</h3>'+resultTable(names,Object.entries(e.byGroup).map(([g,s])=>row(g,s)));
-    if(e.unknownGroup)page+='<h4>No group label</h4>'+table(names,[row("Missing",e.unknownGroup)]);
-    if(unitCount)page+='<p>A unit in two groups counts once in each group and once in the study total.</p>';
-  }
-  const omitted=p=>p.columns||recipe.columns.filter((_,i)=>p.mask[i]==="1");
-  return page+'<h3>Missing patterns</h3>'+resultTable(["Missing together","Records"],e.patterns.map(p=>[omitted(p).join(", ")||"Complete",p.n]))+
-    (e.overflow?'<p>'+e.overflow+' records fell beyond the pattern limit. Column totals still include them.</p>':"");
+  if(e.byGroup&&unitCount)page+='<p>A unit in two groups counts once in each group and once in the study total.</p>';
+  if(e.overflow)page+='<p class="notice">'+e.overflow+' records fell beyond the limit of '+e.patterns.length+
+    ' distinct patterns. Column totals still include them.</p>';
+  return page+countResults(e,recipe);
 }
 function estimateView(e,recipe,rows){
   const k=recipe.method.split("@")[0];
   if(k==="summary")return '<h2>Exact summary</h2><p>'+e.n+' used · '+e.missing+' missing</p>'+
     table(["Quantity","Exact value",e.unit],[["Minimum",e.min,fmt(e.min)],["Maximum",e.max,fmt(e.max)],["Sum",e.sum,fmt(e.sum)],["Mean",e.mean,fmt(e.mean)]]);
   if(k==="profile")return profileView(e,recipe);
-  if(["frequency","wilson","chi_square","fisher"].includes(k))return categoricalView(e,k);
+  if(["frequency","wilson","chi_square","fisher"].includes(k))return categoricalView(e,k,recipe);
   if(k==="moments"||k==="describe")return descriptiveView(e,rows,recipe.method);
   if(k==="linear"||k==="hc3")return coefficientView(e);
   if(k==="pearson"||k==="covariance"||k==="spearman")return associationView(e,k,rows);
