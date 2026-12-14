@@ -319,12 +319,3 @@ async function runPage(d,offset=0,version=""){
   rows.forEach((r,i)=>bind("#run"+i,()=>inspectSaved(box,d,r)));
   turnPage("runs",offset,6,n=>runPage(d,n,version));
 }
-async function jobPage(d,offset=0){
-  const box=$("#attempts");
-  const {items}=await get("/jobs?dataset="+d.id+"&limit=6&offset="+offset);
-  if(!box.isConnected)return;
-  box.innerHTML=table(["Job","Version","Method","Status"],items.slice(0,5).map(x=>[smallID(x.id),smallID(x.version),x.method,x.error||x.state]))+
-    pager("jobs",offset,items.length>5)+button("reloadJobs","Refresh jobs");
-  bind("#reloadJobs",()=>jobPage(d,offset));
-  turnPage("jobs",offset,5,n=>jobPage(d,n));
-}

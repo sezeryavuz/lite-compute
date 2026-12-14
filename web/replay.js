@@ -282,9 +282,7 @@ async function rebuildStudy(bundle,current){
   }
   const {tag}=await api("/replays/preview","POST",request);
   current();
-  const job=await post("/replays",request,tag);
-  current();
-  await wait(job,d,v);
+  await submitJob("/replays",request,tag,d,v,req.plan.recipe,{current,reference:req.reference});
 }
 
 function receive(){

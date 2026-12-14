@@ -143,7 +143,7 @@ async function api(path,method="GET",body,etag,{parent="",lookup=null,digest="",
       response.status===401?"Pair again with an active owner code.":"Request failed ("+response.status+").";
     throw Object.assign(new Error(text),{fault:f,status:response.status});
   }
-  return {data,tag:response.headers.get("ETag")};
+  return {data,tag:response.headers.get("ETag"),status:response.status,location:response.headers.get("Location")};
 }
 const get=async path=>(await api(path)).data;
 const post=async (path,data,tag)=>(await api(path,"POST",data,tag)).data;
@@ -356,28 +356,10 @@ async function prepare(d,v,initial){
     bind("#editSelection",()=>{revoke();$("#method").focus()});
     bind("#run",async event=>{
       const confirm=event.currentTarget;
-      const job=await post(path+"/jobs",r,tag);
-      requireView(confirm);
-      await wait(job,d,v);
+      await submitJob(path+"/jobs",r,tag,d,v,r,{current:()=>requireView(confirm)});
     });
   });
 }
-async function wait(job,d,v){
-  show(heading("Job","Calculating…")+panel('<p id="jobs">Queued</p>'+button("cancel","Cancel job")));
-  const path="/jobs/"+job.id,status=$("#jobs");
-  bind("#cancel",()=>post(path+"/cancel"));
-  while(status.isConnected){
-    const j=await get(path);
-    if(j.state==="succeeded")return result(await get("/runs/"+j.run),d,v,true);
-    if(["failed","cancelled"].includes(j.state)){
-      await prepare(d,v,j.recipe);
-      throw new Error(j.error?j.error.code+" · "+j.error.message:"Job cancelled.");
-    }
-    status.textContent=j.state;
-    await new Promise(resolve=>setTimeout(resolve,100));
-  }
-}
-
 function linePlot(r){
   const rows=r.result.diagnostics;
   const xs=rows.map(p=>numeric(p.x)),ys=rows.flatMap(p=>[numeric(p.y),numeric(p.fitted)]);
@@ -483,7 +465,7 @@ async function result(r,d,v,fresh=false){
         libraryPreview(data)+details("Version and recipe",{version:data.version,recipe:data.recipe})+
         '<div class="actions">'+button("localReplay","Confirm local replay",true)+button("cancelReplay","Back to run")+"</div>"));
     bind("#cancelReplay",()=>result(r,d,v));
-    bind("#localReplay",async()=>wait(await post(path,{},tag),d,v));
+    bind("#localReplay",()=>submitJob(path,{},tag,d,v,r.recipe,{referenceRun:r.id,reference:r.result}));
   });
   if($("#correct"))bind("#correct",()=>motion(d,v));
   if(referenceID)await loadComparison($("#comparison"),referenceID,r,true);
