@@ -78,6 +78,10 @@ jobs:
           persist-credentials: false
       - name: Exercise a one-core, one-GiB service without external networking
         run: sh tests/maintenance/container.sh
+      - name: Compare an independent image build with networking disabled for every RUN
+        run: |
+          python3 -B packaging/install.py
+          sh tests/maintenance/rebuild_image.sh
   required:
     name: LiteCompute required
     if: always()

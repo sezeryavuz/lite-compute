@@ -108,6 +108,12 @@ def require(doc):
     }.items():
         last = doc["jobs"][name]["steps"][-1]
         assert last["run"] == "sh tests/maintenance/studies.sh " + part
+    image_steps = doc["jobs"]["container"]["steps"]
+    assert image_steps[1]["run"] == "sh tests/maintenance/container.sh"
+    assert image_steps[2]["run"].splitlines() == [
+        "python3 -B packaging/install.py",
+        "sh tests/maintenance/rebuild_image.sh",
+    ]
     required = doc["jobs"]["required"]
     assert required["if"] == "always()" and set(required["needs"]) == set(doc["jobs"]) - {"required"}
     return required
@@ -139,7 +145,16 @@ def gates():
         for outcome in ("skipped", "cancelled", "failure", "unexpected", None):
             assert not accepted({**success, name: {"result": outcome}})
     # Deliberately damage a disposable copy. The source fixture must remain intact.
-    for name in ("persist", "filter", "permission", "skip", "duplicate", "distribution", "needs"):
+    for name in (
+        "persist",
+        "filter",
+        "permission",
+        "skip",
+        "duplicate",
+        "distribution",
+        "rebuild",
+        "needs",
+    ):
         bad = copy.deepcopy(doc)
         if name == "persist":
             bad["jobs"]["quality"]["steps"][0]["with"]["persist-credentials"] = "true"
@@ -149,6 +164,8 @@ def gates():
             bad["permissions"]["contents"] = "write"
         if name == "duplicate":
             bad["jobs"]["numerics"]["steps"][-1] = bad["jobs"]["studies"]["steps"][-1]
+        if name == "rebuild":
+            bad["jobs"]["container"]["steps"][2]["run"] = "true"
         if name == "distribution":
             bad["jobs"]["distributions"]["steps"][-1] = bad["jobs"]["numerics"]["steps"][-1]
         if name == "needs":
