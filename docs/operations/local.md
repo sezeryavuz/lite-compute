@@ -459,6 +459,12 @@ startup. It contains no research identifiers. Review the actual status of
 jobs, drafts and allowances before retrying. A missing summary cannot
 establish that an earlier operation completed.
 
+When an import stops during validation, the interrupted review cannot
+publish a partial table. Reopen the saved draft and confirm the columns
+and units again. Eligible owner reviews that were still queued can
+resume on their own. A disabled reader, a revoked client or changed
+limits can prevent this. See the [recovery tests](../evidence/disconnected.md#interrupt-a-running-import).
+
 The exclusive opener checks references and hashes before cleanup. Worker
 scratch is disposable. Unpublished objects and abandoned partial files
 remain inaccessible for one hour from their last write before they are

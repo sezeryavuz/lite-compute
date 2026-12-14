@@ -53,7 +53,7 @@ history to verify the revision references and count outcomes.
 | Cancellation and units | 965604e | passed | `unit_scale` and `centres` on macOS and disconnected Linux arm64. 55 scale comparisons and 23 cancellation or separation checks. Additional differences have their own check. |
 | Per-unit subtraction | c7b7d03 | passed | `contrast_bounds` on macOS and Linux arm64. One-sample and paired differences, signed ranks and adjacent values. [Known prior failures](methods/centering.md#a-unit-left-out-of-the-total). |
 | Trimmed and rank contrasts | 8475394 | passed | `comparisons`, `ordinal`, `secondary` and `rare_events`. Yuen, U, signed rank and Kruskal–Wallis with tied and separated groups. |
-| Kruskal–Wallis balance | 57c1430 | failed | `rank_balance` found six differences in four cases, including H = 0 after exchanging adjacent ranks. [Numerical discrepancy](methods/ranks.md#numerical-discrepancy-in-kruskal100). |
+| Kruskal–Wallis balance | a1b68fc | passed | [Centred midranks](methods/ranks.md#centred-midranks-in-kruskal101). Seven independent cases, 1,164 permutations, one million ranks in the helper, two historical reviews after 57c1430 and two exact replays. |
 | Contingency tables | 8475394 | passed | `secondary` and `comparisons`. Pearson departures and conditional odds. `ordering` enumerated 1,507 tables. `odds_fault` refused 13 solver faults. |
 | Extreme rank and Fisher probabilities | 8475394 | passed | [Independent log probabilities](methods/small-probabilities.md). Fifteen checks on macOS and Linux arm64. `rare_upgrade` verified historical warnings and the three replacement methods. |
 | Very small test probabilities | 53a901e | passed | [Seventeen direct log comparisons](methods/log-tests.md) on macOS and Linux arm64. `subnormal_upgrade` on macOS reopened five earlier results. |
@@ -120,6 +120,7 @@ history to verify the revision references and count outcomes.
 | Service measurement integrity | 29a47f6 | passed | `meter.py` on macOS and Linux arm64. 96 invalid inputs refused. All [70 diagnostic launches](evidence/performance.md#paired-worker-memory-readings) returned paired readings. The original cold interruption is retained. |
 | Measured study and recovery usage | 9a6bf9c | passed | [Local report](operations/hosting.md#local-service-measurements) computed from 180 timed studies and seven service lifetimes at 6b939a1. Matched independent weighted calculations, request and response counts. Billing inputs remain estimates. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
+| Queue state at interruption | 922f052 | passed | [Verified queue state](evidence/disconnected.md#interrupt-a-running-import) with 290,000 rows on macOS arm64. Six validation and six component removal tests with a1b68fc. |
 | Interrupted source intake | 4ed61ad | passed | Linux arm64 `upload_crash` using tmpfs. 33 and 65 MiB interruptions, uncertain retries, aged partials, fresh uploads and exact replay. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |

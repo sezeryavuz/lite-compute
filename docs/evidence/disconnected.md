@@ -1189,3 +1189,42 @@ format with the wrong type or a spurious migration field. Keys are
 sorted and only unset replay states on initial visits are omitted.
 All measurements are local. The operator and the service still require
 independent review before any deployment.
+
+## Interrupt a running import
+
+The [first failed check](https://github.com/sezeryavuz/lite-compute/actions/runs/49269642878/job/151584283514)
+at `57c1430` expected one running and one queued draft. The fixture
+omitted the measurement unit. A validation could stop with `UNIT`
+before processing a single row. The next job could then start before
+the test stopped the service. That check did not capture the state at
+shutdown, so its exact sequence is unknown.
+
+A controlled reproduction used the same revision on macOS arm64.
+For a column of 290,000 integers the incomplete declaration failed in
+0.212 s. Stopping after that refusal left one running and zero queued
+at recovery. With the explicit dimensionless unit `1` the same file
+validated in 1.590 s. These are single observations.
+
+At `922f052`, [validation](../../tests/contract/validation.py) keeps
+the missing unit as a negative case. It waits for normalized rows
+before the cancellation, revocation and shutdown tests. A read-only
+transaction verifies the durable state of the disposable catalogue
+while the test stops its own service. This keeps the state stable until
+the crash. The test checks the recovery counters, the absence of a
+partial table, completion of the seven-row queued review, release
+of reservations and a fresh review of all 290,000 original rows.
+[Component removal](../../tests/contract/components.py) also checks a
+queued analysis. The restart disables columnar processing and statistics,
+keeps earlier results inspectable and starts no worker for that queue.
+
+Six repetitions of each check passed with executable `a1b68fc` on
+macOS arm64. From the checkout containing the revised tests, set
+`APP` to the path of a verified full build and run
+
+```sh
+python3 -B tests/contract/validation.py "$APP"
+python3 -B tests/contract/components.py "$APP"
+```
+
+Each check creates its own library and chooses a free loopback port.
+Never interrupt a working installation to reproduce these tests.
