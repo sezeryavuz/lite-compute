@@ -113,8 +113,24 @@ The reader contacts only IPv4 loopback and never follows redirects.
 It checks two export previews, their confirmation tags, audience, run
 and export identifiers, the single allowed part, its length and SHA-256.
 For each `ols1@1.0.0` result it verifies count ordering, reduced fractions,
-six-place rounding and consistency of the available summaries. It
-reconstructs the numerical core from `n`, intercept, slope, residual sum
+six-place rounding and consistency of the available summaries. A
+zero slope must put the intercept at the response mean. A varying
+response then has R² of zero. For a constant response R² is undefined.
+
+The reader also checks necessary conditions on the exact measurements.
+In integer millionths, each sum, sum of squares and cross-product must
+be an integer when it can be derived from the receipt. The sum and
+sum of squares have the same parity. For example, five responses
+with a mean of 1/3 would sum to 5,000,000/3 millionths, which is
+impossible. For a nonzero slope with residual variation, the reader
+uses the residual sum of squares divided by 1 − R² to recover the
+centred response sum of squares. Multiplying by R² and dividing by
+the squared slope gives the centred predictor sum of squares.
+The reader checks that the response and slope labels could come
+from a valid quotient. It cannot recover the original predictor
+unit or establish which measurements were made.
+
+It reconstructs the numerical core from `n`, intercept, slope, residual sum
 of squares and R². This hash omits units and warnings. Always check
 `sameSummary`, `unit` and `comparisonUnit` as well as `coreSHA256` and
 `comparisonSHA256`. A new label can change the meaning of a slope

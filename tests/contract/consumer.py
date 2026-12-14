@@ -106,6 +106,10 @@ def client_test(a):
     for body, table, coefficient, unit in [
         (b"time,distance\n0,290\n1,290\n2,290\n", absolute, "0", "deltaK/s"),
         (b"time,distance\n0,0\n1,0\n2,0.000001\n", schema, "1/2000000", "m/s"),
+        # The slope and intercept of this line both round to zero.
+        (b"time,distance\n0,0\n1,0.000001\n2,0.000001\n", schema, "1/2000000", "m/s"),
+        (b"time,distance\n0,4\n1,5\n2,2\n3,5\n4,4\n", schema, "0", "m/s"),
+        (b"time,distance\n0,5\n1,1\n2,-1\n", schema, "-3", "m/s"),
     ]:
         sample = a.upload(d, body, table)
         one = a.fit(sample, recipe)
