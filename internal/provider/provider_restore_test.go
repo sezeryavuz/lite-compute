@@ -2,11 +2,13 @@
 package provider
 
 import (
+	"bytes"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -60,6 +62,107 @@ func TestNewerProviderFeedbackSurvivesRestore(t *testing.T) {
 	}
 	if f := issue(reset * 1000); f != nil {
 		t.Fatal(f)
+	}
+}
+
+// An older copy has one known start. Later controls carry a debit but
+// no separate start. Restoring them must never release later bytes early.
+func TestPayloadControlsAndRestore(t *testing.T) {
+	p, now := setup(t)
+	dir := t.TempDir()
+	archive := filepath.Join(dir, "archive")
+	controls := filepath.Join(dir, "controls")
+	root := filepath.Join(dir, "recovered")
+	// Keep these boundaries after the mandatory wall-clock restore pause.
+	*now = now.Add(time.Hour)
+	debit := func(n int64, state string) (int64, int64) {
+		t.Helper()
+		start := now.UnixMilli()
+		ev := event{ID: ID(), Op: "file", Provider: "zenodo", Started: start, Bytes: 64 * MiB}
+		if f := p.reserve(ev, Defaults, start); f != nil {
+			t.Fatal(f)
+		}
+		*now = now.Add(17 * time.Second)
+		if err := p.finish(ev, n, state, nil, 200); err != nil {
+			t.Fatal(err)
+		}
+		return start, now.UnixMilli()
+	}
+	first, startOfBytes := debit(64*MiB, "complete")
+	canary := []byte(ID() + ID())
+	status, f := p.Connect("owner", now.Unix()+600, "", canary)
+	if f != nil {
+		t.Fatal(f)
+	}
+	handle := status["handle"].(string)
+	snapshot, err := p.st.Backup(archive, "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Disconnect("owner")
+	*now = now.Add(3 * time.Second)
+	_, last := debit(13, "TRANSFER")
+	p.Close()
+	guard, err := p.st.ExportControls(controls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{controls, filepath.Join(archive, "catalog.sqlite"), filepath.Join(archive, "index.json")} {
+		data, err := os.ReadFile(file)
+		if err != nil || bytes.Contains(data, canary) || bytes.Contains(data, []byte(handle)) {
+			t.Fatal("credential or handle in recovery output", err)
+		}
+	}
+	if err := catalog.Restore(root, archive, snapshot, controls, guard); err != nil {
+		t.Fatal(err)
+	}
+	st, err := catalog.Open(root, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	next, err := New(st, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	next.now = p.now
+	release := last + 600000 + day
+	for _, tc := range []struct {
+		when           int64
+		attempts       int
+		amount, expiry int64
+	}{
+		{last, 2, 64*MiB + 13, startOfBytes + day},
+		{first + day, 1, 64*MiB + 13, startOfBytes + day},
+		{startOfBytes + day - 1, 1, 64*MiB + 13, startOfBytes + day},
+		{startOfBytes + day, 1, 13, release},
+		{last + day, 0, 13, release},
+		{release - 1, 0, 13, release},
+		{release, 0, 0, 0},
+	} {
+		*now = time.UnixMilli(tc.when)
+		view := next.Status("owner")
+		u := view["usage"].(usage)
+		if view["connected"] != false || view["reason"] != "DISCONNECTED" || u.Metadata != 0 || u.Files != tc.attempts || u.Bytes != tc.amount || u.ByteNext != tc.expiry {
+			t.Fatalf("inconsistent recovered allowance at %d: %+v", tc.when, u)
+		}
+	}
+	reduced := Defaults
+	reduced.Bytes = 13
+	for _, ev := range []event{
+		{ID: ID(), Op: "file", Provider: "zenodo", Bytes: 1},
+		{ID: ID(), Op: "lookup", Provider: "zenodo", PreflightBytes: 1},
+	} {
+		if f := next.reserve(ev, reduced, last-1); f == nil || f.Code != "CLOCK" {
+			t.Fatal("rollback", f)
+		}
+		if f := next.reserve(ev, reduced, release-1); f == nil || f.Code != "BYTE_LIMIT" {
+			t.Fatal("premature byte release", f)
+		}
+	}
+	if f := next.reserve(event{ID: ID(), Op: "file", Provider: "zenodo", Bytes: 13}, reduced, release); f != nil {
+		t.Fatal("capacity failed to return after the full window", f)
 	}
 }
 
