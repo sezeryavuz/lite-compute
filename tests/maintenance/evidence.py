@@ -24,6 +24,12 @@ from update_pair import check_layers
 # The historical inventory covers older files with no numerical payload.
 # Pin the later captures separately from the independent answers.
 captures = {
+    ("06b88314580e01d53b50bef65be5450a18350af2", "mac"): (
+        "darwin-arm64",
+        "2d93c7b80a908f336fdf0559e5f2d02b13323bba6ac7ad177be78ffbb379bd68",
+        "78829044c8053059746031f44d5998afe93520f7b1dc132eb27d24f362d7fa8d",
+        "8e18681a518b0a3e141906d6d9f5ec9805ee1d4264173149ba05a1292aa12f12",
+    ),
     ("d0c93c527de9ea90d5c073462efa43cab2d60363", "linux"): (
         "linux-arm64",
         "e1e433f7b7c86bf4ac266528f21c641223198c7bdc5ef4765a1cf623fd140a5b",
@@ -42,6 +48,10 @@ captures = {
 # Connect the startup observations to the same executables as the timed
 # studies. Earlier startup files need not have a corresponding timed run.
 starts = {
+    "cold-mac-06b8831": (
+        "30dafc9bc3f86fb8f89777416cc002ae890839a3fb9fbcf386bb5f2fd0d99c2a",
+        None,
+    ),
     "cold-d0c93c5": (
         "48ed765ce93ce7519c63961b246acddc6faf145dd09c14f8d56809c3384b3baa",
         "adf75738b7037e610e8131e483655f68fe7b484d5f15eae26c50a8bf9c519c8b",
@@ -107,6 +117,13 @@ def check_captures(path, *, full):
         known.add(file)
         check_launches(path, host, revision, target, binary)
         assert hashlib.sha256(file.read_bytes()).hexdigest() == expected
+        if revision == "06b88314580e01d53b50bef65be5450a18350af2":
+            from study_table import read, render
+
+            stem = "cold-mac" if host == "mac" else "cold"
+            launches = path / f"{stem}-{revision[:7]}.jsonl"
+            table = render(read(launches), read(file))
+            assert (path / "performance.md").read_text().count(table) == 1
         results = list(report(file))
         assert len(results) == 6
         for row in results:

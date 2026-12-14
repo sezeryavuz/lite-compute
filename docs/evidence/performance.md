@@ -2148,3 +2148,71 @@ new build matched. Checks on 11 saved versions passed and the
 rollback respected a withdrawal made after backup. Local and file
 replay on the restored build reproduced the original 27 hashes for
 each study.
+
+## Six studies after preserving field annotations on Apple silicon
+
+We measured `06b88314580e01d53b50bef65be5450a18350af2` on a 16 GiB
+M1 Pro with macOS 26.0.1, using the laptop profile on AC power
+with Low Power Mode off. We left the operating system cache in place.
+Other tests and a Linux guest were active. The Mac had network access.
+The service used loopback, no providers and sandboxed workers.
+This machine does not represent an 8 GiB base M1.
+
+The [20 new libraries](cold-mac-06b8831.jsonl) had median / p95 readiness of
+0.549 / 0.865 s, maximum 1.004 s and maximum empty allocation of
+102,400 bytes. The last library spent 300.657 s idle with no workers
+in 300 samples. CPU use was 0.07453 s, about 0.02479% of a core.
+RSS peaked at 31,834,112 bytes during that interval and finished
+at 21,168,128 bytes. Across all launches the CPU total was 10.860 s.
+Free disk was at least 14,619,160,576 bytes.
+
+The [study series](run-mac-06b8831.jsonl) used 186 more fresh libraries.
+There were six warm-ups and 180 timed trials, in 1,059 wall seconds.
+A is Motion and B is Assay. The two 50,000-record inputs have eight
+and sixteen exact decimal columns. Factorial at C uses a sample ID,
+two predictors and the response. C64 adds 60 stored columns.
+Both widths fit the same variables on all 120,000 rows.
+
+Each pair below gives median / nearest-rank p95 seconds across 30 trials.
+The first answer includes upload, preparation, preview, fit and save.
+Each warm-up is separate. CPU sums all 30 timed lifetimes through
+export and replay. The memory and disk figures are maxima in MiB
+across **all 31** observations. Single process is a process high-water
+reading. Tree and worker RSS are samples. Worker share is the
+proportion of the reserved worker memory used at the sampled peak.
+Saved is the increase above an empty library. Library includes temporary
+files observed during the study. Peaks need not coincide.
+
+| Study | Warm-up answer | Freeze | Fit | Answer | Replay | Export + replay | CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 0.114 | 0.050 / 0.065 | 0.066 / 0.079 | 0.117 / 0.136 | 0.068 / 0.075 | 0.080 / 0.089 | 19.28 |
+| B | 2.750 | 0.707 / 0.742 | 2.071 / 2.214 | 2.777 / 2.947 | 2.281 / 2.561 | 2.295 / 2.575 | 169.61 |
+| legacy | 1.237 | 0.315 / 0.342 | 0.919 / 0.968 | 1.245 / 1.280 | 0.914 / 1.088 | 0.930 / 1.107 | 78.75 |
+| near-limit | 1.936 | 0.563 / 0.611 | 1.390 / 1.431 | 1.949 / 2.071 | 1.380 / 1.472 | 1.407 / 1.499 | 115.57 |
+| C | 4.121 | 0.855 / 1.073 | 3.236 / 3.399 | 4.093 / 4.473 | 3.681 / 3.981 | 3.732 / 4.032 | 256.55 |
+| C64 | 5.573 | 2.395 / 2.624 | 3.270 / 3.385 | 5.657 / 6.079 | 5.240 / 5.454 | 5.317 / 5.532 | 351.79 |
+
+| Study | Tree RSS | Single process | Worker sample | Worker share | Saved | Scratch | Library |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 54.80 | 61.12 | 22.95 | 7.17% | 0.03 | <0.01 | 0.18 |
+| B | 158.30 | 126.36 | 125.92 | 17.89% | 0.10 | 0.02 | 0.23 |
+| legacy | 218.56 | 186.78 | 186.78 | 58.37% | 18.57 | 8.15 | 26.82 |
+| near-limit | 266.73 | 233.30 | 233.30 | 72.91% | 24.28 | 8.56 | 32.94 |
+| C | 196.33 | 164.02 | 163.98 | 23.29% | 39.77 | 21.74 | 61.61 |
+| C64 | 196.00 | 163.83 | 163.77 | 23.26% | 53.69 | 34.28 | 75.72 |
+
+All numerical, replay, timing and resource checks for this series passed.
+The least free space was 14,283,771,904 bytes. The largest sampled
+worker used 72.91% of its 320 MiB reservation. The new run reused
+the installed numerical libraries. It does not replace [first-load
+measurements](#measuring-installation-separately) or cover package
+acquisition. The executable SHA-256 was
+`2d93c7b80a908f336fdf0559e5f2d02b13323bba6ac7ad177be78ffbb379bd68`.
+The [evidence checker](../../tests/maintenance/evidence.py) checks the
+two files, expected values, thresholds and measurement code. To print
+both tables, use the following command from the checkout.
+
+```sh
+python3 -B tests/performance/study_table.py \
+    docs/evidence/cold-mac-06b8831.jsonl docs/evidence/run-mac-06b8831.jsonl
+```
