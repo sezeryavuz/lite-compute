@@ -103,6 +103,10 @@ to one for quite different positive cutoffs.
   is 1e−12 + 1e−10 times the absolute target. These cases also require
   relative error below 1e−10 and a log difference no greater than
   1e−6 for small probabilities.
+* At `403d624` on macOS arm64, all 615 probabilities, 84 interior
+  checks and 60 inverse comparisons met their respective bounds.
+  The separate 463 scale checks also passed. The 35 direct R
+  disagreements above remain visible for review.
 
 ## Reproduce
 

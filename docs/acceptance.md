@@ -7,6 +7,12 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Independent dual export and late change | 4d8184f | passed | `exchange_check` at b41db31 with two fresh macOS libraries. All three exact locally. [120,007 diagnostic rows](evidence/exchange.md#independent-checks) checked. Recomputed checksum did not hide the last residual edit. |
+| Transfer archive consistency | d2525c6 | passed | `tests/maintenance/evidence.py` matched 372 digests and independently rechecked 396 sampled decisions in five [recorded transfers](evidence/exchange.md#independent-checks). Seven malformed reports refused. |
+| Whole-service replay race checks | d2525c6 | passed | `go test -count=1 -race ./...` and `go vet ./...` on macOS arm64. Eight test packages, three resource packages without Go tests. |
+| Browser and transfer checks after comparison changes | a117870 | passed | `browser` and `result_browser` on macOS. Motion, Assay, Factorial, 28 result renderers and narrow tables. Recorded and freshly computed verdicts distinguished. |
+| Positive cutoffs at small degrees of freedom | 403d624 | passed | `small_shapes`, `scaled_inputs`, `tiny_f` on macOS. [615 probabilities, 84 interior arguments, 60 cutoffs](methods/precision.md#independent-comparisons), 463 scaled values, seven rational cutoffs and two unresolved cases refused. |
+| Calculator regression sweep | 403d624 | passed | `quantiles`, `inversion`, `tails`, `wide_t`, `tiny_t`, `result_browser` and `interface` on macOS. 1,754 quantiles, 236 continuous inverses and 220 tail values. All 39 historical mappings matched and 64 operations checked. |
 | Transfer warnings and diagnostic evidence | 4d8184f | passed | `count_review_upgrade` compared with 403d624 at 320 px. List and detail notices, no automatic analysis, preserved previous run and different verdict on a new comparison. `count_replay` rejected five changed transfers. Go tests excluded inconsistent comparison evidence. |
 | Typed comparison of count and probability values | a117870 | passed | [Transfer tests](methods/precision.md#review-a-distribution-transfer). Four changed counts and a doubled tiny probability refused. `replay`, `interface`, `private_replay` and `replay_browser` on macOS arm64. |
 | Worker sample validation | 4ab20aa | failed | `TestDiagnosticReport` from 5d01828. The IPC boundary accepted malformed sample entries and inconsistent totals from the test stub. No changed worker was installed. |

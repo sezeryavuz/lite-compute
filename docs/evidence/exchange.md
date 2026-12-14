@@ -43,6 +43,36 @@ bytes and 56.688 seconds including verification under concurrent load.
 [Repeated timings](performance.md#repeated-fits-after-reducing-input-copies)
 give the separate results on the two platforms.
 
+## Independent checks
+
+The [offline audit](../../tests/performance/exchange_review.py) recalculates
+the decision for each **recorded example** using decimal arithmetic on
+the unrounded binary64 inputs. For the five trials above this is 396
+examples. The historical reports provide totals, not every changed
+measurement. The audit checks the earlier failure explicitly and
+rejects inconsistent examples. On `a365502` and `4cfe54a` it also
+compares the source and destination core digests with the warm-up and
+each of 30 timed repeats on each platform. That covers 372 digests.
+
+The [complete comparison](../../tests/performance/exchange_details.py)
+introduced in `b41db31` reads both exports. It checks counts, units,
+directions, every estimate field and all 840,035 fields in the two
+typed diagnostic streams. Motion uses the independently frozen exact
+vectors. For Assay it checks seven measurements, their group assignments
+and normal scores, plus the Welch reference. For Factorial it derives
+the fitted value, residual, leverage, Cook's distance, flag and normal
+score at every record from the balanced design. It then compares
+the independently counted differences to the service report.
+
+Run the local exercise with two fresh libraries after building. The
+negative case changes the last of 120,000 residuals and updates its
+file digest. The independent calculation must still reject it.
+
+```sh
+python3 -IB tests/maintenance/evidence.py
+python3 -B tests/contract/exchange_check.py ./litecompute
+```
+
 ## Reproduce
 
 Build the same revision on each host. On the source host, use a new path.

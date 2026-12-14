@@ -49,14 +49,16 @@ history to verify the revision references and count outcomes.
 | Finite range probabilities | b11c853 | failed | [Finite-df comparison](methods/discrepancies.md#where-the-implementations-diverge) on macOS. SciPy missed seven of 18 probabilities and four cutoffs. Exact bounds exclude two reported tails. Both procedures remain disabled. |
 | Multiplicity | 960241c | passed | `families`. Planned family, Holm, Benjamini–Hochberg, marginal intervals. |
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
-| Distribution operations | 0e7b95f | passed | `math_checks`, `tails`, `inversion`, `quantiles` on macOS. Six families and four operations, including boundaries. Separate scale checks below. |
-| Extreme F, chi-square and normal values | 0e7b95f | passed | [463 scaled comparisons](methods/distributions.md#extreme-f-chi-square-and-normal-values), seven rational F cutoffs and two required refusals. Two offline Linux R runs and independent decimal checks. |
+| Distribution operations | 403d624 | passed | `math_checks`, `tails`, `inversion` and `quantiles` on macOS. All 24 family and operation combinations checked against R. Separate scale checks below. |
+| Extreme F, chi-square and normal values | 403d624 | passed | [463 scaled comparisons](methods/distributions.md#extreme-f-chi-square-and-normal-values), seven rational F cutoffs and two required refusals. Two offline Linux R runs and independent decimal checks. |
+| Small degrees of freedom | 403d624 | passed | [Independent integrals and inverse checks](methods/precision.md#independent-comparisons) on macOS arm64. 615 probabilities, 84 interior arguments and 60 cutoffs. Direct R endpoint disagreements recorded separately. |
 | Translated normal cutoffs | 403d624 | passed | [Adjacency and sign](methods/precision.md#three-adjacent-probabilities). 45 values, three medians, 34 injected faults and two range failures. |
 | Student tails and cutoffs | d4360f4 | passed | `tiny_t`, `wide_t`, `inversion` and `student_fault.py`. [Closed-form and decimal checks](methods/distributions.md#extreme-student-cutoffs) and direct R discrepancies retained. |
 | Integer cutoffs and probabilities | 322808c | passed | [Discrete jumps and R grids](methods/distributions.md#integer-cutoffs). 1,754 targets, 1,302 direct sums, vector limits, tails and two archived studies. |
 | Design refusals | 960241c | passed | `design_rules`, `thresholds` and `populations`. Unsupported dependence, rank loss and missingness. |
 | Offline transfer | ebdd9ac | passed | `replay`. Recomputed from originals, same and differing inputs, mandatory diagnostics. |
 | Discrete and tail comparisons | 4d8184f | passed | [Historical verdicts and new comparisons](methods/precision.md#review-a-distribution-transfer). Five altered references, one upgrade from 403d624 and worker sample checks on macOS. |
+| Complete export check | 4d8184f | passed | [Two macOS libraries](evidence/exchange.md#independent-checks) with `exchange_check` at b41db31. 840,035 diagnostic fields, one changed final record refused. |
 | Recomputation between systems | 4cfe54a | passed | [macOS to Linux arm64](evidence/exchange.md). Exact core digests for Motion and Assay. All 13 changed Factorial estimates and 240,006 diagnostic differences within tolerance. |
 | Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
 | Browser exchange | 9f3c4ec | passed | `replay_browser` and `component_browser`. Restricted recipe, bad frames and retained summaries at 320 px. |
