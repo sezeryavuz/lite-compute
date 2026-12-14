@@ -21,11 +21,11 @@ spec = {
 }
 
 
-def study(c, n):
+def study(c, n, method=None):
     names = ["x", "neg", "swap", "tie"]
     rows = ((i, -i, 3 - i if i <= 2 else i, max(2, i)) for i in range(1, n + 1))
     v = source(c, rows, [col(k, "int64", unit="1") for k in names])
-    run = c.fit(v, dict(method=method_id("spearman"), floatReview=True, columns=names))
+    run = c.fit(v, dict(method=method or method_id("spearman"), floatReview=True, columns=names))
     return v, run
 
 
@@ -42,6 +42,8 @@ def inspect(run, n):
         wanted = sign * float(Decimal(case["rho"]))
         assert abs(value - wanted) <= 1e-12 + 1e-10 * abs(wanted)
         assert pair["ties"] == [0, int(key == "tied")] and "p" not in pair
+        assert pair["differentRanks"] == (0 if case["perfect"] else 2)
+        assert pair["orderComparison"] == ("same" if sign == 1 else "reversed")
         warn = pair.get("roundedToBoundary", False)
         print(n, pair["left"], pair["right"], format(value, ".17g"), warn, flush=True)
         if (abs(value) == 1 and not warn) != case["perfect"] or warn and abs(value) != 1:

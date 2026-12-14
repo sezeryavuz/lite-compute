@@ -93,6 +93,44 @@ def pearson_test(out, coefficient, squared, df):
     )
 
 
+def centred_ranks(values, constant):
+    """Keep the plotted midranks and reduce their centred doubles as integers."""
+    n = len(values)
+    # |d| <= n - 1. Guard sums and pairwise dot products independently of
+    # the vector limit. Widen to Python integers before squaring a sum.
+    need(1 < n and n * (n - 1) ** 2 < 1 << 63, "NUMERICAL_FAILURE")
+    ranks = stats.rankdata(values, method="average", nan_policy="raise")
+    d = (2 * ranks - (n + 1)).astype(np.int64)
+    total = int(d @ d)
+    need(total > 0, constant, "Ranks need variation in the input.")
+    need(int(d.sum()) == 0 and 3 * total <= n * (n * n - 1), "NUMERICAL_FAILURE")
+    return ranks, d, total
+
+
+def rank_association(left, right):
+    """Check perfect rank agreement independently of the rounded coefficient."""
+    _, x, xx = left
+    _, y, yy = right
+    cross = int(x @ y)
+    total = xx * yy
+    square = cross**2
+    need(square <= total, "NUMERICAL_FAILURE")
+    reverse = cross < 0
+    different = int(np.count_nonzero(x != (-y if reverse else y)))
+    need((different == 0) == (square == total), "NUMERICAL_FAILURE")
+    with localcontext() as ctx:
+        ctx.prec = 100
+        magnitude = float((Decimal(square) / total).sqrt())
+    result = dict(
+        estimate=-magnitude if reverse else magnitude,
+        orderComparison="reversed" if reverse else "same",
+        differentRanks=different,
+    )
+    if magnitude == 1 and different:
+        result["roundedToBoundary"] = True
+    return result
+
+
 def association(a):
     r = a.r
     ids = r["columns"]
@@ -107,7 +145,8 @@ def association(a):
         # every plotted rank to the full population when paging a matrix.
         need(not r.get("inference"), "PERMUTATION_REQUIRED")
         ties = [a.n - len(np.unique(v)) for v in columns]
-        columns = [stats.rankdata(v, method="average") for v in columns]
+        reduced = [centred_ranks(v, "CONSTANT") for v in columns]
+        columns = [rank[0] for rank in reduced]
     else:
         samples = [Sample(v) for v in columns]
     results = []
@@ -115,10 +154,11 @@ def association(a):
         x, y = columns[i], columns[j]
         out = dict(left=ids[i], right=ids[j], n=a.n, unit="1")
         if a.kind == "spearman":
-            need(
-                np.ptp(x) > 0 and np.ptp(y) > 0, "CONSTANT", "Correlations need variation in both inputs."
+            out.update(
+                ties=[ties[i], ties[j]], rank="average", **rank_association(reduced[i], reduced[j])
             )
-            out.update(ties=[ties[i], ties[j]], rank="average", estimate=np.corrcoef(x, y)[0, 1])
+            if out.get("roundedToBoundary") and "ROUNDED_CORRELATION" not in a.warnings:
+                a.warnings.append("ROUNDED_CORRELATION")
         else:
             left, right = samples[i], samples[j]
             cross = centering.cross_sum(x, y, left, right)
@@ -550,14 +590,7 @@ def kruskal_ranks(groups):
     """Return tie-corrected H using exact sums of centred doubled ranks."""
     pooled = np.concatenate(groups)
     n = len(pooled)
-    # |d| <= n - 1. Guard the integer reductions, including the dot product,
-    # independently of the configured vector limit. Group totals are widened
-    # to Python integers *before* squaring.
-    need(1 < n and n * (n - 1) ** 2 < 1 << 63, "NUMERICAL_FAILURE")
-    ranks = stats.rankdata(pooled, method="average", nan_policy="raise")
-    d = (2 * ranks - (n + 1)).astype(np.int64)
-    total = int(d @ d)
-    need(total > 0, "ALL_TIED")
+    _, d, total = centred_ranks(pooled, "ALL_TIED")
     between = Fraction()
     start = 0
     for group in groups:
@@ -565,9 +598,8 @@ def kruskal_ranks(groups):
         rank_sum = int(d[start:end].sum())
         between += Fraction(rank_sum**2, len(group))
         start = end
-    need(int(d.sum()) == 0 and 0 <= between <= total, "NUMERICAL_FAILURE")
+    need(0 <= between <= total, "NUMERICAL_FAILURE")
     untied = n * (n * n - 1)
-    need(3 * total <= untied, "NUMERICAL_FAILURE")
     return float(between * (n - 1) / total), 3 * total / untied, 3 * total < untied
 
 

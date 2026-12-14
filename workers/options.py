@@ -20,6 +20,7 @@ REVISED = {
     "mann_whitney",
     "signed_rank",
     "kruskal",
+    "spearman",
     "fisher",
 }
 

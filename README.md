@@ -123,6 +123,7 @@ Keep the earlier export. Open the saved run and review the suggested method vers
 
 | If the study used… | Check before reuse |
 | --- | --- |
+| Spearman 1.0.0 | [Count differing ranks](docs/methods/ranks.md#when-one-rank-changes). A large sample can conceal a one-record change behind a displayed correlation of 1 or −1. |
 | Kruskal–Wallis 1.0.0 | [Check nearly equal rank sums and extensive ties](docs/methods/ranks.md#nearly-equal-rank-sums). A small difference could disappear, or ties could distort H and its probability. |
 | A floating group, visit or outcome | [Count both signs of zero together](docs/methods/population.md#which-zero-counts). Earlier calculations could split one group into two, even on an exact replay. |
 | A binary64 selection filter | [Compare the entered and rounded limits](docs/methods/population.md#a-threshold-between-two-stored-values). A rounded threshold can change which rows contribute even when a replay matched. |

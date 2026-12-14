@@ -11,7 +11,8 @@ previous = "cc4bf8b0d4ea22fd968aae97ef7aa742d48b6cbf38e2403bc8ee896d3add06ff"
 before_keys = "25204cf82df5eb9f53f136461fd656bb54903be936fba8e0cfa2c29979804f93"
 before_alignment = "d81f3f45e2a1e4e5d434c2c923ab01146c51e2fb82e2c4e3a8604477555b1992"
 prior_analysis = "7d253b22800c6a6fdc8c0f2f9bd84d75877adade20988d3a1a95a459912829ef"
-current = "a9319c8a13c2b9792f9e73dbffa72351bff70f594cc9f3e18ebc1092fbaf2343"
+current = "47889f8a52095e883b89b2eb3c352c502af1a835da0fd4bf6676e32b2c52e657"
+before_order = "a9319c8a13c2b9792f9e73dbffa72351bff70f594cc9f3e18ebc1092fbaf2343"
 before_ranks = "8452257a55c7361969262be7f50bf261ed7b4448fd04d7d1190c1cae670f86c4"
 before_levels = "0e099e10b2eb5d09f2272f69f6211b403ba111a62d5da2457982f2820ef86400"
 earlier_reader = "4ba106756cf2111609b91da2c67d65b98d9e38ccb416a95331d2ff3e8349cb32"
@@ -251,6 +252,7 @@ def check():
             (old, expected, recipe, prior_analysis),
             (old, expected, recipe, before_levels),
             (old, expected, recipe, before_ranks),
+            (old, expected, recipe, before_order),
         ]:
             try:
                 transition(name, *tampered, new_preparation, reader)
@@ -273,9 +275,9 @@ def check():
         assert (
             difference == dict(A=set(), B={"parser", "transform", "method"}, C={"parser", "method"})[name]
         )
-    assert rejected == 67
+    assert rejected == 70
     print(
-        "Reader, analysis and preparation source sets, three study transitions and 67 counterexamples checked"
+        "Reader, analysis and preparation source sets, three study transitions and 70 counterexamples checked"
     )
 
 

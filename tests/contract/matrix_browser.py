@@ -18,7 +18,7 @@ def exercise(browser, root):
         c.fit(
             v,
             dict(
-                method="spearman@1.0.0",
+                method="spearman@1.0.1",
                 columns=["x", "y", "z"],
                 floatReview=True,
                 missing="complete_cases",
@@ -45,6 +45,8 @@ def exercise(browser, root):
 
         press("dataset0")
         press("run0")
+        expect(page.locator("main")).to_contain_text("Ranks that differ")
+        expect(page.locator("main")).to_contain_text("reverse the second ranking")
         pair = page.get_by_label("Horizontal and vertical variables")
         expect(pair).to_have_value("0")
         pair.press("y")

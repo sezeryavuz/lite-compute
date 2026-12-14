@@ -41,6 +41,15 @@ def run(c):
         if method == "spearman":
             assert [q for p in detail for q in p["coordinates"]] == references["matrixRanks"]
             assert all(pair["rank"] == "average" for pair in e["pairs"])
+            for j, (l, h) in enumerate([(0, 1), (0, 2), (1, 2)]):
+                pair = e["pairs"][j]
+                reverse = references["matrixspearman"][j] < 0
+                assert pair["orderComparison"] == ("reversed" if reverse else "same")
+                ranks = references["matrixRanks"]
+                left = ranks[l::3]
+                right = [49 - q if reverse else q for q in ranks[h::3]]
+                assert pair["differentRanks"] == sum(a != b for a, b in zip(left, right, strict=True))
+                assert "roundedToBoundary" not in pair
         else:
             for point in detail:
                 assert point["coordinates"] == list(rows[point["record"] - 1])

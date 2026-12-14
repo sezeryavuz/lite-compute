@@ -8525,7 +8525,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "spearman@1.0.0"
+            "const": "spearman@1.0.1"
           },
           "where": {
             "type": "array",
@@ -10871,6 +10871,7 @@
                   "pearson@1.0.3",
                   "profile@1.0.0",
                   "signed_rank@1.0.0",
+                  "spearman@1.0.0",
                   "student@1.0.0",
                   "student@1.0.1",
                   "welch@1.0.0",

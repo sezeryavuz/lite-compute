@@ -59,6 +59,7 @@ def method_id(k):
         "mann_whitney",
         "signed_rank",
         "kruskal",
+        "spearman",
         "fisher",
     ):
         return k + "@1.0.1"

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Count differing ranks](docs/methods/ranks.md#when-one-rank-changes) even when the Spearman coefficient rounds to 1 or −1. Version 1.0.1 flags imperfect association at either endpoint. Version 1.0.0 could display the rounded value without warning.
+
 * Use [centred ranks](docs/methods/ranks.md#nearly-equal-rank-sums) in Kruskal–Wallis 1.0.1. Version 1.0.0 could lose a small difference or amplify a numerical error when many observations had the same value. Review the earlier receipt and inspect each group before interpreting a new p-value.
 
 * [Check a local package](docs/operations/local.md#check-a-transferred-candidate-before-extraction) against an independent checksum before unpacking. The offline reader verifies the archive, dependency inventory and unsigned build record.

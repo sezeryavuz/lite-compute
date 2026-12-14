@@ -43,6 +43,8 @@ function earlierReplayWarning(r){
   return "";
 }
 function retiredMethod(id){
+  if(id==="spearman@1.0.0")return {replacement:"spearman@1.0.1",
+    reason:"Retired calculation. An imperfect ordering can round to a correlation of 1 or −1. Review the ranks before assuming a perfect relationship."};
   if(id==="kruskal@1.0.0")return {replacement:"kruskal@1.0.1",
     reason:"Retired calculation. Nearly balanced rank sums could hide a difference. Extensive ties could distort H and the p-value. Review a fresh calculation."};
   if(id==="profile@1.0.0")return {replacement:"profile@1.0.1",
@@ -340,11 +342,14 @@ function attachAssociation(run){
 function associationView(e,k,rows){
   const title={covariance:"Sample covariance",spearman:"Spearman rank correlation",pearson:"Pearson correlation"}[k];
   const pair=e.pairs[0];
+  const order=k==="spearman"&&pair.differentRanks!=null;
   const plot=(e.pairs.length>1&&rows.length?select("pairChoice","Horizontal and vertical variables",e.pairs.map((p,i)=>[i,p.left+" and "+p.right])):"")+
     '<div id="pairPlot" aria-live="polite">'+pairPlot(e,k,rows,0)+'</div>';
   return '<h2>'+esc(title)+'</h2><p>'+esc(e.mask)+'.</p>'+
-    resultTable(["First","Second","n","Estimate","Unit",...(k==="spearman"?["Tied observations beyond the first"]:[])],e.pairs.map(p=>[
-      p.left,p.right,p.n,p.roundedToBoundary?"Rounded to "+String(p.estimate)+" · imperfect association":fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[])]),120)+
+    resultTable(["First","Second","n","Estimate","Unit",...(k==="spearman"?["Tied observations beyond the first"]:[]),...(order?["Second ranking","Ranks that differ"]:[])],e.pairs.map(p=>[
+      p.left,p.right,p.n,p.roundedToBoundary?"Rounded to "+String(p.estimate)+" · imperfect association":fmt(p.estimate),p.unit,...(k==="spearman"?[p.ties.join(", ")]:[]),
+      ...(order?[p.orderComparison==="same"?"as observed":p.orderComparison,p.differentRanks]:[])]),120)+
+    (order?"<p>For a negative coefficient, reverse the second ranking before counting differences. A single changed value can move several ranks. The orders match exactly when this count is zero.</p>":"")+
     (pair.interval?band(pair)+testEvidence(pair)+
       (pair.reason?"<p>"+esc(pair.reason)+"</p>":"")+
       (pair.roundedToBoundary&&pair.interval[0]===pair.interval[1]?"<p>Both endpoints round to the same number. The measurements still depart from a straight line.</p>":""):'<p>'+esc(pair.reason||"Estimate only. No population inference was requested.")+'</p>')+plot;

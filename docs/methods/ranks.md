@@ -237,3 +237,41 @@ the new tie as its four columns. Here both the swap and the tie affect
 the ranks of the first two rows. Looking at the printed coefficient
 alone loses that distinction. Keep the earlier export for inspection
 and check the full ranks before claiming perfect ordering.
+
+### Read the rank comparison
+
+For `spearman@1.0.1`, **Second ranking** shows how to compare the
+pairs of ranks on the complete rows. A nonnegative coefficient keeps
+the second ranking as observed. A negative coefficient replaces the
+second rank r by N+1−r. **Ranks that differ** counts rows where the
+two resulting midranks differ. A change in one cell can move more than
+one rank. A swap of the first two ranks changes two rows. Tying those
+rows also changes two ranks, from 1 and 2 to 1.5 and 1.5.
+
+Each `estimates.pairs` entry returns `orderComparison` (`same` or
+`reversed`) and `differentRanks`. When the magnitude rounds to one
+despite differences, `roundedToBoundary` is true and the result lists
+`ROUNDED_CORRELATION`. The stored coordinates always show the original
+ranks. The choice of orientation only affects the comparison count.
+
+Twice each centred midrank is an integer. Integer dot products give
+the signed cross-product and both sums of squares. Exact equality
+between the squared cross-product and the product of the two sums
+of squares must agree with the direct comparison of the ranks.
+A constant series stops the calculation. Compute the square root of
+the squared ratio at 100 decimal digits and round to binary64 after
+restoring the sign. No population inference follows from these labels.
+
+The [direct checks](../../tests/science/check_rank_order.py) cover
+both signs for each perturbation plus ties, zero and a constant.
+For an end-to-end check, run one of the following from a checkout
+with an installed runtime. The large comparison and the
+[two-build check](../../tests/contract/rank_order_upgrade.py) need a
+machine suitable for the large profile. The latter also needs the
+browser dependencies and an earlier executable from `57c1430`.
+
+```sh
+python3 -B tests/contract/rank_order.py "$CURRENT"
+python3 -B tests/contract/rank_order.py "$CURRENT" large
+python3 -B tests/contract/rank_order_upgrade.py "$EARLIER" "$CURRENT"
+```

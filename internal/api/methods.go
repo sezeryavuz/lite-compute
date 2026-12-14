@@ -58,7 +58,7 @@ func methodPatch(key string) int {
 		return 3
 	case "covariance", "paired", "welch", "student", "yuen":
 		return 2
-	case "profile", "describe", "dot", "mann_whitney", "signed_rank", "kruskal", "fisher":
+	case "profile", "describe", "dot", "mann_whitney", "signed_rank", "kruskal", "spearman", "fisher":
 		return 1
 	default:
 		return 0

@@ -38,12 +38,20 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* Review endpoint values from `spearman@1.0.0` against the
+  [rank order](ranks.md#when-one-rank-changes). `spearman@1.0.1`
+  counts exact rank differences and warns when an imperfect association
+  rounds to 1 or −1. It also shares the integer rank calculation with
+  Kruskal–Wallis. The analysis digest changed from the one below to
+  `47889f8a52095e883b89b2eb3c352c502af1a835da0fd4bf6676e32b2c52e657`.
+  Reopen the saved receipt before choosing a new calculation.
+
 * For `kruskal@1.0.0` review [nearly balanced groups and extensive
   ties](ranks.md#nearly-equal-rank-sums). `kruskal@1.0.1` computes the
   statistic from centred pooled midranks. The older run remains
   inspectable and exportable within its original rights. Replaying or
   submitting the retired recipe stops. Confirm the sampling design
-  again before using the replacement. The analysis source digest is
+  again before using the replacement. At `a1b68fc` the analysis source digest was
   `a9319c8a13c2b9792f9e73dbffa72351bff70f594cc9f3e18ebc1092fbaf2343`.
   The reader and preparation digests stay the same. For other typed
   procedures the method layer can differ even if the estimates match.

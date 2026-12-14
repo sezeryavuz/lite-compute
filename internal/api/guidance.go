@@ -23,7 +23,7 @@ var methodGuide = map[string]guidance{
 	"describe":     {"How skewed is the distribution and which points are beyond the fences?", "Location uses the original unit. IQR, MAD and SD use difference units.", "Choose up to 100 probabilities from zero to one, inclusive. Inspect the ordered values.", "contract/reductions.py contract/domain.py"},
 	"covariance":   {"How much variation is shared on the original scales?", "Product of the two difference units.", "At least two common complete rows. A constant series can have zero covariance.", "contract/domain.py"},
 	"pearson":      {"How strong is a linear association?", "The correlation and Fisher z interval are dimensionless.", "Positive variation in both series. An interval requires one prespecified pair, at least four units and nonperfect association.", "contract/domain.py contract/design_rules.py contract/nearly_affine.py contract/affine_limits.py science/affine_limits.py"},
-	"spearman":     {"How closely do the ranks move together?", "Dimensionless correlation of average ranks.", "Numeric or ordered levels with variation. No permutation probability is available.", "contract/ordinal.py contract/domain.py"},
+	"spearman":     {"How closely do the ranks move together?", "Dimensionless correlation of average ranks.", "Numeric or ordered levels with variation. Check rank differences even if the magnitude rounds to one. No permutation probability is available.", "contract/ordinal.py contract/domain.py contract/rank_order.py"},
 	"one":          {"How far is the sample mean from a stated reference?", "Mean minus the reference in difference units.", "At least two measurements with a finite nonzero standard error.", "contract/math_checks.py"},
 	"welch":        {"How different are the two group averages?", "First mean minus second mean in difference units.", "Two or more independent units in each arm. The combined standard error must be positive.", "contract/comparisons.py"},
 	"student":      {"How do the means differ under a common variance?", "First minus second in difference units. Pooled d is dimensionless.", "Two or more per arm and a nonzero pooled SD. Explain the common variance assumption.", "contract/comparisons.py"},
@@ -123,7 +123,7 @@ func (d descriptor) guidance(l Limits) Map {
 			warnings = strings.Fields("SMALL_N MISSING_PAIR ROUNDED_TO_ZERO CONSTANT_RESPONSE_R2_UNDEFINED PERFECT_FIT INTERCEPT_EXTRAPOLATION NARROW_RANGE")
 		}
 	case "C3":
-		if d.key == "pearson" {
+		if d.key == "pearson" || d.key == "spearman" {
 			warnings = append(warnings, "ROUNDED_CORRELATION")
 		}
 		if d.key == "spearman" {
