@@ -11,7 +11,8 @@ references, borrowed icons, embedded scripts or remote fonts.
 The PNG files are unedited viewport or full-page captures of the embedded
 interface. Assay and Factorial use source revision `88ceb69` after changes
 to the mean and coefficient tests. The selection preview uses `96218f9`.
-Correction, sharing and replay use `edd4a21`. A temporary Chromium profile ran
+The line comparison uses `9e150b2`. Sharing and replay use `edd4a21`.
+A temporary Chromium profile ran
 [the browser contract](../../tests/contract/browser.py) on macOS arm64 with
 the small profile and the CC0 Motion, Assay and Factorial demonstrations.
 Short study and run IDs come from these disposable libraries. Their bytes
@@ -21,7 +22,8 @@ change on each capture. Input digests and analytical results must still agree.
   selection, one missing distance and five complete pairs. The same screen
   gives the worker's deadline, memory allowance and scratch space.
 * [Correction](correction.png) compares immutable versions of Motion and
-  identifies the change in the fifth distance.
+  identifies the change in the fifth distance. The slider at 4 s shows
+  both fitted distances and the increase of 0.6 m.
 * [Assay](assay.png) displays the Welch interval, the range and skewness
   of each group, the control and missing observations it excludes.
 * [Factorial](factorial.png) shows all three coefficients and their marginal

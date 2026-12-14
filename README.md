@@ -73,7 +73,9 @@ The fitted line is **distance = 2 × time**, with an intercept of **0 m**. The c
 
 Choose **Correct record 5**. Confirm the new source and repeat the same selection. The 4 s reading changes from 8 to 9 m. The slope rises to **2.2 m/s**, the intercept becomes **−0.2 m** and the row positions used stay the same. **Study history** keeps both runs. Try **Compare runs** to check the slope and intercept separately. If two distinct estimates round to the same value, the comparison shows the [underlying values](docs/api.md#account-for-a-changed-measurement).
 
-![Comparison identifies the fifth distance and shows its effect on the slope while retaining five observations](docs/assets/correction.png)
+Move the **Predictor position** slider in **Compare the fitted lines**. At 4 s the recorded distance rose by 1 m. The fitted distance rose by **0.6 m**, from 8 to 8.6 m. At 1 s the two fits agree. At 0 s the current fit is 0.2 m lower. Use the arrow keys to inspect their [shared range](docs/api.md#account-for-a-changed-measurement).
+
+![The fifth distance changes from 8 to 9 m. At 4 s the dashed reference fit is 8 m and the solid current fit is 8.6 m. Both use five observations.](docs/assets/correction.png)
 
 ### Compare two independent groups
 

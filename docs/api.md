@@ -180,6 +180,25 @@ comparisons on a narrow screen. For floating-point comparisons,
 `result_browser.py` checks a quarter-unit shift near one million, equal
 means with different variances and a column name containing markup.
 
+When the two exact fits are comparable, **Compare the fitted lines** uses
+`before` and `after` from the same response. The dashed line is the
+reference and the solid line is the current fit. The browser intersects
+their `xRange` values and evaluates each line at 101 equally spaced
+positions, including both ends. Use **Home**, **End** or the arrow keys.
+Only the drawing coordinates need floating point. The readout works
+with reduced fractions and shows a decimal if it is exact within six
+places. A change between two Kelvin readings is expressed in `deltaK`.
+
+For the corrected Motion line subtract 2t from (11t−1)/5. The fitted
+change is (t−1)/5 metres at time t in seconds. These are model values.
+No observation is added. The slider makes no API requests, changes no
+data and never extends either fit beyond its recorded predictor range.
+No chart appears for an unchanged line, a changed unit, incompatible
+definitions or a common range containing fewer than two distinct values.
+See [hand calculations](../tests/science/fitted_changes.py) and
+[browser checks](../tests/contract/line_browser.py) for reversed roles,
+very small shifts, nearly coincident times and partial overlap.
+
 For Assay, keep the two-sided Welch method and append
 `{"column":"sample","op":"ne","value":"008"}` to `where`. This removes
 one 15 mg/L measurement from group B. The mean in A stays at 11 mg/L and
