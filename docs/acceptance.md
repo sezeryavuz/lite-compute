@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Runtime checksum after replacement and rollback | c54528e | passed | [Two one-GiB drills](evidence/performance.md#replacement-with-one-gib-and-independent-execution-checksums). The unchanged-method trial checked both replay routes on each side of rollback. Format migration used an explicit review for the two earlier methods. 11 identities and the withdrawal survived in each trial. |
+| Offline record of a two-build upgrade | ce3881c | passed | `study_identity.py` derives all three sets of current synthetic checksums from the earlier Mac values and the verified source sets. `evidence.py` rejected 17 alterations of the c54528e record and 13 in 9e150b2. |
 | Replaying saved browser observations | 88773a4 | passed | Browser phase order and timings, body sizes, disk, backup, all three counts, cores and validation totals checked across 24 rehearsals. 22 altered records rejected. |
 | Browser workflow after a change of study | c54528e | passed | All 23 browser scripts at 6fb1db2 in Chromium on macOS. Includes 28 result renderers, navigation to record 120,000, a join with two restricted sources, 707 exact comparisons and keyboard operation. Tests use disposable services and deny nonlocal requests. |
 | Checking the client identity heading | c54528e | failed | The first owner check matched two prior headings while the response was pending. 6fb1db2 waits for the exact study identity. The rerun passed. |

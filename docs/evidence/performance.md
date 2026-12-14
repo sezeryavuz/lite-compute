@@ -1079,3 +1079,56 @@ high water reached 63,864,832 bytes over all launches. The native
 executable SHA-256 was
 `7c772712de69324b2618c837edcb45d89f00419ec0f8720b9d9141f2cae0e3a3`.
 Recalculate with `python3 -B tests/performance/report.py docs/evidence/cold*-3f331f1.jsonl`.
+
+## Replacement with one GiB and independent execution checksums
+
+Two offline drills on a 16 GiB M1 Pro installed `c54528e` during a
+maintenance window and then restored the earlier installation. Both used
+new laptop libraries and loopback. Other tests ran concurrently. Eight
+128 MiB uploads accompanied Motion, Assay and Factorial. The client
+read every catalogue and object byte again and checked each checksum
+independently. In both cases 11 version identities, limits and an access
+withdrawal survived rollback. The tests did not time a human operator.
+
+| Interval or resource | [Migration from 559e6dc](admin-c54528e.json) | [Replacement of 3f331f1](continuity-c54528e.json) |
+| --- | ---: | ---: |
+| Prepare sources, s | 53.935 | 36.142 |
+| Backup including both checks, s | 4.261 | 4.354 |
+| Stop through updated readiness, s | 10.147 | 6.552 |
+| Revert through earlier readiness, s | 6.375 | 5.960 |
+| Total update and rollback with replays, s | 43.983 | 39.454 |
+| CPU s including preparation | 75.920 | 67.906 |
+| Verified bytes | 1,097,668,064 | 1,097,714,456 |
+| Allocated backup bytes | 1,097,728,000 | 1,097,785,344 |
+| Preparation peak process tree RSS bytes | 332,447,744 | 336,560,128 |
+| Preparation peak scratch bytes | 134,942,720 | 135,241,728 |
+
+The readiness intervals include work also counted in the total. The first
+trial ran the [administration client](../../tests/performance/admin.py)
+from `6fb1db2` with a format 1 library. Migration took 4.419 s. The
+service declined direct replay of both obsolete methods. Explicit
+replacements used the updated Welch and linear methods. After rollback
+the old service reproduced the original calculations.
+
+The second trial used the client at `ce3881c` with format 2 throughout.
+The [layer check](../../tests/performance/study_identity.py) keeps the
+archived Apple silicon values and reconstructs the current method, recipe
+and preparation bindings. All 27 digests per study matched, both on
+local replay and replay from an export. The client changed only the
+build ID and executable SHA-256 in a copy of the original environment
+bytes. The expected hash after updating was
+`5a73c3bfbeed0f9a7d5b8ca7f5157749080bbcb13403d56b0ba46401ec80cd4a`.
+Both routes reported this digest after the original one and returned
+the exact predicted bytes. After rollback the entire environment matched
+again. The [offline audit](../../tests/maintenance/evidence.py) rejected
+17 changes to the record.
+
+Point `old` and `new` to separate verified native executables. Use the
+first command for the format 1 study and the second for the two builds
+with identical methods. Each invocation needs at least 6 GiB free.
+
+```sh
+python3 -B tests/performance/admin.py "$old" "$new"
+python3 -B tests/performance/admin.py --same-methods "$old" "$new"
+python3 -IB tests/maintenance/evidence.py
+```
