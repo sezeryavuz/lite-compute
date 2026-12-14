@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Disconnected contracts with the decimal correction | 5cd8243 | passed | [97 scripts in isolated containers](evidence/disconnected.md#repeat-with-corrected-decimal-fields). Linux arm64, 63 REST and scientific scripts, 23 estimator scripts and 11 distribution scripts, 2,434 s total. No failures or skips. Before the fix to copied fields. |
+| Study table identity | bfce7f4 | passed | `tests/performance/study_table.py` and `tests/maintenance/evidence.py` on the d0c93c5 arm64 observations. Regenerated the two tables per platform. Rejected changed build, revision, profile, platform and a valid launch series from the wrong operating system. |
 | Exact receipt identities without the original rows | 73ad7e6 | passed | `receipt_checks.py` on Apple silicon. All 868 three-point fits from an independent pair-difference calculation accepted. Four local and 60 service faults refused. `consumer.py` with 06b8831 passed both recorded core digests, three additional lines, changed units, 20 retries, denied access and unavailable endpoint. |
 | Contradictory exact-line receipts with correct file hashes | b015d28 | failed | The standalone reader accepted 22 impossible summaries or labels from the controlled server at 73ad7e6. They include slope zero with R² one and sums that cannot be expressed in millionths. |
 | Service usage cross-check | b015d28 | passed | `tests/maintenance/usage.py` checked 180 timed studies and seven recovery lifetimes on 6b939a1 against exact weighted sums and compared the answers. Rejected eight alterations. Integrated 301 idle readings on d0c93c5 and checked zero extra duration for the final reading. |

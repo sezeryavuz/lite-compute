@@ -1514,6 +1514,28 @@ the dispatcher. These runs precede the [decimal display change](../methods/inter
 The `formats` script at this revision checked the imported sample
 and typed digest. The later regression also reads each saved page.
 
+### Repeat with corrected decimal fields
+
+At `5cd82433b4cb29a7850dba7eaaffa7173e0f55e5`, each script ran on the
+[first image](rebuild.md#offline-builds-with-corrected-decimals) in
+a fresh, read-only Linux arm64 container. Each had one CPU,
+1 GiB and no external interface. The guest had no route or swap.
+The only standard error was the warning about swap control.
+We checked ordered completion, status and timing for each process.
+
+| Group | Passed | Failed | Skipped | Wall seconds |
+| --- | ---: | ---: | ---: | ---: |
+| REST and scientific studies | 63 | 0 | 0 | 805 |
+| Estimators | 23 | 0 | 0 | 1,073 |
+| Distributions | 11 | 0 | 0 | 556 |
+
+All 97 scripts completed in 2,434 s including startup and shutdown.
+Individual times ranged from 1 s (`differences`) to 173 s
+(`small_shapes`), recorded to whole seconds.
+This run includes the fixed-point display checks. It predates
+the preservation of null reasons on direct copies and the
+source offset on a conversion to a timestamp.
+
 ### Repeat one script
 
 Use a clean copy of the tested revision. Follow the
