@@ -447,6 +447,8 @@ function explainDifference(diff,tables=[]){
     const method=diff.recipes[0].method.split("@")[0];
     if(countMethod)
       evidence+=pairedCounts(diff,tables)||'<p class="notice">Inspect the two counting rules and results separately. The saved counts or definitions prevent a direct comparison.</p>';
+    if(["pearson","covariance","spearman"].includes(method))
+      evidence+=associationComparison(diff,tables)||'<p class="notice">Check both sets of axes, complete records and settings before comparing associations.</p>';
     if(["welch","student"].includes(method))evidence+=compareContrast(before,after,diff.recipes[0]);
     if(["linear","hc3"].includes(method))evidence+=compareFit(before,after);
     if(["moments","describe","bh","holm"].includes(method))

@@ -143,3 +143,89 @@ function familySummary({before:a,after:b,recipes:[recipe],counts}){
     (bounds.length?'<p>Supplied 95% intervals are marginal. Units · '+esc(a.marginal.unit)+'.</p>'+
       responsiveTable("Changed marginal intervals",["Hypothesis","Reference","Current"],bounds):"");
 }
+
+// A matrix has a single set of contributing records. Check every pair
+// against the saved axes, even those beyond the first page.
+function validAssociation(p,kind,infer,n){
+  const range=x=>Number.isFinite(x)&&Math.abs(x)<=1;
+  if(!p||p.n!==n||!Number.isFinite(p.estimate)||typeof p.unit!=="string"||!p.unit)return false;
+  if(!infer&&["p","logP","interval","df"].some(k=>k in p))return false;
+  if(kind==="covariance")return p.divisor===n-1&&!("roundedToBoundary" in p);
+  const endpoint=Math.abs(p.estimate)===1;
+  if(p.unit!=="1"||!range(p.estimate)||("roundedToBoundary" in p&&(!endpoint||p.roundedToBoundary!==true)))return false;
+  const exact=endpoint&&!p.roundedToBoundary;
+  if(kind==="spearman")
+    return p.rank==="average"&&Array.isArray(p.ties)&&p.ties.length===2&&
+      p.ties.every(t=>naturalCount(t)&&t<=n-2)&&p.orderComparison===(p.estimate<0?"reversed":"same")&&
+      naturalCount(p.differentRanks)&&p.differentRanks<=n&&(p.differentRanks===0)===exact;
+  if(!infer)return true;
+  if(exact||n<4)return p.interval===null&&typeof p.reason==="string"&&p.reason.length>0&&
+    !["p","logP","df"].some(k=>k in p);
+  return p.df===n-2&&p.null===0&&p.alternative==="two-sided"&&p.intervalType==="Fisher z, 95%"&&
+    validCountInterval(p,range)&&p.interval[0]<=p.interval[1]&&
+    (p.p===null?Number.isFinite(p.logP)&&p.logP<0&&p.tail==="Below normal binary64 range":
+      Number.isFinite(p.p)&&p.p>0&&p.p<=1);
+}
+
+function associationComparison(diff,tables){
+  if(!comparableSummaries(diff,["covariance@1.0.2","pearson@1.0.4","spearman@1.0.1"]))return "";
+  const {columns:ids,inference}=diff.recipes[0],kind=diff.methods[0].split("@")[0];
+  const rank=kind==="spearman",cov=kind==="covariance";
+  if(!Array.isArray(ids)||ids.length<2||ids.length>16||new Set(ids).size!==ids.length||
+     (inference&&(kind!=="pearson"||ids.length!==2)))return "";
+  const both=[diff.before,diff.after],schema=new Map(diff.schemas[0].columns.map(c=>[c.id,c.unit||""]));
+  const size=ids.length*(ids.length-1)/2;
+  for(const [i,e] of both.entries()){
+    const {total,selected,used}=diff.counts[i];
+    if(![total,selected,used].every(naturalCount)||used<2||used>selected||selected>total||
+       e.mask!=="common complete cases"||!Array.isArray(e.variables)||e.variables.length!==ids.length||
+       !e.axisUnits||Object.keys(e.axisUnits).length!==ids.length||
+       !ids.every((id,j)=>e.variables[j]===id&&schema.has(id)&&Object.hasOwn(e.axisUnits,id)&&e.axisUnits[id]===schema.get(id))||
+       !Array.isArray(e.pairs)||e.pairs.length!==size)return "";
+  }
+  const changes=[],stable=[],ties=[new Map(),new Map()];
+  let index=0,changed=0;
+  for(const [i,left] of ids.entries()){
+    for(const right of ids.slice(i+1)){
+      const pair=both.map(e=>e.pairs[index]);
+      index++;
+      for(const [side,p] of pair.entries()){
+        if(!validAssociation(p,kind,inference,diff.counts[side].used)||p.left!==left||p.right!==right||
+           p.unit!==pair[0].unit)return "";
+        if(rank)for(const [j,id] of [left,right].entries()){
+          if(ties[side].has(id)&&ties[side].get(id)!==p.ties[j])return "";
+          ties[side].set(id,p.ties[j]);
+        }
+      }
+      const [a,b]=pair;
+      if(a.estimate!==b.estimate)changed++;
+      (canonicalJSON(a)===canonicalJSON(b)?stable:changes).push(pair);
+    }
+  }
+  const spec={
+    id:"changedPairs",name:cov?"Sample covariances":rank?"Spearman correlations":"Pearson correlations",
+    rows:[...changes,...stable],labels:([a])=>[a.left,a.right],search:"Find a variable ID",
+    headers:()=>["First","Second","Unit",...countHeaders("estimate"),
+      ...(rank?[...countHeaders("ties"),...countHeaders("ranks that differ")]:[])],
+    cells:pair=>[reviewText(pair[0].left),reviewText(pair[0].right),pair[0].unit,
+      ...pair.map(p=>p.roundedToBoundary?p.estimate+" · rounded, imperfect":p.estimate),
+      ...(rank?[...pair.map(p=>p.ties.join(", ")),...pair.map(p=>p.differentRanks)]:[])]
+  };
+  tables.push(spec);
+  const records=[["Complete records",...diff.counts.map(c=>c.used)]];
+  if(cov)records.push(["Divisor",...both.map(e=>e.pairs[0].divisor)]);
+  const report=size===1?(changed?"The estimate changed.":"The stored estimates agree."):
+    "Estimates changed for "+changed+" of "+size+" pairs."+(changes.length&&stable.length?" Pairs with changes appear first.":"");
+  let text=countPair("Shared observations within each run",records)+
+    '<p>Each run uses its complete records across all chosen variables. '+report+'</p>';
+  if(rank)text+='<p>Ties count repeated observations beyond the first, in column order. The last two columns count unequal average ranks within each run. For a negative coefficient the second order is reversed first.</p>';
+  if(changes.length>changed)text+='<p>Some estimates match even though other details changed. Check sample sizes, ranks and rounding.</p>';
+  if(inference){
+    const tests=both.map(e=>e.pairs[0]),fields=f=>tests.map(p=>p.interval?f(p):"Withheld");
+    text+=countPair("Uncertainty for each correlation",[
+      ["Degrees of freedom",...fields(p=>p.df)],["Fisher z · 95%",...fields(countInterval)],
+      ["Two-sided p",...fields(probabilityText)],["Decision",...tests.map(p=>p.interval?"Tested against zero":p.reason)]
+    ])+'<p>Each test concerns its own population correlation. Neither tests the change between runs.</p>';
+  }
+  return text+countSection(spec);
+}
