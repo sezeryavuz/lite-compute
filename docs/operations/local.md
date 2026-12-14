@@ -294,6 +294,14 @@ and again on exit. Changes to SQLite pointers share a transaction with a
 check of page growth and remaining disk. A change after the last check or
 an I/O error can still prevent a commit. Keep other writers off the volume.
 
+On Linux the service asks for data write-back after each 32 MiB of a
+new staged object. A synchronization error aborts the write. The
+[cache hint](https://man7.org/linux/man-pages/man2/posix_fadvise.2.html)
+applies just to complete windows of this private file. The kernel may
+ignore the hint. The final file and directory syncs, full digest and
+catalogue transaction still apply. Include file cache and all helpers
+when verifying the [memory ceiling](../evidence/performance.md#spill-memory-under-linux).
+
 The standard profiles protect 8 MiB of the saved quota for controls.
 A lower custom quota uses the smaller of 8 MiB or 1/128 of the quota,
 rounded down to 4 KiB. Disk admission also keeps an 8 MiB control margin

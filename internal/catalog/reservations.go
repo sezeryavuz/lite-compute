@@ -213,9 +213,10 @@ func relative(dir, path string) string {
 // Check available filesystem blocks at least every MiB of streamed data.
 // A reservation is a projection. Other users of the disk can still write.
 type spaceWriter struct {
-	s    *Store
-	f    *os.File
-	left int64
+	s     *Store
+	f     *os.File
+	left  int64
+	pages stagedPages
 }
 
 func (w *spaceWriter) Write(b []byte) (int, error) {
@@ -227,5 +228,8 @@ func (w *spaceWriter) Write(b []byte) (int, error) {
 	}
 	n, err := w.f.Write(b)
 	w.left -= int64(n)
+	if err == nil {
+		err = w.pages.written(w.f, n)
+	}
 	return n, err
 }
