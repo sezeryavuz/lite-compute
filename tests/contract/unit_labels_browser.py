@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from client import Client, service
+from interpretation import check_copies, clock_schema, clock_source
 from playwright.sync_api import expect, sync_playwright
 from unit_labels import check, keep, source
 
@@ -239,11 +240,69 @@ def review_fields(browser, host, code, width):
     page.close()
 
 
+def prepare_clock(page, host):
+    at = lambda name: page.locator("#" + name)
+    enter = lambda name: at(name).press("Enter")
+    enter("v0")
+    enter("transform")
+    at("newOp").select_option("cast")
+    at("stepcolumn").select_option("stamp")
+    at("stepType").select_option("timestamp")
+    enter("reviewSteps")
+    expect(at("changes")).to_contain_text("Preserve the written time offset")
+    expect(at("derive")).to_be_focused()
+    enter("extend")
+    for number, field, name, label in [(2, "stamp", "at", "Instant"), (3, "dist", "y", "Distance")]:
+        at("newOp").select_option("derive")
+        at("stepid").fill(name)
+        at("stepname").fill(label)
+        at("node0Column").select_option(field)
+        if field == "dist":
+            at("stepScale").fill("1")
+        enter("reviewSteps")
+        expect(at("changes")).to_contain_text(f"Step {number} · Copy the source field")
+        expect(at("derive")).to_be_focused()
+        fit(page)
+        if number == 2:
+            enter("extend")
+    with page.expect_response(
+        lambda r: (
+            urlsplit(r.url).netloc == host
+            and r.url.endswith("/transforms")
+            and r.request.method == "POST"
+        )
+    ) as accepted:
+        enter("derive")
+    w = accepted.value.json()
+    assert [s["annotationRule"] for s in w["transform"]["steps"]] == ["field-annotations@1"] * 3
+    enter("inspectRecords>summary")
+    expect(at("recordHeading")).to_contain_text("1–5 of 5")
+    enter("byField>summary")
+    for pos, note in [
+        (1, "Source offset -03:30"),
+        (2, "not applicable (sentinel)"),
+        (3, "Source offset Z"),
+        (4, "null"),
+        (5, "absent"),
+    ]:
+        at("fieldRecord").select_option(str(pos))
+        cells = at("recordFields").locator("tbody tr")
+        for i in [0, 2]:
+            expect(cells.nth(i).locator("td").last).to_have_text(note)
+        if pos in [2, 3]:
+            reason = "failed measurement (sentinel)" if pos == 2 else "structural (blank)"
+            for i in [1, 3]:
+                expect(cells.nth(i).locator("td").last).to_have_text(reason)
+    fit(page)
+    return w
+
+
 def journey(browser, folder, width):
     with service(folder) as (host, code, _):
         c = Client(host, code)
         source(c)
         observation_source(c)
+        c.upload(c.dataset("Clock readings"), clock_source, clock_schema)
     with service(folder, False) as (host, code, _):
         review_fields(browser, host, code, width)
     with service(folder, False) as (host, code, _):
@@ -255,6 +314,15 @@ def journey(browser, folder, width):
     with service(folder, False) as (host, code, _):
         c = Client(host, code)
         check(c, c.get("/versions/" + w["id"]))
+    with service(folder, False) as (host, code, _):
+        page, errors = open_page(browser, host, code, width, "Clock readings")
+        clock = prepare_clock(page, host)
+        assert not errors, errors
+        page.close()
+    with service(folder, False) as (host, code, _):
+        c = Client(host, code)
+        check_copies(c, c.get("/versions/" + clock["id"]))
+    print("Written offsets and missing reasons matched the profile after two copies at", width)
     print(
         "Record fields, input labels, review invalidation and two keyboard conversions passed at", width
     )

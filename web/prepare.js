@@ -213,6 +213,9 @@ function stepReview(data){
         table(["Input unit","Multiply by","Add","Divide by"],Object.entries(h.conversion).map(([unit,rule])=>
           [unit,rule.factor,rule.offset,rule.divisor]));
     }).join("")+
+    audit.filter(h=>h.annotationRule==="field-annotations@1").map(h=>
+      '<p>Step '+h.step+(h.op==="cast"?' · Preserve the written time offset alongside the UTC instant.':
+        ' · Copy the source field with its missing reasons and any recorded time offsets.')+'</p>').join("")+
     audit.filter(h=>h.op==="sort").map(h=>'<p>'+h.movedCount+' records moved. Values are unchanged. '+esc(h.order)+'.</p>').join("")+
     audit.filter(h=>h.op==="filter").map(h=>'<p>'+h.excludedCount+' records excluded at step '+h.step+'.</p>').join("")+
     audit.filter(h=>h.op==="join").map(h=>'<p>Unmatched left rows · '+h.unmatched+
@@ -313,7 +316,7 @@ function transformView(d,v,initial=[],after=null){
         const target=$("#rightVersions");
         const {items:rows,nextOffset}=await get("/datasets/"+study+"/versions?view=summary&limit=20&offset="+start);
         if(!target.isConnected||current.value!==study)return;
-        const options=rows.filter(w=>w.id!==v.id&&w.prepared&&!w.reviewUnits&&!w.reviewKeys&&!w.reviewSpread);
+        const options=rows.filter(w=>w.id!==v.id&&w.prepared&&!needsPreparationReview(w));
         target.innerHTML=(options.length?select("right","Right version",options.map(w=>[
           w.id,[w.note,dayStamp(w.created),smallID(w.id),w.rows+" rows"].filter(Boolean).join(" · ")]))+
           button("useRight","Use right version"):"<p>No other typed version is available on this page.</p>")+

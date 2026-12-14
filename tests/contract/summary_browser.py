@@ -122,7 +122,7 @@ def altered(page, c, example):
         v=>v.differences.push("transform"),v=>v.differences.push("method"),
         v=>v.differences.push("sourceIdentity"),v=>v.differences.push("environment"),
         v=>v.schemas[1].columns.pop(),v=>v.reviewKeys=true,v=>v.reviewSampling=true,
-        v=>v.reviewSpread=true,v=>v.reviewFilter=true,v=>v.reviewUnits=true,v=>v.reviewLevels=true
+        v=>v.reviewSpread=true,v=>v.reviewAnnotations=true,v=>v.reviewFilter=true,v=>v.reviewUnits=true,v=>v.reviewLevels=true
       ];
       if(d.before.groups){
         faults.push(v=>v.after.spreadUnit="m",v=>v.before.ddof=0,
@@ -169,7 +169,7 @@ def inspect(browser, root):
         limit_checks(page, descriptions, subset, divisor, moments)
         check_full(page, ex.full_family(c))
         checks = sum(altered(page, c, pair) for pair in (descriptions, bh))
-        assert checks == 61
+        assert checks == 63
         print(checks, "altered comparisons refused", flush=True)
         assert not errors, errors
         assert all(m == "GET" for m, path in seen if path.endswith(("/jobs", "/replays", "/exports")))

@@ -8,7 +8,7 @@ function comparableSummaries(diff,filtered,fixed=[]){
   if(![methods,recipes,counts,schemas].every(v=>Array.isArray(v)&&v.length===2)||
       methods[0]!==methods[1]||recipes.some((r,i)=>r.method!==methods[i])||
       canonicalJSON(schemas[0])!==canonicalJSON(schemas[1])||
-      diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||diff.reviewSpread)
+      diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||needsPreparationReview(diff))
     return false;
   const grouped=filtered.includes(methods[0]);
   if(!grouped&&!fixed.includes(methods[0]))return false;

@@ -166,6 +166,7 @@ function reviewBadge(item){
   if(item.reviewUnits)labels.push("review shared unit labels");
   if(item.reviewKeys)labels.push("review matching keys");
   if(item.reviewSpread)labels.push("review grouped spread");
+  if(item.reviewAnnotations)labels.push("review missing reasons and time offsets");
   return labels.length?'<p class="notice">Inspect only · '+labels.join(" · ")+'</p>':"";
 }
 function versionEntries({items,nextOffset},d,offset,record){
@@ -184,7 +185,7 @@ async function reviewedVersion(summary,current){
   catch(err){if(current())throw err;return}
   if(!current())return;
   const schema=v?.table?.schema,cols=schema?.columns;
-  if(!["id","dataset","created","note","reviewUnits","reviewKeys","reviewSpread"].every(k=>v?.[k]===summary[k])||
+  if(!["id","dataset","created","note","reviewUnits","reviewKeys","reviewSpread","reviewAnnotations"].every(k=>v?.[k]===summary[k])||
     summary.original!==Boolean(v.raw?.id)||summary.prepared!==Boolean(v.material?.id)||
     (summary.recordId&&(v.origin?.recordId!==summary.recordId||v.origin?.fileKey!==summary.fileKey))||
     v.table?.rows!==summary.rows||schema?.format!==summary.format||!Array.isArray(cols)||
@@ -319,7 +320,7 @@ async function runPage(d,offset=0,version=""){
   box.innerHTML=(version?'<p>Version '+esc(smallID(version))+'</p>'+button("allRuns","Show all runs"):"")+
     (rows.length?rows.map((r,i)=>'<article><h3>'+esc(r.method)+'</h3><p>Version '+esc(smallID(r.version))+' · '+
     runPopulation(r.counts)+' · '+dayStamp(r.created)+'</p>'+
-    (r.reviewLevels?'<p class="notice">Review numeric levels</p>':r.reviewFilter?'<p class="notice">Review filter precision</p>':r.reviewUnits||r.reviewKeys||r.reviewSpread?reviewBadge(r):r.reviewSampling?'<p class="notice">Review sampling keys</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
+    (r.reviewLevels?'<p class="notice">Review numeric levels</p>':r.reviewFilter?'<p class="notice">Review filter precision</p>':needsPreparationReview(r)?reviewBadge(r):r.reviewSampling?'<p class="notice">Review sampling keys</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
       r.verification?'<p>Recorded replay · '+esc(r.verification)+'</p>':"")+
     button("run"+i,"Inspect "+smallID(r.id))+'</article>').join(""):"<p>No saved runs here yet. Select a version to begin.</p>")+
     pager("runs",offset,items.length>6);
