@@ -701,3 +701,45 @@ on the isolated Docker host with that locally built tag. Without an
 argument, the script checks 14 invalid image identities and 19 incorrect
 process outcomes, including extra output. These are local tests. No
 published image or live hosting environment was used.
+
+## Clean installs and the browser import failure
+
+The public macOS arm64 clone passed the default loopback quickstart,
+stop and restart, Motion replay and scoped client comparison. Both
+installations ran on a 16 GiB M1 Pro with separate temporary directories.
+The builds finished before the full study suites.
+
+On all three standard Linux runners, the browser job stopped importing
+a Python helper for the join and pivot exercise. The scientific reference
+and the contract had the same module name. Earlier loading of the
+scientific directory changed the resolution order. Each required check
+failed. The [branch run](https://github.com/sezeryavuz/lite-compute/actions/runs/49325525688)
+retains the job conclusions. `2eea54e` separates reference module names
+from contract names and tests the collision. The software build and
+the ability to run every test are separate checks.
+
+Each clean install of `f89b778ad2db31765689aecc9f948ae85cdd2b9c`
+downloaded 135,441,540 bytes for the toolchain and runtime input
+archives. Go module setup is timed separately. The numerical probe
+is included in total installation time. Durations are wall seconds.
+
+| Source | Downloads | Go modules | Probe | Install | Offline install |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Local | 4.010 | 2.941 | 19.738 | 55.089 | 50.657 |
+| Public | 2.997 | 2.628 | 19.118 | 51.094 | 52.690 |
+
+| Output | `f89b778` |
+| --- | --- |
+| Archive bytes | 57,695,820 |
+| Extracted bytes | 175,392,653 |
+| `litecompute-darwin-arm64.tar.gz` SHA-256 | `ea1b2d597dfe4fc9a3245691eec67f958a0ca5411f4352430d80a352190e81ae` |
+| `sbom.spdx.json` SHA-256 | `7b63aff2c30d13fb3c41d4c7384b9bf2c0d01404f2f1e35f7c92e909a9360671` |
+| `provenance.json` SHA-256 | `8c83e0a373912718feb0c95b3d0961d228130058aea9c76b317e49ddeb11baf7` |
+| Executable SHA-256 | `106d20c0a7d722bb16b7e74819335c8c9a7000883f4f5f07db522cd0894cbfd7` |
+| `SHA256SUMS` SHA-256 | `ca9dd05d0101eba4b34c161371c920c9c4e47cd7d239167a0e55e509ab02c466` |
+
+The two offline rebuilds matched the original builds. For each checkout
+we supplied the checksum index digest from the other and ran
+`packaging/verify_candidate.py` and `tests/maintenance/candidate.py`.
+Both verified 2,162 archive entries and 16 SPDX packages and refused
+80 deliberate alterations each. These archives are unsigned.
