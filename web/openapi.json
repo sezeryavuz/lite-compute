@@ -5705,6 +5705,29 @@
       "Session": {
         "type": "object",
         "properties": {
+          "api": {
+            "const": "v1"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "csv@1.0.0",
+                "csv",
+                "tsv",
+                "json",
+                "jsonl",
+                "parquet"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LibraryLimits"
+          },
           "csrf": {
             "type": "string"
           },
@@ -5790,9 +5813,182 @@
           "provider:fetch"
         ]
       },
+      "ResearchBudget": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "jobs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "uploadBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 134217728
+          },
+          "recurring": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requests",
+          "jobs",
+          "uploadBytes",
+          "recurring"
+        ],
+        "additionalProperties": false,
+        "description": "Opt-in session allowance. Multiple job attempts need recurring=true. Uploads need Content-Length. A client cannot combine this allowance with provider grants. Read current counters from GET /session."
+      },
+      "ResearchUsage": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "jobs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uploadBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastUse": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "requests",
+          "jobs",
+          "uploadBytes",
+          "lastUse"
+        ],
+        "additionalProperties": false
+      },
+      "LibraryLimits": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "enum": [
+              "small",
+              "laptop",
+              "large"
+            ]
+          },
+          "source": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expanded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "columns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "saved": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reserve": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scratch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "buffer": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "slots": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deadline": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "versions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "v": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "x": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cells": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "draftHours": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "logHours": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cacheMiB": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "profile",
+          "source",
+          "expanded",
+          "rows",
+          "columns",
+          "saved",
+          "reserve",
+          "scratch",
+          "buffer",
+          "slots",
+          "queue",
+          "deadline",
+          "versions",
+          "attempts",
+          "v",
+          "x",
+          "cells",
+          "draftHours",
+          "logHours",
+          "cacheMiB"
+        ],
+        "additionalProperties": false
+      },
       "NewClient": {
         "type": "object",
         "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/ResearchBudget"
+          },
           "grants": {
             "type": "array",
             "items": {
@@ -5824,6 +6020,12 @@
       "Client": {
         "type": "object",
         "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/ResearchBudget"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ResearchUsage"
+          },
           "id": {
             "$ref": "#/components/schemas/Identifier"
           },
@@ -7974,6 +8176,9 @@
       "Method": {
         "type": "object",
         "properties": {
+          "resultSchema": {
+            "const": "/api/v1/openapi.json#/components/schemas/Result"
+          },
           "retired": {
             "type": "array",
             "items": {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Connect a scoped CLI or MCP client](docs/connect.md). Check reader availability, review a recipe, run and cancel jobs, inspect permitted results and replay them over loopback or an authenticated HTTPS API. Owner settings now support expiring request, job and upload budgets.
+
 * [See why a fitted observation was flagged](docs/api.md#inspect-a-possible-recording-error). The diagnostic table distinguishes high leverage, Cook’s distance and both together. Scans and pages check each displayed decision at its stored precision.
 
 * [Preserve missing reasons and written time offsets](docs/api.md#reviewing-copied-fields-and-time-offsets) on direct field copies and conversions to timestamps. Earlier recipes without the field rule remain available for inspection. Rebuild affected versions from the originals before reuse.

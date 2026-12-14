@@ -217,6 +217,7 @@ history to verify the revision references and count outcomes.
 | Repository enforcement | ebdd9ac | untested | Administrator checks still needed for reporting, required checks and default-branch triggers. |
 | Live compatibility | ebdd9ac | untested | No public provider acceptance traffic or live hosted service. |
 | Optional analysis and readers | ebdd9ac | blocked | Core clearance, per-component locks and independent cases precede the first additions. |
-| Optional client bridge | ebdd9ac | blocked | Core clearance and separately reviewed, limited read access required. |
+| REST, CLI and MCP clients | 28745bc | passed | [Synthetic Motion and cancellation](evidence/clients.md) on macOS and through an isolated HTTPS gateway to the Linux image at 69fa7cf. |
+| Direct remote MCP | 28745bc | blocked | No verified authorization service, protected resource discovery or audience-bound token flow. Stdio can call an authorized HTTPS API. |
 | Extended models and numerics | ebdd9ac | blocked | Core clearance, scientific review, numerical checks and approved runtimes required. |
 | Specialized analyses | ebdd9ac | blocked | Core and domain review, component references, resource checks and approvals required. |

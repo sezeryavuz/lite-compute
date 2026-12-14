@@ -21,6 +21,7 @@ import (
 
 	"github.com/sezeryavuz/lite-compute/internal/api"
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
+	"github.com/sezeryavuz/lite-compute/internal/client"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 	"github.com/sezeryavuz/lite-compute/internal/provider"
 	"github.com/sezeryavuz/lite-compute/internal/runner"
@@ -37,6 +38,17 @@ func main() {
 		os.Exit(70)
 	}
 	syscall.Umask(0077)
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "client", "mcp":
+			os.Exit(client.Main(os.Args[1:]))
+		case "help", "--help":
+			fmt.Println("LiteCompute", revision)
+			fmt.Println("Use serve --help, probe [--numerics], sqlite-info, policy, controls, migrate, backup, verify-backup or restore.")
+			fmt.Println("For scoped REST clients use client --help or mcp --help.")
+			return
+		}
+	}
 	if e := run(); e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)

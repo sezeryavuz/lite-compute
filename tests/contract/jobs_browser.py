@@ -101,6 +101,8 @@ def retry(c, page, seen):
     page.set_viewport_size({"width": 1180, "height": 850})
     for fault in ("wrong job", "busy", "wrong result"):
         open_run(page, d, a)
+        # Start before the asynchronous preview so its arrival cannot race the reset.
+        seen.clear()
         enter(page, "Replay here")
         if fault == "wrong job":
             old = c.get("/jobs/" + a["job"])
@@ -109,7 +111,6 @@ def retry(c, page, seen):
             page.route("**/api/v1/jobs/*", lambda route: route.fulfill(status=429, json={}), times=1)
         if fault == "wrong result":
             page.route("**/api/v1/runs/*", lambda route: route.fulfill(json=a), times=1)
-        seen.clear()
         enter(page, "Confirm local replay")
         expect(page.locator("#checkJob")).to_be_enabled(timeout=4000)
         expect(page.locator("#verify")).to_have_count(0)
@@ -118,7 +119,11 @@ def retry(c, page, seen):
         enter(page, "Check job")
         expect(page.locator("main")).to_contain_text("Fresh replay · exact match")
         expect(page.locator("main")).not_to_contain_text("Run " + a["id"][:8])
-        assert [p for method, p in seen if method != "GET"] == ["/api/v1/runs/" + a["id"] + "/replays"]
+        replay = "/api/v1/runs/" + a["id"] + "/replays"
+        assert [(m, p) for m, p in seen if m != "GET"] == [
+            ("POST", replay + "/preview"),
+            ("POST", replay),
+        ]
         narrow(page)
     items = c.get("/jobs?dataset=" + d)["items"]
     assert len(items) == 4 and all(j["state"] == "succeeded" for j in items)

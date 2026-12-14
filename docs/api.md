@@ -1,6 +1,7 @@
 # REST and offline replay
 
-The service has one development interface at `/api/v1`. Read the
+The service has one development interface at `/api/v1`. Start with
+[scoped clients, CLI, Python and MCP](connect.md) or use HTTP directly. Read the
 [OpenAPI 3.1.1 document](../web/openapi.json) offline. With a `methods:read`
 grant, `GET /api/v1/openapi.json` returns the same document from the running
 binary. All references are local. Check the API major, pinned method, current
@@ -53,7 +54,8 @@ query strings. The browser pairs with the owner code. Browser changes need
 the session cookie, exact origin and `X-CSRF-Token`. A new start invalidates
 the old session and all client tokens.
 
-**Settings → Clients** offers a temporary result reader. The owner API
+**Settings → Clients** defaults to a temporary result reader. The owner can
+also authorize scoped computation and imports when source rights permit. The owner API
 also accepts explicit grant lists at `POST /clients` within five minutes
 of owner sign-in. Scope each client to the intended datasets and duration.
 Keep the one-time token in memory. Send `Authorization: Bearer …`
@@ -93,6 +95,59 @@ exposing the token to the terminal or command line. Run it with
 ```sh
 python3 -B tests/contract/consumer.py ./litecompute
 ```
+
+### Limit a research grant
+
+The bearer response to `GET /session` includes `api: "v1"`, `profile`,
+`limits` and `client` with its opaque ID, absolute expiry, dataset IDs and
+grants. `methods:read` adds `readers`. Each method links its exact input
+`schema` and shared `resultSchema` to the local OpenAPI document. The
+`Result` object describes the full result. A result-only client gets the
+smaller `Receipt`. Use a known method and [review the design](methods/design.md)
+before interpreting an estimate. A compatible table still needs a validated
+recipe, an eligible population and a successful calculation.
+
+For owner-only `POST /clients`, include `budget` to bound a temporary
+client. Use the session cookie, CSRF header, exact Origin and a fresh
+Idempotency-Key. The following Python expression builds the body for one
+authorized dataset. Set `dataset_id` to the confirmed 26-character ID.
+
+```python
+import time
+body = dict(
+    datasets=[dataset_id], expires=int(time.time()) + 600,
+    grants=["catalog:read", "methods:read", "data:read", "run:read",
+            "run:create", "run:cancel", "export:result"],
+    budget=dict(requests=100, jobs=2, uploadBytes=0, recurring=True),
+)
+```
+
+The owner sees `budget` and `usage` in `GET /clients`. The client sees its
+own counters in `GET /session`. These counters, including the last use in
+Unix seconds, live in memory until revocation, expiry or shutdown. Revoke
+with `DELETE /clients/{id}` before issuing a replacement. Never save the
+returned bearer in a notebook. No provider authorization is included.
+
+* Requests range from 1 to 1,000. Scoped calls charge a request even on
+  retries. Session inspection, sign-out and cancellation remain available
+  when the budget is spent. Authorization still applies.
+* Jobs range from 0 to 20. More than one needs `recurring: true`.
+  Submissions and replays use the same pool. Byte limits range from
+  0 to 134,217,728. Uploads require `Content-Length` and `data:write`.
+  New attempts debit before work and retain the charge on failure. A
+  matching idempotent retry does not spend a second job or upload.
+* All four budget fields are required together. Existing unbudgeted
+  grants retain their original REST behavior within library limits.
+  The CLI and MCP require a budget for write tools. A budgeted research
+  grant cannot include provider scopes. The more restrictive service
+  limits and current source rights always apply. `429 CLIENT_BUDGET`
+  means the owner must review further access.
+* Choose a narrow scope. For an empty library the owner can create a
+  dataset with `POST /datasets` using `NewDataset` and a confirmed
+  `Rights` declaration. Issue access only to the resulting dataset ID.
+  The adapter accepts bytes directly. It cannot open local paths or
+  fetch remote files. The [disposable client test](../tests/maintenance/client_workflow.py)
+  demonstrates the entire sequence with synthetic data.
 
 ### Compare two exact-line receipts
 

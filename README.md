@@ -7,6 +7,8 @@
 
 **LiteCompute** keeps local dataset versions and shows which measurements, decisions and methods produced a result you can replay offline.
 
+For AI-assisted research, an optional local MCP adapter lets a scoped client inspect a study and verify a replay. [Human quickstart](#run-your-first-study) · [Connect an AI assistant](docs/connect.md) · [Developer API](docs/api.md)
+
 **Single-owner development build** for macOS on Apple silicon and Linux on arm64 or amd64. Check the [tested platforms and open reviews](docs/status.md). Scientific, security and distribution reviews remain open. [Review earlier results](#review-an-earlier-result) before reusing them.
 
 * **Laptop defaults** allow a source up to 512 MiB, two million rows and 256 columns. Methods have lower limits. Review binary64 conversion before numerical analysis.
@@ -53,6 +55,8 @@ the [other sample checks](tests/contract/samples_browser.py). A source
 digest identifies the file. The result digest below identifies the fit.
 
 ## Why five pairs?
+
+**How fast did the object move?** Seven readings → six in the selected window → five complete pairs → **2 m/s**. The [standalone REST, CLI and MCP examples](docs/connect.md#reproduce-without-a-model) verify that slope and the replayed result without a model account.
 
 The [seven source records](web/examples/motion.csv) contain the following observations. Time is in seconds and distance in metres.
 

@@ -178,6 +178,8 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 				}
 			}
 			reply["components"], reply["methods"] = components, methods
+		} else {
+			s.clientSession(c.p, reply)
 		}
 		return ok(reply)
 	})
@@ -329,6 +331,10 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			send(w, denied())
 			return
 		}
+		if !s.auth.debit(p, path, false, 0) {
+			send(w, spent())
+			return
+		}
 		delegated := !p.Owner && strings.HasPrefix(grant, "provider:")
 		if delegated && !s.providers.Linked(p.ProviderEpoch) {
 			send(w, denied())
@@ -453,6 +459,10 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 		}
 		if err != sql.ErrNoRows {
 			send(w, storage())
+			return
+		}
+		if !s.auth.debit(c.p, path, true, r.ContentLength) {
+			send(w, spent())
 			return
 		}
 		c.operation = k

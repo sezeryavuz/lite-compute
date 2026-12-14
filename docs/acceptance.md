@@ -7,6 +7,12 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Exact worker timer initialization | e4c1c33 | failed | [Linux amd64 client trial](https://github.com/sezeryavuz/lite-compute/actions/runs/49407206379) stopped at validation or preview before cancellation. The isolated reproduction and correction are in [client evidence](evidence/clients.md#linux-timer-regression). |
+| Development merge and clean install | 75de669 | passed | [Seven main checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49398398852), fresh macOS arm64 install, unauthorized read, numerical probe and two Motion replays. |
+| Scoped grants and descriptions | efcd879 | passed | API race tests, 66 REST operations and 166 component schemas. |
+| Owner client selection | c59b416 | passed | `owner_browser` with results only, recurring import, renewed consent, masked display and revocation. |
+| Scoped HTTPS cancellation before explicit trust | 69fa7cf | failed | Python cancellation rejected the temporary certificate while the standalone process trusted it. |
+| Independent research clients | 28745bc | passed | [External scripts](evidence/clients.md) for REST, CLI and stdio. Verified all three over isolated HTTPS, including rejection without the test certificate. |
 | First browser answers on Apple silicon | 249ee0a | passed | [Raw results](evidence/first-mac-249ee0a.jsonl) from ea1d0bd. One service and Chrome startup per test. 31 Motion and 31 Assay trials. Every result checked. Service RSS samples up to 54.781 and 153.531 MiB respectively. |
 | Independent first answer report | 7056cdd | passed | [Verifier](../tests/performance/first_report.py) checked the build and test digests, both answer identities, phase totals and table. It refused 19 mutations including p95 over by one nanosecond. |
 | Review flags before row validation | 866e1a1 | failed | Against the new synthetic decisions, the scan accepted four inconsistent exact rows, two relocated numerical flags with unchanged counts and six invalid rank cases after rehashing the stream. |
