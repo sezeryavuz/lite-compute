@@ -116,8 +116,13 @@ function operationControls(ui,s,cols,right){
   const choose=(key,name,items=keys)=>ui.choose("step"+key,name,[explicitChoice,...items],s[key],v=>{
     s[key]=v;
     if(s.op==="convert"&&key==="column"){
-      if(col(v)?.unit==="mixed")s.unitColumn="";
-      else delete s.unitColumn;
+      if(col(v)?.unit==="mixed"){
+        s.unitColumn="";
+        s.keepUnitLabels=true;
+      }else{
+        delete s.unitColumn;
+        delete s.keepUnitLabels;
+      }
     }
     if(s.op==="cast"&&key==="column"&&["decimal","int64","float64"].includes(s.type))s.unit=col(v)?.unit||"";
   },key==="column");
@@ -148,7 +153,12 @@ function operationControls(ui,s,cols,right){
         if(on){s.levels=[];s.reference=""}else{delete s.levels;delete s.reference}
       },true)+(s.levels?levels():"");
     case "convert":return choose("column","Measurement",numbered(cols.filter(c=>isMeasure(c)||c.unit==="mixed")))+
-      ("unitColumn" in s?choose("unitColumn","Unit in each row"):"")+
+      ("unitColumn" in s?choose("unitColumn","Unit in each row",numbered(cols.filter(c=>["text","category","ordered"].includes(c.type))))+
+        (cols.some(c=>c.id!==s.column&&c.unit==="mixed")?
+          '<p>Keeping the source labels. Another measurement still has mixed units and may need the same labels.</p>':
+          ui.toggle("keepUnitLabels","Keep the original unit labels",s.keepUnitLabels,on=>{s.keepUnitLabels=on},true)+
+          (s.keepUnitLabels?'<p>The label column will describe the input. Read the new measurement unit in the output schema.</p>':
+            '<p class="notice">Every row label will change to the target unit, including rows with zero or missing readings. Only do this for a dedicated unit column.</p>')):"")+
       choose("to","Convert to",labelsOf(targetUnits))+scale()+
       "<p>Use matching dimensions. Absolute temperatures and temperature differences use separate conversion rules.</p>";
     case "derive":
@@ -195,6 +205,14 @@ function stepReview(data){
   return panel('<h2>After · '+t.rows+' rows</h2>'+
     table(["Step","Before","After","Changed","Changed records (first 64)"],audit.map(h=>[
       h.op,h.before,h.after,h.changedCount??"See lineage",(h.changed||[]).join(", ")]))+
+    audit.filter(h=>h.op==="convert").map(h=>{
+      const step=data.recipe.steps[h.step-1];
+      const labels=h.unitLabels==="source"?" keeps the input units.":h.unitLabels==="target"?" now lists the target unit.":"";
+      return '<p><b>Step '+h.step+' · '+esc(step.column)+' in '+esc(step.to)+'</b>'+
+        (labels?' · '+esc(h.unitColumn)+labels:"")+'</p>'+
+        table(["Input unit","Multiply by","Add","Divide by"],Object.entries(h.conversion).map(([unit,rule])=>
+          [unit,rule.factor,rule.offset,rule.divisor]));
+    }).join("")+
     audit.filter(h=>h.op==="sort").map(h=>'<p>'+h.movedCount+' records moved. Values are unchanged. '+esc(h.order)+'.</p>').join("")+
     audit.filter(h=>h.op==="filter").map(h=>'<p>'+h.excludedCount+' records excluded at step '+h.step+'.</p>').join("")+
     audit.filter(h=>h.op==="join").map(h=>'<p>Unmatched left rows · '+h.unmatched+

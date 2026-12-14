@@ -206,8 +206,14 @@ async function motion(correction=false){
   enableSampleDownload(name,raw);
   bind("#review",()=>ingest("Motion",raw,motionSchema,sampleRights,correction?activeDataset:null,correction?activeVersion:null));
 }
+function sourceUnitNote(t){
+  const kept=(t.quality?.history||[]).filter(h=>h.unitLabels==="source");
+  if(!kept.length)return "";
+  const steps=kept.map(h=>"step "+h.step+" ("+esc(h.unitColumn)+")").join(", ");
+  return '<p>Source labels retained at '+steps+'. Read the converted units in the measurement headings.</p>';
+}
 function sample(t,status){
-  return table(["Record",...t.schema.columns.map(c=>c.name+(c.unit?" ("+c.unit+")":"")),...(status?["Decision"]:[])],
+  return sourceUnitNote(t)+table(["Record",...t.schema.columns.map(c=>c.name+(c.unit?" ("+c.unit+")":"")),...(status?["Decision"]:[])],
     t.sample.map((r,i)=>[i+1,...r,...(status?[status(i+1)]:[])]),i=>status&&status(i+1)!=="Used");
 }
 async function ingest(title,bytes,schema,rights,d=null,parent=null){
@@ -232,8 +238,19 @@ async function validateDraft(d,draft,schema,parent=null){
 function counts(c){
   return '<div class="counts'+(c.total>=10000?' large':'')+'">'+[["present",c.total],["selected",c.selected],["used",c.used]].map(([k,n])=>'<span><b>'+esc(n)+'</b>'+k+'</span>').join("")+'</div>';
 }
+function sharedUnitNotice(){
+  return '<p role="alert" class="notice"><b>Review shared unit labels.</b> A previous conversion may have relabelled another measurement without converting it. Keep this version for inspection only. Start from the original file or version and keep the input labels when converting each measurement.</p>';
+}
 async function prepare(d,v,initial){
   activeDataset=d;activeVersion=v;
+  if(v.reviewUnits){
+    show(heading("Version "+v.id.slice(0,8),d.title)+sharedUnitNotice()+
+      button("showEarlier","Review source versions",true)+panel('<h2>Recorded values</h2>'+sample(v.table)+
+        details("Steps and inputs",{steps:v.transform,inputs:v.inputs})+observationControl(v)));
+    bind("#showEarlier",()=>versions(d));
+    attachObservations(v);
+    return;
+  }
   const motion=initial===motionRecipe;
   const recipe=initial||initialRecipe(d,v);
   show(heading("Version "+v.id.slice(0,8),d.title)+
@@ -340,7 +357,8 @@ async function result(r,d,v,fresh=false){
   const a=r.result, e=a.estimates, fit=r.recipe.method==="ols1@1.0.0";
   const match=r.verification;
   const historyWarning=earlierReplayWarning(r);
-  const outcome=historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
+  const unitHold=r.reviewUnits||v.reviewUnits;
+  const outcome=unitHold?sharedUnitNotice():historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
     match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
   let change="",comparison;
@@ -353,7 +371,7 @@ async function result(r,d,v,fresh=false){
   const canCorrect=available&&fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
   const held=retiredMethod(r.recipe.method);
   const quantityNotice=previousQuantityWarning(e,r.recipe.method.split("@")[0]);
-  const actions=button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
+  const actions=unitHold?"":button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
     (canCorrect?button("correct","Correct record 5"):"");
   const x=v.table.schema.columns.find(c=>c.id===r.recipe.x);
   const y=v.table.schema.columns.find(c=>c.id===r.recipe.y);
@@ -387,6 +405,7 @@ async function result(r,d,v,fresh=false){
     });
   }
   previous=r;
+  if(unitHold)return;
   bind("#again",()=>prepare(d,v,held?{...r.recipe,method:held.replacement,floatReview:false}:r.recipe));
   bind("#export",()=>exportsFor(r,d,v));
   if(available)bind("#verify",async()=>{
