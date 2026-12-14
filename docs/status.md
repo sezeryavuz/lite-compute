@@ -18,6 +18,7 @@ history to verify the revision references and count outcomes.
 | Area | Revision | Status | Evidence |
 | --- | --- | --- | --- |
 | Motion and exact summaries | 960241c | passed | `motion` and `independent.py`. Both sets of rational values and all seven stable record positions. |
+| Exact Motion diagnostics | 316936e | passed | [Hand calculation](evidence/exchange.md#reading-a-new-comparison) at 5d8c3f1 against executable 6cb0e20 on macOS. Both five-row checksums, every leverage and residual and the original vectors. |
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
 | Assay and model comparisons | 1aa9fe1 | passed | `effects_browser` on macOS. One-record exclusion, variance and family changes, contrast reversal, converted units, exact repeat and changed final record. |
@@ -51,6 +52,7 @@ history to verify the revision references and count outcomes.
 | Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
 | Independent interval diagnostics | 27ba249 | passed | `range_check.py`. 48 values, mirrored contrasts, two-group t identities. The R holds remain in effect. |
 | Finite range probabilities | b11c853 | failed | [Finite-df comparison](methods/discrepancies.md#where-the-implementations-diverge) on macOS. SciPy missed seven of 18 probabilities and four cutoffs. Exact bounds exclude two reported tails. Both procedures remain disabled. |
+| Numerical cross-check of the finite reference | 81af4e8 | passed | [Joint density of the extremes](methods/discrepancies.md#a-separate-integral-over-the-extreme-observations) on macOS. Two quadrature orders, 42 cases, 96 interval endpoints and both rational tail bounds. The original product methods remain on hold. |
 | Multiplicity | 960241c | passed | `families`. Planned family, Holm, Benjamini–Hochberg, marginal intervals. |
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
 | Distribution operations | 403d624 | passed | `math_checks`, `tails`, `inversion` and `quantiles` on macOS. All 24 family and operation combinations checked against R. Separate scale checks below. |

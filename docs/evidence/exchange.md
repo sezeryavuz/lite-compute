@@ -170,6 +170,27 @@ fixed field types of these synthetic studies. It cannot reconstruct raw
 diagnostic records from counts and maxima, or authenticate a job log.
 Keep the full export and environment when investigating a real change.
 
+## Reading a new comparison
+
+The [comparison client](../../tests/contract/exchange_check.py) at
+`316936e` adds the diagnostic SHA-256 and the observed big-endian
+binary64 bits for each changed synthetic estimate. A fixed set of field
+names limits this output. The test also records the operating system,
+architecture, BLAS family and which of five instruction features were
+available. This provides a way to compare jobs without inferring the
+sign of an absolute change. CPU features alone cannot establish which
+implementation the library used. The older six jobs lack these fields.
+
+Motion has a diagnostic checksum but no separate diagnostic file in its
+exact export. For both Motion studies the [independent calculation](../../tests/science/motion_diagnostics.py)
+checks all five values, fitted positions, leverages and residuals against
+the REST result. For t = 0 through 4 the diagonal of the projection is
+1/5 + (t−2)²/10. Raising the measurement at t = 4 by one metre adds
+(t−1)/5 metres to the fitted line at t. Hash the five JSON lines,
+including the final newline, and compare with the receipt. For Assay
+and Factorial, hash the actual diagnostic file. Keep this check separate
+from hashing the estimates.
+
 ## Reproduce
 
 Build the same revision on each host. On the source host, use a new path.

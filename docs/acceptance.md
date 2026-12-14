@@ -7,6 +7,11 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Normal extremes with a separate chi-square calculation | 81af4e8 | passed | `extrema.py` reproduced 18 finite-df settings and 24 contrast cases at both frozen orders on macOS arm64. Largest difference in 96 endpoint checks below 8e-15. |
+| Direct simultaneous inference diagnosis after freezing the extreme-value checks | 5ed298d | failed | `posthoc.py` still reports nine original and 13 unequal-size differences. `range_grid.py --diagnose` reports seven SciPy probabilities and four cutoffs outside tolerance. |
+| Diagnostic hash of a missing exact file | 6cb0e20 | failed | During test development a comparison of this executable used the empty file digest for Motion. The exact export omits this file but retains the digest of the five calculated rows. |
+| Exact diagnostic projection in both Motion versions | 316936e | passed | `motion` on macOS against 6cb0e20 verified the two independent five-row checksums and stable positions. `exchange_check` verified the nominal hash and checked all Assay and Factorial diagnostic bytes. |
+| Synthetic comparison field restrictions | 316936e | passed | `exchange_check` rejected four invalid configurations and four invalid observations before printing. The signed zero example retained its sign. No input records are printed. |
 | Reconstruction of six amd64 observations | e989ad9 | passed | `observations.py` on macOS recovered one estimate assignment for each Assay and Factorial digest from the 6529b00 jobs. Independent limits unchanged. |
 | Identical Factorial estimates across six jobs | 6529b00 | failed | [Two amd64 outcomes](evidence/exchange.md#two-results-on-linux-amd64). The solver difference varied within tolerance. Further investigation required. |
 | Assay and Factorial relative to the earlier Apple silicon result | 6529b00 | passed | Three scientific jobs and three disconnected container jobs. Assay changed one estimate and two diagnostic values. Factorial changed 11 estimates and 259,405 diagnostic values. All within limits. |

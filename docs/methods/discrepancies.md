@@ -193,6 +193,52 @@ for reading. The comparison uses the frozen full-precision results and
 the [original tolerances](verification.md), including log differences
 below 1e−8. Both all-pairs procedures remain unavailable.
 
+### A separate integral over the extreme observations
+
+A second [finite-range check](../../tests/science/extrema.py) conditions
+on both extreme values. For k independent standard normal measurements,
+let c be the midpoint of the minimum and maximum, and r their difference.
+There are k(k−1) ways to choose the observations at the two extremes.
+Their joint density contributes φ(c−r/2)φ(c+r/2). The other k−2 values
+must each fall between these two limits. The change to c and r has
+unit Jacobian. At fixed r and positive q, exceedance requires the
+independent chi-square variable to be smaller than ν(r/q)². Thus the
+upper probability is the integral over all c and positive r of
+
+```text
+k(k−1)/(2π) exp(−c²−r²/4)
+    × [Φ(c+r/2)−Φ(c−r/2)]^(k−2)
+    × P(χ²ν < ν(r/q)²).
+```
+
+The Gaussian factor allows [Hermite quadrature](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.roots_hermite.html)
+in c. Split the r integral near q to resolve the scale distribution as
+ν increases. Use [Legendre quadrature](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.roots_legendre.html)
+on each interval and the [lower incomplete gamma ratio](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.gammainc.html)
+for the final probability. Beyond r = 22, the union bound for the
+directed differences is at most 90 × erfc(11)/2, below 10⁻⁵⁰. This
+only bounds truncation. At q = 0 check total mass. For the 95th
+percentile use a [bracketed root](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html)
+on [0,16] and verify the upper probability at the returned value.
+
+The [targets](../../tests/science/extrema_targets.py) at `5ed298d` bind
+the earlier R table by digest and derive the pairwise scales and degrees
+of freedom from exact sample totals. At `81af4e8` on macOS arm64 the
+orders (128, 24) and (256, 48) both passed all 18 settings and 24
+contrasts, including four zero effects. Maximum absolute differences
+from R were 3.83 × 10⁻¹⁴ for ordinary probabilities, 7.11 × 10⁻¹⁵ for
+the two log tails, 1.43 × 10⁻¹³ for cutoffs and 8.00 × 10⁻¹⁵ for
+interval endpoints, rounded upwards here. Both small tails fell strictly
+inside the rational bounds. One run with the pinned interpreter took
+3.70 s and peaked at 93,306,880 bytes resident.
+
+This is a test of the reference on this grid. It uses SciPy elementary
+functions and integration nodes, independently of the R implementation.
+It does not call SciPy's studentized range distribution and supplies
+no production estimator. Both direct discrepancies above were reproduced
+on the same system. Preserve the method holds and seek independent
+adjudication of the reference and implementation.
+
 ### Repeat the diagnosis
 
 Use the [isolated R environment](../maintenance/science.md) to reproduce
@@ -206,5 +252,8 @@ cmp tests/science/range-adaptive.tsv build/observed-range.tsv
 sh tests/science/reference.sh range-builtins > build/observed-builtins.tsv
 cmp tests/science/range-builtin.tsv build/observed-builtins.tsv
 python3 -IB tests/science/range_grid.py
+python3 -IB tests/science/extrema_targets.py
+OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 \
+    "build/$target/python/bin/python3" -IB tests/science/extrema.py
 "build/$target/python/bin/python3" -IB tests/science/range_grid.py --diagnose
 ```
