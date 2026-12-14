@@ -362,6 +362,49 @@ Memory, steady storage and scratch columns give maxima in MiB.
 | laptop | C | 4.654 / 6.404 | 3.684 / 5.302 | 4.336 / 6.237 | 281.43 | 192.91 | 165.03 | — | 39.77 | 22.13 |
 | laptop | C64 | 6.542 / 9.207 | 3.697 / 5.372 | 6.254 / 7.814 | 387.79 | 192.98 | 166.77 | — | 53.69 | 34.18 |
 
+## Repeated studies with coefficient tail checks
+
+At `8463f08bfdd2a05c97f818a004cbf775417d58d4` all 372 fresh libraries
+passed the measured resource and p95 checks. Each group includes one
+warm-up, followed by 30 timed journeys. Compare the [one-CPU service](run-linux-8463f08.jsonl)
+with the [native laptop measurements](run-mac-8463f08.jsonl). The images
+and platforms have the same scope as the cold starts above. The Linux
+arm64 image was `767c88a51e42c51b0f765be22080e15eb5c8f36de3a22e661d7d51b72a9705db`.
+The macOS executable was `9d123e530a1447d167a6b93393a4da5e2f20e26fa8010308e12e02e2a425f52b`.
+Other tests ran concurrently. Both clients used loopback. Only the
+Linux container had external networking disabled for the whole service.
+
+All 120,000 rows contributed to both fits at widths 4 and 64. Each
+width produced the same core result as the other on its own platform.
+The column projection used at most 23.48% of the worker budget on
+the Mac and 20.68% in the container. The widest exact CSV reached
+71.24% and 70.54%, respectively. The maximum cgroup charge was
+271,265,792 bytes. The two platforms had at least 14,993,215,488 and
+3,168,825,344 bytes free, respectively. The highest readiness p95
+across groups was 1.064 s on macOS and 1.762 s on Linux.
+
+Answer includes import, preparation, preview and fit. Round trip
+includes export and uncached replay. Times are median / p95 in seconds.
+CPU gives cumulative seconds. RSS, worker, cgroup, steady storage
+and scratch give peaks in MiB including warm-ups. Use
+`python3 -B tests/performance/report.py docs/evidence/run-*-8463f08.jsonl`
+to inspect each stage and the admission comparisons.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Worker | Cgroup | Steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.075 / 0.281 | 0.037 / 0.093 | 0.059 / 0.152 | 23.35 | 99.81 | 69.04 | 48.51 | 0.02 | 0.00 |
+| small | B | 2.878 / 3.972 | 2.226 / 3.005 | 2.563 / 3.549 | 182.94 | 136.99 | 106.51 | 96.76 | 0.04 | 0.02 |
+| small | legacy | 1.428 / 1.766 | 1.046 / 1.391 | 1.116 / 1.545 | 97.33 | 179.63 | 152.86 | 189.06 | 18.53 | 8.15 |
+| small | near-limit | 2.166 / 2.978 | 1.507 / 2.100 | 1.616 / 2.682 | 134.29 | 255.25 | 225.72 | 258.70 | 24.24 | 8.15 |
+| small | C | 5.152 / 6.760 | 4.126 / 5.682 | 4.863 / 6.575 | 332.28 | 176.14 | 145.61 | 173.63 | 39.90 | 21.83 |
+| small | C64 | 6.873 / 9.147 | 4.077 / 5.678 | 6.979 / 8.487 | 442.71 | 176.02 | 145.47 | 189.56 | 53.83 | 33.26 |
+| laptop | A | 0.133 / 0.185 | 0.075 / 0.099 | 0.089 / 0.269 | 21.50 | 54.59 | 22.56 | — | 0.03 | 0.00 |
+| laptop | B | 3.039 / 3.881 | 2.264 / 2.837 | 2.604 / 3.000 | 185.15 | 156.86 | 124.66 | — | 0.10 | 0.02 |
+| laptop | legacy | 1.300 / 1.573 | 0.958 / 1.176 | 0.986 / 1.293 | 84.45 | 197.09 | 167.56 | — | 18.57 | 8.15 |
+| laptop | near-limit | 2.091 / 2.668 | 1.481 / 1.830 | 1.519 / 2.006 | 123.96 | 260.59 | 227.97 | — | 24.28 | 8.81 |
+| laptop | C | 4.586 / 5.791 | 3.608 / 4.652 | 4.056 / 5.798 | 279.17 | 195.80 | 164.11 | — | 39.77 | 22.26 |
+| laptop | C64 | 6.365 / 9.213 | 3.612 / 5.490 | 5.879 / 10.715 | 381.01 | 195.28 | 165.28 | — | 53.69 | 34.11 |
+
 ## Out-of-core operations
 
 At `f301b41`, every import, filter, 100-key group and sort agreed with

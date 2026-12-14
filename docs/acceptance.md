@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Repeated studies and resource checks after the log tail changes | 8463f08 | passed | [372 fresh libraries](evidence/performance.md#repeated-studies-with-coefficient-tail-checks). Independent source bytes and worker allowances checked with 1bf4faf. All p95 and resource limits passed for the tested profiles. |
+| Provider pause failures before checking each record | cb96388 | failed | Seven malformed cases allowed reservations without dispatch. Six invalid control sets passed reconciliation. No provider traffic. |
+| Provider pause validation | 0b8848b | passed | 62 top-level Go tests under the race detector on macOS, including six malformed restore inputs, seven new damaged ledger cases, a saturated counter and a retained historical deadline. |
 | Complete journey record checks | 1bf4faf | passed | `study_bytes.py`, `report.py`, `guards.py` and `exceeded.py`. Six regenerated inputs, seven historical series, 21 malformed records and two limit failures. Retained out-of-budget trials still refused. |
 | Journey record substitutions | 7332c04 | failed | The earlier reporter accepted 13 altered copies, including mixed builds, swapped order, missing admission data, inconsistent elapsed time and wrong source bytes. |
 | Installation with spaces in the path | 7332c04 | passed | [Six verified archives](evidence/rebuild.md#setup-on-apple-silicon), 41.641 s initial setup and 10.688 s cached in offline mode. Core checks passed before and after unpacking. |
