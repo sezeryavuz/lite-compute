@@ -174,11 +174,18 @@ def period(rows):
     for row in rows:
         if "resources" in row:
             assert set(row) == {"resources"} and type(row["resources"]) is dict
-            record = row["resources"]
-            validate(record)
-            windows.append(record)
+            windows.append(row["resources"])
     assert len(windows) == count
+    return combine(windows)
+
+
+def combine(windows):
+    """Weight disjoint service windows by observed time. Exclude unmeasured gaps."""
+    assert windows
+    for record in windows:
+        validate(record)
     assert all(row.keys() == windows[0].keys() for row in windows)
+    count = len(windows)
     ns = sum(row["elapsedNs"] for row in windows)
     startup = sum(row["cpuStartUs"] for row in windows)
     cpu = sum(row["cpuUs"] for row in windows) - startup

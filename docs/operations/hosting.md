@@ -31,19 +31,57 @@ If volume allocation is inaccessible, report disk as unmeasured. Repeat
 with a disposable test mount on an isolated machine before using those
 numbers for capacity decisions.
 
-[Four recovery trials](../evidence/disconnected.md#recovery-with-two-recorded-execution-environments)
-at `3f331f1` used Linux arm64. In the same-format REST trial the coordinator
-and workers used a time-weighted mean of 103.55 MB and a peak of 234.75 MB
-in the service cgroup. They used 61.673 CPU-seconds in 66.833 sampled seconds.
-Tracked storage averaged 65.12 MB. Sampled object storage reached 160.02 MB,
-scratch 26.12 MB, staging 20.55 MB and the SQLite journal 57,344 bytes.
-These peaks need not coincide. A verified backup contained 140,394,630
-bytes. The migration trial peaked at 272.21 MB in its service cgroup.
-A separate browser trial returned 23,435,692 bytes in response bodies
-including both exports and replay. Browser memory ran outside the
-service budget. The [cold-start series](../evidence/performance.md#startup-with-execution-reporting)
-measured a 300-second idle interval, with 34.66 MB final RSS and 0.044%
-of one core. None of these intervals represents a billing month. Recheck the exact candidate on the target kernel.
+### Local service measurements
+
+We ran `6b939a1c30a74189d03590ba34ca4bcf08934467` in a disconnected Linux arm64
+guest. The service had one CPU and a 1 GiB cgroup including workers.
+On the [last of 20 fresh starts](../evidence/performance.md#clean-starts-and-idle-cost-on-arm64),
+the service spent 300.006 s idle. It used 0.108 CPU s and ended at
+27.71 MB RSS and 19.06 MB of cgroup memory. These are final readings.
+
+The [REST studies](../evidence/performance.md#fresh-libraries-at-both-widths)
+each have 30 new libraries after a separate warm-up. A, B and C are
+Motion, Assay and Factorial. C64 stores 64 columns. Both 50,000-row
+cases use the exact reader. The last two rows are the [single-build
+recovery exercises](../evidence/disconnected.md#replacing-a-build-without-changing-the-study-recipes).
+They include replacements and rollback. The client and browser ran
+outside the service budget.
+
+| Workload | Starts | Seconds | CPU s | vCPU | Mean MB | Peak MB | Mean files MB | Peak files MB | Scratch MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 30 | 44.182 | 18.291 | 0.4140 | 26.663 | 53.559 | 0.092 | 0.193 | 0.004 |
+| B | 30 | 192.256 | 166.556 | 0.8663 | 52.826 | 101.343 | 0.142 | 0.225 | 0.025 |
+| legacy | 30 | 113.797 | 86.009 | 0.7558 | 81.802 | 203.854 | 6.260 | 28.074 | 8.544 |
+| near-limit | 30 | 154.711 | 122.919 | 0.7945 | 120.817 | 274.891 | 10.630 | 34.062 | 8.544 |
+| C | 30 | 334.393 | 305.093 | 0.9124 | 83.220 | 183.284 | 15.033 | 64.827 | 22.888 |
+| C64 | 30 | 444.286 | 412.396 | 0.9282 | 100.251 | 201.327 | 34.136 | 79.634 | 34.902 |
+| Service recovery | 4 | 69.620 | 64.379 | 0.9247 | 103.431 | 228.635 | 65.995 | 183.316 | 26.116 |
+| Browser recovery | 3 | 31.157 | 18.151 | 0.5826 | 54.232 | 178.217 | 19.018 | 83.481 | 22.888 |
+
+Seconds total the observed windows and exclude downtime. CPU s excludes
+usage before the first sample. Divide by the observed seconds to obtain
+mean vCPU. Memory and file means weight each lifetime by elapsed time.
+The memory peak is the kernel high-water mark, including startup.
+File measurements sample allocated blocks for the catalogue, journal,
+objects, staging and scratch. Scratch is part of the total. Separate
+component peaks can occur at different times. The largest service backup
+in these two recovery drills was 140,398,726 bytes. An entire backup file
+does not establish incremental storage charges.
+
+The browser test sent 23,251,223 request body bytes and received
+23,496,735 response body bytes across first use and replay. These are
+local body counts. Network headers, billing rules, user traffic and
+long-term storage remain unmeasured. These short, active periods
+cannot predict average utilization over a month.
+
+Recompute the table or inspect the original units, largest sampling
+gaps and CPU before sampling. The [reader](../../tests/performance/local_usage.py)
+checks the four source files by digest and uses no network.
+
+```sh
+python3 -B tests/performance/local_usage.py --table
+python3 -B tests/performance/local_usage.py
+```
 
 ## Rebuild a container without network access
 
@@ -252,8 +290,8 @@ vCPU, adds 3 GB of outgoing transfers and assumes higher disk use.
 These are planning inputs. There are no hosted measurements. The estimates
 do not apply shared credits, allocate a subscription fee, include taxes,
 independent backup services or promise a cap. Throttling incoming files
-does not bound downloads. At 23,435,692 response bytes per browser
-trial, 85 repeats would transfer about 1.99 GB before headers. This
+does not bound downloads. At 23,496,735 response bytes per browser
+trial, 85 repeats would transfer about 2.00 GB before headers. This
 calculation illustrates the egress assumption only. Real export traffic
 and incremental storage require separate measurements.
 
