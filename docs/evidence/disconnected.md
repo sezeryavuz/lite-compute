@@ -1534,3 +1534,72 @@ For the full comparison, repeat with each literal script name in
 from the dispatcher. Record the exit status and elapsed time for each.
 Preserve failures and keep individual test logs private. A missing
 script or a partial group leaves this check incomplete.
+
+## Recovery with unchanged calculation code
+
+We ran the [paired procedure](#reproduce-the-paired-test) in a Linux
+arm64 guest with only loopback, no active swap and an ext4 volume
+with 3,281,964 KiB available. The test scripts came from `723be15`.
+The single-build runs used the [new image](rebuild.md#two-further-offline-builds-on-linux-arm64)
+alone. The other runs upgraded from `6cd644f` and restored the older
+image with its matching backup. Both services used one CPU and 1 GiB.
+Tests were sequential. No external deployment or provider was involved.
+
+| Local revision | Docker image ID |
+| --- | --- |
+| `6cd644f` | `7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7` |
+| `723be15` | `224f3528a73b0d36e4c8c5027309529be50dabd9174b449325d7f97c551b7a95` |
+
+**One interrupted test.** Before the browser upgrade, the driver
+located an element and the page replaced it before the driver could
+read its visibility. This first attempt stopped with a stale element
+error, before completing a visit or trying the update. It supplies
+no timing or replay result. A fresh attempt with the same images
+and unchanged scripts finished. The table covers completed runs.
+The [driver test](../../tests/maintenance/driver_reads.py) at `ec2c0c8`
+reproduces this narrow failure. The updated driver repeats only the
+lookup on that error, within the original deadline. It never repeats
+a click or field entry.
+
+Time is in seconds. The first REST replacement follows interruption.
+The second includes backup. The browser update measures startup after
+backup. Browser visits cover the three studies and the separate replay
+after rollback.
+
+| Completed trial | Ready | First replacement | Second replacement or browser update | Rollback | Peak service bytes | Browser study / replay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-723be15.jsonl) | 0.658 | 1.044 | 2.489 | 2.486 | 230,678,528 | — |
+| [REST upgrade](hosted-723be15.jsonl) | 0.668 | 0.796 | 2.285 | 2.291 | 243,798,016 | — |
+| [Chromium](browser-current-723be15.jsonl) | 0.948 | — | 0.968 | 0.939 | 184,762,368 | 12.793 / 12.595 |
+| [Chromium upgrade, retry](browser-upgrade-723be15.jsonl) | 0.870 | — | 0.925 | 0.922 | 181,370,880 | 13.169 / 12.422 |
+
+Across 14 service lifetimes and 7,122 readings, the sampled windows
+covered 219.128 s and 182.304 CPU s. The duration-weighted mean
+memory charge was 92,475,765 bytes. Peak worker RSS reached 194,269,184
+bytes. The largest simultaneous tracked storage total was 190,459,904
+bytes. Separate peaks were 26,116,096 bytes for scratch, 19,857,408 for
+staging and 57,344 for the journal. The two REST backups were 140,398,726
+bytes in 0.885 s and 101,677,068 bytes in 0.559 s respectively. The
+second trial added the large boundary fixtures after backup.
+
+Chromium 159.0.8154.58 ran outside the service cgroup. Browser and
+driver tree RSS reached 1,082,118,144 bytes. The first single-build
+browser visit sent 1,648,261 request body bytes and received 22,649,081
+response body bytes. These local transfers exclude protocol overhead.
+Both REST trials exercised 20 identical submissions, four queued jobs
+revalidated after restart, cancellation, 125,000 versus 125,001 rows
+and the width and cell limits. Acknowledgment took at most 7.32 ms
+and execution stopped within 10.60 ms.
+
+At upgrade the environment changed first in all three studies.
+Every calculation retained 27 of 27 result hashes. Repeating on
+the new image gave exact matches, as did replay after restoring the
+older snapshot. The [verifier](../../tests/maintenance/evidence.py)
+checks the image pair, the worker and runtime sources in Git, the
+[timed reference digests](performance.md#six-studies-in-a-disconnected-arm64-container)
+and the browser counts. It keeps the [earlier changed-code
+case](#recovery-with-the-same-study-recipes-and-new-implementation-digests)
+separate. The two browser files omit the null replay field on initial
+visits. They retain every replay verdict. Run
+`python3 -IB tests/maintenance/evidence.py` on the complete history to review these
+records and the 16 deliberately altered update cases.

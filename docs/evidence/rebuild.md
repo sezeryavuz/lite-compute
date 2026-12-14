@@ -771,3 +771,49 @@ Both passed the [three container checks](#scratch-reserve-and-the-numerical-chec
 under the same restrictions. Each refused numerical work at 512 MiB of
 scratch and returned the expected seven-observation Welch comparison
 at 528 MiB. No image was published.
+
+## Verifying the original reader on Linux arm64
+
+We used the [same disconnected build procedure](#two-further-offline-builds-on-linux-arm64)
+at `3fdeddcf4b17524b465f40c393a8375a4c44b9cf`. The coordinator
+checks the original's type, link count, file identity, byte count and
+digest before starting validation or a replay read. On Linux it can
+advise the kernel that clean pages of an original at least 32 MiB long
+are no longer needed when that read ends. Admission still charges
+the full request. The advice is optional and cannot erase saved data.
+
+| Local image ID | Compressed export bytes |
+| --- | ---: |
+| `02098906329fdb1a1f45dd2e513fb22ac791a44c4d1e3d42b925520b120bd7a7` | 89,831,635 |
+| `4da6456457aecd1838ece705b8a9ac573d4f0303a415a37cec2ceb104931a1f5` | 89,832,367 |
+
+Both filesystems had 2,222 installed entries and 284,460,464 bytes
+of regular files. The inventory SHA-256 was
+`6ddd4b0cb3db87550b6a06fd21d3163fe386e315368c37ca960cc4a9206e2888`
+and the binary SHA-256 was
+`ec38fc8b1b6c1ff33e3f028698b5731b7d77bcc7511243897f162449f1d9a5fc`
+on both. Each image proved isolation, refused calculation with only
+512 MiB of scratch volume and passed the synthetic Welch check at
+528 MiB. As before, Docker reported unavailable swap control. The
+guest had no swap devices.
+
+We cross-compiled the Go catalogue tests on macOS arm64 and executed
+them on Linux arm64 in a non-root container with one CPU and 1 GiB.
+All five [original read](../../internal/catalog/original_test.go)
+and staging tests passed. They checked 65 MiB plus 17 bytes through
+interruption, corruption, symbolic and hard links, and window boundaries.
+
+```sh
+go test -count=1 -run 'Test(OriginalRead|StagedPages|StagingBoundaries)' ./internal/catalog
+```
+
+Using the [container recipe](disconnected.md#repeat-one-script)
+on the first image, the following 16 scripts passed in 152 wall
+seconds. Each had a private temporary directory and no external
+network. This subset tests the new reader and the provider changes.
+It does not repeat all 97 cases at this revision.
+
+* `motion`, `interface`, `validation`, `replay` and `exchange_check`
+* `providers`, `provider_access`, `provider_metadata`, `provider_settings`,
+  `provider_sharing`, `provider_late` and `provider_quarantine`
+* `recovery`, `damage`, `upload_crash` and `private_replay`
