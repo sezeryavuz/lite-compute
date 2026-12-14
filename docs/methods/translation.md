@@ -119,3 +119,41 @@ affected aggregate version from the source before using it again.
 Run `python3 tests/contract/translation.py ./litecompute` and
 `python3 -IB tests/science/accumulator.py`. Independent human review
 of these comparisons remains a release requirement.
+
+## Quartiles with distant observations
+
+Let D = 2⁵². Every integer in the following sample is represented
+exactly by binary64.
+
+```text
+0, D, D, D, D+1, D+1, D+2, D+3
+```
+
+With [type 7](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/quantile.html)
+quantiles, Q1 is D and Q3 is D + 5/4. The median is D + 1/2.
+The [raw MAD](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/mad.html)
+uses that median, with constant 1. It is 1/2. The upper fence is D + 25/8.
+Only the first record is beyond either fence. Adding one distant
+measurement should never change the arithmetic convention for a group.
+
+For `0, D−1, D, D, D, D, D+1, 2D`, both central quartiles round to D.
+Their [difference](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/IQR.html)
+is 1/2. Both fences coincide with measurements. Exactly two records lie
+**strictly** beyond them. A fence is a diagnostic. Keep every observation.
+
+The [reference](../../tests/science/order_statistics.py) uses rational
+arithmetic, including for the nine probability positions and all
+absolute deviations. It generates [14 groups](../../testdata/order-statistics.json).
+Check the original and reversed input, the negative reflection, a
+change of scale, both grouped preparation and descriptive analysis.
+The narrow-range control also has separate R values in `shiftOrder`.
+
+```sh
+python3 -IB tests/science/order_statistics.py | cmp - testdata/order-statistics.json
+```
+
+Require the frozen sample membership and outside flags exactly. Compare
+all finite answers before display rounding against the original absolute
+and relative tolerances. For these binary input fixtures also check the
+nearest binary64 representation of each quartile, fence, median, MAD
+and IQR. An unexpected refusal fails the check.
