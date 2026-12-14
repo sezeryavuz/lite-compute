@@ -628,6 +628,10 @@ def check_admin(directory):
 # A current-to-current update and an older format migration have
 # different invariants. Never infer which one to check from a test result.
 unchanged_schema = {
+    "5cd8243": (
+        "836cc81a73754003d2dba1c5549ae091f60b3f4da0f5a4b75559eafa803eb239",
+        "aae2e8aa02b98ad15bb1598fba00647e01822b25b1ad58f7355f2522629c23e2",
+    ),
     "8a89290": (
         "224f3528a73b0d36e4c8c5027309529be50dabd9174b449325d7f97c551b7a95",
         "836cc81a73754003d2dba1c5549ae091f60b3f4da0f5a4b75559eafa803eb239",
@@ -650,6 +654,16 @@ unchanged_schema = {
 # Pair the transfer and rollback observations with the numerical cores
 # checked in a separate timed study on this target.
 def guest_receipts(directory):
+    check_guest(
+        directory,
+        "5cd8243",
+        {
+            "browser-current": "65bf5f4ef84e6cf95e598873d4255c866cefa2abf449eb631c291d7b550106c2",
+            "browser-upgrade": "a79e4c162cd30f042f613a9ef938ac7427497f7ec247302b125c10762560f6ec",
+            "hosted": "5e659737f5faa5a7ccc078d6422b92eaeab11f0151a59f434db1a6e3ef50fc4f",
+            "hosted-current": "182f23e7c4eb517742ddfbeb503a4adcb5965258eb737f5547ac8619ed57008c",
+        },
+    )
     check_guest(
         directory,
         "8a89290",

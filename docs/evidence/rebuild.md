@@ -895,3 +895,49 @@ done
 ```
 
 Run each program on the target with `-test.v -test.count=1 -test.timeout=160s`.
+
+## Offline builds with corrected decimals
+
+At `5cd82433b4cb29a7850dba7eaaffa7173e0f55e5` we staged 620
+tracked inputs for the same [procedure](#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest)
+and tests. Both uncached Linux arm64 builds passed the isolation probe,
+the 512 MiB refusal and the 528 MiB Welch check. The guest had no swap.
+
+| Local image ID | Compressed export bytes |
+| --- | ---: |
+| `aae2e8aa02b98ad15bb1598fba00647e01822b25b1ad58f7355f2522629c23e2` | 89,840,652 |
+| `d600cd381764ac5e7098ad43aa88eac9ea993fef5a00fa77fc3ac51fe226846c` | 89,844,914 |
+
+Both installed trees had 2,222 entries and 284,526,313 regular file
+bytes. The inventory SHA-256 was
+`0f9ffbec148a88fc4c84fde657c0d4f3ecc321184294e5373092bd539ee2a173`.
+Both executables had SHA-256
+`f765ca96a5a10c9464dfd73d4d4778bb460dbc7370dac28dad8842db718699c5`.
+The exports differed.
+
+We cross-compiled eight Go test programs on macOS arm64 and checked their
+digests before transfer and execution. Each ran separately on Linux arm64
+in a read-only container from the first image with one CPU, 1 GiB,
+UID 65532 and no network. The following commands build the programs.
+
+```sh
+mkdir -p build
+for pkg in cmd/litecompute internal/api internal/catalog internal/exact \
+    internal/model internal/provider internal/runner internal/verification
+do
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -trimpath \
+        -mod=readonly -buildvcs=false -o "build/${pkg##*/}.test" "./$pkg"
+done
+```
+
+Keep the same package directories on the target with `testdata/motion.json`,
+`testdata/vectors.json`, `testdata/worker-cores.json` and
+`web/examples/motion.csv` in their original relative locations.
+Run each test binary from its package directory with
+`-test.v -test.count=1 -test.timeout=180s` and a private writable
+`/tmp`. The first counter expected six top-level results for `exact`
+and flagged a seventh. That entry was `FuzzParser` with one seed.
+After correcting the count we repeated the full run and compared
+every name in both logs with the source. All 166 tests and the seed
+passed each time with zero skips. Only the seed ran, without a fuzzing
+campaign.

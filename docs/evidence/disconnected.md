@@ -1661,3 +1661,55 @@ were 140,398,726 bytes in 0.761 s and 101,677,068 bytes in 0.577 s.
 Both trials exercised the input limits, 20 duplicate submissions
 and four queued jobs. The slower cancellation took 7.86 ms for
 acknowledgment and 11.40 ms to stop.
+
+## Recovering the same studies after the decimal fix
+
+We repeated the four trials on the first [image with corrected
+decimals](rebuild.md#offline-builds-with-corrected-decimals),
+`5cd8243`. The upgrade started from `8a89290`. The same small Linux
+guest, empty volume capacity, interruption points and timing conventions
+apply. No external route or swap was available. Times are seconds.
+
+| Trial | Ready | Recovery | Update | Rollback | Peak service bytes | Browser study / replay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-5cd8243.jsonl) | 0.571 | 0.927 | 1.814 | 2.093 | 229,507,072 | — |
+| [REST upgrade](hosted-5cd8243.jsonl) | 0.583 | 0.735 | 2.162 | 1.912 | 252,538,880 | — |
+| [Chromium](browser-current-5cd8243.jsonl) | 0.688 | — | 0.577 | 0.706 | 177,844,224 | 11.534 / 10.915 |
+| [Chromium upgrade](browser-upgrade-5cd8243.jsonl) | 0.792 | — | 0.759 | 0.777 | 179,548,160 | 11.668 / 11.320 |
+
+The new worker returns fixed-point text at the declared scale. Its code
+hash changed. The [evidence check](../../tests/maintenance/evidence.py)
+requires a different replay explanation from the previous trial.
+
+| Study | First difference | Changed implementations | Retained hashes | Repeat after upgrade |
+| --- | --- | --- | ---: | --- |
+| A | Environment | None | 27/27 | Exact |
+| B | Parser | Parser, transform, method | 24/27 | Exact |
+| C | Parser | Parser, method | 25/27 | Exact |
+
+The numerical results were unchanged. All three matched exactly on
+rollback. No schema change was required. On macOS arm64 a separate
+[five-run test](../../tests/contract/decimal_upgrade.py) from `633e847`
+verified 21,996,560 bytes. It reproduced two failed record reads and a
+failed comparison on the original build, checked all three after update
+and reproduced the original limitations after restore.
+
+In the single-build trial REST took 0.057, 2.548 and 4.656 s for
+A, B and C. The fits accounted for 0.027, 1.979 and 3.715 s. The
+browser visits through results took 0.800, 3.247 and 5.677 s. That
+first visit sent 1,648,261 request body bytes and received 22,725,927
+response body bytes including exports. Client and driver RSS peaked
+separately at 1,077,649,408 bytes across all visits.
+
+Across 14 service lifetimes the meter recorded 6,634 readings in
+196.001 s and 163.635 CPU s. Mean charged memory was 90,341,961
+bytes, weighted by duration. Peak worker RSS was 194,936,832 bytes.
+Tracked storage reached 185,937,920 bytes. Independent maxima were
+26,116,096 bytes for scratch, 19,857,408 for staging and 57,344 for
+the journal. After rollback and replay the single-build library held
+160,326,709 saved bytes with no staging or scratch left. The REST
+backups were 140,398,726 bytes in 0.662 s and 101,677,068 bytes in
+0.524 s. With one heavy slot and four waiting jobs, each trial tested
+20 duplicate submissions. The slower acknowledgment took 6.13 ms and
+the job stopped within 8.85 ms. Both trials checked the row, width
+and cell boundaries and revalidated four jobs on restart.
