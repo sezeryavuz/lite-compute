@@ -941,3 +941,43 @@ After correcting the count we repeated the full run and compared
 every name in both logs with the source. All 166 tests and the seed
 passed each time with zero skips. Only the seed ran, without a fuzzing
 campaign.
+
+## Offline builds with field annotations
+
+For `06b88314580e01d53b50bef65be5450a18350af2` we staged
+623 tracked files for the [two builds and checks](#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest).
+Both builds ran from separate clean directories on the Linux arm64
+guest with no network route, no swap and no build cache reuse.
+Both passed the worker isolation checks, refused at 512 MiB and ran
+the synthetic Welch study at 528 MiB.
+
+| Local image ID | Compressed export bytes |
+| --- | ---: |
+| `a888edc4c0a01b88cda99b88da6f768b63468bf5aa0ec2a694a1c07719a12960` | 89,852,435 |
+| `45ce65a4ff5058561e724d82ebd34e38d61e0bb7da7f11be4a427c06f49e7de3` | 89,844,966 |
+
+The Docker exports differed. The installed trees matched across all
+2,222 entries with 284,527,867 regular file bytes. The inventory SHA-256 was
+`a4e665a0ad3aeddd60dd5596ec28833e1ff8fd136c7bea74d36c125efc6a29c7`
+and the executable SHA-256 was
+`32c048d0f6239c3e6a97eace103a57c77125e0cfe1fa847b4e0a03af5cd486b1`
+in both images.
+
+We repeated the [Go test procedure](#offline-builds-with-corrected-decimals)
+with the first image. The eight programs were cross-compiled on Apple
+silicon. Their hashes matched before and after transfer. The Linux
+results matched the source inventory by name. All 169 tests and the
+single parser seed passed with no skips. Each container used one CPU,
+1 GiB, a read-only root and UID 65532.
+
+The [receipt example](../../examples/receipt_client.py) and two
+corresponding scripts changed after this build. We checked that the
+application inputs were unchanged, mounted just these three newer
+files from `73ad7e639c2611ce8e73ba58bfc58673c8d9096a` over the
+earlier test inputs, read-only, and verified the SHA-256 of each file.
+`consumer.py` passed both Motion checks, a corrected value, a new
+unit, flat and rounded fits, 20 concurrent retries, scope restrictions
+and the service outage. `receipt_checks.py` accepted 868 independently
+calculated fits, refused four requests locally and rejected 60 faulty
+responses. Both scripts used isolated Linux containers with the same
+limits. The tests ran with no route to any provider.
