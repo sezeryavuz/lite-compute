@@ -157,6 +157,10 @@ def monitor(pid, done):
         done.wait(0.05)
 
 
+class ReplacedNode(RuntimeError):
+    """A lookup returned a node that disappeared before it was inspected."""
+
+
 class Driver:
     def __init__(self, pin, output):
         self.path = ""
@@ -214,6 +218,8 @@ class Driver:
             )
             r = client.getresponse()
             reply = json.loads(r.read())["value"]
+            if r.status == 404 and reply.get("error") == "stale element reference":
+                raise ReplacedNode("WebDriver stale element reference")
             if r.status != 200:
                 raise RuntimeError(
                     "WebDriver "
@@ -233,8 +239,13 @@ class Driver:
             elements = self.request("POST", "/elements", {"using": "css selector", "value": selector})
             if elements:
                 path = "/element/" + next(iter(elements[0].values()))
-                if self.request("GET", path + "/displayed"):
-                    return path
+                try:
+                    if self.request("GET", path + "/displayed"):
+                        return path
+                except ReplacedNode:
+                    # A render can replace a control during lookup. Keep
+                    # the original deadline. Never resend a click or edit.
+                    pass
             time.sleep(0.08)
         raise TimeoutError(selector)
 
