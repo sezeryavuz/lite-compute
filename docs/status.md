@@ -20,8 +20,9 @@ history to verify the revision references and count outcomes.
 | Motion and exact summaries | 960241c | passed | `motion` and `independent.py`. Both sets of rational values and all seven stable record positions. |
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
-| Visible precision | 88ceb69 | passed | `digits_browser` on macOS at 320 px. Shifted quartiles and their drawn positions, pooled d, paired dz, near-perfect correlations and adjacent probabilities. |
+| Visible precision | 0e7b95f | passed | `digits_browser` and `result_browser` at 320 px on macOS. Adjacent probabilities, intervals, skew and near-perfect associations. Renderer checks from b297cc9. |
 | Historical calculations | d4360f4 | passed | Seven numerical two-build checks, library upgrade and historical browser review on macOS. Pearson 1.0.4 has a separate comparison. |
+| Calculator history | 0e7b95f | passed | `scaled_upgrade`, `continuous_upgrade`, `quantile_upgrade` and `retired_browser` on macOS with b297cc9 scripts. Four earlier versions, saved exports, manual review and keyboard navigation. |
 | Walkthrough images | 42f3144 | passed | `artwork.py` verified seven [captures](assets/README.md), four responsive variants and invalid files. New Assay and Factorial results and selection limits. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Binary input limits | 322808c | passed | `binary_edges` on macOS and Linux arm64. 2,055 values per text format and nine invalid cases, including rounding collisions. |
@@ -48,7 +49,8 @@ history to verify the revision references and count outcomes.
 | Finite range probabilities | b11c853 | failed | [Finite-df comparison](methods/discrepancies.md#where-the-implementations-diverge) on macOS. SciPy missed seven of 18 probabilities and four cutoffs. Exact bounds exclude two reported tails. Both procedures remain disabled. |
 | Multiplicity | 960241c | passed | `families`. Planned family, Holm, Benjamini–Hochberg, marginal intervals. |
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
-| Distribution operations | d4360f4 | passed | `math_checks` and `tails` on macOS. Six families, four operations, including explicit support boundaries. See separate count and continuous checks. |
+| Distribution operations | 0e7b95f | passed | `math_checks`, `tails`, `inversion`, `quantiles` on macOS. Six families and four operations, including boundaries. Separate scale checks below. |
+| Extreme F, chi-square and normal values | 0e7b95f | passed | [463 scaled comparisons](methods/distributions.md#extreme-f-chi-square-and-normal-values), seven rational F cutoffs and two required refusals. Two offline Linux R runs and independent decimal checks. |
 | Student tails and cutoffs | d4360f4 | passed | `tiny_t`, `wide_t`, `inversion` and `student_fault.py`. [Closed-form and decimal checks](methods/distributions.md#extreme-student-cutoffs) and direct R discrepancies retained. |
 | Integer cutoffs and probabilities | 322808c | passed | [Discrete jumps and R grids](methods/distributions.md#integer-cutoffs). 1,754 targets, 1,302 direct sums, vector limits, tails and two archived studies. |
 | Design refusals | 960241c | passed | `design_rules`, `thresholds` and `populations`. Unsupported dependence, rank loss and missingness. |
@@ -81,7 +83,7 @@ history to verify the revision references and count outcomes.
 | Repeated software builds | ca36f57 | passed | Separate clean macOS arm64 checkouts from local and public Git. Matching 57,531,929-byte archive, inventory, provenance and checksums. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
 | Native Apple silicon | ca36f57 | passed | Two clean macOS builds on the 16 GiB M1 Pro. Installation, startup, replay, disposable client and complete validation suites. Hardware targets remain separate. |
-| Native Linux amd64 | ca36f57 | passed | [Branch checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49174424820) and [draft checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49174428116) on standard runners, including the disconnected container rehearsal. Reference hardware remains unverified. |
+| Native Linux amd64 | 4cfe54a | passed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49179105399) and [draft checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49179359921) with the disconnected container rehearsal. Reference hardware remains unverified. |
 | Linux arm64 guest | c7b7d03 | passed | Disconnected Docker, one core, one GiB. Twelve contracts including numerical cancellation, ordinal tests, scaling, per-unit differences and condition thresholds. |
 | Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |
 | Repeated A to C | 96218f9 | failed | [Timings](evidence/performance.md#measured-worker-limits). Laptop C fit exceeded 6 s at p95. All six Linux groups within bounds. |

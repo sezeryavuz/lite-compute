@@ -7,6 +7,13 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Current calculator history | 0e7b95f | passed | Tests from b297cc9. Four reviewed replacements using 4cfe54a, 08612c0, 184f487 and ea834f9 on macOS. At 320 px `result_browser` verified 28 result views and 38 old-to-current method mappings. |
+| Outdated history test | 0e7b95f | failed | The original `result_browser` expected 37 mappings and version 1.0.3. At b297cc9 the test lists each replacement independently and checks for duplicates. |
+| Scaled continuous distributions | 0e7b95f | passed | `tiny_f`, `scaled_inputs`, `stages`, `interface`, `math_checks`, `inversion`, `tails`, `quantiles`, `tiny_t`, `wide_t` and `count_limits`. Excluded a preliminary mixed-source trial where worker identities changed before the test. |
+| Prior finite distributions | 1828cb0 | failed | [Endpoint cases](methods/distributions.md#independent-comparisons) from 0e7b95f with the prior method ID. 166 missing or discrepant results of 463, six of seven wrong cutoffs and two expected refusals absent. Excluded a call using an unsupported version. |
+| Independent endpoint values | db5640d | passed | Two runs of `reference.sh limits` and `scaled_limits.py`. All 463 values checked from independent formulas. SHA-256 `ee0e6b2ae0e7d964e3c6694b7514081481857ea4723c3c7a96c2cbfb4e2a4e36`. |
+| Spill archive defenses | 5902de0 | passed | `guards.py`, `report.py` and `exceeded.py` on macOS. Sixteen altered spill records, four mixed captures, both independent padded CSV hashes and both retained failure records. |
+| Branch and draft validation after the projection change | 4cfe54a | passed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49179105399), [draft](https://github.com/sezeryavuz/lite-compute/actions/runs/49179108971) and [edited draft](https://github.com/sezeryavuz/lite-compute/actions/runs/49179359921). All five jobs per run succeeded. |
 | Spill with earlier reclaim | 96218f9 | passed | Linux arm64. One warm-up and 30 timed trials with a separate parent threshold. [Timings and charge](evidence/performance.md#spill-with-earlier-reclaim). Every stage digest matched. |
 | Native spill with full hashes | 96218f9 | passed | Mac arm64. Same synthetic data and 31 full journeys. Two versions of Linux diagnostic instrumentation recorded in the archive. |
 | Range grid on macOS | b11c853 | failed | `range_grid.py --diagnose` with SciPy 1.18.0. Seven probability and four cutoff discrepancies. All 192 signed contrast comparisons matched the adaptive integrals. |
