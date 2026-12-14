@@ -181,7 +181,7 @@ def run(browser, root, attempt, bundle):
             expect(page.locator("#observationWindow tbody tr").first.locator("td")).to_have_text(
                 ["5", "Line 6", "4", "9"]
             )
-            page.locator("#inspectRecords summary").press("Enter")
+            page.locator("#inspectRecords>summary").press("Enter")
             point.locator("summary").press("Enter")
             page.locator("#diagnose summary").press("Enter")
             press("Show rows")

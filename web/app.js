@@ -360,37 +360,110 @@ async function prepare(d,v,initial){
     });
   });
 }
-function linePlot(r){
-  const rows=r.result.diagnostics;
-  const xs=rows.map(p=>numeric(p.x)),ys=rows.flatMap(p=>[numeric(p.y),numeric(p.fitted)]);
-  const loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys),hiY=Math.max(...ys);
-  const x=v=>82+scaledPosition(v,loX,hiX)*350,y=v=>218-scaledPosition(v,loY,hiY)*184;
-  const coord=i=>x(xs[i])+","+y(numeric(rows[i].fitted));
-  const e=r.result.estimates;
-  function ticks(values,position,horizontal){
-    const seen=new Set();
-    return [...new Set(values)].sort((a,b)=>position(a)-position(b)).reduce((t,v)=>{
-      const p=position(v),name=fmt(v);
-      if(name.length<=7&&!seen.has(name)&&p>=t.end){
-        const at=horizontal?'x="'+p+'" y="257" text-anchor="middle"':'x="63" y="'+(p+5)+'" text-anchor="end"';
-        t.labels+='<text '+at+' fill="currentColor" font-size="13">'+esc(name)+'</text>';
-        seen.add(name);
-        t.end=p+(horizontal?67:20);
-      }
-      return t;
-    },{end:-Infinity,labels:""}).labels;
+// Plot only the diagnostic preview. The complete analysis may use many
+// more rows. Keep coordinates rational until scaling into the view box.
+function fitPoints(r){
+  const {diagnostics:rows,estimates:e,counts}=r.result;
+  const {valid,read,add,sub,multiply,print,low,high}=exactMath;
+  if(!Array.isArray(rows)||!rows.length||rows.length!==Math.min(counts.used,40)||
+     !valid(e.slope?.value)||!valid(e.intercept?.value))return;
+  const a=read(e.intercept.value),b=read(e.slope.value),points=[];
+  for(const p of rows){
+    if(!Number.isSafeInteger(p?.record)||p.record<=(points.at(-1)?.record||0)||p.record>counts.total||
+       ![p.x,p.y,p.fitted,p.residual].every(valid))return;
+    const [x,y,fitted,residual]=[p.x,p.y,p.fitted,p.residual].map(read);
+    if(sub(fitted,add(a,multiply(b,x)))[0]||sub(residual,sub(y,fitted))[0])return;
+    points.push({record:p.record,x,y,fitted});
   }
-  const [left,right]=axisRange(loX,hiX),[bottom,top]=axisRange(loY,hiY);
-  const line=loX===hiX?"":'<polyline points="'+coord(xs.indexOf(loX))+' '+coord(xs.indexOf(hiX))+'" stroke="var(--accent)" stroke-width="3" fill="none"/>';
-  return '<figure><svg role="img" viewBox="0 0 480 275" aria-label="Observed values and fitted line">'+
-    '<path d="M68 18V233H450" fill="none" stroke="currentColor"/>'+
-    ticks(xs,x,true)+ticks(rows.map(p=>numeric(p.y)),y,false)+line+
-    rows.map((p,i)=>'<circle cx="'+x(xs[i])+'" cy="'+y(numeric(p.y))+'" r="7" fill="var(--teal)" stroke="var(--paper)" stroke-width="2"><title>Record '+
-      esc(p.record)+' · '+esc(fmt(p.x))+' → '+esc(fmt(p.y))+'</title></circle>').join("")+
+  function axis(values,start,span){
+    const min=values.reduce(low),max=values.reduce(high),[width,scale]=sub(max,min);
+    function position(v){
+      if(!width)return start+span/2;
+      const [n,d]=sub(v,min);
+      return start+span*Number(n*scale*1000000000n/(width*d))/1e9;
+    }
+    return {position,constant:!width,extent:print(min)+" to "+print(max)};
+  }
+  return {points,horizontal:axis(points.map(p=>p.x),82,350),
+    vertical:axis(points.flatMap(p=>[p.y,p.fitted]),218,-184)};
+}
+function linePlot(r){
+  const plot=fitPoints(r);
+  if(!plot)return '<p class="notice">Check the saved diagnostics before inspecting plotted records.</p>';
+  const {horizontal,vertical,points}=plot;
+  const x=horizontal.position,y=vertical.position,show=exactMath.print,e=r.result.estimates;
+  function ticks(wide){
+    function labels(key,position){
+      const across=key==="x";
+      let end=-Infinity,html="";
+      for(const row of points.slice().sort((a,b)=>position(a[key])-position(b[key]))){
+        const p=position(row[key]),name=show(row[key]);
+        if(name.length>(wide?7:3)||p<end)continue;
+        const at=across?'x="'+p+'" y="258" text-anchor="middle"':'x="61" y="'+(p+5)+'" text-anchor="end"';
+        html+='<text '+at+' fill="currentColor">'+esc(name)+'</text>';
+        end=p+(across?70:wide?22:34);
+      }
+      return html;
+    }
+    return '<g class="'+(wide?"regularTicks":"compactTicks")+'">'+labels("x",x)+labels("y",y)+'</g>';
+  }
+  const byX=points.slice().sort((a,b)=>x(a.x)-x(b.x)),coord=p=>x(p.x)+","+y(p.fitted);
+  const line=horizontal.constant?"":'<polyline points="'+coord(byX[0])+' '+coord(byX.at(-1))+'" stroke="var(--accent)" stroke-width="3" fill="none"/>';
+  return '<figure class="observedFit"><svg role="img" viewBox="0 0 480 275" aria-label="Observed values and fitted line">'+
+    '<path d="M68 18V233H450" fill="none" stroke="currentColor"/>'+ticks(true)+ticks(false)+line+
+    points.map(p=>'<circle data-pair="'+p.record+'" data-fit="'+y(p.fitted)+'" cx="'+x(p.x)+'" cy="'+y(p.y)+'" r="7" fill="var(--teal)" stroke="var(--paper)" stroke-width="2"><title>Record '+
+      p.record+' · '+esc(show(p.x))+' → '+esc(show(p.y))+'</title></circle>').join("")+
+    '<g class="pointMarker" visibility="hidden" fill="none"><line stroke="currentColor" stroke-dasharray="4 3" stroke-width="2"/>'+
+    '<circle r="11" stroke="var(--teal)" stroke-width="3"/><rect x="-5" y="-5" width="10" height="10" fill="var(--accent)" stroke="var(--paper)" stroke-width="2"/></g>'+
     '</svg><figcaption>Observed pairs in teal. '+(line?'The fitted line is orange.':'This page has one predictor value.')+
-    ' Showing '+rows.length+' of '+r.result.counts.used+' used rows in source order. Repeated points overlap.'+
-    '<br>Horizontal · '+esc(e.xUnit)+' from '+esc(left)+' to '+esc(right)+
-    '<br>Vertical · '+esc(e.unit)+' from '+esc(bottom)+' to '+esc(top)+'.</figcaption></figure>';
+    ' Showing '+points.length+' of '+r.result.counts.used+' used rows in source order. Repeated points overlap.'+
+    '<br>Horizontal · '+esc(e.xUnit)+' from '+esc(horizontal.extent)+
+    '<br>Vertical · '+esc(e.unit)+' from '+esc(vertical.extent)+'.</figcaption></figure>'+
+    '<details id="pointReview"><summary>Inspect a plotted record</summary>'+
+    select("pointRecord","Plotted observation",points.map(p=>[p.record,"Record "+p.record]))+
+    '<p role="status"></p><dl>'+["Predictor","Observed · ring","Fitted · square","Residual · observed minus fitted"]
+      .map(title=>'<div><dt>'+title+'</dt><dd></dd></div>').join("")+'</dl><div class="pointSource"></div></details>';
+}
+function attachPointReview(r,openRecord){
+  const box=$("#pointReview");
+  if(!box)return;
+  const control=$("#pointRecord"),figure=$(".observedFit"),marker=figure.querySelector(".pointMarker");
+  const dots=figure.querySelectorAll("[data-pair]");
+  // A visible list lets arrow keys step through coincident observations
+  // without opening a system menu over the plot.
+  control.size=Math.min(5,dots.length);
+  control.selectedIndex=0;
+  const [line,ring,square]=marker.children;
+  const e=r.result.estimates,unit=e.unit,delta=intervalUnit(unit);
+  if(openRecord){
+    box.querySelector(".pointSource").innerHTML=button("pointSource","Inspect record");
+    bind("#pointSource",()=>openRecord(Number(control.value)));
+  }
+  function render(){
+    const i=control.selectedIndex,p=r.result.diagnostics[i],dot=dots[i];
+    const {read,print}=exactMath;
+    const values=[p.x,p.y,p.fitted,p.residual].map((v,j)=>print(read(v))+" "+[e.xUnit,unit,unit,delta][j]);
+    const n=read(p.residual)[0];
+    const relation=n===0n?"on":n>0n?"above":"below";
+    box.querySelector("p").textContent="Record "+p.record+" lies "+relation+" the fitted line. Residual "+values[3]+".";
+    box.querySelectorAll("dd").forEach((el,j)=>el.textContent=values[j]);
+    if(openRecord)$("#pointSource").textContent="Inspect record "+p.record;
+    const cx=dot.getAttribute("cx"),cy=dot.getAttribute("cy"),fit=dot.dataset.fit;
+    marker.setAttribute("transform","translate("+cx+" 0)");
+    line.setAttribute("y1",cy);
+    line.setAttribute("y2",fit);
+    ring.setAttribute("cy",cy);
+    square.setAttribute("transform","translate(0 "+fit+")");
+  }
+  control.onchange=render;
+  box.ontoggle=()=>marker.setAttribute("visibility",box.open?"visible":"hidden");
+  for(const dot of dots)dot.addEventListener("click",()=>{
+    box.open=true;
+    control.value=dot.dataset.pair;
+    render();
+    control.focus();
+  });
+  render();
 }
 async function result(r,d,v,fresh=false){
   const a=r.result, e=a.estimates, fit=r.recipe.method==="ols1@1.0.0";
@@ -438,6 +511,7 @@ async function result(r,d,v,fresh=false){
       libraryReport(r.environment?.blasTargets)+details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(r));
   const openRecord=attachObservations(v,r);
+  if(fit)attachPointReview(r,openRecord);
   attachDiagnosticOverview(r,openRecord);
   attachAssociation(r);
   attachCountTables(countTables(e,r.recipe));

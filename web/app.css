@@ -221,3 +221,22 @@ input[type=file]::file-selector-button{background:var(--paper);color:var(--teal)
 #locatedRow{margin-top:24px}
 #locatedRow+.actions{margin-top:6px}
 @media(max-width:880px){#diagnose .fitRange{grid-template-columns:minmax(0,1fr);gap:16px}}
+
+.observedFit{container-type:inline-size}
+.observedFit [data-pair]{cursor:pointer}
+.observedFit .pointMarker{pointer-events:none}
+.regularTicks{font-size:14px}
+.compactTicks{display:none;font-size:23px}
+@container (max-width:420px){
+ .regularTicks{display:none}
+ .compactTicks{display:inline}
+}
+#pointReview dl{margin:16px 0;font-variant-numeric:tabular-nums}
+#pointReview dl>div{display:flex;justify-content:space-between;gap:3px 16px;align-items:baseline;
+  flex-wrap:wrap;border-top:1px solid var(--rule);padding:8px 0}
+#pointReview dd{margin:0;min-width:0;font-weight:620}
+#pointReview dl>div:last-child{color:var(--teal)}
+#pointReview [role=status]{font-size:.95rem}
+
+#pointRecord{padding:4px}
+#pointRecord option{padding:6px 10px;border-radius:8px}
