@@ -9469,7 +9469,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "linear@1.0.3"
+            "const": "linear@1.0.4"
           },
           "where": {
             "type": "array",
@@ -9561,7 +9561,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "hc3@1.0.3"
+            "const": "hc3@1.0.4"
           },
           "where": {
             "type": "array",

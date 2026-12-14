@@ -25,9 +25,9 @@ REVISED = {
 def current_version(key):
     if key == "distribution":
         return "1.0.5"
-    if key == "pearson":
+    if key == "pearson" or key in MODELS:
         return "1.0.4"
-    if key in MODELS | {"anova", "welch_anova", "one"}:
+    if key in {"anova", "welch_anova", "one"}:
         return "1.0.3"
     if key in {"covariance", "paired", "welch", "student", "yuen"}:
         return "1.0.2"

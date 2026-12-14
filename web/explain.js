@@ -367,6 +367,7 @@ const warnings={
   CHECK_RESIDUALS_ORDER_AND_INFLUENCE:"Review residuals in record order and inspect influential observations.",
   REVIEW_UNIT_AND_SCALE:"Check the unit and scale of extreme values before drawing conclusions.",
   DISTRIBUTION_COMPARISON:"Interpret this rank comparison in terms of the distributions. A difference in medians requires additional shape assumptions.",
+  BINARY_RESCALE:"The solver used powers of two to protect very small or large measurements. Results are in your original units. See the scale factors with the coefficients.",
   RAW_SCALING:"Large differences in scale can make the original coefficients sensitive to small changes.",
   HC3_ASYMPTOTIC_NOT_CLUSTER_ROBUST:"HC3 uses large-sample inference. It requires independent observations even when variances differ.",
   ZERO_OR_UNRESOLVED_RESIDUAL_VARIANCE:"Residual variance cannot be resolved. Uncertainty estimates are withheld."

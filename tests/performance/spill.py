@@ -158,7 +158,7 @@ def run():
                 assert v["table"]["quality"]["bufferMiB"] == (768 if large else 192)
                 base = "/versions/" + v["id"]
                 recipe = dict(
-                    method="linear@1.0.3",
+                    method="linear@1.0.4",
                     response="x3",
                     predictors=["x0", "x2"],
                     floatReview=True,

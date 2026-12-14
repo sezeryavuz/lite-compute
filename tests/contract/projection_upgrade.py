@@ -14,7 +14,8 @@ from models import factorial, recipe, schema
 def cases(c):
     raw = "".join(factorial()).encode()
     v = c.upload(c.dataset("Synthetic factorial"), raw, schema)
-    yield v, recipe, range(1, 120001), range(1, 120001)
+    # Both historical binaries in this specific I/O comparison used 1.0.3.
+    yield v, dict(recipe, method="linear@1.0.3"), range(1, 120001), range(1, 120001)
     levels = ["α", "β"]
     data = [
         (f"unit-{i:04d}", levels[(i // 7) % 2], f"{i % 7}.2", "NA" if i % 13 == 0 else i % 11)

@@ -34,7 +34,7 @@ contracts studies motion interface allocation validation lifetimes slow_upload u
 
 contracts estimators matrix families comparisons secondary rare_events subnormal unit_scale centres \
     nearly_affine affine_limits contrast_bounds ordinal models thresholds width math_checks \
-    translation
+    translation regression_scale
 
 contracts distributions tails quantiles count_limits count_replay inversion wide_t tiny_t \
     scaled_inputs tiny_f small_shapes normal_offsets

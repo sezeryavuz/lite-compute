@@ -61,7 +61,7 @@ def projection(db, key, expected):
         ),
         limits=dict(x=12, cells=36, scratch=2 * len(encoded)),
         recipe=dict(
-            method="linear@1.0.3",
+            method="linear@1.0.4",
             response="y",
             predictors=["x"],
             floatReview=True,

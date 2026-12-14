@@ -35,7 +35,7 @@ schema = dict(
     ],
 )
 recipe = dict(
-    method="linear@1.0.3",
+    method="linear@1.0.4",
     response="y",
     predictors=["x", "z"],
     floatReview=True,
@@ -106,6 +106,8 @@ def factorial_study(c):
                 "hc3@1.0.0",
                 "hc3@1.0.1",
                 "hc3@1.0.2",
+                "linear@1.0.3",
+                "hc3@1.0.3",
             ):
                 c.post("/versions/" + v["id"] + "/preview", dict(recipe, method=retired), expected=422)
             with lab() as second:

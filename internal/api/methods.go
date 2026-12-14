@@ -52,9 +52,9 @@ func methodPatch(key string) int {
 	switch key {
 	case "distribution":
 		return 5
-	case "pearson":
+	case "pearson", "linear", "hc3":
 		return 4
-	case "linear", "hc3", "anova", "welch_anova", "one":
+	case "anova", "welch_anova", "one":
 		return 3
 	case "covariance", "paired", "welch", "student", "yuen":
 		return 2

@@ -2,6 +2,7 @@
 """Inject solver failures in an isolated test process. No test hooks in production."""
 
 import json
+import math
 import os
 import sys
 import tempfile
@@ -14,6 +15,39 @@ import statistics_worker
 from common import Reject
 
 
+def powers():
+    # Exercise every representable binary exponent, including the smallest
+    # subnormal. The normalization must be reversible on the given data.
+    for exponent in range(-1074, 1024):
+        value = math.ldexp(1.0, exponent)
+        original = linear.np.array([-value, 0.0, value])
+        normalized = original.copy()
+        shift = linear.shift(original)
+        assert shift == (exponent if abs(exponent) > 200 else 0)
+        linear.normalize(normalized, shift)
+        assert math.ldexp(1.0, -200) <= normalized[2] <= math.ldexp(1.0, 200)
+        assert [linear.restore(x, shift) for x in normalized] == list(original)
+    for values in [
+        [math.ldexp(1.0, 800), math.ldexp(1.0, -800)],
+        [math.ldexp(1.0, 600), math.ldexp(1.1, -470)],
+    ]:
+        column = linear.np.asarray(values)
+        try:
+            linear.normalize(column, linear.shift(column))
+        except Reject as exc:
+            assert exc.error["code"] == "NUMERICAL_FAILURE" and list(column) == values
+        else:
+            raise AssertionError("Irreversible input scaling accepted")
+    for value, exponent in [(1.1, -1074), (0.5, -1074), (-0.5, -1074)]:
+        try:
+            linear.restore(value, exponent)
+        except Reject as exc:
+            assert exc.error["code"] == "NUMERICAL_FAILURE"
+        else:
+            raise AssertionError("Unreliable output scaling accepted")
+    print("2,098 binary exponents and five irreversible scale changes checked")
+
+
 def check():
     header = {
         "ids": ["y", "x"],
@@ -21,7 +55,7 @@ def check():
     }
     q = {
         "schema": {"columns": [{"id": k, "type": "int64", "unit": "1"} for k in header["ids"]]},
-        "recipe": {"method": "linear@1.0.3", "response": "y", "predictors": ["x"]},
+        "recipe": {"method": "linear@1.0.4", "response": "y", "predictors": ["x"]},
     }
     Path("population.json").write_text(json.dumps(header))
     Path("matrix").write_text(
@@ -61,6 +95,7 @@ def check():
 
 
 if __name__ == "__main__":
+    powers()
     original = Path.cwd()
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-solver-") as tmp:
         try:

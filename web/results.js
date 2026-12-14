@@ -59,7 +59,9 @@ function retiredMethod(id){
   const model=key==="linear"||key==="hc3";
   const tests=["pearson","anova","welch_anova"].includes(key);
   const centres=["one","welch","student","yuen","covariance"].includes(key);
-  const replacement=key+(key==="pearson"?"@1.0.4":model||tests||key==="one"?"@1.0.3":centres||key==="paired"?"@1.0.2":"@1.0.1");
+  const replacement=key+(key==="pearson"||model?"@1.0.4":tests||key==="one"?"@1.0.3":centres||key==="paired"?"@1.0.2":"@1.0.1");
+  if(model&&version==="1.0.3")return {replacement,
+    reason:"Retired calculation. Extreme measurement units could change the residual spread, intervals or rank. Check the units and run a fresh analysis."};
   if(key==="pearson"&&version==="1.0.3")return {replacement,
     reason:"Retired calculation. For a nearly perfect association, a log probability could be missing. Review the measurements and calculate again."};
   if(key==="one"&&version==="1.0.2"||key==="paired"&&version==="1.0.1")
@@ -109,6 +111,13 @@ function band(e,baseline=0){
     '</svg><figcaption>'+esc(e.intervalType)+' · '+esc(rangeText(e.interval))+' '+esc(e.unit)+
     '. The dashed line marks '+baseline+'.</figcaption></figure>';
 }
+function regressionScale(e){
+  const powers=e.workingExponents;
+  if(!powers)return "";
+  const rows=[["Response",powers.response],...Object.entries(powers.predictors).map(([k,p])=>["Predictor · "+k,p])];
+  return '<h3>Scale factors</h3><p>For each column the solver divided the original values by 2 raised to the exponent shown here. Zero leaves the column unchanged. Coefficients and intervals above use your original units.</p>'+
+    table(["Column","Exponent"],rows.map(([name,p])=>[name,String(p)]));
+}
 function coefficientView(e){
   const points=e.coefficients;
   const bound=Math.max(...points.flatMap(p=>(p.interval||[p.estimate]).map(Math.abs)))||1;
@@ -131,7 +140,7 @@ function coefficientView(e){
     '<p>RMSE '+fmt(e.rmse)+' '+esc(intervalUnit(e.unit))+' · residual SD '+fmt(e.residualSD)+' '+esc(intervalUnit(e.unit))+' · residual df '+esc(e.residualDf)+' · rank '+esc(e.rank)+'</p>'+
     '<p>SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>'+
     '<p>Condition number '+estimateNumber(e.rawCondition)+' before scaling, '+fmt(e.scaledCondition)+' after scaling. '+esc(e.influences)+' observations flagged for review.</p>'+
-    '<p>Each test compares one coefficient to zero conditional on the other terms. Intervals are marginal. Inspect residuals, leverage and influence below.</p>';
+    '<p>Each test compares one coefficient to zero conditional on the other terms. Intervals are marginal. Inspect residuals, leverage and influence below.</p>'+regressionScale(e);
 }
 function descriptiveView(e,rows){
   const groups=Object.entries(e.groups);

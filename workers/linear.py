@@ -36,13 +36,15 @@ def design(a):
             units[i] = unit(a.cols[i])
     for i in r.get("squares", []):
         need(i in r["predictors"] and i in values and i + "^2" not in values)
-        values[i + "^2"] = np.square(values[i])
+        with np.errstate(under="raise"):
+            values[i + "^2"] = np.square(values[i])
         units[i + "^2"] = product(units[i], units[i])
     for term in r.get("interactions", []):
         need(type(term) is list and len(term) == 2 and term[0] != term[1])
         x, y = term
         need(x in values and y in values and x + "*" + y not in values and y + "*" + x not in values)
-        values[x + "*" + y] = values[x] * values[y]
+        with np.errstate(under="raise"):
+            values[x + "*" + y] = values[x] * values[y]
         units[x + "*" + y] = product(units[x], units[y])
     need(len(values) < 32, "DESIGN_WIDTH")
     matrix = np.column_stack([np.ones(a.n), *values.values()])
@@ -99,6 +101,58 @@ def refine(x, y, r, beta):
     return beta
 
 
+def shift(values):
+    # Leave common magnitudes on their existing arithmetic path. Bound
+    # the exponents before second moments and fourth-order products, even
+    # when the response and predictors differ by many powers of two.
+    largest = max(abs(float(values.min())), abs(float(values.max())))
+    power = math.frexp(largest)[1] - 1
+    return power if abs(power) > 200 else 0
+
+
+def normalize(values, power):
+    if not power:
+        return
+    working = np.ldexp(values, -power)
+    need(
+        np.array_equal(np.ldexp(working, power), values),
+        "NUMERICAL_FAILURE",
+        "Measurement range exceeds reversible binary scaling. Review the units.",
+    )
+    values[:] = working
+
+
+def restore(value, power):
+    if not power:
+        return value
+    # Scaling a nonzero answer back into the subnormal range can still
+    # discard meaningful digits. Reject zeros, overflow and severe loss.
+    original = float(value)
+    result = math.ldexp(original, power)
+    recovered = math.ldexp(result, -power)
+    need(
+        math.isfinite(result) and abs(recovered - original) <= 1e-11 * abs(original),
+        "NUMERICAL_FAILURE",
+        "The result cannot be represented reliably in the requested units. Rescale the data.",
+    )
+    return result
+
+
+def balance(raw, y):
+    powers = [0] + [shift(column) for column in raw.T[1:]]
+    response = shift(y)
+    # A common multiplier does not affect the raw condition number.
+    # Avoid overflowing even the largest singular value on this check.
+    down = max(0, max(powers) - 400)
+    original = np.ldexp(raw, -down) if down else raw
+    with np.errstate(over="ignore", divide="ignore"):
+        condition = np.linalg.cond(original)
+    for column, power in zip(raw.T, powers, strict=True):
+        normalize(column, power)
+    normalize(y, response)
+    return condition, powers, response
+
+
 def fit(a):
     raw, names, units = design(a)
     n, p = raw.shape
@@ -108,9 +162,16 @@ def fit(a):
     cutoff = max(n, p) * eps
     # Subtract a single exactly representable origin before estimating
     # each center. Keep the solve, residuals and covariance on this scale.
+    raw_condition, powers, response = balance(raw, y)
+    scale_info = {}
+    if response or any(powers):
+        a.warnings.append("BINARY_RESCALE")
+        scale_info["workingExponents"] = {
+            "response": response,
+            "predictors": dict(zip(names[1:], powers[1:], strict=True)),
+        }
     offsets = np.array([0.0, *[origin(raw[:, j]) for j in range(1, p)]])
     datum = origin(y)
-    raw_condition = np.linalg.cond(raw)
     if datum or offsets.any():
         a.warnings.append("WORKING_ORIGIN")
         raw -= offsets
@@ -121,7 +182,7 @@ def fit(a):
     scale[0] = 1.0
     need(np.all(scale > 0), "RANK_LOSS", "Remove or reconsider a constant design column.")
     x = (raw - center) / scale
-    if raw_condition > 1e8:
+    if not math.isfinite(raw_condition) or raw_condition > 1e8:
         a.warnings.append("RAW_SCALING")
     # Centre the response too, so a large common offset does not contaminate slopes.
     baseline = y.mean()
@@ -183,11 +244,21 @@ def fit(a):
     coefficients = []
     critical = stats.norm.ppf(0.975) if robust else stats.t.ppf(0.975, df)
     for j, (name, coef, u) in enumerate(zip(names, beta, units)):
-        row = dict(term=name, estimate=real(coef), unit=u)
+        # Keep the covariance and test statistic on their working scale.
+        # Standard errors have the same dimension as their coefficients.
+        exponent = response - powers[j]
+        row = dict(term=name, estimate=real(restore(coef, exponent)), unit=u)
         if not perfect and cov[j, j] > 0:
             se = math.sqrt(cov[j, j])
             stat = coef / se
-            row.update(se=se, statistic=stat, interval=[coef - critical * se, coef + critical * se])
+            row.update(
+                se=restore(se, exponent),
+                statistic=stat,
+                interval=[
+                    restore(coef - critical * se, exponent),
+                    restore(coef + critical * se, exponent),
+                ],
+            )
             prob, logp = tail(stat, df, robust)
             probability(row, prob, logp)
         else:
@@ -209,9 +280,9 @@ def fit(a):
         a.point(
             dict(
                 record=record,
-                fitted=yhat + datum,
-                **({"fittedFromOrigin": yhat} if datum else {}),
-                residual=err,
+                fitted=restore(yhat + datum, response),
+                **({"fittedFromOrigin": restore(yhat, response)} if datum else {}),
+                residual=restore(err, response),
                 leverage=lev,
                 cook=influence if math.isfinite(influence) else None,
                 influential=bool(flag),
@@ -220,22 +291,26 @@ def fit(a):
         )
     return dict(
         coefficients=coefficients,
+        **scale_info,
         **(
             {
                 "workingOrigins": {
-                    "response": datum,
-                    "predictors": dict(zip(names[1:], offsets[1:], strict=True)),
+                    "response": restore(datum, response),
+                    "predictors": {
+                        name: restore(offset, power)
+                        for name, offset, power in zip(names[1:], offsets[1:], powers[1:], strict=True)
+                    },
                 }
             }
             if datum or offsets.any()
             else {}
         ),
         covariance="HC3" if robust else "classical",
-        sse=sse,
-        tss=tss,
+        sse=restore(sse, 2 * response),
+        tss=restore(tss, 2 * response),
         residualDf=df,
-        rmse=math.sqrt(sse / n),
-        residualSD=math.sqrt(var),
+        rmse=restore(math.sqrt(sse / n), response),
+        residualSD=restore(math.sqrt(var), response),
         r2=r2,
         adjustedR2=1 - (1 - r2) * (n - 1) / df if tss else None,
         intervalType="Marginal 95% " + ("asymptotic normal" if robust else "Student t"),
@@ -244,8 +319,8 @@ def fit(a):
         scaledCondition=cond,
         rank=rank,
         relativeCutoff=cutoff,
-        orthogonality=orthogonality,
-        qrDifference=disagreement,
+        orthogonality=restore(orthogonality, response),
+        qrDifference=restore(disagreement, response),
         influences=int(flags.sum()),
         null=0,
         alternative="two-sided",

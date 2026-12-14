@@ -50,8 +50,8 @@ def original(c):
         runs.append((v, r, c.export(r), replacement, key))
 
     keep(v, "Correlation", PAIRS, "pearson@1.0.4")
-    keep(v, "Slope", dict(MODEL, method="linear@1.0.2"), "linear@1.0.3")
-    keep(paired_vectors(c, 1200), "HC3", dict(MODEL, method="hc3@1.0.2"), "hc3@1.0.3")
+    keep(v, "Slope", dict(MODEL, method="linear@1.0.2"), "linear@1.0.4")
+    keep(paired_vectors(c, 1200), "HC3", dict(MODEL, method="hc3@1.0.2"), "hc3@1.0.4")
     for name, shift, ref in [("anova", 1560, "F"), ("welch_anova", 1802, "WelchF")]:
         v = rows(c, [(str(g), g * shift + e) for g in (-1, 0, 1) for e in [-1000, 1000] * 256])
         recipe = dict(

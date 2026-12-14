@@ -32,7 +32,16 @@ def compare_fit(out, method, px, py, kind, base):
     constant = kind == "constant"
     assert fit["unit"] == "m" and fit["rank"] == 2 and fit["residualDf"] == 6
     assert fit["covariance"] == ("HC3" if method == "hc3" else "classical")
+    # Orthogonal columns with lengths sqrt(8) and sqrt(8)*2**px.
+    compare(fit["rawCondition"], 1, abs(px))
     compare(fit["scaledCondition"], 1)
+    expected_shift = bool(px or py)
+    assert ("BINARY_RESCALE" in out["warnings"]) == expected_shift
+    if expected_shift:
+        response = py + (1 if constant else 2) if py else 0
+        assert fit["workingExponents"] == dict(response=response, predictors={"x": px})
+    else:
+        assert "workingExponents" not in fit
     compare(fit["sse"], 8 if noisy else 0, 2 * py)
     compare(fit["tss"], 80 if noisy else 0 if constant else 72, 2 * py)
     compare(fit["rmse"], 1 if noisy else 0, py)

@@ -219,8 +219,8 @@ def exercise(chrome, root):
         # distribution versions. A count alone cannot detect a substitution.
         revisions = {
             5: "distribution",
-            4: "pearson",
-            3: "linear hc3 anova welch_anova one",
+            4: "pearson linear hc3",
+            3: "anova welch_anova one",
             2: "covariance paired welch student yuen",
             1: "describe dot mann_whitney signed_rank fisher",
         }
@@ -230,7 +230,7 @@ def exercise(chrome, root):
             for key in names.split()
             for n in range(last)
         }
-        assert sum(len(m["retired"]) for m in catalogue) == len(expected) == 39
+        assert sum(len(m["retired"]) for m in catalogue) == len(expected) == 41
         assert retirements == expected, expected.items() ^ retirements.items()
         # No substitution during rendering. The current version is an explicit choice.
         assert page.evaluate(
