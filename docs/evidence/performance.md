@@ -171,6 +171,36 @@ host policy. Keep the two series separate even if one fails.
   charged 23,035,904 bytes. The maximum allocated size of the empty
   library including temporary files was 110,592 bytes.
 
+### Paired worker memory readings
+
+The initial series at `a20f77f` stopped after launch three. Readiness
+succeeded, but a service measurement was incomplete. A diagnostic
+initially retained every library, then failed at the 34th readiness
+check. A second diagnostic removed each temporary library before
+the next launch. Among 70 launches one report showed resident worker
+memory 8,192 bytes above the sampled high-water mark. The two observations
+came from separate files read at different instants.
+
+The sampler at `29a47f6` reads `VmRSS` and `VmHWM` from a single
+[Linux process status](https://docs.kernel.org/filesystems/proc.html)
+snapshot and rejects inconsistent pairs. Process counts use unique
+[control group members](https://docs.kernel.org/admin-guide/cgroup-v2.html#processes).
+RSS accounting can be imprecise. Compare the peak charge of the
+whole cgroup as well. All 70 diagnostic launches passed with the new
+reader and per-launch cleanup. Those checks are separate from the
+timed series. The original missing sample cannot be reconstructed.
+
+The new [20 recorded launches](cold-a20f77f.jsonl) used that sampler
+and the [same arm64 application image](disconnected.md#sampling-service-lifetimes-during-a-replacement)
+in the disconnected VM with warm filesystem caches. Readiness took
+0.586 s at the median, 0.647 s at p95 and 0.711 s maximum. Over all
+launches including idle, service CPU time since launch summed to
+9.733 s. Peak sampled tree RSS was 103,636,992 bytes and the peak
+cgroup charge was 52,334,592 bytes. Empty storage reached 110,592
+bytes. Only the coordinator remained at both endpoints of the 300.004 s
+idle interval. It used 0.347825 CPU seconds, about 0.116% of a core.
+Final RSS was 31,256,576 bytes. Final cgroup charge was 22,937,600 bytes.
+
 ### Native Apple silicon
 
 [Twenty fresh starts](cold-mac-8463f08.jsonl) at `8463f08` used harness
@@ -205,6 +235,24 @@ observations, mixed builds in native measurements, invalid counters
 and excessive memory. Historical Linux records lack individual build
 IDs and report the allocated catalogue, journal, objects, staging
 and scratch separately.
+
+### Apple silicon after the fitted comparison update
+
+The [20 native starts](cold-mac-a20f77f.jsonl) at `a20f77f` used the
+same 16 GiB M1 Pro with the laptop profile. The executable digest was
+`1c10d404745f007ffd964cd0b5ed7787f44e73739266e2b223bec1ba433db27e`.
+The host had at least 14,076,588,032 free bytes. Each empty library
+used 102,400 bytes. Readiness took 0.520 s at the median and 0.663 s at
+p95, with a maximum of 0.739 s. The highest ready RSS was 31,703,040
+bytes. The highest process high-water mark was 63,930,368 bytes.
+Cumulative subprocess CPU time including idle was 10.458 s.
+
+Across 300 samples in 300.065 s after the final launch, the monitor
+observed no worker. Coordinator RSS peaked at 30,146,560 bytes during
+this period and ended at 16,203,776 bytes. Total idle CPU time was
+0.138963 s, about 0.046% of one core. No browser, no configured provider
+and loopback only for LiteCompute. Other tests ran concurrently.
+The host could reach the network and filesystem caches were retained.
 
 ## Baseline timings
 
