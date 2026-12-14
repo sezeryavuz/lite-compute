@@ -31,7 +31,7 @@ def core(estimates):
     )
 
 
-def diagnostic(c, v, package, expected, delta, index):
+def changed_run(c, v, package, expected, delta, index):
     label = "diagnostics.jsonl"
     rows = [json.loads(line) for line in package[0][label].splitlines()]
     assert len(rows) == 41 and all(row["value"] == expected for row in rows)
@@ -68,7 +68,11 @@ def diagnostic(c, v, package, expected, delta, index):
         diagnosticDraft=c.post("/datasets/" + v["dataset"] + "/drafts", data)["id"],
     )
     _, header = c.call("POST", "/replays/preview", req)
-    result = c.wait(c.post("/replays", req, match=header["ETag"]))
+    return c.wait(c.post("/replays", req, match=header["ETag"]))
+
+
+def diagnostic(c, v, package, expected, delta, index, rule="exact count"):
+    result = changed_run(c, v, package, expected, delta, index)
     report = result["verification"]
     detail = report["diagnostics"]
     assert report["cache"] is False and report["first"] == ("diagnostics" if index >= 40 else "core")
@@ -82,9 +86,14 @@ def diagnostic(c, v, package, expected, delta, index):
         assert estimates["changed"] == 1
         (sample,) = estimates["sample"]
         assert sample["path"] == f"estimates/values/{index}"
-        if sample["within"] or estimates["failed"] != 1:
+        if sample["rule"] != rule or sample["within"] or estimates["failed"] != 1:
             return False
-    return report["state"] == "different" and detail["failed"] == 1 and not item["within"]
+    return (
+        report["state"] == "different"
+        and detail["failed"] == 1
+        and not item["within"]
+        and item["rule"] == rule
+    )
 
 
 def run(c):
@@ -112,8 +121,23 @@ def run(c):
         for index in (0, 40):
             results.append(diagnostic(c, v, original, median, delta, index))
         assert c.export(study) == original
+    # A fair binomial has exactly one all-failure sequence. Double
+    # its tiny probability without changing the accompanying log value.
+    v = probabilities(c, [0.0] * 41)
+    recipe = dict(
+        method=method_id("distribution"),
+        floatReview=True,
+        response="target",
+        distribution="binom",
+        operation="cdf",
+        parameters=dict(n=80, probability=0.5),
+    )
+    study = c.fit(v, recipe)
+    prob = 2.0**-80
+    assert study["result"]["estimates"]["values"] == [prob] * 40
+    results.append(diagnostic(c, v, c.export(study), prob, prob, 40, "absolute log probability"))
     assert all(results), results
-    print("All four count changes refused in the preview and later rows")
+    print("Four count changes and a doubled probability refused in the preview and later rows")
 
 
 if __name__ == "__main__":
