@@ -3,7 +3,11 @@ package provider
 
 import (
 	"bytes"
+	"context"
+	"io"
+	"net/http"
 	"testing"
+	"time"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
@@ -60,5 +64,53 @@ func TestSearchPageBoundary(t *testing.T) {
 				t.Fatal("page navigation")
 			}
 		}
+	}
+}
+
+func TestAmbiguousPageCostsOneAttemptWithoutGrantingReview(t *testing.T) {
+	p, now := setup(t)
+	calls := 0
+	p.wire = wireFunc(func(req *http.Request) (*http.Response, error) {
+		calls++
+		if calls == 1 {
+			return (fixture{}).RoundTrip(req)
+		}
+		if calls != 2 || req.URL.Query().Get("page") != "2" {
+			t.Fatal("unexpected follow-up")
+		}
+		record, _, _ := openExample()
+		record["id"] = 2
+		body := Canon(Map{"hits": Map{"hits": []Map{record, record}}})
+		return &http.Response{StatusCode: 200, ContentLength: int64(len(body)), Body: io.NopCloser(bytes.NewReader(body)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+	})
+	a := Action{Op: "search", Term: "sample", Page: 1, Size: 10}
+	request := func() (Map, *Fault) {
+		view, f := p.Preview("owner", a)
+		if f != nil {
+			t.Fatal(f)
+		}
+		page, _, f := p.Do(context.Background(), "owner", view["confirmation"].(string), a)
+		return page, f
+	}
+	first, f := request()
+	if f != nil || first["nextPage"] != 2 {
+		t.Fatal("first page", f)
+	}
+	a.Search = first["searchId"].(string)
+	a.Page = 2
+	*now = now.Add(3 * time.Second)
+	if out, f := request(); f == nil || f.Code != "METADATA" || out != nil {
+		t.Fatal("ambiguous page")
+	}
+	if _, ok := p.records[recordKey{"owner", "2"}]; ok || p.searches[a.Search].next != 2 {
+		t.Fatal("review changed")
+	}
+	retry, f := p.Preview("owner", a)
+	if f != nil || retry["searchRemaining"] != 2 {
+		t.Fatal("review retry", f)
+	}
+	u := p.Status("owner")["usage"].(usage)
+	if calls != 2 || u.Metadata != 2 || u.Pending != 0 || u.Files != 0 || u.Bytes != 0 {
+		t.Fatal("wrong accounting")
 	}
 }

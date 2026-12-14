@@ -169,17 +169,24 @@ func project(b []byte, a Action) (Map, *Fault) {
 			Next string `json:"next"`
 		} `json:"links"`
 	}
-	if json.Unmarshal(b, &page) != nil || len(page.Hits.Hits) > a.Size {
+	if json.Unmarshal(b, &page) != nil || page.Hits.Hits == nil || len(page.Hits.Hits) > a.Size {
 		return nil, bad
 	}
-	var rows []Record
+	// Check identity before filtering. A hidden duplicate can contradict
+	// the public copy, and only one review can be bound to a record ID.
+	rows := make([]Record, 0, len(page.Hits.Hits))
+	seen := make(map[int64]bool, len(page.Hits.Hits))
 	for _, hit := range page.Hits.Hits {
+		if !ValidRecordID(strconv.FormatInt(hit.ID, 10)) || seen[hit.ID] {
+			return nil, bad
+		}
+		seen[hit.ID] = true
 		if r, ok := hit.safe(); ok {
 			rows = append(rows, r)
 		}
 	}
 	response := Map{"results": rows, "page": a.Page, "searchId": a.Search, "providerRemaining": "unknown", "cacheAgeSeconds": 0}
-	if page.Links.Next != "" {
+	if page.Links.Next != "" && a.Page < 100 {
 		response["nextPage"] = a.Page + 1
 	}
 	return response, nil
