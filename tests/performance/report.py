@@ -183,6 +183,10 @@ def pressure(records):
             assert row["reclaimBytes"] == 896 * MIB
             count = row["reclaimEvents"]
             assert type(count) is int and count >= previous
+            if "reclaimBefore" in row:
+                assert 0 <= row["reclaimBefore"] < count
+                if previous:
+                    assert row["reclaimBefore"] == previous
             previous = count
     if reclaim:
         return dict(highBytes=896 * MIB, finalHighEvents=previous)
@@ -190,6 +194,16 @@ def pressure(records):
 
 
 def spill(records):
+    if any("binary" in r or "image" in r or "instruments" in r for r in records):
+        keys = ["binary", "instruments"]
+        if any("charges" in r or "image" in r for r in records):
+            keys.append("image")
+            assert all("charges" in r for r in records)
+        for name in keys:
+            assert re.fullmatch("[a-f0-9]{64}", records[0][name])
+            assert len({r[name] for r in records}) == 1
+        if any("reclaimBytes" in r for r in records):
+            assert all("reclaimBefore" in r for r in records)
     policy = pressure(records)
     combined = []
     names = ["upload", "validate", "designLimit", "filter", "group", "sort"]

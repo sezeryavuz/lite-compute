@@ -78,6 +78,25 @@ def spill_guards():
     path = Path(__file__).resolve().parents[2] / "docs/evidence/spill-linux-96218f9.jsonl"
     series = [json.loads(line) for line in path.read_bytes().splitlines()]
     assert spill(series)["reclaim"] == dict(highBytes=896 * MIB, finalHighEvents=210863)
+    measured = deepcopy(series)
+    before = 0
+    for row in measured:
+        row.update(binary="1" * 64, image="2" * 64, instruments="3" * 64, reclaimBefore=before)
+        before = row["reclaimEvents"]
+    assert spill(measured) == spill(series)
+    for name, value in (
+        ("binary", "d" * 64),
+        ("image", "x"),
+        ("instruments", "4" * 64),
+        ("reclaimBefore", 1),
+    ):
+        damaged = deepcopy(measured)
+        damaged[7][name] = value
+        try:
+            spill(damaged)
+        except AssertionError:
+            continue
+        raise AssertionError(("Mixed observations accepted", name))
     for fault in (
         "charges",
         "cgroupPeak",

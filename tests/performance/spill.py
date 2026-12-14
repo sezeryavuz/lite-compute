@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -79,9 +80,23 @@ def charged():
     )
 
 
+def identity(executable):
+    """Read the pinned Go build ID and digest before timing the study."""
+    with Path(executable).open("rb") as f:
+        header = f.read(8192)
+        (revision,) = re.findall(
+            rb'(?:Go\x00\x00|Go build ID: ")(?:linux|darwin)-(?:amd64|arm64)-([0-9a-f]{40})(?![0-9a-f])',
+            header,
+        )
+        f.seek(0)
+        binary = hashlib.file_digest(f, "sha256").hexdigest()
+    return dict(revision=revision.decode("ascii"), binary=binary)
+
+
 def run():
     container = os.getenv("LC_SPILL_CGROUP") == "1"
     charges = {}
+    build = identity(sys.argv[1]) if os.getenv("LC_SPILL_SERIES") == "1" else {}
 
     def record(stage):
         if container:
@@ -96,7 +111,7 @@ def run():
             assert not large and charged()["limit"] == 2**30
         digest, sums = generate(file)
         record("source")
-        emit(profile=profile, raw=digest, sourceBytes=file.stat().st_size, free=free)
+        emit(profile=profile, raw=digest, sourceBytes=file.stat().st_size, free=free, **build)
         cpu = usage()[0]
         elapsed = {}
 

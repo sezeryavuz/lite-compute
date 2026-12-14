@@ -72,6 +72,44 @@ python3 -IB tests/science/spill_bytes.py --large | cmp - testdata/spill-bytes-la
 python3 -B tests/performance/guards.py
 ```
 
+### Capture a new spill series
+
+Use a build stamped with its full Git revision. The runner checks the
+Go build ID, hashes the executable and measurement code, and starts
+a new process and library per trial. Redirect output to a **new** file
+in private test storage. Recompute the report there. An interruption
+or an incomplete warm-up cannot produce a passing report. With `--smoke`
+the runner stops after one trial and makes no series assessment.
+
+```sh
+python3 -B tests/performance/spill_series.py "$exe" > "$work/native.jsonl"
+python3 -B tests/performance/report.py "$work/native.jsonl"
+python3 -B tests/performance/spill_series.py "$exe" --large > "$work/large.jsonl"
+python3 -B tests/performance/report.py "$work/large.jsonl"
+```
+
+The Docker variant requires a disposable local Linux cgroup v2 guest
+with the cgroupfs driver, the image already present, no swap and
+`LC_DISPOSABLE_STORAGE` set on a separate test volume with at least
+5 GiB free. Make the test directory private and provide the marker
+described above. The launcher needs permission to create one child
+directory per trial writable by UID 65532. Only that directory and
+the read-only test inputs are mounted. The container gets two CPUs,
+a 1 GiB maximum, its own cgroup namespace and no network.
+
+```sh
+python3 -B tests/performance/spill_series.py lite-compute-dev:local > "$work/maximum.jsonl"
+python3 -B tests/performance/report.py "$work/maximum.jsonl"
+```
+
+To reproduce the [earlier reclaim test](#spill-with-earlier-reclaim)
+use a separate file and add `--reclaim` to the runner. A dedicated,
+otherwise empty parent `/sys/fs/cgroup/lite-compute-dev-spill` with
+the memory controller enabled and `memory.high` set to 939524096
+must already exist in the guest. The script reads that setting and
+the local counters before and after each trial. It never changes
+host policy. Keep the two series separate even if one fails.
+
 ## Cold starts
 
 * [ba38ad6](cold-ba38ad6.jsonl) with harness `be0986e`. Median 1.890 s,
