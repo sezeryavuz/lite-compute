@@ -122,6 +122,7 @@ spill_hashes = {
     "spill-mac-f301b41": "28837c421ecb5281db3416d423f2c740544fb702c8b693c4f1ab2834ee9a2e75",
     "spill-raw-linux-6b939a1": "b7d2d2a21c1d25d20ed2f75b34c88261ecc3f25e6521376acec82058d0fb53ac",
     "spill-raw-linux-6cd644f": "03ec437ba9231f9761472787d83bb170cdbb1bd43baf1eba6b79ffaa21278a6e",
+    "spill-raw-linux-3fdeddc": "03f646e1010212e7208223d65387c2fea1410891500acbca53defb38a86dee3e",
 }
 
 

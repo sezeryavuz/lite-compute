@@ -2021,3 +2021,77 @@ uses the last cumulative reading in each fresh container, checking
 earlier readings for regressions. Older records without CPU counters
 report `cpu: null`. `tests/performance/guards.py` exercises 20 incorrect
 peak, CPU and event sequences.
+
+## Spill after verified original reads
+
+The [31 trials at 3fdeddc](spill-raw-linux-3fdeddc.jsonl) used one fresh
+container per trial in the [dedicated disk setup](#spill-on-a-dedicated-virtual-disk).
+The guest had three virtual CPUs, 4 GiB of memory, no swap and loopback
+only. The host was a 16 GiB M1 Pro. Other tasks ran concurrently. We
+retained the host cache and power settings. Each container saw a quota of
+200,000 µs per 100,000 µs period and a memory limit of 1,073,741,824 bytes.
+The peak includes charged cache, kernel memory, client and fixture
+generation. Docker warned that the separate swap limit was unavailable.
+Every run checked that there was no active swap device.
+
+The [original reader](rebuild.md#verifying-the-original-reader-on-linux-arm64)
+now asks Linux to release pages after verification and use. An upload
+still has to fit before that hint can help. The comparison uses the
+[earlier series](#repeating-the-spill-series-with-measured-cpu-limits) on
+the same type of disk. The results do not isolate that one change or
+establish a guarantee about cache eviction.
+
+| Measurement across 31 trials | `6cd644f` | `3fdeddc` |
+| --- | ---: | ---: |
+| Largest file charge just after validation, bytes | 547,315,712 | 33,837,056 |
+| Largest total charge just after validation, bytes | 588,611,584 | 77,025,280 |
+| Maximum cgroup peak, bytes | 1,073,741,824 | 977,993,728 |
+| Minimum measured headroom, bytes | 0 | 95,748,096 |
+| Trials reaching the cap | 30 | 0 |
+| Cumulative `max` events | 17,394 | 0 |
+
+All 31 new trials stayed below the ceiling. No `high`, `max`, OOM or kill
+events were recorded. The first two rows are point samples and can occur
+in different trials. The maximum lifetime charge was already visible at
+the end of validation. The new result leaves **91.3 MiB** of measured
+headroom. The [buffered loop failure](#buffered-loop-storage-after-windowed-writes)
+remains a separate result.
+
+Each input had 1,500,000 records, 20 fields and 390,000,070 bytes. The
+192 MiB query buffer forced spill. Validation, the 15,000-row filter,
+100 group totals and full ordering matched the independent digests.
+The dense design was always refused in under 0.362 s. Every stage
+met the 110 s target. Durations are seconds. Median, nearest-rank p95 and
+maximum exclude the single warm-up.
+
+| Stage | Warm-up | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| Upload | 0.547 | 0.566 | 0.661 | 0.835 |
+| Validate | 20.768 | 21.138 | 22.390 | 22.490 |
+| Filter | 7.958 | 7.688 | 8.406 | 8.745 |
+| Group | 2.328 | 2.523 | 2.801 | 2.902 |
+| Sort | 16.510 | 16.847 | 18.250 | 18.977 |
+
+The 30 timed trials consumed 1,499.877 child CPU seconds after
+source generation. Peak sampled service and worker RSS was 527,446,016
+bytes combined. The largest sampled worker was 496,922,624 bytes.
+The separate process high water reading was 496,766,976 bytes. Each
+trial started with at least 9,606,733,824 free bytes. The library
+reached 722,345,984 bytes while working and 423,489,536 at rest.
+Scratch reached 309,235,712 bytes, including up to 59,871,232 spill
+bytes. Staging reached 390,004,736 bytes. Both were empty at the end.
+
+* Revision `3fdeddcf4b17524b465f40c393a8375a4c44b9cf`
+* Image ID `02098906329fdb1a1f45dd2e513fb22ac791a44c4d1e3d42b925520b120bd7a7`
+* Executable SHA-256 `ec38fc8b1b6c1ff33e3f028698b5731b7d77bcc7511243897f162449f1d9a5fc`
+* Measurement sources SHA-256 `e1567d988faec8ecb5c523967884ad824fec1c780f5333b0c88f7d19e33b1c06`
+
+To reproduce the summary and test pressure accounting, run the following
+from the project directory. The last command checks that earlier failures
+are still detected.
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/spill-raw-linux-3fdeddc.jsonl
+python3 -B tests/performance/guards.py
+python3 -B tests/performance/exceeded.py
+```

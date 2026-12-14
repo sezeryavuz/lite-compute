@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Original reads and spill on ext4 at 3fdeddc | 3fdeddc | passed | [Dedicated disk](evidence/performance.md#spill-after-verified-original-reads), one warm-up and 30 timed runs at two CPUs and one GiB. Sort p95 18.250 s. Peak 977,993,728 bytes including client. No pressure events. `report.py` reproduced the guest summary, `guards.py` and `exceeded.py` preserved earlier failures. |
 | Diagnostic pages at 362347a | 362347a | passed | [Twelve scripts](api.md#read-a-diagnostic-page) on macOS arm64. `overview`, `interface` and ten browser scripts. 176 long labels crossed the page limit with exact correspondence to the export. Position 41 opened record 44. Paired navigation used contrast order on both layouts. Go race checks and vet passed for the API and catalogue. |
 | Overview number format at 362347a | 362347a | failed | The enhanced `overview_browser` from 8a89290 expected a refusal after substituting `-1/1/1` for a block minimum. The earlier browser accepted this malformed fraction after checking only the first two parts. |
 | Residual endpoints at 8a89290 | 8a89290 | passed | [Endpoint checks](api.md#locate-unusual-fitted-rows) on Apple silicon. `browser`, `overview_browser`, `line_browser`, `overview` and `make check`. Fifteen altered overviews and twelve substituted pages refused. Flat and signed ties, HC3 and final observation checked. Lint and formatting passed. 66 operations and 163 local schemas verified. |
