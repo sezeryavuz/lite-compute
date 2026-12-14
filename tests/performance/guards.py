@@ -353,7 +353,85 @@ def large_spill_guards():
     print("Large study timing sample, three extra drills, exact limits and private cgroup checks passed")
 
 
+def linux_cold_guards():
+    path = Path(__file__).resolve().parents[2] / "docs/evidence/cold-6b939a1.jsonl"
+    rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+
+    def refused(series):
+        try:
+            cold(series)
+        except (KeyError, AssertionError, ValueError):
+            return
+        raise AssertionError("Unexpected or contradictory idle measurement accepted")
+
+    for k, v in (("peakRSS", 64 * MIB + 1), ("workers", 1), ("samples", 1), ("extra", "synthetic")):
+        changed = deepcopy(rows)
+        changed[-3]["idle"][k] = v
+        refused(changed)
+    for i in range(0, 40, 2):
+        rows[i].update(
+            platform="linux-arm64", profile="small", revision="c" * 40, binary="f" * 64, image="e" * 64
+        )
+    # One second per observation with 300 microseconds of service CPU.
+    trace = [[i * 10**9, i * 300, 22 * MIB, 21 * MIB, 0] for i in range(301)]
+    trace[123][2] = 64 * MIB
+    trace[17][3] = 25 * MIB
+    rows[-3]["idle"] = {"readings": trace}
+    result = cold(rows)
+    assert not result["exceeded"] and result["platform"] == "linux-arm64"
+    assert result["idle"] == dict(
+        interval=300,
+        rss=22 * MIB,
+        cgroup=21 * MIB,
+        cpuSeconds=0.09,
+        fraction=0.09 / 300,
+        samples=301,
+        workers=0,
+        peakRSS=64 * MIB,
+        peakCgroup=25 * MIB,
+        maxGapNs=10**9,
+    )
+    trace[123][2] += 1
+    assert cold(rows)["exceeded"] == ["idleRSS"]
+    trace[123][2] -= 1
+    for change in [
+        lambda r: r[0].pop("image"),
+        lambda r: r[16].update(binary="0" * 64),
+        lambda r: r[14].update(image="0" * 64),
+        lambda r: r[20].update(profile="laptop"),
+        lambda r: r[22].update(revision="0" * 40),
+        lambda r: r[30].update(platform="linux-amd64"),
+        lambda r: r[-3]["idle"].update(cpuSeconds=0),
+        lambda r: r[-3]["idle"]["readings"].pop(90),
+        lambda r: r[-3]["idle"]["readings"][45].pop(),
+    ]:
+        changed = deepcopy(rows)
+        change(changed)
+        refused(changed)
+
+    for i, field, value in [
+        (0, 0, 1),
+        (0, 1, 1),
+        (1, 0, 0),
+        (8, 1, 1),
+        (17, 3, 128 * MIB),
+        (30, 2, 0),
+        (50, 0, False),
+        (110, 1, 0.0),
+        (100, 4, 1),
+        (133, 4, False),
+        (300, 0, 300 * 10**9 - 1),
+        (300, 0, 310 * 10**9),
+        (300, 1, 6000000),
+    ]:
+        changed = deepcopy(rows)
+        changed[-3]["idle"]["readings"][i][field] = value
+        refused(changed)
+    print("Checked 301 idle samples, a one-byte RSS excess and 26 changed startup records")
+
+
 def cold_guards():
+    linux_cold_guards()
     path = Path(__file__).resolve().parents[2] / "docs/evidence/cold-08612c0.jsonl"
     series = [json.loads(line) for line in path.read_bytes().splitlines()]
     assert not cold(series)["exceeded"]
