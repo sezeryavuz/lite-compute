@@ -147,6 +147,8 @@ def bindings(c, page):
     expect(caption).to_contain_text(end["recipe"]["method"])
     expect(caption).to_contain_text("7 present · 4 selected · 4 used")
     expect(choice.locator("option")).to_contain_text("7 present · 6 selected · 5 used")
+    expect(page.locator("#chosenReference")).to_contain_text("7 present · 6 selected · 5 used")
+    expect(page.locator("#chosenReference")).to_contain_text(start["recipe"]["method"])
     narrow(page)
 
     # Every reference comes from the requested dataset. A damaged or
@@ -324,7 +326,9 @@ def incomplete(c, page):
     submit(page, "#checkDifference")
     ready(page)
     reference.select_option(r["id"])
+    expect(page.locator("#chosenReference")).to_contain_text(r["id"][:8])
     reference.select_option(changed["id"])
+    expect(page.locator("#chosenReference")).to_contain_text(changed["id"][:8])
     restore(page)
     expect(detail).to_be_empty()
     enter(page, "Compare with current")

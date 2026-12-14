@@ -573,31 +573,24 @@ async function loadComparison(target,reference,current,automatic=false){
 
 async function selectReference(r,offset=0){
   const box=$("#comparison");
-  // The pager and Compare runs can issue separate requests. Only the
-  // active page may replace a reference or report a failed read.
-  const pending=document.createElement("p");
-  pending.setAttribute("role","status");
-  pending.textContent="Loading saved runs…";
-  box.replaceChildren(pending);
-  let items;
-  try{
-    ({items}=await get("/runs?dataset="+r.dataset+"&offset="+offset+"&limit=11"));
-    if(!pending.isConnected)return;
-    if(!Array.isArray(items))throw new Error("The list of saved runs is unavailable.");
-  }catch(err){
-    if(!pending.isConnected||err.abandoned)return;
-    pending.textContent="Saved runs unavailable. Use Compare runs to retry.";
-    throw err;
-  }
+  const items=await savedRuns(box,r.dataset,offset,11);
+  if(!items||!box.isConnected)return;
   const rows=items.slice(0,10).filter(x=>x.id!==r.id);
   box.innerHTML=panel('<h2>Choose a reference</h2><p>Current run · '+esc(runName(r))+'</p>'+
     (rows.length?select("reference","Reference run",rows.map(x=>[x.id,runName(x)+" · "+dayStamp(x.created)]))+
+      '<p id="chosenReference" aria-live="polite"></p>'+
       button("checkDifference","Compare with current",true):"<p>No other saved runs on this page.</p>")+
     pager("ref",offset,items.length>10)+'<div id="difference"></div>');
   turnPage("ref",offset,10,n=>selectReference(r,n));
   if(!rows.length)return;
   const reference=$("#reference"),target=$("#difference");
-  reference.onchange=()=>target.replaceChildren();
+  function chosen(){
+    target.replaceChildren();
+    // A native select may truncate a long method and the inclusion counts.
+    $("#chosenReference").textContent="Reference · "+reference.selectedOptions[0].text;
+  }
+  reference.onchange=chosen;
+  chosen();
   bind("#checkDifference",()=>loadComparison(target,reference.value,r));
   reference.focus();
 }

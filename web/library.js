@@ -167,26 +167,88 @@ async function versionPage(d,offset=0){
   });
   turnPage("versions",offset,4,n=>versionPage(d,n));
 }
-function runName(r){
-  return smallID(r.id)+" · "+r.method+" · "+smallID(r.version);
+function runPopulation(c){
+  return c.total.toLocaleString("en")+" present · "+c.selected.toLocaleString("en")+
+    " selected · "+c.used.toLocaleString("en")+" used";
 }
+function runName(r){
+  return smallID(r.id)+" · "+(r.recipe?.method||r.method)+" · "+smallID(r.version)+
+    " · "+runPopulation(r.result?.counts||r.counts);
+}
+
+// A version filter, history page and saved record can all be requested
+// from one view. Only the latest choice in that panel may change it.
+const activeReads=new WeakMap();
+function beginRead(box){
+  const ticket=Symbol();
+  activeReads.set(box,ticket);
+  return ()=>box.isConnected&&activeReads.get(box)===ticket;
+}
+
+function validHistory(items,dataset,limit,version){
+  const id=s=>typeof s==="string"&&/^[A-Z2-7]{26}$/.test(s);
+  const natural=n=>Number.isSafeInteger(n)&&n>=0;
+  return Array.isArray(items)&&items.length<=limit&&items.every(r=>{
+    const c=r?.counts;
+    return id(r?.id)&&id(r.version)&&r.dataset===dataset&&(!version||r.version===version)&&
+      typeof r.method==="string"&&r.method.length>0&&natural(r.created)&&r.created<=8640000000000&&
+      c&&[c.total,c.selected,c.used].every(natural)&&c.used<=c.selected&&c.selected<=c.total;
+  })&&new Set(items.map(r=>r.id)).size===items.length;
+}
+
+async function savedRuns(box,dataset,offset,limit,version="",retry){
+  const current=beginRead(box);
+  const pending=document.createElement("p");
+  pending.setAttribute("role","status");
+  pending.textContent="Loading saved runs…";
+  box.replaceChildren(pending);
+  try{
+    const page=await get("/runs?dataset="+dataset+"&offset="+offset+"&limit="+limit+(version?"&version="+version:""));
+    if(!current())return;
+    if(!validHistory(page?.items,dataset,limit,version))throw new Error("The list of saved runs is unavailable.");
+    return page.items;
+  }catch(err){
+    if(!current()||err.abandoned)return;
+    pending.textContent=retry?"Saved runs unavailable.":"Saved runs unavailable. Use Compare runs to retry.";
+    if(retry){
+      box.insertAdjacentHTML("beforeend",button("retryHistory","Retry history"));
+      bind("#retryHistory",retry);
+    }
+    throw err;
+  }
+}
+
+async function inspectSaved(box,d,row){
+  const current=beginRead(box);
+  let run,v;
+  try{
+    [run,v]=await Promise.all([get("/runs/"+row.id),get("/versions/"+row.version)]);
+  }catch(err){
+    if(!current())return;
+    throw err;
+  }
+  if(!current())return;
+  if(run?.id!==row.id||run.dataset!==d.id||run.version!==row.version||v?.id!==row.version||
+    v.dataset!==d.id||run.created!==row.created||run.recipe?.method!==row.method||
+    ["total","selected","used"].some(k=>run.result?.counts?.[k]!==row.counts[k]))
+    throw new Error("The run does not match this history entry. Refresh the study before opening it.");
+  await result(run,d,v);
+}
+
 async function runPage(d,offset=0,version=""){
   const box=$("#history");
-  const {items}=await get("/runs?dataset="+d.id+"&limit=7&offset="+offset+(version?"&version="+version:""));
-  if(!box.isConnected)return;
+  const items=await savedRuns(box,d.id,offset,7,version,()=>runPage(d,offset,version));
+  if(!items||!box.isConnected)return;
   const rows=items.slice(0,6);
   box.innerHTML=(version?'<p>Version '+esc(smallID(version))+'</p>'+button("allRuns","Show all runs"):"")+
     (rows.length?rows.map((r,i)=>'<article><h3>'+esc(r.method)+'</h3><p>Version '+esc(smallID(r.version))+' · '+
-    r.counts.used.toLocaleString("en")+' used · '+dayStamp(r.created)+'</p>'+
+    runPopulation(r.counts)+' · '+dayStamp(r.created)+'</p>'+
     (r.reviewLevels?'<p class="notice">Review numeric levels</p>':r.reviewFilter?'<p class="notice">Review filter precision</p>':r.reviewUnits||r.reviewKeys||r.reviewSpread?reviewBadge(r):r.reviewSampling?'<p class="notice">Review sampling keys</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
       r.verification?'<p>Recorded replay · '+esc(r.verification)+'</p>':"")+
     button("run"+i,"Inspect "+smallID(r.id))+'</article>').join(""):"<p>No saved runs here yet. Select a version to begin.</p>")+
     pager("runs",offset,items.length>6);
   if(version)bind("#allRuns",()=>runPage(d));
-  rows.forEach((r,i)=>bind("#run"+i,async()=>{
-    const [run,v]=await Promise.all([get("/runs/"+r.id),get("/versions/"+r.version)]);
-    if(box.isConnected)await result(run,d,v);
-  }));
+  rows.forEach((r,i)=>bind("#run"+i,()=>inspectSaved(box,d,r)));
   turnPage("runs",offset,6,n=>runPage(d,n,version));
 }
 async function jobPage(d,offset=0){
