@@ -77,6 +77,8 @@ Move the **Predictor position** slider in **Compare the fitted lines**. At 4 s t
 
 ![The fifth distance changes from 8 to 9 m. At 4 s the dashed reference fit is 8 m and the solid current fit is 8.6 m. Both use five observations.](docs/assets/correction.png)
 
+For an [exact summary of the same distances](docs/api.md#compare-two-exact-summaries), keep the five available readings in the 0–5 s window. Correcting the last pair raises the mean from 4 to 4.2 m. The sum rises from 20 to 21 m.
+
 ### Compare two independent groups
 
 In **Assay**, review the category correction and the conversion from µg/L to mg/L. Freeze the prepared table. Confirm the synthetic sampling design and select common complete cases. One control leaves nine specimens. Two missing values leave three in A and four in B. The Welch difference **B − A = 2 mg/L** has a 95% interval of approximately **−0.347 to 4.347 mg/L**, with 5 degrees of freedom and a two-sided p-value near 0.0800. The interval includes zero.
@@ -86,6 +88,8 @@ In **Assay**, review the category correction and the conversion from µg/L to mg
 Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep the specimen rule and add **sample** → **Different from** → `008`. Mark the choice as exploratory, review the design, then preview and run. The selection drops to eight and the analysis to six. **What changed?** shows group B losing one observation and the difference falling to **1.333333 mg/L**. Compare both intervals before interpreting the shift.
 
 For categorical data, [inspect the full table](docs/methods/population.md#inspect-a-long-result) or [follow a corrected response](docs/api.md#one-corrected-response). One correction can change percentages in groups whose counts stayed the same.
+
+[Check which pairs contribute to a test](docs/api.md#when-an-exact-test-becomes-unavailable). A zero difference can leave the rank-biserial correlation unchanged while making an exact test unavailable.
 
 [Compare correlations across versions](docs/api.md#compare-associations-after-one-correction). Correcting one temperature changes 15 pairs in a 16-column study. Find the variable and see why one tie moves two ranks.
 

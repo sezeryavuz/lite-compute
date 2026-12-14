@@ -414,6 +414,89 @@ Check `before.reference` and `after.reference` as well as `event`,
 `rows`, `columns` and the two recipes. A summary receipt omits those
 labels and cannot establish comparability.
 
+## Compare two exact summaries
+
+Choose the same measurement in two **Exact summary** runs, then
+**Compare runs**. The last column subtracts the reference from the
+current value. Exact fractions remain visible for values that need
+more than six decimal places. Compare the used and missing counts
+before interpreting the change.
+
+* In Motion, select time 0 through 5 s and choose **Use available
+  values**. The five distances sum to 20 m and average 4 m. Correct
+  record 5 from 8 to 9 m. The sum increases by 1 m and the mean
+  increases by 0.2 m.
+* Starting again from the original, keep times 1 through 4 s. The
+  sum stays at 20 m. Removing the zero from the denominator raises
+  the mean to 5 m. With no time filter and the original missing
+  value excluded, the mean is 25/3 m. Changing only the 6 s value
+  leaves the 0–5 s summary unchanged.
+* In the [precision example](../tests/contract/exact_changes.py),
+  all 1,000 values start at 999999999 m. Increase only the last
+  reading by 0.000001 m. The mean rises by 1/1000000000 m. Both
+  means round to the same binary64 value.
+
+Read `min`, `max`, `sum` and `mean` as fractions in both estimates
+returned by `GET /api/v1/runs/{id}/compare?with={other}`. Check
+the declared unit, `n` and `missing`. Reversing the comparison
+changes the sign of each nonzero difference. Changing the unit calls
+for a separate review. The [browser test](../tests/contract/exact_changes_browser.py)
+checks both orders and an edit outside the selection.
+
+## When an exact test becomes unavailable
+
+A point estimate can stay the same even when a test becomes ineligible.
+Compare two signed-rank runs for the same four units. Each unit has
+a measurement at visits A and B. The ordered differences A minus B
+are 1, 2, 3 and 4 m. Correct the last A reading from 5 m to 1 m,
+equal to its B reading. Confirm symmetry and round differences to
+zero decimal places with half-even rounding in both recipes.
+
+| Saved quantity | Reference | Current |
+| --- | ---: | ---: |
+| Complete pairs | 4 | 4 |
+| Zero differences | 0 | 1 |
+| Ranked pairs | 4 | 3 |
+| Positive rank sum | 10 | 6 |
+| Negative rank sum | 0 | 0 |
+| Rank-biserial correlation | 1 | 1 |
+| Two-sided p | 2/16 | Withheld |
+
+Before the edit two of the 16 equally likely sign assignments under
+the null are as extreme as the observed one. After the edit the
+Wilcox rule omits a zero difference. This method requires no zeros or
+ties for the exact test and at least 20 nonzero pairs for the
+approximation. A withheld p-value is unavailable. It says nothing
+about evidence for or against the null. Changing the rounding rule
+requires a separate inspection.
+
+In **Compare runs**, check **Rank calculations** for the calculation
+used and the number of observations contributing. For independent
+groups, reversing the contrast reverses which group must exceed the
+other. A tie gives half credit. In the [six-observation example](../tests/contract/contrast_changes.py)
+changing (1, 2, 3) to (1, 2, 4) against (4, 5, 6) raises U from
+0 to 0.5 and the estimated probability from 0 to 1/18. The tie
+prevents the exact calculation. With 20 observations in each group,
+the approximation is available. In a 19 versus 20 comparison neither
+procedure is available.
+
+A paired t test uses all four differences, including zero. Its mean
+falls from 2.5 to 1.5 m. The sample variance stays at 5/3 m². Compare
+the intervals and standard errors in metres. The standardized dz
+has no unit and is a point estimate. A one-sample comparison also
+identifies a changed reference value. For Yuen, compare each group's
+original and effective sizes and 20% trimmed mean. Each interval
+describes one trimmed difference. It does not measure the effect of
+changing a record.
+
+To check the [browser exercise](../tests/contract/contrast_changes_browser.py)
+in a development checkout, run
+`python3 tests/contract/contrast_changes_browser.py ./litecompute`.
+The REST comparison returns the two saved estimates in `before` and
+`after`. Read `calculation` together with `p`, `logP`, `ties` and,
+for signed ranks, `zeros` and `precision`. The declared group order
+is in each recipe's `contrast`.
+
 ## Compare associations after one correction
 
 With a saved covariance, Pearson or Spearman run open, choose **Compare
@@ -511,6 +594,44 @@ transformations require a separate inspection.
 Run `python3 tests/contract/summary_browser.py ./litecompute` to exercise
 these [synthetic examples](../tests/contract/summary_examples.py).
 
+## Compare three groups after a correction
+
+Start with three independent groups of five observations, measuring
+1–5, 6–10 and 11–15 m. Correct the first value of the last group
+from 11 to 10 m. Its mean moves from 13 to 12.8 m. Its sample variance
+rises from 2.5 to 3.7 m². One boundary between groups now contains
+a tie.
+
+| Quantity | Reference | Current |
+| --- | ---: | ---: |
+| Classical F with 2 and 12 degrees of freedom | 50 | 41.4023 |
+| Classical η² | 0.892857 | 0.873424 |
+| Welch F with 2 numerator degrees of freedom | 46.1538 | 36.3617 |
+| Welch denominator degrees of freedom | 8 | 7.94166 |
+| Kruskal–Wallis H | 12.5 | 12.2769 |
+| Rank tie correction | 1 | 0.998214 |
+
+These numbers are rounded for reading. The [reference calculations](../tests/contract/omnibus_changes.py)
+use squared differences of group means, the two-degree F and
+chi-square survival functions, and pooled rank sums. Read individual
+group counts and mean intervals before interpreting the omnibus
+tests. Classical η² is a point estimate. A test of all means does
+not identify which pairs differ. The two [simultaneous procedures](methods/discrepancies.md)
+remain unavailable.
+
+For two runs with the same method, **Compare runs** shows both
+sets of group means and marginal t intervals or both rank tests.
+A group absent under its original label prevents a direct test
+comparison. Inspect the group spellings first. When a common origin
+is shown, compare the offsets as well as the absolute positions.
+Add 2⁵² to the measurements and a difference of 0.2 is too small
+to see in absolute binary64 means. The offsets from the smallest
+observation are still 12 and 11.8 in the last group.
+
+Run `python3 tests/contract/omnibus_changes_browser.py ./litecompute`
+in a development checkout for the [keyboard exercise](../tests/contract/omnibus_changes_browser.py).
+It also checks the variance choice below on unchanged measurements.
+
 ## Compare two variance choices
 
 From a saved run, choose **Change choices**. If the design justifies
@@ -545,13 +666,18 @@ first result as the reference.
   in this example. Use pooled variance only when a common population
   variance is justified. Choosing whichever test gives a lower
   p-value biases inference.
+* For one-way ANOVA, Welch weights the group means by estimated
+  precision. The classical test pools the within-group variances.
+  Check both denominator degrees of freedom. The group means and
+  their marginal intervals are the same on this input.
 
 The comparison uses `GET /runs/{id}/compare?with={other}`. It reads
 the two stored results. No new fit runs. Both recipes must use the
 same immutable version, design, observations and numerical environment.
-The display recognizes the current `linear` and `hc3` pair or the current
-`welch` and `student` pair. It requires identical point estimates and
-finite uncertainty. Changing the selection, terms or units, or a run
+The display recognizes the current `linear` and `hc3`, `welch` and
+`student`, and `welch_anova` and `anova` method pairs. It requires
+identical coefficients, contrast estimates or group summaries,
+respectively, and finite uncertainty. Changing the selection, terms or units, or a run
 held for review, prevents this shared display. Inspect both records
 and their full-precision entries separately. The
 [browser comparison tests](../tests/contract/variance_browser.py)

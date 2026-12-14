@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* [Read exact summary differences](docs/api.md#compare-two-exact-summaries) as decimals or fractions. A one-millionth edit across 1,000 measurements remains visible in the mean.
+
+* [Compare independent groups](docs/api.md#compare-three-groups-after-a-correction) after a measurement change. Inspect the common group labels, rank tie correction and marginal mean intervals. Review Welch and classical one-way ANOVA on the same records with fresh design confirmations.
+
+* [Review a tie, a zero or a changed reference](docs/api.md#when-an-exact-test-becomes-unavailable). See when an estimate stays fixed but a test becomes unavailable, compare trimmed group sizes and check mean difference intervals separately from standardized effects.
+
 * [Trace one measurement across a covariance or correlation matrix](docs/api.md#compare-associations-after-one-correction). Compare complete records, units, tied ranks and the uncertainty available for a single Pearson coefficient.
 
 * [Compare counts by group and outcome](docs/api.md#compare-counts-and-outcomes). See which denominators changed and whether a category was absent. Earlier comparisons could describe a Fisher odds ratio as unchanged after its other outcome changed. Check both labels before interpreting the comparison.
