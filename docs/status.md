@@ -120,6 +120,7 @@ history to verify the revision references and count outcomes.
 | Docker spill with direct I/O | 403d624 | passed | [Same loop volume](evidence/performance.md#direct-io-on-the-same-loop-volume). 31 fresh trials, all source and result hashes matched. Peak 1,073,741,824 bytes reached the limit. No measured headroom. |
 | Docker spill with earlier reclaim | 96218f9 | passed | [Separate test](evidence/performance.md#spill-with-earlier-reclaim). A parent threshold of 896 MiB and a 1 GiB child limit. Peak 952,246,272 bytes over 31 fresh trials. |
 | One GiB administration | 8463f08 | passed | [Upgrade from 3f9a751](evidence/performance.md#coefficient-labels-during-recovery) with harness a0d0526. All 11 identities and the withdrawal survived. Backup with checks took 6.516 s. Update and rollback with replay took 56.043 s. |
+| Recovery under unchanged methods | 9e150b2 | passed | [Update from 6529b00](evidence/performance.md#update-with-the-same-numerical-implementations) on macOS with 3b6c331. Both replay routes through rollback, 81 hashes, 11 versions and an access withdrawal. 41.807 s including checks. |
 | Reference machines | ebdd9ac | untested | Base M1 with 8 GiB, 8 GiB Intel laptop and four-core x86-64 workstation still needed. |
 | Physical media loss | ebdd9ac | untested | Software process interruptions do not establish durability under physical storage failure. |
 

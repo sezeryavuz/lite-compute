@@ -2,6 +2,7 @@
 
 # SPDX-License-Identifier: Apache-2.0
 import contextlib
+import hashlib
 import io
 import json
 import math
@@ -206,6 +207,95 @@ def check_replacements(replays, revision):
     assert replays["C"]["differentHashes"] == ["core", "estimates", "method", "parser", "recipe"]
 
 
+def continuity(record):
+    old, new = record["prior"], record["candidate"]
+    assert old != new and all(re.fullmatch("[a-f0-9]{40}", s) for s in (old, new))
+    assert record["migrated"] is False and record["withdrawalPreserved"] is True
+    assert record["sourceBytes"] == 2**30 and record["versionChecks"] == 11
+    assert record["free"] >= 6 * 2**30
+    for key in ("saved", "verifiedBytes", "snapshotBytes"):
+        assert type(record[key]) is int and record[key] > record["sourceBytes"]
+    times = record["seconds"]
+    fields = {
+        "prepare",
+        "backup",
+        "verify",
+        "independentRead",
+        "backupAndChecks",
+        "migration",
+        "updateToReady",
+        "rollbackToReady",
+        "updateAndRollback",
+    }
+    assert times.keys() == fields
+
+    def positive(v):
+        return type(v) in (int, float) and math.isfinite(v) and v > 0
+
+    assert all(map(positive, times.values()))
+    assert (
+        sum(times[k] for k in ("backup", "verify", "independentRead")) <= times["backupAndChecks"] + 2e-6
+    )
+    assert times["backupAndChecks"] <= 600 and times["updateAndRollback"] <= 1800
+    assert times["backupAndChecks"] + times["migration"] <= times["updateToReady"]
+    observed = times["updateToReady"] + times["rollbackToReady"]
+    for phase in ("updatedReplays", "restoredReplays"):
+        assert set(record[phase]) == set("ABC")
+        for name, r in record[phase].items():
+            # These tests use the fixed Apple silicon observations. Rebuild
+            # the digest of all measurement layers from the earlier exports.
+            stored = Path("testdata/replay-8463f08") / (name + ".json")
+            h = json.loads(stored.read_bytes())["hashes"]
+            assert r["fields"] == len(h) == 27
+            assert r["environmentChanged"] is (phase == "updatedReplays")
+            assert r["core"] == h["core"] and r["diagnostic"] == h["diagnostics"]
+            encoded = json.dumps(h, sort_keys=True, separators=(",", ":")).encode()
+            assert r["digest"] == hashlib.sha256(encoded).hexdigest()
+            for key in ("transferSeconds", "localSeconds"):
+                assert positive(r[key])
+                observed += r[key]
+    assert observed <= times["updateAndRollback"] + 8e-6
+    return old, new
+
+
+def check_continuity(directory):
+    commits = set()
+    for path in sorted(directory.glob("continuity-*.json")):
+        record = json.loads(path.read_bytes())
+        old, new = continuity(record)
+        commits.update([old, new])
+        assert path.stem == "continuity-" + new[:7]
+        faults = [
+            ("restoredReplays", "B", "fields", 26),
+            ("restoredReplays", "A", "environmentChanged", True),
+            ("restoredReplays", "C", "digest", "0" * 64),
+            ("updatedReplays", "C", "localSeconds", 0),
+            ("updatedReplays", "A", "core", "0" * 64),
+            ("updatedReplays", "C", "diagnostic", "f" * 64),
+            ("updatedReplays", "B", "environmentChanged", False),
+            ("seconds", "updateAndRollback", 1.0),
+            ("seconds", "backupAndChecks", 601),
+            ("prior", new),
+            ("withdrawalPreserved", False),
+            ("migrated", True),
+            ("versionChecks", 10),
+        ]
+        for *keys, value in faults:
+            altered = deepcopy(record)
+            child = altered
+            for k in keys[:-1]:
+                child = child[k]
+            child[keys[-1]] = value
+            try:
+                continuity(altered)
+            except AssertionError:
+                continue
+            raise AssertionError("Incomplete rollback accepted")
+        print(new[:7], "81 study digests and", len(faults), "altered continuity records checked")
+    assert commits
+    return commits
+
+
 def check_admin(directory):
     observed = []
     for path in sorted(directory.glob("admin-*.json")):
@@ -272,6 +362,7 @@ def check_recovery(directory):
 
 if __name__ == "__main__":
     hosts = check_runner(Path("docs/evidence"))
+    hosts.update(check_continuity(Path("docs/evidence")))
     observed = check_recovery(Path("docs/evidence"))
     transfers = review(Path("docs/evidence"))
     data = Path("docs/acceptance.md").read_text()

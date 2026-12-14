@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Two replay routes after an environment change | 9e150b2 | passed | `admin.py --same-methods` at 3b6c331 on macOS. 6529b00 to 9e150b2 and back. 1 GiB plus three studies, 12 no-cache replays, earlier 81 digests and post-snapshot withdrawal. |
 | Clean installations and rebuilds after provider timing checks | 6529b00 | passed | Both source clones passed their full suites on macOS. [The install timing and four matching packages](evidence/rebuild.md#rebuild-after-the-provider-timing-checks) cover a 16 GiB M1 Pro. Acquisition measured separately. |
 | Incomplete container observations rejected | a20f77f | passed | `meter.py` on macOS. Two synthetic cgroup layouts, time-weighted values, five earlier stop failures and 69 rejection checks in total. Live kernel validation remains separate. |
 | Two lines at a shared time | 9e150b2 | passed | `line_browser` verified 2,828 displayed quantities over 707 positions against 62e7b28, plus five negative cases. `browser` and `owner_browser` checked keyboard access through the automatic comparison and a selected reference. |

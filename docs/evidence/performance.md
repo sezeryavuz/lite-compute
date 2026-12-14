@@ -716,3 +716,43 @@ out. During preparation sampled process tree RSS peaked at 330,235,904
 bytes, scratch at 135,270,400 bytes and staging at 134,217,728 bytes.
 These are elapsed times under concurrent test load. No human operator
 time was measured.
+
+## Update with the same numerical implementations
+
+The [macOS arm64 drill](continuity-9e150b2.json) used the harness from
+`3b6c331` and two builds with the same calculation code. The GitHub
+checkout of `6529b00` was the earlier installation. The later executable
+came from `9e150b2`. The database was already at format 2. No migration
+was applied. The drill used the laptop profile on a 16 GiB M1 Pro, with
+other tests running. The eight 128 MiB uploads were additional to the
+three studies. A backup command, candidate verification and a separate
+read of every object and the catalogue verified 1,097,714,456 bytes.
+
+Both the transferred package and the local replay used new runs with
+no result cache. In the new build, only the environment changed. After
+rollback even that matched. All 27 hashes per study agreed with the
+[earlier synthetic results](../../testdata/replay-8463f08), including
+diagnostics. All eleven versions remained readable. A withdrawal between
+backup and rollback was still in force. The provider connection remained
+closed. Elapsed times in seconds include persistence and local checks.
+
+| Interval | Seconds |
+| --- | ---: |
+| Prepare the library | 36.150 |
+| Drain through backup and both checks | 5.864 |
+| Drain through updated readiness, including backup | 8.699 |
+| Rollback through restored readiness | 6.576 |
+| Full update and rollback, including all replay checks | 41.807 |
+
+The service, its workers and the administration commands used 67.797
+CPU seconds across the drill. During preparation the sampled RSS reached 331,022,336 bytes, scratch
+135,143,424 bytes and staging 134,217,728 bytes. The complete index and
+[offline checker](../../tests/maintenance/evidence.py) keep the two
+replay timings separate. A transfer includes export and an independent
+numerical check. No time was measured for off-site storage or human
+intervention.
+
+```sh
+python3 -B tests/performance/admin.py --same-methods "$old" "$new"
+python3 -IB tests/maintenance/evidence.py
+```
