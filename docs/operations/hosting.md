@@ -19,6 +19,18 @@ source and library identity, timing, CPU, memory and disk, job errors,
 interruptions, cancellation latency, restore point and replay comparison.
 Keep diagnostic output private until it has been checked for disclosure.
 
+Run the measurement on the Linux host that owns the Docker daemon.
+The [service sampler](../../tests/performance/hosted.py) must see the
+container's own PID and cgroup v2 path, matching the full container ID.
+A different machine or an unobservable daemon cannot supply this proof.
+The [recorded windows](../evidence/disconnected.md#sampling-service-lifetimes-during-a-replacement)
+include the monitored seconds, sample count, longest gap and CPU used
+before the first sample. Report their measured duration, including any
+gaps, separately from update downtime and offline administration.
+If volume allocation is inaccessible, report disk as unmeasured. Repeat
+with a disposable test mount on an isolated machine before using those
+numbers for capacity decisions.
+
 [Local recovery evidence](../evidence/disconnected.md) includes a four-lifetime
 REST trial and separate browser trials on Linux arm64. In that REST trial
 the coordinator and workers used a time-weighted mean of 93.52 MB and a

@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Separate system reads for worker memory | a20f77f | failed | A diagnostic removed each disposable library and launched 70 services. One incomplete report had 72,142,848 resident bytes and a 72,134,656-byte worker high-water mark. Rejected. The first diagnostic without per-launch cleanup stopped at the 34th ready check. |
+| Four recovery trials with observation windows | a20f77f | passed | [Fourteen service lifetimes](evidence/disconnected.md#sampling-service-lifetimes-during-a-replacement) across REST and browser. Cross-checked each starting and restored result with the corresponding REST receipt. CPU, allocated blocks, gap and RSS retained. |
+| Partial or inconsistent service readings | bdc704b | passed | `meter.py` rejected 83 cases, including missing windows, false completion, control changes and a mix of measured and unobserved disk values. |
+| Third cold lifetime without a verified reading | a20f77f | failed | The third launch returned ready after 0.60631 s. No complete resource sample at stop. Rejected the interrupted series. This is separate from the four recovery trials. |
 | Worker digest under repeated load | 6cb0e20 | passed | All [372 fresh libraries](evidence/performance.md#repeated-studies-with-verified-numeric-tokens) finished. Fit p95 on 120,000 rows and 64 columns was 5.987 s on Linux arm64 and 4.339 s on macOS arm64. |
 | Two replay routes after an environment change | 9e150b2 | passed | `admin.py --same-methods` at 3b6c331 on macOS. 6529b00 to 9e150b2 and back. 1 GiB plus three studies, 12 no-cache replays, earlier 81 digests and post-snapshot withdrawal. |
 | Clean installations and rebuilds after provider timing checks | 6529b00 | passed | Both source clones passed their full suites on macOS. [The install timing and four matching packages](evidence/rebuild.md#rebuild-after-the-provider-timing-checks) cover a 16 GiB M1 Pro. Acquisition measured separately. |

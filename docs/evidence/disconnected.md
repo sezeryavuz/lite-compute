@@ -537,3 +537,55 @@ using a separate 64 MiB temporary client mount for the exported files
 passed on the same image. Both library initializations retained their
 original free-space requirement. The [comparison](exchange.md#compare-a-later-build-with-apple-silicon)
 also rejected a changed last residual.
+
+## Sampling service lifetimes during a replacement
+
+These four tests used build `a20f77f20ff685335e5eec6be4e4065c8e634ce8`
+in the disconnected Linux arm64 VM. BuildKit used only local inputs and
+the image passed its startup probe. Its Docker ID was
+`a96464d4962632d6527e53b2e430ffe6fe2b8d75882d0c897d26b11d9f50a76a`.
+The migration started and ended on the earlier `559e6dc` image. The
+disposable data disk had 3,225,411,584 bytes available at the start.
+There was no swap. Each service had one CPU, 72 tasks and 1 GiB of
+memory including workers under cgroup v2.
+
+The [meter](../../tests/performance/service_meter.py) checks the running
+container ID and limits at both ends of each window. It sums changes
+in CPU time between samples and reports launch CPU separately. Mean memory
+and disk weight each observation by the time to the next. Disk counts file
+blocks in the object store, catalogue, rollback journal, staging and scratch.
+Independent peaks need not coincide. The sampler can miss short transients.
+The cgroup high-water mark includes time before the first sample.
+
+| Path | Lifetimes | Samples | Elapsed s | CPU s | Earlier CPU s | Mean memory bytes | Peak cgroup bytes | Mean tracked disk bytes | Simultaneous disk peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST, same format](hosted-current-a20f77f.jsonl) | 4 | 2,197 | 71.560 | 65.852 | 0.229 | 103,701,002 | 229,027,840 | 65,068,264 | 169,119,744 |
+| [REST, migration](hosted-a20f77f.jsonl) | 4 | 2,818 | 96.202 | 89.628 | 0.583 | 112,538,950 | 268,980,224 | 113,982,222 | 212,705,280 |
+| [Browser, same format](browser-current-a20f77f.jsonl) | 3 | 1,120 | 28.999 | 17.294 | 0.184 | 50,642,567 | 159,883,264 | 15,625,295 | 47,796,224 |
+| [Browser, migration](browser-upgrade-a20f77f.jsonl) | 3 | 1,150 | 30.537 | 18.928 | 0.191 | 53,279,030 | 167,710,720 | 16,531,591 | 53,809,152 |
+
+Run `python3 -B tests/performance/report.py docs/evidence/*a20f77f.jsonl`
+with the interval checker from `bdc704b` or later. The longest sample gap
+was 183.30 ms. The measurement stops before requesting shutdown. It
+excludes downtime, the independent client, storage for the test generator,
+separate backup files and the work of the backup and migration processes.
+No sample stands in for metered hosting usage.
+
+The REST trials covered 125,000 design rows, refusal at 125,001, the
+one-million-cell and 128-column boundaries, 20 identical submissions,
+one active task and four waiting. Cancellation took at most 8.70 ms to
+acknowledge and 14.53 ms to stop. Each interruption revalidated four tasks.
+Across these two runs worker high water reached 194,805,760 bytes,
+scratch 26,116,096 bytes, staging 20,545,536 bytes and journal 65,536 bytes.
+
+| REST path | First replacement s | Backup bytes | Backup s | Second replacement including backup s | Rollback s | Replay A / B / C s |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Same format | 0.964 | 140,394,630 | 0.766 | 2.203 | 2.123 | 0.061 / 2.358 / 4.791 |
+| Migration | 0.920 | 101,509,802 | 0.626 | 4.984 | 2.123 | 0.047 / 2.186 / 5.080 |
+
+Each fresh browser after restore matched all three initial results exactly.
+The first journey through export took 14.276 s and 14.476 s, respectively.
+The driver and browser used up to 1,086,775,296 and 1,119,404,032 bytes
+of summed RSS outside the service. Combined initial and replay response
+bodies were 23,353,924 and 23,069,032 bytes. Protocol overhead and real
+network egress were outside this experiment.
