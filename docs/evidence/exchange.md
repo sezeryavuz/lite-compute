@@ -127,6 +127,49 @@ The other files retain the original result and Assay diagnostic bytes.
 The [original comparison](exchange-8463f08.json) records the core,
 diagnostic and manifest digests.
 
+## Two results on Linux amd64
+
+The [six comparisons](deltas-6529b00.json) at `6529b00` used the same
+source tree. Two events checked out GitHub's test merge `0ebc7d2`. Each
+job compared the installed build with the historical Apple silicon
+sample. The table gives the first seven digits of each Factorial core
+digest. The JSON file includes the complete digests and job IDs.
+
+| Event | Standalone client | Disconnected container |
+| --- | --- | --- |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49200985241) | `ff7058f` | `a9cdddb` |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49200987827) | `a9cdddb` | `ff7058f` |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49200995358) | `a9cdddb` | `a9cdddb` |
+
+Motion matched the historical result. Assay gave the same difference
+of 2 mg/L and 5 degrees of freedom. Its two-sided probability changed
+from 0.08000685895839305 on Apple silicon to 0.08000685895839307 on
+Linux amd64. Two of 35 diagnostic fields changed by at most 1.12 × 10⁻¹⁶.
+
+Both Factorial results fitted 10, 2 and −3 with R² = 13/14. Compared with
+Apple silicon, each had 11 changes among 49 estimates. The two amd64
+results agreed on 48 of those 49 fields. Only the difference between
+the two solvers (`qrDifference`) varied. It was 3.2550149639305303 × 10⁻¹⁹
+for `ff7058f` and 1.5986507754322764 × 10⁻¹⁷ for `a9cdddb`, both within
+10⁻¹² of zero. The jobs also found 120,000 changes each in leverage and
+Cook's distance and 19,405 in the normal scores relative to Apple silicon.
+All 840,000 fields met the numerical limits. **Bitwise agreement across
+these runners failed.** The measurements cannot identify the cause.
+
+### Check the observations offline
+
+Run `python3 -IB tests/maintenance/observations.py` from the checkout.
+The jobs recorded absolute differences, so a number could have moved
+in either direction. The [verifier](../../tests/maintenance/observations.py)
+enumerates both possibilities and adjacent binary64 values that give
+the same rounded difference. It found exactly one assignment matching
+each digest among 2 possibilities for Assay and 66,560 and 2,048 for
+the two Factorial results. It checks the reconstructed estimates against
+the separate R and analytic references. This procedure relies on the
+fixed field types of these synthetic studies. It cannot reconstruct raw
+diagnostic records from counts and maxima, or authenticate a job log.
+Keep the full export and environment when investigating a real change.
+
 ## Reproduce
 
 Build the same revision on each host. On the source host, use a new path.

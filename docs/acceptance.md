@@ -7,6 +7,13 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Reconstruction of six amd64 observations | e989ad9 | passed | `observations.py` on macOS recovered one estimate assignment for each Assay and Factorial digest from the 6529b00 jobs. Independent limits unchanged. |
+| Identical Factorial estimates across six jobs | 6529b00 | failed | [Two amd64 outcomes](evidence/exchange.md#two-results-on-linux-amd64). The solver difference varied within tolerance. Further investigation required. |
+| Assay and Factorial relative to the earlier Apple silicon result | 6529b00 | passed | Three scientific jobs and three disconnected container jobs. Assay changed one estimate and two diagnostic values. Factorial changed 11 estimates and 259,405 diagnostic values. All within limits. |
+| Required checks on the provider pause build | 6529b00 | passed | All 18 jobs passed. API confirmed matching source trees for push and both draft runs. Test merge 0ebc7d2. |
+| Worker digest before recomputing the original tokens | 46c8390 | failed | An altered message with 2.0 and the core digest of integer 2 passed the earlier shape check in a disposable Go test. |
+| Typed estimate digest verification | 6cb0e20 | passed | `TestWorkerIdentities` and all 114 top-level Go tests and 75 subtests with race detection on macOS. No test failures or skips. Four other packages contain no Go tests. |
+| Worker result acceptance on both arm64 systems | 6cb0e20 | passed | macOS and disconnected Linux Docker. `exchange_check`, `interface`, `count_limits`, `matrix`, `families` and `math_checks`. Also macOS `models`, `width` and `motion`, Linux `comparisons`, `secondary`, `rare_events` and `ordinal`. |
 | Docker build session interruption | 0b8848b | failed | The local BuildKit session failed during acquisition. No candidate image from this attempt. |
 | Unprepared disconnected container build | 6529b00 | failed | Without a local file proxy the default Go dependency step needed network access. Pinned base images alone were insufficient. |
 | Rebuild from prepared archives | 15bdf02 | passed | [Two arm64 builds](evidence/rebuild.md#disconnected-container-builds) with only local inputs. Missing, changed and linked module archives refused in development trials. |

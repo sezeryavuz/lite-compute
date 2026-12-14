@@ -360,6 +360,28 @@ installed runtime to exercise the transitions on disposable data. It uses
 the offline policy review, verifies the rollback snapshots and checks
 export and replay of unaffected results.
 
+## Verify a numerical result
+
+For a statistical calculation the coordinator checks the worker's
+`core` digest before accepting the result. The original worker message
+retains a distinction between an integer count (`2`) and a floating
+estimate (`2.0`). Each floating value is encoded as its eight big-endian
+IEEE 754 bytes, written as 16 lowercase hexadecimal digits under `f64`.
+Positive and negative floating zero differ. Object keys are ordered by
+Unicode code point. A literal object that could impersonate a floating
+value, an out-of-range count or a mismatched digest stops the calculation
+with `INVALID_WORKER_RESULT`. Preserve the input, version and recipe.
+Verify the installation before retrying. Never edit a receipt to make it
+match the current installation.
+
+The API may display an integral estimate without the decimal point.
+Hashing that display string loses type information. Use an original
+export and a fresh offline replay, then inspect the first differing layer
+and the numerical tolerances. The [two-study verifier](../../tests/performance/estimate_digest.py)
+uses the known types of Assay and Factorial. It does not infer types for
+arbitrary methods. A correct digest only checks consistency. The scientific
+checks still require independent expectations.
+
 ## Keep the research separate
 
 Inspect **Settings → Storage** for usage, retention and a cleanup preview.
