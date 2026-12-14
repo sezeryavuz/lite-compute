@@ -900,8 +900,9 @@ There were 7,301 samples over 14 service lifetimes, with 0.183 to
 worker reading was 196,169,728 bytes. Objects peaked at 199,651,328,
 staging at 19,857,408, worker scratch at 26,116,096 and the journal
 at 61,440. These maxima need not coincide. A same-format backup covered
-140,394,630 bytes in 1.160 s. The migration checked 101,509,802 bytes
-in 0.898 s.
+140,394,630 bytes in 1.160 s. In the upgrade trial a backup covered
+101,509,802 bytes in 0.898 s. The migration verified 101,506,861 bytes
+in 0.759 s.
 
 Both REST drills accepted 125,000 design rows and rejected 125,001,
 exercised width and cell limits, retried the same request 20 times,
@@ -918,3 +919,43 @@ cgroup and may count shared pages twice. Each restored browser checked
 all three studies with no reported error. Run
 `python3 -IB tests/maintenance/evidence.py` to verify consistency and
 check deliberately altered copies in memory.
+
+## Disconnected recovery at aa1fcf7
+
+We repeated the four drills after tightening sampling key checks. The tested revision was
+`aa1fcf72f525afe1bfa671bedf2982d4d2393dcb` and the Linux arm64 image was
+`ef6fb411cfbf051dbadcebf6c2ec8549514a3edb594d294eae69ef908db25d70`.
+The guest had no external route and no swap. The service ran with
+one CPU, 1 GiB including helpers and a separate 1 GiB saved-data limit.
+The ext4 volume started with 3,149,816 KiB available. The two upgrade
+trials began and ended on `559e6dc`.
+
+| Trial | Ready s | Replacements or update s | Rollback s | Cgroup peak bytes | Mean bytes | CPU s / sampled s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-aa1fcf7.jsonl) | 0.773 | 0.959, 3.430 | 3.228 | 229,605,376 | 102,840,900 | 73.322 / 80.201 |
+| [REST with migration](hosted-aa1fcf7.jsonl) | 0.788 | 0.892, 3.260 | 2.603 | 269,987,840 | 112,331,916 | 90.066 / 96.820 |
+| [Browser](browser-current-aa1fcf7.jsonl) | 0.926 | 0.869 | 0.876 | 181,002,240 | 53,790,764 | 18.694 / 33.168 |
+| [Browser with migration](browser-upgrade-aa1fcf7.jsonl) | 0.873 | 0.784 | 0.868 | 167,129,088 | 51,675,861 | 18.447 / 29.875 |
+
+There were 7,558 samples over 14 service lifetimes. Recompute with
+`python3 -B tests/performance/report.py docs/evidence/hosted*-aa1fcf7.jsonl docs/evidence/browser*-aa1fcf7.jsonl`.
+The worker peaked at 194,019,328 bytes. The separate maxima for
+objects, staging, worker scratch and the journal were 199,651,328,
+19,857,408, 26,116,096 and 69,632 bytes.
+
+The same-format backup covered 140,394,630 bytes in 1.246 s.
+The upgrade backup covered 101,509,802 bytes in 0.692 s and
+the migration verified 101,506,861 bytes in 0.851 s. Both REST
+runs exercised the 125,000 and 125,001 row boundary, width and cell
+limits, 20 duplicate submissions, one running job, four queued jobs and
+four interruptions. Cancellation took at most 8.23 ms to acknowledge
+and 12.27 ms to stop. All three studies recovered in each trial.
+
+| Browser trial including restore | Initial export s | Requests | HTTP bodies sent / received, bytes | Peak client RSS bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Same format | 17.696 | 316 | 23,455,730 / 23,250,851 | 1,093,996,544 |
+| Migration | 15.802 | 313 | 23,047,149 / 3,370,672 | 1,115,901,952 |
+
+The client ran outside the service cgroup. Its RSS includes the browser
+and driver, so it can count shared pages more than once. Body counts
+describe local connections. No live deployment took place.

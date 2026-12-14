@@ -343,3 +343,25 @@ the temporary test merge have distinct checksums.
 See the [job-level data](targets-931f417.json) and [verification
 command](exchange.md#observed-library-targets-in-the-same-calculation).
 These containers ran only synthetic studies.
+
+## Rebuilding 931f417 on Apple silicon
+
+Both standalone clones resolved to
+`931f417ffe70b438afb5fe7d21b88224e74342bf`. On macOS arm64 the initial
+install took 46.123 s from the local clone and 50.115 s from the public
+one. The six downloads totalled 135,441,540 bytes per installation and
+took 3.213 and 3.486 s. The separate Go module command took 4.227 and
+3.106 s, respectively. Both steps are included in each installation time.
+These timings exclude the initial clone, with other local workloads
+running. Follow the [installation steps](#setup-on-apple-silicon).
+
+Each checkout produced two matching packages. All four archives agreed
+across checkouts. Each was 57,601,417 bytes compressed, with 175,133,053
+bytes of extracted files. These development builds are unsigned.
+
+| File | SHA-256 |
+| --- | --- |
+| `litecompute-darwin-arm64.tar.gz` | `ad6fea0430c180dc38546373c984fac633a242b9d847cbada0f417b8b45cf8e3` |
+| `sbom.spdx.json` | `4d05f8bcdc8b76ec87c4d3678b6411546811c3f416afbab85f48bf231e189dba` |
+| `provenance.json` | `c949988cd48e4d82ab08315f8315d142254e61c141c4beea49f96a915cfcbb5d` |
+| Executable | `aefe772c84a4fc32bf47d9241cb34aa9f30244fcf8664c1a401535a740f6e53a` |
