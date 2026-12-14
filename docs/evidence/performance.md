@@ -2261,3 +2261,73 @@ other timing series for this platform.
 python3 -B tests/performance/report.py docs/evidence/spill-mac-06b8831.jsonl
 python3 -B tests/maintenance/evidence.py
 ```
+
+## Six studies with field annotations on Linux
+
+We built `06b88314580e01d53b50bef65be5450a18350af2` offline for Linux arm64.
+The guest ran under Apple Virtualization on the same 16 GiB M1 Pro
+with AC power. The guest had three virtual CPUs, 4 GiB and only loopback
+networking. Swap was off. Each service had one CPU, 1 GiB of cgroup
+memory, a new library with a 1 GiB saved-data quota and a dedicated
+ext4 test disk. Before each series the disk had 3,281,964 KiB available.
+The test client ran outside the service cgroup. Other tests were
+active. We retained the host and guest file caches.
+
+Across [20 new libraries](cold-06b8831.jsonl), readiness took 0.573 s at
+the median, 0.625 s at p95 and 0.805 s at most. Maximum empty allocation
+was 110,592 bytes. The service used 9.945 CPU s across the launches.
+The idle window on the last start lasted 301.801 s. All 301 readings
+showed zero workers, with at most 1.021 s between readings.
+CPU use was 0.228425 s, or 0.07569% of one core. Each interval weights
+the reading at its start. The last sample closes the final interval.
+
+| Idle memory in bytes | Time-weighted mean | Peak | Last reading |
+| --- | ---: | ---: | ---: |
+| Service RSS | 29,366,767 | 32,309,248 | 28,147,712 |
+| Cgroup | 21,035,120 | 23,969,792 | 19,378,176 |
+
+The [186 study runs](run-linux-06b8831.jsonl) took 1,369 wall seconds
+including six warm-ups. Each run started with a new library. These are
+the [same inputs and analyses](#six-studies-after-preserving-field-annotations-on-apple-silicon)
+as on macOS. The first table shows each warm-up answer, then median /
+nearest-rank p95 seconds across the 30 timed runs. CPU totals for
+those 30 lifetimes include startup, export and replay.
+
+The second table gives maxima in MiB across all 31 runs per study.
+The worker column is the individual high-water reading. Its share
+uses the reserved worker budget. Cgroup includes cache and helpers.
+Sampled RSS includes resident shared libraries. The two memory
+measures can differ in both directions. Saved gives the change from
+an empty library. The last column includes journal, staging and
+scratch in the tracked files. Their peaks need not coincide.
+
+| Study | Warm-up answer | Freeze | Fit | Answer | Replay | Export + replay | CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 0.055 | 0.032 / 0.055 | 0.030 / 0.037 | 0.062 / 0.095 | 0.036 / 0.047 | 0.052 / 0.069 | 21.70 |
+| B | 2.564 | 0.606 / 0.863 | 2.043 / 2.383 | 2.648 / 3.246 | 2.269 / 2.511 | 2.289 / 2.538 | 165.06 |
+| legacy | 1.273 | 0.351 / 0.378 | 0.996 / 1.063 | 1.346 / 1.451 | 0.985 / 1.095 | 1.010 / 1.121 | 86.44 |
+| near-limit | 2.210 | 0.612 / 0.675 | 1.497 / 1.682 | 2.120 / 2.328 | 1.541 / 1.649 | 1.577 / 1.690 | 126.24 |
+| C | 4.748 | 0.988 / 1.324 | 3.831 / 4.232 | 4.808 / 5.507 | 4.477 / 4.871 | 4.537 / 4.939 | 299.27 |
+| C64 | 6.177 | 2.668 / 3.093 | 3.843 / 4.578 | 6.516 / 7.782 | 6.198 / 6.643 | 6.292 / 6.752 | 403.53 |
+
+| Study | Tree RSS | Cgroup | Worker peak | Worker share | Saved | Scratch | Library |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 102.10 | 49.27 | 74.28 | 23.21% | 0.02 | <0.01 | 0.18 |
+| B | 138.97 | 96.67 | 107.58 | 15.28% | 0.04 | 0.02 | 0.21 |
+| legacy | 176.64 | 182.17 | 148.73 | 46.48% | 18.53 | 8.15 | 26.77 |
+| near-limit | 260.20 | 264.48 | 229.32 | 71.66% | 24.24 | 8.15 | 32.48 |
+| C | 177.12 | 173.40 | 146.29 | 20.78% | 39.90 | 21.83 | 61.82 |
+| C64 | 177.14 | 188.51 | 146.55 | 20.82% | 53.83 | 33.20 | 75.95 |
+
+All studies passed the answer, replay, timing and resource checks.
+Peak cgroup use was 277,327,872 bytes. The highest measured worker
+share was 71.66% of its 320 MiB reservation. Minimum observed free
+disk after a study was 3,304,144,896 bytes. The executable SHA-256 was
+`32c048d0f6239c3e6a97eace103a57c77125e0cfe1fa847b4e0a03af5cd486b1`.
+The [evidence test](../../tests/maintenance/evidence.py) checks the
+source and executable digests and reproduces both tables.
+
+```sh
+python3 -B tests/performance/study_table.py \
+    docs/evidence/cold-06b8831.jsonl docs/evidence/run-linux-06b8831.jsonl
+```

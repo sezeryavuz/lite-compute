@@ -24,6 +24,12 @@ from update_pair import check_layers
 # The historical inventory covers older files with no numerical payload.
 # Pin the later captures separately from the independent answers.
 captures = {
+    ("06b88314580e01d53b50bef65be5450a18350af2", "linux"): (
+        "linux-arm64",
+        "32c048d0f6239c3e6a97eace103a57c77125e0cfe1fa847b4e0a03af5cd486b1",
+        "78829044c8053059746031f44d5998afe93520f7b1dc132eb27d24f362d7fa8d",
+        "257a5ba758e3eac88a577d9f43606f81b3424e341bbab7421c325425ab4706f0",
+    ),
     ("06b88314580e01d53b50bef65be5450a18350af2", "mac"): (
         "darwin-arm64",
         "2d93c7b80a908f336fdf0559e5f2d02b13323bba6ac7ad177be78ffbb379bd68",
@@ -48,6 +54,10 @@ captures = {
 # Connect the startup observations to the same executables as the timed
 # studies. Earlier startup files need not have a corresponding timed run.
 starts = {
+    "cold-06b8831": (
+        "efd81a24d5e8cbdc32a4ae9e129b4dedb487ebfdf5157262a76820ac45687b33",
+        "a888edc4c0a01b88cda99b88da6f768b63468bf5aa0ec2a694a1c07719a12960",
+    ),
     "cold-mac-06b8831": (
         "30dafc9bc3f86fb8f89777416cc002ae890839a3fb9fbcf386bb5f2fd0d99c2a",
         None,

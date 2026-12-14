@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Linux idle after field annotations | 06b8831 | passed | [20 starts](evidence/performance.md#six-studies-with-field-annotations-on-linux) in the disconnected arm64 guest. Zero workers over 301.801 s, 0.228425 CPU s and 21,035,120 mean bytes in the service cgroup. |
+| Linux workloads after field annotations | 06b8831 | passed | [Six series](evidence/performance.md#six-studies-with-field-annotations-on-linux), six warm-ups and 180 timed REST studies. B answer p95 3.246 s. C and C64 fit p95 4.232 and 4.578 s. No errors or resource failures. |
 | Laptop sort with field annotations | 06b8831 | passed | [31 new libraries](evidence/performance.md#spill-with-field-annotations-on-apple-silicon) on native Apple silicon. Largest stage p95 19.488 s, peak scratch 319,684,608 bytes. All source and typed digests, design refusals, spill and cleanup verified. The 31 lifetimes took 1,426 seconds. |
 | Three block-level reserve checks on the corrected build | 06b8831 | passed | [Identical reports](evidence/reserve.md#repeating-the-boundary-on-the-field-annotation-build) on the disposable Linux ext4 volume, 4 KiB either side of 512 MiB. 25 refused draft starts per trial, preserved receipt and exact replay. Four maintenance refusals created no files. |
 | Review of the revised recovery evidence | 784ab80 | passed | `evidence.py` validated 46 browser rehearsals through 06b8831. Refused 426 damaged browser reports and 18 alterations to the REST upgrade. Verified that only the preparation implementation changed across this pair. |
