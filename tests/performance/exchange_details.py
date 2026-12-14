@@ -6,6 +6,7 @@ import io
 import json
 from statistics import NormalDist
 
+from estimate_digest import exported
 from exchange_review import counts, decision
 
 
@@ -85,6 +86,7 @@ def reference(name, parts):
             assert h[k] == (vectors[k][0] if k in ("typed", "core") else vectors[k])
         assert e["slope"]["value"] == "2/1" and e["slope"]["unit"] == "m/s"
     else:
+        assert exported(name, e) == h["core"]
         data = parts["diagnostics.jsonl"]
         assert digest(data) == h["diagnostics"]
         if name == "B":
