@@ -111,3 +111,70 @@ supports excluding them, explicitly select the known IDs. The two
 identified differences are 2 and 3 seconds. Their mean is 2.5 seconds.
 This describes a different population. Check whether the reasons for
 absent identifiers could bias the estimate.
+
+## A threshold between two stored values
+
+Consider an instrument with the following three readings. The second
+measurement, 2⁵³, and the third one, 2⁵³ + 2, are consecutive binary64
+numbers. The integer between them is exact as a decimal.
+
+| Record | Distance x, m | Time y, s |
+| --- | ---: | ---: |
+| 1 | 0 | 1 |
+| 2 | 9007199254740992 | 2 |
+| 3 | 9007199254740994 | 3 |
+
+For **x less than 9007199254740993 m**, records 1 and 2 belong in
+the study. The length of the selected y vector is √(1² + 2²) = √5 s.
+An earlier analysis could round the threshold down by a metre,
+drop the second record and give 1 s. The saved recipe still displayed
+the entered threshold. Repeating this earlier calculation could report
+an exact match.
+
+The same issue affects much smaller numbers. A distance displayed
+as `0.1` passed a preparation filter below `0.10000000000000001` and
+failed the older analysis filter. Even when the analysis uses only y,
+its population depends on how x was compared.
+
+1. Inspect the measurements, the column representation and the records
+   that passed the filter. Keep the original source and receipt.
+2. If the written decimal is the scientific limit, start from the original
+   measurements and use an exact decimal column of sufficient scale.
+   Converting an already rounded measurement cannot recover missing digits.
+3. If the measurement and the comparison both use binary64, select a
+   representable limit justified by the study. For this example,
+   `x < 9007199254740994` selects the same two records. That is a
+   different recipe. Record why it is appropriate before running it.
+4. In **Review filter**, inspect the entered and rounded values. Check both
+   ends of each interval. Preview again and [inspect every selected
+   record](../api.md#finding-every-contributing-record) before interpreting
+   the new result. Review previous transfers with their recipients.
+
+The check compares each decimal request to the shortest decimal
+spelling that reads back as the same binary64 value. Equivalent spellings
+such as `0.1` and `0.1000` are accepted. This convention preserves the
+order used by preparation on stored numbers. It does not make decimal
+fractions exactly representable in binary.
+
+### Reproduce the discrepancy
+
+At `aa13a37` the preparation and analysis counts were 2 and 1 for
+the large-integer example and for the two decimal thresholds
+`0.10000000000000001` and `1.00000000000000001`. The integer and
+fixed-scale comparisons agreed. [Selection checks](../../tests/contract/selection_bounds.py)
+cover the six single-value operators, both interval endpoints and a
+filter outside the projection. A [keyboard check](../../tests/contract/selection_bounds_browser.py)
+exercises both narrow and wide screens.
+
+To inspect an earlier library safely, use two complete installations
+and the [upgrade check](../../tests/contract/selection_bounds_upgrade.py).
+Set `old` to the executable built at `ba396c7` and `new` to the one built
+at `a14a4dd`. Use the repository's [test environment](../maintenance/implementation.md).
+The test creates a disposable library and reconstructs a queued request
+while the service is stopped.
+
+```sh
+python3 -B tests/contract/selection_bounds.py "$new"
+python3 -B tests/contract/selection_bounds_browser.py "$new"
+python3 -B tests/contract/selection_bounds_upgrade.py "$old" "$new"
+```

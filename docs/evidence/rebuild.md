@@ -365,3 +365,24 @@ bytes of extracted files. These development builds are unsigned.
 | `sbom.spdx.json` | `4d05f8bcdc8b76ec87c4d3678b6411546811c3f416afbab85f48bf231e189dba` |
 | `provenance.json` | `c949988cd48e4d82ab08315f8315d142254e61c141c4beea49f96a915cfcbb5d` |
 | Executable | `aefe772c84a4fc32bf47d9241cb34aa9f30244fcf8664c1a401535a740f6e53a` |
+
+## Rebuilding ba396c7 on Apple silicon
+
+The [setup procedure](#setup-on-apple-silicon) used separate temporary
+homes for two standalone clones at `ba396c77571297cdbe33b1dfb0bee87b22c7e379`.
+The macOS arm64 installation times were 36.041 s for the local clone
+and 37.584 s for the public clone. Both include 135,441,540 bytes of
+timed downloads (3.138 and 3.446 s) plus module setup (2.821 and
+2.811 s). Other checks were running. Clone time is excluded.
+
+The public clone also passed the README launch, interrupt, reopen and
+fresh Motion check. Both builds in each clone produced identical files.
+Across the clones all four unsigned archives matched at 57,625,336 bytes,
+with 175,186,497 bytes of regular files before compression.
+
+| File | SHA-256 |
+| --- | --- |
+| `litecompute-darwin-arm64.tar.gz` | `8c9f722c2da865ac0c79eea5d4e544ba029b49b73fa0ecd6ee9524612ef91658` |
+| `sbom.spdx.json` | `2b99658c1e6a667dfba5896caed7d43d48c3fc55d03f24cdd8c9aff2930bdd00` |
+| `provenance.json` | `a7cfa7b41f4ce7690c51b1f0db18024cc375e684bae0b0bd6173ba088d10cdfd` |
+| Executable | `ccaf16d5f64d5bc409ef09df8d00643a1981bcc7903c08ec644968d56d5fe7b5` |

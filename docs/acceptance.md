@@ -7,6 +7,15 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Standalone GitHub clone at ba396c7 | ba396c7 | passed | Confirmed branch and exact Git tree. macOS arm64 clean install, probe, README command, Motion, interrupt, restart and separate client with denial checks. |
+| Apple silicon packages at ba396c7 | ba396c7 | passed | [Four identical packages](evidence/rebuild.md#rebuilding-ba396c7-on-apple-silicon) from independent homes with both clones. Archive 57,625,336 bytes. No distribution or signing. |
+| Preparation compared with selection thresholds | aa13a37 | failed | [Three mismatches](methods/population.md#a-threshold-between-two-stored-values) on binary64 fields. Decimal preparation kept two rows. The analysis kept one. Exact integer and decimal controls agreed. |
+| Before refusal of ambiguous filters | aa13a37 | failed | A preview of an ambiguous equality test returned 200. Required 422 and an actionable precision error. |
+| Bound precision and filter dispatch | a14a4dd | passed | Go race checks and [filter tests](../internal/model/filter_precision_test.go). Both signs and three significands for all 2,047 finite exponent fields. Ambiguous limits block before worker dispatch. |
+| Selections with independent decimal expectations | a14a4dd | passed | [REST](../tests/contract/selection_bounds.py) verified row numbers, length √5 s and independent replay through exact limits. Rounded bounds fail even outside the numerical projection. |
+| Keyboard filter correction | a14a4dd | passed | [Browser](../tests/contract/selection_bounds_browser.py) at 320 and 1180 px. Displayed both limits, submitted no ambiguous job and ran the reviewed request once. |
+| Threshold upgrade and old requests | a14a4dd | passed | From ba396c7 in an isolated library. Warned on the old result and comparison, refused all export modes and replays. Recovered pending job failed with no column or recipe disclosed to a limited client. Reviewed correction survived restart. |
+| Owner code reuse in selection harness | a14a4dd | failed | An earlier development harness reused an exchanged owner code and timed out before study selection. The checked-in test opens the existing library afresh per browser context. |
 | REST recovery with block checks | aa13a37 | passed | [REST](evidence/hosted-current-aa13a37.jsonl) Linux arm64. Two replacements, 20 duplicate requests, cancellation, capacity, current backup and rollback. Three studies replayed. |
 | REST migration with block checks | aa13a37 | passed | [Migration and rollback](evidence/hosted-aa13a37.jsonl) from 559e6dc. Snapshot 101,509,802 bytes in 0.575 s. Verified migration and restored all three originals. |
 | Browser recovery with block checks | aa13a37 | passed | [Browser](evidence/browser-current-aa13a37.jsonl) Linux arm64. Initial export 14.099 s. 309 requests. Three exact replays after rollback. |

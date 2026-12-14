@@ -567,6 +567,29 @@ are preserved. Recheck the source IDs before using the result.
 or run the [matching cases](../tests/contract/matching.py) and
 [participant cases](../tests/contract/key_names.py).
 
+## Checking a selection threshold
+
+Pass `where` values as strings, in the declared unit. For a binary64
+measurement, the shortest decimal that round-trips to the stored limit
+must have the same decimal value as the request. The service checks
+equality, inequality, order and both inclusive interval bounds. A filter
+also matters when its column is absent from the fitted model.
+
+A preview or job with an ambiguous limit returns 422 `FILTER_PRECISION`.
+The response names the column. The service never substitutes a nearby
+threshold. A recovered owner job with that issue fails before dispatch.
+A status request without data access receives the error code with no
+column name, recipe or record numbers.
+
+For earlier calculations check `reviewFilter` in run history, the
+authorized full run and pairwise comparison. Inspect the recipe and
+membership. The recorded result, hashes and transfer outcome remain
+unchanged. A receipt request without row access, a new export or a
+replay of the affected result returns 422 `FILTER_REVIEW`. Existing
+download handles no longer authorize an export. A separately retained
+file can still contain the earlier result. Recheck its study population.
+See the [worked three-row example](methods/population.md#a-threshold-between-two-stored-values).
+
 ## Finding every contributing record
 
 In the result, open **Inspect all population decisions**. Choose a list

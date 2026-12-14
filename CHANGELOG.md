@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Check [selection thresholds](docs/methods/population.md#a-threshold-between-two-stored-values) before running. An earlier binary64 analysis could change the filter limit and use a different set of records from a prepared table. Affected results remain available for inspection. New exports and replays stop for review.
+* Keep controls and restore destinations outside the source and recheck free blocks during maintenance. An earlier controls export could consume a [protected disk block](docs/evidence/reserve.md). An earlier nested restore could change its input snapshot.
+
 * Protect files [between writing and catalogue attachment](docs/operations/local.md#check-an-interrupted-library), including provider files waiting for inspection. In earlier builds a long pause or forward clock jump could make cleanup remove an active file and leave a broken reference.
 
 * Protect [synthetic session tokens](docs/operations/providers.md#check-the-simulated-credential-boundary) with a fresh in-memory key per grant. The simulated test rejects altered records before sending. Live guest access stays keyless and persistence remains disabled.
