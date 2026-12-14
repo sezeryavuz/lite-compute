@@ -41,6 +41,70 @@ historic = {"7508f4c", "4cfe54a", "a365502", "559e6dc", "88ceb69"}
 layout = {"A": (0, 0, 14 + 2 + 2 * 3), "B": (7, 5, 14 + 2 * 6), "C": (120000, 7, 19 + 3 * 10)}
 
 
+def check_executions(name, executions, report):
+    assert type(executions) is list and len(executions) == 2
+    known = {
+        "darwin-arm64": ("Accelerate", ["asimd", "sve"]),
+        "linux-arm64": ("OpenBLAS", ["asimd", "sve"]),
+        "linux-amd64": ("OpenBLAS", ["avx2", "avx512f", "fma"]),
+    }
+    spec = Path(__file__).resolve().parents[2] / "web/openapi.json"
+    names = json.loads(spec.read_bytes())["components"]["schemas"]["BLASTargets"]["x-litecompute-targets"]
+    for item in executions:
+        target = item["target"]
+        assert target in known and re.fullmatch("[a-f0-9]{64}", item["sha256"])
+        library, flags = known[target]
+        assert item["blas"] == library
+        assert item["enabled"] == [flag for flag in flags if flag in item["enabled"]]
+        fields = {"target", "sha256", "blas", "enabled"}
+        if name != "A" and target.startswith("linux-"):
+            fields.add("blasTargets")
+            pair = item["blasTargets"]
+            assert type(pair) is list and len(pair) in (0, 2)
+            assert all(label in names[target.split("-")[1]] for label in pair)
+        assert set(item) == fields
+    hashes = [item["sha256"] for item in executions]
+    different = hashes[0] != hashes[1]
+    assert report["environmentChanged"] is different
+    if different:
+        assert report["environmentDigests"] == hashes
+    else:
+        assert executions[0] == executions[1] and "environmentDigests" not in report
+
+
+def execution_controls():
+    left = dict(target="darwin-arm64", enabled=["asimd"], blas="Accelerate", sha256="a" * 64)
+    right = dict(target="linux-amd64", enabled=["avx2", "fma"], blas="OpenBLAS", sha256="b" * 64)
+    dual = dict(right, blasTargets=["Haswell"] * 2)
+    hashes = [left["sha256"], right["sha256"]]
+    changed = dict(environmentChanged=True, environmentDigests=hashes)
+    same = dict(environmentChanged=False)
+    check_executions("A", [left, right], changed)
+    check_executions("B", [dual, dual], same)
+    check_executions("C", [left, dual], changed)
+    for study, records, report in [
+        ("A", [left, dual], changed),
+        ("B", [left, right], changed),
+        ("B", [left, dict(dual, blasTargets=["NeoverseN1"] * 2)], changed),
+        ("B", [left, dict(dual, blasTargets=["synthetic-canary"] * 2)], changed),
+        ("B", [left, dict(dual, blasTargets=["Haswell"])], changed),
+        ("B", [left, dict(dual, enabled=["fma", "avx2"])], changed),
+        ("B", [left, dict(dual, enabled=["sve"])], changed),
+        ("B", [left, dict(dual, extra=True)], changed),
+        ("C", [left, dual], dict(changed, environmentDigests=hashes[::-1])),
+        ("C", [left, dual], same),
+        ("C", [left, dict(dual, sha256=hashes[0])], same),
+        ("C", [left, dict(dual, sha256="d" * 63)], changed),
+        ("C", [left, dual], dict(environmentChanged=True)),
+        ("C", [left, left], dict(same, environmentDigests=hashes)),
+    ]:
+        try:
+            check_executions(study, records, report)
+        except (AssertionError, KeyError):
+            continue
+        raise AssertionError("Inconsistent environment record")
+
+
 def check_details(name, item):
     rows, width, estimates = layout[name]
     audit = item["independent"]
@@ -129,6 +193,8 @@ def review_revision(path):
         if "independent" in entry:
             check_details(name, entry)
         report = entry["report"]
+        if rev not in historic | {"050a1eb", "8463f08", "796909d"}:
+            check_executions(name, entry["executions"], report)
         assert report["cache"] is False and report["environmentChanged"] is True
         layers = report["differences"]
         assert report["first"] == layers[0] == "environment" and len(set(layers)) == len(layers)
@@ -225,6 +291,7 @@ def check_inconsistent_totals():
 def review(directory):
     check_counterexamples()
     check_inconsistent_totals()
+    execution_controls()
     paths = sorted(directory.glob("exchange-*.json"))
     revisions = {}
     examples = matched = 0

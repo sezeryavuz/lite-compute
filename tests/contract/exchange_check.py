@@ -119,6 +119,8 @@ def check(directory):
         assert independent["estimates"]["changed"] == 0
         current = {p.name: p.read_bytes() for p in (directory / name).iterdir()}
         metrics = audit(name, stored(name), current)
+        execution = dict(metrics["configuration"], sha256=digest(current["environment.json"]))
+        assert item["executions"] == [execution, execution]
         assert metrics["core"] == item["before"]
         assert metrics["diagnosticsSHA256"] == independent["destinationDetails"]
         assert len(metrics["estimateBits"]) == metrics["estimates"]["changed"]

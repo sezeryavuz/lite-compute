@@ -8,6 +8,8 @@ from pathlib import Path
 import workloads
 from client import lab, sha
 from exchange_details import compare, reference
+from exchange_review import check_executions
+from portability import configuration
 from transform import clean
 
 cases = ("A", "B", "C")
@@ -78,7 +80,15 @@ def inspect(client, folder):
         assert body["environment"]["build"] == result["environment"]["build"]
         destination, _ = client.export(result)
         audit = compare(name, parts, destination, report)
+        executions = []
+        for files in [parts, destination]:
+            raw_env = files["environment.json"]
+            expected = json.loads(files["result.json"])["environment"]
+            assert sha(raw_env) == expected
+            executions.append(dict(configuration(json.loads(raw_env)), sha256=expected))
+        check_executions(name, executions, report)
         results[name] = dict(
+            executions=executions,
             independent=audit,
             source=body["environment"]["build"],
             destination=result["environment"]["build"],
@@ -100,7 +110,7 @@ def guest(root):
         h.start(volume, True)
         mounts = [
             "type=bind,src=" + str(h.root / p) + ",dst=/trial/" + p + ",readonly"
-            for p in ["tests", "testdata", "web/examples"]
+            for p in ["tests", "testdata", "web/examples", "web/openapi.json"]
         ]
         mounts.append("type=bind,src=" + str(folder) + ",dst=/exchange,readonly")
         result = h.once(
