@@ -210,22 +210,37 @@ def check_charge(row):
     stages = ["source", "upload", "validate", "designLimit", "filter", "group", "sort", "finish"]
     assert set(row["charges"]) == set(stages)
     peak = 0
+    at_limit = None
+    previous = {"high": 0, "max": 0}
+    large = row.get("profile") == "large"
+    keys = {"cpuQuota", "cpuPeriod", "affinity"}
+    measured = large or any(keys.intersection(item) for item in row["charges"].values())
+    cpu = None
     for name in stages:
         sample = row["charges"][name]
-        large = row.get("profile") == "large"
         assert size(sample["limit"]) == (8 if large else 1) * 2**30
         assert size(sample["current"]) <= size(sample["peak"])
         assert peak <= sample["peak"] <= sample["limit"]
-        if large or {"cpuQuota", "cpuPeriod", "affinity"}.intersection(sample):
+        if at_limit is None and sample["peak"] == sample["limit"]:
+            at_limit = name
+        if measured:
             cpus = 4 if large else 2
             assert size(sample["cpuQuota"]) == cpus * size(sample["cpuPeriod"])
             assert size(sample["affinity"]) >= cpus
+            observed = {key: sample[key] for key in sorted(keys)}
+            assert cpu is None or cpu == observed
+            cpu = observed
+        counters = sample["events"]
+        assert set(counters) == {"max", "high", "oom", "oom_kill"}
+        for event, last in previous.items():
+            previous[event] = size(counters[event], last)
         for event in ("oom", "oom_kill"):
             assert size(sample["events"][event], 0) == 0
         for key in ("anon", "file", "file_dirty", "file_writeback", "kernel"):
             size(sample["memory"][key], 0)
         peak = sample["peak"]
-    assert peak == row["peak"]["cgroupPeak"]
+    assert peak == size(row["peak"]["cgroupPeak"])
+    return cpu, at_limit, previous
 
 
 def pressure(records):
@@ -235,10 +250,34 @@ def pressure(records):
     paired = any("reclaimBefore" in r for r in records)
     idle = []
     charged = reclaim or any("charges" in r or "cgroupPeak" in r["peak"] for r in records)
+    result = {}
+    if charged:
+        ceiling = size(records[0]["charges"]["source"]["limit"])
+        counts = {}
+        report = dict(
+            limitBytes=ceiling,
+            minimumHeadroomBytes=ceiling,
+            firstAtLimit=counts,
+            highEvents=0,
+            maxEvents=0,
+        )
+        result["cgroup"] = report
     previous = None
     for row in records:
         if charged:
-            check_charge(row)
+            cpu, first, totals = check_charge(row)
+            # Old series omitted CPU controls throughout. A partial record
+            # cannot establish a common limit, even when ratios agree.
+            assert report.setdefault("cpu", cpu) == cpu
+            if first:
+                counts[first] = counts.get(first, 0) + 1
+            report["minimumHeadroomBytes"] = min(
+                report["minimumHeadroomBytes"], ceiling - row["peak"]["cgroupPeak"]
+            )
+            # Each check reads cumulative counters for the same trial.
+            # Only the last reading contributes to the series total.
+            report["highEvents"] += totals["high"]
+            report["maxEvents"] += totals["max"]
         if reclaim:
             assert size(row["reclaimBytes"]) == 896 * MIB
             count = size(row["reclaimEvents"], 0)
@@ -257,8 +296,8 @@ def pressure(records):
         # Report each missing increase, including a warm-up. Without an
         # increase we cannot claim to have exercised the parent pressure limit.
         assert not idle, ("No new high event", idle)
-        return dict(highBytes=896 * MIB, finalHighEvents=previous)
-    return None
+        result["reclaim"] = dict(highBytes=896 * MIB, finalHighEvents=previous)
+    return result
 
 
 def spill(records, *, require_drills=False):
@@ -330,9 +369,7 @@ def spill(records, *, require_drills=False):
     limit = 540 if profile == "large" else 110
     if any(row["events"][2]["seconds"] > limit for row in records):
         result["exceeded"].append("design refusal")
-    policy = pressure(records)
-    if policy:
-        result["reclaim"] = policy
+    result.update(pressure(records))
     return result
 
 
