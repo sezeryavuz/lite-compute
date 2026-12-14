@@ -103,6 +103,30 @@ corrected measurements, refusal paths, both exports and fresh replay.
 `probe` exits successfully without printing any credentials. The checkout
 launcher only selects an existing binary in `build/`.
 
+### Check the build inputs and measure setup
+
+Each run of the installer verifies the pinned Go archive before using it.
+It compares the extracted compiler, tools and standard library with that
+archive, including file contents and executable flags. Keep the verified
+download cache for offline rebuilds. A missing, linked, changed or
+additional toolchain file stops setup. Work from a second clean tree
+while investigating. Keep the original for review. The installed program
+does not need Go. Use a private build directory and a trusted account.
+These checks cannot protect against a host administrator or changes
+made concurrently by another process.
+
+For a clean build, prefix the install command with `LC_SETUP_TIMING=1`.
+Each successfully verified archive fetched in that run reports its
+SHA-256, byte count and download time in nanoseconds. The timer includes
+any retries and excludes the file verification. The compiler step includes
+unpacking when needed. The Go module step measures the download command
+including any cache use. It does not measure network bytes. The total
+installation time includes these steps, compilation, assembly, notices
+and the final probe. Do not add the parts to the total. Repeating with
+`LC_OFFLINE=1` requires the local archives and modules already acquired.
+Retain raw build logs privately. The timings themselves contain no URLs
+or local filenames.
+
 ## Start and reopen
 
 **Upgrading a development library** requires an offline [format check

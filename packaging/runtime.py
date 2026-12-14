@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -44,10 +45,20 @@ def tree(root):
     return digest.hexdigest()
 
 
+def timing(step, start, **values):
+    if os.environ.get("LC_SETUP_TIMING") == "1":
+        report = dict(step=step, nanoseconds=time.monotonic_ns() - start, **values)
+        print("Setup timing", json.dumps(report, separators=(",", ":")), flush=True)
+
+
 def fetch(path, url, expected):
+    if path.is_symlink():
+        sys.exit("Unexpected link in download cache")
+    downloaded = False
     if not path.exists() and not os.environ.get("LC_OFFLINE"):
         with tempfile.TemporaryDirectory(prefix="acquire-", dir=path.parent) as tmp:
             temp = Path(tmp) / "download"
+            start = time.monotonic_ns()
             if shutil.which("curl"):
                 subprocess.run(
                     [
@@ -77,11 +88,16 @@ def fetch(path, url, expected):
                 opener = urllib.request.build_opener(HTTPSOnly)
                 with opener.open(url, timeout=90) as stream, temp.open("xb") as output:
                     shutil.copyfileobj(stream, output)
+            duration = time.monotonic_ns() - start
             if sha(temp) != expected:
                 sys.exit("Artifact digest mismatch")
             temp.replace(path)
-    if not path.is_file() or sha(path) != expected:
+            downloaded = True
+    if not path.is_file() or path.lstat().st_nlink != 1 or sha(path) != expected:
         sys.exit("Missing archive or digest mismatch")
+    if downloaded and os.environ.get("LC_SETUP_TIMING") == "1":
+        report = dict(step="download", nanoseconds=duration, bytes=path.stat().st_size, sha256=expected)
+        print("Setup timing", json.dumps(report, separators=(",", ":")), flush=True)
 
 
 def prune(runtime):
