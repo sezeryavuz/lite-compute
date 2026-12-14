@@ -590,3 +590,33 @@ three manifest hashes and all 14 parts. The two statistical receipts
 each contained two NeoverseN1 observations. Factorial's solver
 difference encoded as `3c52ae2b782ae29a`. This is a reading of the
 earlier exports. It does not measure a new container.
+
+## Solver reports from the restored containers
+
+The [three Linux amd64 trials](dispatch-4d0ffe1.jsonl) at
+`4d0ffe1963fbf5e02f85feb3d92bea9749675522` recorded the library names
+and solver values **inside each service**. Both draft jobs checked out
+`15efb1bb137d2e52a025c838f07a8d4527bf79bc` with the same source tree.
+Every value below comes from its own trial.
+
+| Container job | Assay targets | Factorial targets | Solver bits | Factorial core prefix |
+| --- | --- | --- | --- | --- |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49286615732/job/151642850532) | SkylakeX, SkylakeX | SkylakeX, SkylakeX | `3c726e625fd5b07f` | `a9cdddb5` |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49286624038/job/151642877289) | SkylakeX, SkylakeX | SkylakeX, SkylakeX | `3c726e625fd5b07f` | `a9cdddb5` |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49286641441/job/151642935722) | Haswell, Haswell | Haswell, Haswell | `3c18048ca73b75cb` | `ff7058fc` |
+
+Motion and Assay had equal core hashes across jobs. The two draft jobs
+used the same executable and installed inventory. **Factorial failed
+exact equality between those jobs.** The solver differences of about
+1.599 × 10⁻¹⁷ and 3.255 × 10⁻¹⁹ agree bit for bit with the two
+[earlier measurements](#checking-the-two-amd64-clients). Both fit
+the existing 10⁻¹² bound. Each container reproduced its own hashes,
+target reports and solver value on [replay after restore](disconnected.md#restoring-the-same-amd64-installation).
+A library target is a runtime observation. Inferring the processor model
+or the accuracy of an unrelated receipt from it would be unwarranted.
+
+Run `python3 -IB tests/maintenance/dispatch_observations.py` from the
+repository root. It checks the saved measurements against the earlier
+numerical references, requires the recorded exact mismatch and rejects
+24 alterations, including replacing the last core with a matching one.
+Like the other development records, these observations are unsigned.

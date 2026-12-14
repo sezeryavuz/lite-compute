@@ -466,6 +466,14 @@ clears the confirmation. Before sending the file, the browser checks
 capacity, hashes the local bytes and checks the confirmation again.
 A new study also requires a separate request to save the metadata.
 
+Check the library's column limit on this screen. The small profile
+allows up to 128 columns before any operator reduction. A decoded schema
+with a known format and too many columns returns HTTP 422 with code
+`WIDTH` at `PUT /drafts/{id}/schema`. The error gives the requested and
+allowed counts. An earlier valid review and its ETag remain available,
+including when `Prefer: respond-async` was requested. Check the source
+and the intended library before continuing.
+
 Leaving or editing the form during those steps stops any remaining
 upload request. Metadata may already have created an empty dataset.
 An edit after dispatch cannot recall the original file. If the service

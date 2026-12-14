@@ -59,6 +59,40 @@ One-way tables admit up to 10,000 categories. Cross-tabulations admit
 labels are repeated in the output. Declared levels include unobserved
 values. Boolean labels are `true` and `false`.
 
+## Inspect a long result
+
+The saved result opens in groups of 20 entries. For longer tables, type a
+page number and press Enter. Previous and Next work with the keyboard.
+The status line gives positions within the displayed list. These
+controls read the saved counts in this tab. They send no query, create
+no analysis and leave the denominators unchanged.
+
+* In the missingness profile, choose the column for the group table.
+  A separate **No group label** table keeps unidentified groups visible
+  even when you filter the known names. Under **Missing patterns**, ask
+  for complete records or patterns missing a specific column. This
+  searches only the retained patterns. Read the overflow warning when
+  comparing them with column totals.
+* In a frequency table, find a group or response by part of its label.
+  To distinguish two labels differing only by a space, check **Match
+  displayed text exactly** and copy the label including any quotes.
+  A zero count can have a defined total fraction and an undefined row
+  fraction. Look at **Row n** and **Column n** before interpreting it.
+* For Pearson chi-square, inspect the observed and expected counts and
+  both residuals on the same row. Read the sign before the magnitude.
+  The residuals describe departures within this table. They do not
+  establish separate significance tests for each cell.
+
+One [synthetic example](../../tests/contract/count_examples.py) has
+100 groups and 100 declared responses. Only six of nine records have
+both labels. On page 500 the last cell contains three records, four in
+its group, three with that response and six eligible. Its row, column
+and total fractions are 3/4, 3/3 and 3/6. Filtering to one response
+leaves all three fractions unchanged. The [keyboard checks](../../tests/contract/counts_browser.py)
+also inspect 1,000 retained patterns across 200 measures in the laptop
+profile, an empty search, a zero cell in a fixed-margin test and a
+Wilson interval with a named event.
+
 ## When is inference available?
 
 A Wilson interval needs a declared event in a binary response and

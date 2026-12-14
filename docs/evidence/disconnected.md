@@ -1228,3 +1228,42 @@ python3 -B tests/contract/components.py "$APP"
 
 Each check creates its own library and chooses a free loopback port.
 Never interrupt a working installation to reproduce these tests.
+
+## Restoring the same amd64 installation
+
+The [records](dispatch-4d0ffe1.jsonl) at `4d0ffe1` cover three one-CPU
+Linux amd64 trials with networking disabled and a 1 GiB service limit.
+Each [GitHub job](exchange.md#solver-reports-from-the-restored-containers)
+built the image twice, including one rebuild with networking disabled
+for every build step. Within each pair the executable and installed
+inventory matched across 2,225 entries and 302,558,620 bytes.
+The six image identifiers differed. The compressed image exports ranged from 100,303,188 to 100,313,915 bytes.
+
+| Job | Samples | Measured s | CPU s | Mean bytes | Peak bytes | Worker high water, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Push | 2,188 | 68.311 | 62.429 | 89,543,697 | 221,372,416 | 198,111,232 |
+| Draft update | 2,606 | 88.237 | 81.077 | 90,141,431 | 220,073,984 | 195,608,576 |
+| Draft edit | 2,577 | 87.405 | 81.452 | 91,290,884 | 222,220,288 | 198,189,056 |
+
+Means weight four service lifetimes by their sampled duration. Peaks
+are cgroup peaks including workers. The worker high water is separate
+and can include shared pages. CPU before sampling added 0.305 to 0.382 s.
+These timings exclude the client and the backup and migration tools.
+
+| Job | Initial ready s | Replacement one s | Backup s | Backup bytes | Replacement two s | Rollback s | A / B / C replay s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Push | 0.756 | 0.937 | 1.263 | 138,304,359 | 2.765 | 2.783 | 0.063 / 2.571 / 4.810 |
+| Draft update | 0.925 | 1.069 | 1.445 | 138,304,359 | 3.214 | 3.280 | 0.075 / 3.400 / 6.118 |
+| Draft edit | 0.879 | 1.067 | 0.737 | 138,304,519 | 2.436 | 2.550 | 0.078 / 3.267 / 6.085 |
+
+The first interval covers interruption through readiness. The second
+includes a stopped backup and refusal of the wrong library identity.
+The rollback interval includes saving the current restrictions, refusal
+of the incompatible catalogue, restore and startup. Each exercise verified
+four recovered jobs, two readbacks and all three fresh replays.
+The first studies saved 21,640,234 bytes. All jobs passed the capacity
+and width checks, including 20 duplicate submissions and a full queue.
+Cancellation took at most 50.3 ms to acknowledge and 65.13 ms to stop.
+Scratch, staging and outstanding reservations returned to zero.
+See the [separate cross-machine comparison](exchange.md#solver-reports-from-the-restored-containers)
+before using any digest as a reference.
