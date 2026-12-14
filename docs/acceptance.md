@@ -7,6 +7,13 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Apple silicon suites before the numeric zero change | f8fdd9e | passed | Clean source install, offline controls, build, verification and 112 contracts on a 16 GiB M1 Pro. |
+| Reusing a shared chart scale for different coefficient units | 6b939a1 | failed | The original overview placed metres and metres per second on one scale. No individual view was available. |
+| Numbered coefficient selector on macOS | 4ac8f15 | passed | The native select left its value unchanged on Home and End. Numbered typeahead followed by Tab selected the requested terms. |
+| Independent interval probabilities for Factorial | 8dcaf43 | passed | Independent beta series checked six R endpoints to 1e-12 in probability. A 0.1% expansion failed each reference check. |
+| Full precision model interval inspection | 4ac8f15 | passed | Classical and HC3 estimates in separate units, keyboard and local-only selection in two layouts. Five boundary cases including matching endpoints. |
+| Factorial walkthrough with an expanded interval | 4ac8f15 | passed | All three coefficients and six endpoints against frozen R values. Two fresh libraries for the full walkthrough, including export and replay. |
+| Local recovery evidence for a changed implementation | 34d7374 | passed | Reconstructed both measurement digest sets and rejected 26 altered records for the 6b939a1 update. |
 | Current reader update on one GiB | 6b939a1 | passed | Apple silicon pair with ba396c7 and harness 403342a. Verified 1,097,714,456 payload bytes and recovered all 81 original study digests. |
 | Incompatible update options | 403342a | passed | The administration client rejected simultaneous requests for unchanged and changed implementations before starting either build. |
 | Numerical observation integrity with the new reader | e12c349 | passed | Verified the three GitHub clients, six Linux image inventories and six solver traces. Rejected all 27 changes to the new record. |

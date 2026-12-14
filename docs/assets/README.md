@@ -9,8 +9,8 @@ and sharing boundary. Every SVG is editable source. There are no external
 references, borrowed icons, embedded scripts or remote fonts.
 
 The PNG files are unedited viewport or full-page captures of the embedded
-interface. Assay and Factorial use source revision `88ceb69` after changes
-to the mean and coefficient tests. The selection preview uses `96218f9`.
+interface. Factorial uses `4ac8f15` with the interval for x expanded. Assay
+uses `88ceb69`. The selection preview uses `96218f9`.
 The line comparison uses `9e150b2`. Sharing and replay use `edd4a21`.
 A temporary Chromium profile ran
 [the browser contract](../../tests/contract/browser.py) on macOS arm64 with
@@ -27,7 +27,8 @@ change on each capture. Input digests and analytical results must still agree.
 * [Assay](assay.png) displays the Welch interval, the range and skewness
   of each group, the control and missing observations it excludes.
 * [Factorial](factorial.png) shows all three coefficients and their marginal
-  intervals. The numerical table is the alternative for short intervals.
+  intervals. The detail view spans the two limits for x and lists the
+  estimate, lower and upper limits and standard error in millivolts.
 * [Export](export.png) shows the actual files in a reviewed full package.
 * [Replay](replay.png) and [narrow replay](narrow.png) show the same
   independently imported correction in light and dark layouts.
