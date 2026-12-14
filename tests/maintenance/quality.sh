@@ -39,6 +39,7 @@ python3 -IB tests/science/continuous.py
 python3 -IB tests/science/scaled_limits.py
 python3 -IB tests/science/shape_limits.py | cmp - tests/science/shape_limits.json
 python3 -IB tests/science/check_shapes.py
+python3 -IB tests/science/shape_inverses.py | cmp - tests/science/shape_inverses.json
 python3 -IB tests/science/quantile_reference.py
 python3 -IB tests/science/count_bounds.py
 python3 -IB tests/science/conditional.py | cmp - tests/science/conditional.tsv

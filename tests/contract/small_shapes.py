@@ -62,6 +62,36 @@ def run(c):
     assert total == 615 and not (missing or failed)
 
 
+def cutoffs(c):
+    data = json.loads((here / "shape_inverses.json").read_text())
+    total = missing = failed = 0
+    for key, points in data.items():
+        if key.startswith("F"):
+            k, b = key[1:].split("_")
+            family, params = "f", dict(df1=str(2.0 ** (1 - int(k))), df2=2 * float(b))
+        else:
+            family, params = "chisq", dict(df=str(2.0 ** (1 - int(key[3:]))))
+        total += len(points)
+        v = probabilities(c, [p for p, _ in points])
+        try:
+            output = c.fit(v, spec(family, params, "quantile"))["result"]["diagnostics"]
+        except AssertionError as exc:
+            missing += len(points)
+            print(key, "unavailable", len(points), str(exc)[:88], flush=True)
+            continue
+        wrong = []
+        for row, (p, target) in zip(output, points, strict=True):
+            assert float(row["input"]) == p
+            v = row["value"]
+            if not v or abs(v / target - 1) >= 1e-10:
+                wrong.append((p, v, target))
+        failed += len(wrong)
+        print(key, "wrong cutoffs", len(wrong), wrong[:1], flush=True)
+    print(total, "cutoffs,", missing, "unavailable and", failed, "disagreements", flush=True)
+    assert total == 60 and not (missing or failed)
+
+
 if __name__ == "__main__":
     with lab() as client:
+        cutoffs(client)
         run(client)
