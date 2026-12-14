@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* [Check the statistical runtime](docs/operations/local.md#verify-a-numerical-installation) during installation. Run `./litecompute probe --numerics` to repeat the built-in seven-row calculation without a library. The probe rejects unknown options and filenames.
+
+* See both methods and their inclusion counts before comparing saved runs. Run history keeps your latest version filter when an earlier response arrives late.
+
 * Inspect a finished result even if a comparison is busy. [Retry the comparison](docs/api.md#account-for-a-changed-measurement) from **Compare runs**. A late reply can no longer replace a later choice.
 
 * [Find changed evaluations](docs/methods/distributions.md#which-inputs-changed-the-answer) beyond the first 40 answers. Compare positions before filtering, including exact boundary zeros and positive tails on the log scale.

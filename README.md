@@ -21,6 +21,8 @@
    ./litecompute probe
    ```
 
+   The installer checks a [synthetic Welch calculation](docs/operations/local.md#verify-a-numerical-installation) offline after acquiring the build inputs. Look for **B minus A = 2 mg/L and df = 5**. On a fresh copy this includes the first numerical library load.
+
 2. **Create a private library.** Run the command below, open the printed loopback address and enter the one-time owner code. On later starts omit `--init`. Stop with Control-C.
 
    ```sh

@@ -27,6 +27,7 @@ fetches. Use the same shell for subsequent commands that reference `$exe`.
 . tests/maintenance/env.sh
 make build runtime
 make check
+python3 tests/contract/installation.py "$exe"
 python3 tests/contract/motion.py "$exe"
 python3 tests/contract/browser.py "$exe"
 ```

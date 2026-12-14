@@ -103,6 +103,31 @@ corrected measurements, refusal paths, both exports and fresh replay.
 `probe` exits successfully without printing any credentials. The checkout
 launcher only selects an existing binary in `build/`.
 
+### Verify a numerical installation
+
+The installer also runs `./litecompute probe --numerics`. This includes
+the ordinary inventory and isolation checks. It creates a private temporary
+directory, reads seven built-in synthetic specimens, materializes a typed
+table and runs a two-sided Welch comparison through the same workers as
+a study. It opens no library or server and takes no data arguments. Use a
+local temporary filesystem with room for the 512 MiB protected reserve
+and at least 8 MiB of working space above it. The check removes its own
+temporary data before reporting success.
+
+For group A the readings are 10, 11 and 12 mg/L. For B they are 12, 12,
+13 and 15 mg/L. Check for **B minus A = 2 mg/L and df = 5**. The
+[check](../../internal/runner/installation.go) also verifies both sample
+variances, uncertainty, two-sided probability and interval against the
+[independent reference](../../tests/science/reference.tsv). A mismatch,
+missing component or failed confinement check stops installation. Preserve
+the installed tree for inspection. A successful result covers this calculation
+only. The [full Assay study](../../tests/contract/comparisons.py) additionally
+checks the original 10 records, selection, missingness, units and corrections.
+
+On a new copy the first load of numerical libraries can take several
+seconds. Setup includes this time. Starting the service still uses the
+ordinary probe. No numerical worker stays resident for subsequent requests.
+
 ### Check the build inputs and measure setup
 
 Each run of the installer verifies the pinned Go archive before using it.
@@ -122,7 +147,8 @@ any retries and excludes the file verification. The compiler step includes
 unpacking when needed. The Go module step measures the download command
 including any cache use. It does not measure network bytes. The total
 installation time includes these steps, compilation, assembly, notices
-and the final probe. Do not add the parts to the total. Repeating with
+and the final `probe` step, including the synthetic calculation. Do not
+add the parts to the total. Repeating with
 `LC_OFFLINE=1` requires the local archives and modules already acquired.
 Retain raw build logs privately. The timings themselves contain no URLs
 or local filenames.
@@ -230,7 +256,7 @@ python3 -ISB packaging/verify_candidate.py "$candidate" --target "$target" \
     --revision "$(git rev-parse HEAD)" --index-sha256 "$index"
 unpacked=$(mktemp -d)
 tar -xzf "$candidate/litecompute-$target.tar.gz" -C "$unpacked"
-"$unpacked/litecompute/litecompute" probe
+"$unpacked/litecompute/litecompute" probe --numerics
 python3 -B tests/contract/motion.py "$unpacked/litecompute/litecompute"
 ```
 
