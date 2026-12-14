@@ -59,6 +59,17 @@ def transfer(browser, root):
         run = c.fit(version, recipe)
         errors, seen = [], []
         page = local(browser, c, errors, seen)
+        page.get_by_text("Filter local studies", exact=True).press("Enter")
+        record = page.get_by_label("Saved Zenodo record ID", exact=True)
+        record.fill("2")
+        enter(page, "Apply filters")
+        expect(at(page, "catalogue")).to_contain_text("No matching datasets")
+        record.fill(origin["recordId"])
+        page.get_by_label("Search this library").fill(origin["fileKey"])
+        enter(page, "Apply filters")
+        expect(at(page, "catalogue")).to_contain_text("Table with file receipt")
+        assert not sends(seen)
+        narrow(page)
         enter(page, "Table with file receipt")
         enter(page, "Inspect " + run["id"][:8])
         receipt_on_screen(page, origin["metadataDigest"])
@@ -173,6 +184,7 @@ def receive(browser, root, blob, digest, manifest, rest, hashes):
         run = c.get("/runs/" + result[0]["id"])
         assert run["result"]["hashes"] == hashes
         assert "origin" not in c.get("/versions/" + run["version"])
+        assert not c.get("/datasets?recordId=1")["items"]
         assert not errors and not sends(seen) and not c.get(profile)["usage"]["transfers"]
         narrow(page)
         page.context.close()

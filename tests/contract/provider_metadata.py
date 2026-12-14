@@ -73,6 +73,13 @@ def check(host, owner, metadata):
     reader = issue(["data:read", "catalog:read"], 201 if metadata else 403)
     draft, origin = acquire(owner, writer, dataset)
 
+    def found(c, q="recordId=1"):
+        return {item["id"] for item in c.get("/datasets?" + q)["items"]}
+
+    assert dataset not in found(owner)
+    assert dataset not in found(owner, "q=example.csv")
+    rows.get("/datasets?recordId=1", expected=403)
+
     def private(data):
         assert "origin" not in data
         content = json.dumps(data)
@@ -117,6 +124,13 @@ def check(host, owner, metadata):
     if reader:
         assert reader.get(version)["origin"] == origin
         assert reader.get(versions + "?view=full")["items"][0]["origin"] == origin
+        assert found(reader) == found(reader, "q=EXAMPLE.CSV") == {dataset}
+        assert not found(issue(["catalog:read"]))
+    assert dataset in found(owner, "recordId=1&format=csv&q=example.csv")
+    for query in ("recordId=1&format=tsv", "recordId=2", "recordId=1&q=absent", "q=example.cs"):
+        assert dataset not in found(owner, query)
+    for value in ("", "0", " 1", "01", "1.0", "-1", "1" * 19, "1&recordId=1", "%XX"):
+        owner.get("/datasets?recordId=" + value.replace(" ", "%20"), expected=422)
     return version, origin
 
 
@@ -127,12 +141,30 @@ def main():
             owner = Checked(host, code)
             owner.post(zen + "/connect", dict(confirm=True))
             originals = [check(host, owner, metadata) for metadata in (False, True)]
+            copied = owner.dataset(
+                "Same citation", dict(rights, source="Zenodo", fetch=True, version="10.0000/example.1")
+            )
+            owner.upload(copied, b"key,reading\n001,8\n002,9\n", spec)
+            assert copied not in {d["id"] for d in owner.get("/datasets?recordId=1")["items"]}
             totals = owner.get(profile)["usage"]
             assert totals["metadata"] == 4 and totals["transfers"] == 2
         with service(library, fresh=False) as (host, code, _):
             owner = Checked(host, code)
+            datasets = set()
             for version, origin in originals:
-                assert owner.get(version)["origin"] == origin
+                saved = owner.get(version)
+                assert saved["origin"] == origin
+                datasets.add(saved["dataset"])
+            assert len(datasets) == 2
+            for q in ("recordId=1", "q=Example.csv", "recordId=1&format=csv&q=reading"):
+                assert {d["id"] for d in owner.get("/datasets?" + q)["items"]} == datasets
+            first, second = [
+                owner.get("/datasets?recordId=1&limit=1&offset=" + str(n))["items"][0]["id"]
+                for n in (0, 1)
+            ]
+            assert datasets == {first, second}
+            assert not owner.get("/datasets?recordId=1&limit=1&offset=2")["items"]
+        print("Frozen acquisitions, scoped search, paging and a local copy were distinguished offline")
         print("Row grants, scoped validators, retries and retained transfer evidence passed")
 
 
