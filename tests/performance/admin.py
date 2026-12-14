@@ -1,6 +1,7 @@
 """Exercise two offline builds, a real GiB of uploads and independent rehashing."""
 
 # SPDX-License-Identifier: Apache-2.0
+import argparse
 import hashlib
 import json
 import os
@@ -35,7 +36,52 @@ def padding(c):
     return sources
 
 
-def run(folder, old, new):
+def unchanged(c, items, version, newer):
+    """An environment-only update must leave each study and all 27 digests intact."""
+    from exchange_details import reference
+
+    evidence = {}
+    for case in "ABC":
+        ref = items[case]
+        v = c.get("/versions/" + ref["version"])
+        run = c.get("/runs/" + ref["run"])
+        assert run["version"] == ref["version"] and run["result"]["hashes"] == ref["hashes"]
+        assert len(ref["hashes"]) == 27
+        start = now()
+        bundle = c.export(run)
+        reference(case, bundle[0])
+        recovered = c.replay(v, bundle)
+        after = now()
+        path = "/runs/" + run["id"] + "/replays"
+        _, headers = c.call("POST", path + "/preview")
+        repeated = c.wait(c.post(path, {}, match=headers["ETag"]))
+        end = now()
+        assert len({run["id"], recovered["id"], repeated["id"]}) == 3
+        for result in (recovered, repeated):
+            assert result["environment"]["build"] == version
+            assert result["environment"]["implementations"] == run["environment"]["implementations"]
+            assert result["result"]["hashes"] == ref["hashes"]
+            assert result["result"]["estimates"] == run["result"]["estimates"]
+            assert result["result"]["counts"] == run["result"]["counts"]
+            report = result["verification"]
+            assert report["cache"] is False and report["state"] == "exact match"
+            assert report["environmentChanged"] is newer
+            assert report["first"] == ("environment" if newer else "")
+            assert (report["differences"] or []) == (["environment"] if newer else [])
+        assert c.get("/runs/" + run["id"]) == run
+        evidence[case] = dict(
+            digest=sha(json.dumps(ref["hashes"], sort_keys=True, separators=(",", ":")).encode()),
+            fields=len(ref["hashes"]),
+            environmentChanged=newer,
+            core=ref["hashes"]["core"],
+            diagnostic=ref["hashes"]["diagnostics"],
+            transferSeconds=round(after - start, 6),
+            localSeconds=round(end - after, 6),
+        )
+    return evidence
+
+
+def run(folder, old, new, stable):
     primary_dir = folder / "library"
     saved = folder / "snapshot"
     latest = folder / "controls"
@@ -59,7 +105,7 @@ def run(folder, old, new):
     with service(primary_dir, profile="laptop", executable=old) as (host, code, proc):
         with Sample(proc.pid, primary_dir) as s:
             c = Client(host, code)
-            refs = primary(c, historical=True)
+            refs = primary(c, historical=not stable)
             sources = padding(c)
             recording = c.get("/storage")
             result["prior"] = c.get("/runs/" + refs["A"]["run"])["environment"]["build"]
@@ -101,6 +147,8 @@ def run(folder, old, new):
         for vid, original, typed in sources:
             v = c.get("/versions/" + vid)
             assert v["raw"]["sha256"] == original and v["table"]["typed"] == typed
+        if stable:
+            return unchanged(c, refs, result["candidate" if newer else "prior"], newer)
         return migrated(c, refs) if newer else check(c, refs, True)
 
     start = now()
@@ -152,7 +200,15 @@ def run(folder, old, new):
 
 
 if __name__ == "__main__":
-    old, new = [str(Path(s).resolve(strict=True)) for s in sys.argv[1:]]
+    if not __debug__:
+        raise SystemExit("Assertions must be enabled")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--same-methods", action="store_true", help="Use two builds with identical study implementations"
+    )
+    parser.add_argument("builds", nargs=2, metavar="EXECUTABLE")
+    options = parser.parse_args()
+    old, new = [str(Path(s).resolve(strict=True)) for s in options.builds]
     assert not os.path.samefile(old, new)
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-admin-") as path:
-        run(Path(path), old, new)
+        run(Path(path), old, new, options.same_methods)
