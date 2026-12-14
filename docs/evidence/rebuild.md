@@ -574,3 +574,36 @@ They do not authenticate a download.
 | `sbom.spdx.json` SHA-256 | `ff3812280670eecbd03074a0b6f847479a43cadc2ec5312a5d6924738601e667` | `fb1b37e99c9d6201349a81e0d42972b2aad353705d7447574f8349ad6cf52039` |
 | `provenance.json` SHA-256 | `ed8be6e693976a7198dc3a8138a52b65a887f33dd5b33261a3d64c018215819a` | `b5997ecd6d7a24e37bcffacaaff1831569feeb219f8eddaff95920301c0bb040` |
 | Executable SHA-256 | `c033565b581d444d58c31f5b6cfdfe5faba2a796570b317ddb8b510f8fdd7be0` | `d55e6d3d476ae3fb889f204901b4b60855c883b906f24ac0c502c98204220e61` |
+
+## Two clean checkouts after the family adjustment update
+
+On the same 16 GiB M1 Pro, one standalone checkout came from local Git
+and one from the public branch at `4d0ffe1963fbf5e02f85feb3d92bea9749675522`.
+Both ran 123 contract scripts. The public checkout also verified the
+quickstart, restart, Motion correction, replay and independent client.
+The [browser journey](../../tests/contract/browser.py) in the public
+clone took 2.389 s from startup to the Motion fit, 5.525 s for Assay and
+7.182 s for Factorial. These are individual observations with concurrent
+tests. The same installation timing rules and 135,441,540 download bytes
+apply as [above](#two-rank-updates-on-apple-silicon).
+
+Both clean installs and their offline rebuilds produced matching unsigned
+files. Each checkout checked the other archive using its own index.
+The offline readers verified 2,162 entries and 16 packages, and rejected
+80 alterations each. The index SHA-256 was
+`b821a0c8a8e4a484f6ef4c12fe736b6db6c1c58a575740e4cc99a2b60c0f6a26`.
+The hash comparison cannot establish publisher identity.
+
+| Revision | Source | Downloads (s) | Go modules (s) | Total to probe (s) | Offline install (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `4d0ffe1` | Local | 3.197 | 2.483 | 35.576 | 32.711 |
+| `4d0ffe1` | Public | 3.547 | 2.592 | 37.351 | 35.806 |
+
+| Output | `4d0ffe1` |
+| --- | --- |
+| Archive bytes | 57,650,039 |
+| Extracted bytes | 175,259,773 |
+| `litecompute-darwin-arm64.tar.gz` SHA-256 | `1b9640d4ec08f65faca5b9f895cf97d87e73f17fac46c81d707fe11612c73f32` |
+| `sbom.spdx.json` SHA-256 | `566da77eb01e9e8eeae77e17d89ebb20447ad3bcc8edb35f8daf5ccc75462253` |
+| `provenance.json` SHA-256 | `6f65aece6959935ed8081ba8f9149d75594f92e422a44f60c94214ca037e817b` |
+| Executable SHA-256 | `e893b90e9f0f10ee4b26162affd8497c3bef11bcbd3b88b933bc39bdc398d257` |

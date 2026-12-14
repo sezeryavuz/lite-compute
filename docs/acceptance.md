@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Two clean installations at 4d0ffe1 | 4d0ffe1 | passed | [Matching unsigned files](evidence/rebuild.md#two-clean-checkouts-after-the-family-adjustment-update) on native Apple silicon. Two first builds and two offline builds. Public and local clones each ran 123 contracts. Both readers rejected 80 altered inputs. |
 | Three matrices after a tie | 1ed5d98 | passed | `association_changes_browser` with [hand calculations](../tests/contract/association_changes.py) at ce7184f. 15 of 120 estimates changed per matrix. Six pages at 320 and 1180 px. Checked one removed row, a perfect line, an imperfect fit rounded to one and 128 refused alterations. Seven related scripts passed. |
 | Large-table acceptance beyond the timing sample | e11a184 | passed | [Extended series](evidence/performance.md#capture-a-new-spill-series) validated locally with synthetic data. Three separately reported runs leave timing and CPU summaries unchanged while contributing to peak usage. Failed on copied, missing, late or over-budget observations. Two known historical series retained as earlier drills. |
 | Mandatory browser job and REST job | 43b04c5 | passed | `events.py` and `suites.py` ran offline on macOS arm64. Verified four disjoint groups covering all 125 scripts. Deliberate failures, missing or duplicated browser jobs and skipped or cancelled prerequisites failed closed. These are local checks of the workflow definitions. |
