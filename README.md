@@ -31,6 +31,23 @@
 
 For a terminal check, run `python3 -B tests/contract/motion.py ./litecompute`. It uses two fresh libraries and checks both versions, including negative cases. See [offline checksums](docs/operations/local.md#assemble-and-unpack-a-local-archive), [starting and reopening](docs/operations/local.md#start-and-reopen), [removal](docs/operations/local.md#remove-the-application) or the [disconnected container exercise](docs/operations/hosting.md#measure-before-considering-a-host).
 
+### Save the example files
+
+Open **Motion**, **Assay** or **Factorial**. Before importing, choose
+**Download sample CSV** and expand **Verify** to compare the file size
+and SHA-256. The browser checks the complete example first. No dataset
+is created by downloading. The corrected Motion file is available from
+**Correct record 5** after the first fit.
+
+```sh
+shasum -a 256 motion.csv
+```
+
+The original Motion file contains 42 bytes and its SHA-256 starts with
+`37dd978a2081`. See [both source digests](testdata/vectors.json) and
+the [other sample checks](tests/contract/samples_browser.py). A source
+digest identifies the file. The result digest below identifies the fit.
+
 ## Why five pairs?
 
 The [seven source records](web/examples/motion.csv) contain the following observations. Time is in seconds and distance in metres.

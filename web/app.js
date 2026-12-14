@@ -138,13 +138,72 @@ const sampleRights={
 const column=(id,name,type,unit)=>({id,name,type,unit});
 const motionSchema={format:"csv@1.0.0",columns:[column("c1","time","decimal","s"),column("c2","distance","decimal","m")]};
 const motionRecipe={method:"ols1@1.0.0",x:"c1",y:"c2",where:[{column:"c1",op:"between",bounds:["0","5"],unit:"s"}],missing:"stop"};
+// These constants identify the CC0 examples in this build. Never offer
+// sample permissions or a direct CSV download for arbitrary research files.
+const sampleFiles={
+  motion:[42,"37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3"],
+  "motion-corrected":[42,"8bdc91f03dd762009242d4ca1217775df1d221f1b6e6144d974751149605a54a"],
+  assay:[263,"145a705ace34566f54c65894f79a61f74e6dfd21bd4160f5ff16068e5e3fbbe4"],
+  factorial:[1643908,"84f62681ec79d040beb414578fcc10311ead966ba3994a5d1d8985b7fc053162"]
+};
+async function verifiedSample(name){
+  const failed="This sample could not be verified. Reopen the library or check the installation.";
+  try{
+    const [size,expected]=sampleFiles[name];
+    let raw;
+    if(name==="factorial")raw=factorial();
+    else if(name==="motion-corrected"){
+      const original=await verifiedSample("motion");
+      raw=encoder.encode(decoder.decode(original).replace("4,8","4,9"));
+    }else{
+      const response=await fetch(name==="motion"?"/examples/motion.csv":"/examples/assay.csv",
+        {redirect:"error",cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(10000)});
+      if(response.status!==200||!response.body)throw new Error(failed);
+      const reader=response.body.getReader();
+      raw=new Uint8Array(size);
+      let offset=0;
+      try{
+        for(;;){
+          const {value,done}=await reader.read();
+          if(done)break;
+          if(value.length>size-offset)throw new Error(failed);
+          raw.set(value,offset);
+          offset+=value.length;
+        }
+      }finally{await reader.cancel()}
+      if(offset!==size)throw new Error(failed);
+    }
+    if(raw.byteLength!==size||await hash(raw)!==expected)throw new Error(failed);
+    return raw;
+  }catch{throw new Error(failed)}
+}
+function sampleDownload(name){
+  const [size,checksum]=sampleFiles[name];
+  return '<div class="actions">'+button("sampleCSV","Download sample CSV")+'</div>'+
+    '<details><summary>Verify '+esc(name)+'.csv · '+size+' bytes</summary>'+
+    '<p>SHA-256</p><code id="sampleDigest">'+checksum+'</code></details><div id="sampleStatus" role="status"></div>';
+}
+function enableSampleDownload(name,raw){
+  bind("#sampleCSV",()=>{
+    const link=document.createElement("a");
+    link.download=name+".csv";
+    link.href=URL.createObjectURL(new Blob([raw],{type:"text/csv;charset=utf-8"}));
+    try{
+      link.click();
+      $("#sampleStatus").textContent="Check your browser for "+link.download+". Saving the file leaves the library unchanged.";
+    }finally{setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+  });
+}
 async function motion(correction=false){
-  const text=await (await fetch("/examples/motion.csv")).text();
-  const raw=encoder.encode(correction?text.replace("4,8","4,9"):text);
+  const screen=main.firstElementChild;
+  const name=correction?"motion-corrected":"motion";
+  const raw=await verifiedSample(name);
+  if(screen!==main.firstElementChild)return;
   show(heading("Synthetic · CC0","Motion"+(correction?" correction":" study"))+
-    '<div class="split">'+panel('<h2>Original observations</h2><pre>'+esc(decoder.decode(raw))+'</pre><p>Time in seconds. Distance in metres. Empty fields mean missing.</p>')+
+    '<div class="split">'+panel('<h2>Original observations</h2><pre>'+esc(decoder.decode(raw))+'</pre><p>Time in seconds. Distance in metres. Empty fields mean missing.</p>'+sampleDownload(name))+
     panel('<h2>Review before import</h2><p>'+(correction?"Only record 5 changes from 8 to 9 m. The original stays available.":"The example permits local processing, retention and sharing with the lab.")+'</p>'+
      details("Rights and source",sampleRights)+button("review","Confirm rights and validate",true))+'</div>');
+  enableSampleDownload(name,raw);
   bind("#review",()=>ingest("Motion",raw,motionSchema,sampleRights,correction?activeDataset:null,correction?activeVersion:null));
 }
 function sample(t,status){

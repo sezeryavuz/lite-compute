@@ -23,15 +23,19 @@ function factorial(){
 }
 async function workedExample(kind){
   const assay=kind==="Assay";
-  const bytes=assay?new Uint8Array(await (await fetch("/examples/assay.csv")).arrayBuffer()):factorial();
+  const screen=main.firstElementChild;
+  const name=assay?"assay":"factorial";
+  const bytes=await verifiedSample(name);
+  if(screen!==main.firstElementChild)return;
   const schema=assay?assaySchema:factorSchema;
   show(heading("Synthetic · CC0",kind)+
     '<div class="split">'+panel('<h2>Study design</h2><p>'+(assay?
       "Ten entries include nine independent specimens and one control. Preserve the three-digit IDs. Review both missing-value tokens before comparing arms.":
       "120,000 coded observations repeat all eight combinations of two settings and an error term. The simulated independent-error assumption is for testing only.")+
-    '</p><pre>'+esc(decoder.decode(bytes.slice(0,200)))+'</pre>')+
+    '</p><pre>'+esc(decoder.decode(bytes.slice(0,200)))+'</pre>'+sampleDownload(name))+
     panel('<h2>Review before import</h2><p>Local processing, retention and sharing with the lab are permitted for this demonstration.</p>'+
     details("Rights and citation",sampleRights)+details("Column types and units",schema)+button("review","Confirm rights and validate",true))+'</div>');
+  enableSampleDownload(name,bytes);
   bind("#review",()=>ingest(kind,bytes,schema,sampleRights));
 }
 
