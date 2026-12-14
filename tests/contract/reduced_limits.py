@@ -99,6 +99,8 @@ def main(root):
     assert fewer["oversizedVersions"] == 3
     with service(library, fresh=False) as (host, code, _):
         c = Client(host, code)
+        failure, _ = c.call("PUT", "/drafts/" + approved["id"] + "/schema", ordinary, expected=422)
+        assert failure["error"]["code"] == "WIDTH" and "allows 1." in failure["error"]["message"]
         old = "/versions/" + current["id"]
         assert c.post(old + "/preview", recipe, expected=422)["error"]["code"] == "WIDTH"
         assert len(c.get(old + "/records")["items"]) == 6

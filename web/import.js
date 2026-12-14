@@ -57,7 +57,7 @@ function importTable(d=null,parent=null){
   source.addEventListener("input",invalidate);
   source.addEventListener("change",invalidate);
   const status=get("/storage").then(s=>{
-    if(info.isConnected)info.textContent=humanBytes(s.limits.source)+" per source · "+humanBytes(s.usage.available)+" currently available. Drafts expire after "+s.limits.draftHours+" h.";
+    if(info.isConnected)info.textContent=humanBytes(s.limits.source)+" per source · "+s.limits.columns+" columns per table in this library · "+humanBytes(s.usage.available)+" currently available. Drafts expire after "+s.limits.draftHours+" h.";
     return s;
   }).catch(()=>{if(info.isConnected)info.textContent="Space unavailable. Reopen to refresh.";return null});
   let chosen;

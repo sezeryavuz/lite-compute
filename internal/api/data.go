@@ -4,6 +4,7 @@ package api
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -210,8 +211,11 @@ func (s *Service) draft(c *call) answer {
 		return ok(u)
 	}
 	var schema Schema
-	if !c.decode(&schema) || !KnownReader(schema.Format) || len(schema.Columns) == 0 || len(schema.Columns) > s.store.Limits.Columns {
+	if !c.decode(&schema) || !KnownReader(schema.Format) || len(schema.Columns) == 0 {
 		return invalid()
+	}
+	if width, limit := len(schema.Columns), s.store.Limits.Columns; width > limit {
+		return fail(422, "WIDTH", fmt.Sprintf("The schema declares %d columns. This library allows %d. Review the source and the active profile.", width, limit))
 	}
 	if f := s.engine.CheckReader(schema.Format); f != nil {
 		return problem(f)

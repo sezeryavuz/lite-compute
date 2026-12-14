@@ -84,6 +84,7 @@ def journey(browser, folder):
 
         data = b"time,distance\n0,0\n1,2\n2,4\n3,6\n4,8\n"
         press("Import a table")
+        expect(page.locator("#availableSpace")).to_contain_text("128 columns per table in this library")
         choose(data, True)
         rights("Motion")
         fit()

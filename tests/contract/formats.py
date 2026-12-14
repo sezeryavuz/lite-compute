@@ -25,8 +25,41 @@ def assay_schema():
     )
 
 
+def schema_width(c):
+    d = c.dataset("First width boundary")
+    cols = [col(f"measure{i}", "text") for i in range(129)]
+    raw = (",".join(x["name"] for x in cols[:128]) + "\n" + ",".join(["a"] * 128) + "\n").encode()
+    draft = c.post("/datasets/" + d + "/drafts", raw)
+    path = "/drafts/" + draft["id"]
+    accepted = dict(format="csv", columns=cols[:128])
+    excessive = dict(accepted, columns=cols)
+    for bad in [dict(accepted, columns=[]), dict(excessive, format="other")]:
+        result, _ = c.call("PUT", path + "/schema", bad, expected=422)
+        assert result["error"]["code"] == "INVALID_REQUEST"
+    checked, headers = c.call("PUT", path + "/schema", accepted)
+    assert len(checked["table"]["schema"]["columns"]) == 128
+    for mode in ["", "respond-async"]:
+        if mode:
+            c.headers["Prefer"] = mode
+        try:
+            failure, _ = c.call("PUT", path + "/schema", excessive, expected=422)
+        finally:
+            c.headers.pop("Prefer", None)
+        err = failure["error"]
+        assert (
+            err["code"] == "WIDTH" and "129 columns" in err["message"] and "allows 128." in err["message"]
+        )
+        assert "measure" not in err["message"]
+        current, h = c.call("GET", path)
+        assert current == checked and h["ETag"] == headers["ETag"]
+    v = c.post("/datasets/" + d + "/versions", dict(draft=draft["id"]), match=headers["ETag"])
+    assert v["table"]["typed"] == checked["table"]["typed"]
+    print("Accepted 128 columns, refused 129 twice and preserved the original review")
+
+
 def main():
     with lab() as c, tempfile.TemporaryDirectory(prefix="lite-compute-dev-format-") as tmp:
+        schema_width(c)
         d = c.dataset("Data equivalence")
         cols = [col("key", "id"), col("n", "decimal", scale=8, unit="1", nulls=[""])]
         records = [{"key": "001", "n": 1e-8}, {"key": "002", "n": None}]
