@@ -170,12 +170,39 @@ def run(browser, root, attempt, bundle):
             cursor.press("End")
             expect(values).to_have_text(["8 m", "8.6 m", "0.6 m"])
             cursor.blur()
-            capture("correction")
             point = page.locator("#pointReview")
             point.locator("summary").press("Enter")
             point.get_by_label("Plotted observation").select_option("5")
             expect(point.locator("dd")).to_have_text(["4 s", "9 m", "8.6 m", "0.4 m"])
             expect(point.get_by_role("status")).to_contain_text("above")
+            point.get_by_label("Plotted observation").blur()
+            capture("correction")
+            changes = [
+                lambda view: view["items"][0].update(ordinal=4),
+                lambda view: view.update(total=10),
+                lambda view: view.update(offset=0),
+                lambda view: view.update(version="A" * 26),
+                lambda view: view.update(inputs=["B" * 26]),
+                lambda view: view["items"][0].update(values=["4", "8"]),
+                lambda view: view["items"][0].update(span=[5, 5]),
+                lambda view: view.update(nextOffset=0),
+            ]
+            for change in changes:
+
+                def substitute(route):
+                    assert urlsplit(route.request.url).netloc == host
+                    reply = route.fetch(max_redirects=0)
+                    assert reply.status == 200
+                    view = reply.json()
+                    change(view)
+                    route.fulfill(json=view)
+
+                page.route("**/versions/*/records?offset=4&limit=8", substitute, times=1)
+                press("Inspect record 5")
+                window = page.locator("#observationWindow")
+                expect(window.get_by_role("alert")).to_contain_text("does not match")
+                expect(window.locator("table")).to_have_count(0)
+                page.locator("#inspectRecords>summary").press("Enter")
             press("Inspect record 5")
             expect(page.locator("#recordHeading")).to_be_focused()
             expect(page.locator("#observationWindow tbody tr").first.locator("td")).to_have_text(
