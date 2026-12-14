@@ -366,6 +366,51 @@ deployed service, paid provider or external ingress was involved. The
 [one-sample and paired calculation issue](../methods/centering.md#a-unit-left-out-of-the-total)
 on this intermediate build affects separate methods from A, B and C.
 
+## A second check on coefficient probabilities
+
+The `8463f08` Linux arm64 image used manifest
+`767c88a51e42c51b0f765be22080e15eb5c8f36de3a22e661d7d51b72a9705db`.
+The client at `a0d0526` includes the [three tail checks](../methods/factorial.md#verifying-underflow-during-an-upgrade).
+Each of the following four trials ran once. They use a separate isolated
+browser and client and the small service profile. A and B are Motion
+and Assay. C uses all 120,000 Factorial rows.
+
+| REST trial | A / B / C (s) | C fit (s) | Peak / mean cgroup bytes | CPU / elapsed (s) | Replacement 1 / 2 (s) | Rollback (s) |
+| --- | --- | ---: | --- | --- | --- | ---: |
+| [Current throughout](hosted-current-8463f08.jsonl) | 0.073 / 4.167 / 5.421 | 4.273 | 229,892,096 / 98,992,914 | 79.102 / 87.156 | 1.830 / 3.409 | 3.350 |
+| [From 559e6dc](hosted-8463f08.jsonl) | 0.094 / 3.187 / 5.661 | 4.564 | 266,690,560 / 110,747,744 | 102.099 / 110.119 | 1.151 / 3.041 | 2.887 |
+
+Initial timings use the first build in each row. Each trial returned one
+job for 20 duplicate submissions, filled one active and four waiting
+positions, refused further work and recovered all four queued jobs.
+Cancellation took at most 0.038 s to acknowledge and 0.053 s to stop.
+The updated service accepted 125,000 design rows and refused one more.
+It also checked the one-million-cell boundary, 128 source columns, 32
+design terms, 16 matrix columns and 150,000 vector entries. The migration
+verified 101,506,861 bytes. The replacements preserved the original
+receipts. Old methods required explicit replacement during the upgrade.
+All three original studies replayed exactly after rollback.
+
+| Storage and memory (bytes) | Current | From 559e6dc |
+| --- | ---: | ---: |
+| Saved after rollback and replay | 160,318,517 | 121,428,297 |
+| Backup | 140,394,630 | 101,509,802 |
+| Sampled peak process tree RSS | 222,965,760 | 219,836,416 |
+| Peak sampled scratch | 26,116,096 | 26,116,096 |
+| Peak sampled staging | 20,545,536 | 19,857,408 |
+| Peak sampled catalogue journal | 57,344 | 61,440 |
+
+| Browser trial | Initial A / B / C (s) | Fresh replay A / B / C (s) | Service peak bytes | Browser and driver peak RSS bytes |
+| --- | --- | --- | ---: | ---: |
+| [Current throughout](browser-current-8463f08.jsonl) | 1.451 / 5.908 / 6.147 | 1.374 / 4.844 / 15.431 | 159,682,560 | 1,085,952,000 |
+| [From 559e6dc](browser-upgrade-8463f08.jsonl) | 1.503 / 4.680 / 8.809 | 1.088 / 4.565 / 9.121 | 168,353,792 | 1,127,788,544 |
+
+With the current build, startup through all three browser exports took
+20.880 s. The gateway sent 22,364,520 response body bytes during this part
+and 1,106,999 during replay. Both browser trials reported no client
+errors and the same core digests and counts as REST. All transfer here
+was local. Browser memory is outside the service cap.
+
 ## Runtime location
 
 A Linux arm64 build of `1af6b65` could not complete `probe` when the

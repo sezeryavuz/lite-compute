@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Same-build small service and browser | 8463f08 | passed | [Disconnected Docker](evidence/disconnected.md#a-second-check-on-coefficient-probabilities) with a0d0526. Two replacements and 20 duplicate submissions. C fit 4.273 s, 229,892,096 bytes peak including workers. Exact rollback in both clients. |
+| Migration from format 1 with updated probability labels | 8463f08 | passed | [Two builds](evidence/disconnected.md#a-second-check-on-coefficient-probabilities) from 559e6dc with harness a0d0526. Changed tail descriptions only in the C estimates. 2.887 s rollback, exact A–C replay. |
 | Repeated large-library upgrade including probability descriptions | 8463f08 | passed | [1 GiB test](evidence/performance.md#coefficient-labels-during-recovery) with a0d0526. After two explicit replacements, three tail labels changed in C with identical estimates otherwise. Exact A–C on rollback. |
 | Independent balanced-design tail calculations | 8d8b5eb | passed | [Two R runs and a decimal series](methods/factorial.md#verifying-underflow-during-an-upgrade) agree within 1e-9 on all three logarithms. Ten damaged cases rejected, including a one-step shift. |
 | Five validation groups and aggregate | 8463f08 | passed | [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49194428970) and two draft runs ([synchronization](https://github.com/sezeryavuz/lite-compute/actions/runs/49194432414), [edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49194440973)). All 18 jobs passed including three disconnected container rehearsals and three complete aggregates. |

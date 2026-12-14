@@ -84,7 +84,7 @@ history to verify the revision references and count outcomes.
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
 | Worker budget | 96218f9 | passed | `allocation` on macOS, both worker types after reopen on small, laptop and large. Preview and execution limits agree. Operator reductions, 64 REST operations and the A–C browser flow also passed. |
-| HP6 small service | 965604e | passed | [Four Docker trials](evidence/disconnected.md#reviewing-changed-tests-during-replacement). A–C, two replacements, retries, cancellation and migration. Earlier Welch and regression receipts reproduced after rollback. |
+| HP6 small service | 8463f08 | passed | [Two REST and two browser trials](evidence/disconnected.md#a-second-check-on-coefficient-probabilities), harness a0d0526. 125,000 rows accepted, 125,001 refused. Two replacements, interrupted work, migration, restored hashes and a 266,690,560-byte maximum cgroup peak. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Interrupted source intake | 1af6b65 | passed | Linux arm64 `upload_crash` using tmpfs. [Two cuts](evidence/disconnected.md#interrupted-source-intake), one uncertain retry per cut, fresh upload and exact replay. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
