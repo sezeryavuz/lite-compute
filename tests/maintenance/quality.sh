@@ -14,6 +14,7 @@ python3 -IB tests/maintenance/compiler.py
 python3 -IB tests/maintenance/transfers.py
 python3 -IB tests/maintenance/offline_inputs.py
 python3 -IB tests/maintenance/image_inputs.py
+python3 -IB tests/maintenance/image_probe.py
 python3 -IB tests/maintenance/meter.py
 python3 -IB tests/performance/study_identity.py
 python3 -IB tests/performance/estimate_digest.py | cmp - testdata/worker-cores.json

@@ -13,7 +13,8 @@ standalone checkout, review the [build context](../../.dockerignore) and run
 `sh tests/maintenance/container.sh`. Acquisition needs access to the locked
 public build sources. The script starts the application with networking
 disabled, temporary test credentials and a unique resource name. It runs a
-probe and the [failure and recovery harness](../../tests/performance/hosted.py).
+[worker and calculation check](../../tests/maintenance/image_probe.py)
+and the [failure and recovery harness](../../tests/performance/hosted.py).
 The client joins the service's isolated network namespace. Record image,
 source and library identity, timing, CPU, memory and disk, job errors,
 interruptions, cancellation latency, restore point and replay comparison.
@@ -30,6 +31,27 @@ gaps, separately from update downtime and offline administration.
 If volume allocation is inaccessible, report disk as unmeasured. Repeat
 with a disposable test mount on an isolated machine before using those
 numbers for capacity decisions.
+
+### Check an image before mounting a library
+
+Run `python3 -IB tests/maintenance/image_probe.py "lite-compute-dev:$(git rev-parse HEAD)"`
+on the dedicated Linux Docker host after building the image at that
+revision. The check inspects the entrypoint, non-root user and absence
+of image volumes and then uses the local image ID. It never mounts a
+library. Each launch has a read-only root, one CPU, a 1 GiB memory cap,
+no capabilities and no external network.
+
+| Temporary filesystem limit | Expected outcome |
+| --- | --- |
+| 64 MiB | The ordinary isolation and inventory probe succeeds silently. |
+| 512 MiB | The numerical probe refuses to begin. The protected reserve leaves no working room. |
+| 528 MiB | The probe runs the seven-observation Welch calculation and checks the full answer. |
+
+The filesystem sizes are ceilings. The small synthetic dataset needs
+only a fraction of that space. A reserve refusal has a specific exit
+status and message. A different error, an unexpected diagnostic or a
+silent success fails the test. A Docker swap-limit warning is reported
+separately only on a local Linux host with no configured swap.
 
 ### Local service measurements
 
@@ -136,7 +158,7 @@ A failed check never grants permission to fall back to an online build.
 
 The [repeat check](../../tests/maintenance/rebuild_image.sh) runs after
 the container rehearsal and native install on Linux. It requires the
-second image to pass its worker probe. Compare [observed installed
+second image to pass the same three checks. Compare [observed installed
 files and image sizes](../evidence/rebuild.md#disconnected-container-builds)
 separately from image signing and release provenance.
 

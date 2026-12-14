@@ -16,6 +16,5 @@ docker buildx build --no-cache --network none --load --provenance=false \
     --build-arg REVISION="$revision" -t "$second" .
 test "$(docker image inspect "$second" --format '{{.Config.User}}')" = "65532:65532"
 python3 -IB tests/maintenance/image_tree.py "$first" "$second"
-docker run --pull never --rm --network none --cpus 1 --memory 1g --pids-limit 72 --cap-drop ALL \
-    --security-opt no-new-privileges --read-only --tmpfs /tmp:noexec,nosuid,size=64m,mode=1777 "$second" probe
+python3 -IB tests/maintenance/image_probe.py "$second"
 test -z "$(git status --porcelain)"
