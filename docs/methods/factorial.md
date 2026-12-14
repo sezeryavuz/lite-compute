@@ -77,3 +77,82 @@ and exact agreement on every other estimate field, plus an unchanged
 diagnostic digest. This applies to this design on the same machine.
 The [small-probability regression cases](log-tests.md) explain why
 other fits must be checked independently.
+
+## Where the last solver digits survive
+
+A fit may return the same slopes and intercept on two machines but
+different values of `qrDifference`. For this design that diagnostic
+compares two corrected solutions **before** adding back the mean response
+of 10 mV. A small difference there is observable even when both
+coefficients round to 10 mV after the addition.
+
+### An exact rounding boundary
+
+Center the response. For slopes 2 and −3 and a small intercept *u*, the
+exact residuals are +1 − *u* and −1 − *u*. The exact score vector is
+(−120000 *u*, 0, 0). In binary64 the step from either unit value toward
+zero has size 2⁻⁵³. For |*u*| ≤ 2⁻⁵⁴ both residuals round back to +1 and
+−1, including the halfway case by the even-significand rule. After that
+rounding even an exact summation of the products gives three zeros.
+Immediately above the boundary, one sign changes by one step and the other
+does not. The [rational checks](../../tests/science/refinement.py) cover
+both signs, the midpoint and its immediate neighbors.
+
+### Observations with both solvers
+
+The [standalone test](../../tests/maintenance/solver_trace.py) records the
+three coefficients from GELSD and QR at entry to and return from residual
+correction. It checks the full design, all 120,000 fitted values, residuals,
+leverages, influence flags and Cook's distances, and the independent R
+and algebraic targets. These observations used `c17a3a7` with the locked
+runtimes. Values below are in mV. The centered intercepts are the only
+components that differed after correction.
+
+| Runtime | Corrected GELSD intercept | Corrected QR intercept | Maximum absolute discrepancy |
+| --- | ---: | ---: | ---: |
+| Native macOS arm64, three runs | −1.986159651096182e−17 | 2.858561078972311e−19 | 2.014745261885905e−17 |
+| Linux arm64 guest, OpenBLAS | −4.477975118423681e−28 | 4.050655381516422e−18 | 4.050655381964219e−18 |
+| Linux amd64 under QEMU, two library targets | −1.850261789929001e−33 | 3.255014963930512e−19 | 3.2550149639305303e−19 |
+
+Each pair is within the midpoint interval. In all three cases the two
+slopes became exactly 2 and −3, and both intercepts became 10 after
+restoring the mean. The later harness at `93087ec` read both library target names in the
+arm64 guest as NeoverseN1. The case-sensitive prototype had printed
+“unclassified”. The arm64 discrepancies match [both sides of the
+earlier transfer](../evidence/exchange-796909d.json).
+
+In a separate, disposable Linux container the test used the same
+`linux-amd64` dependency lock under [QEMU user emulation](https://www.qemu.org/docs/master/user/main.html)
+11.1.4, CPU model `max`. Both libraries reported Katmai by default.
+Requesting Haswell changed the initial QR slope for x from
+2.0000000000008353 to 1.9999999999983795. Requesting Zen also reported
+Haswell and returned the same trace as the Haswell request. These are
+two observed targets. Both reproduced the smaller of the two earlier
+[amd64 differences](../evidence/exchange.md#two-results-on-linux-amd64).
+This emulation lacked AVX-512 and provides no evidence of the specific
+library chosen on either historical runner. A direct launch without an
+interpreter on the arm64 guest failed with an executable format error.
+
+### Repeat the check
+
+Run from a [prepared checkout](../maintenance/implementation.md).
+The second command uses the installed numerical interpreter. It processes
+only the synthetic array defined in the test.
+
+```sh
+python3 -IB tests/science/refinement.py
+"build/$target/python/bin/python3" -IB tests/maintenance/solver_trace.py
+```
+
+The test at `93087ec` uses the [OpenBLAS diagnostic settings](https://www.openmathlib.org/OpenBLAS/docs/runtime_variables/)
+in a dedicated process. It reports only recognized library target names.
+A compatible Linux amd64 host may also exercise Haswell and SkylakeX.
+Check the **reported** names alongside each requested target. The two
+libraries can select different implementations or ignore a request.
+Processors without a complete set of flags receive no corresponding
+override. These controls are absent from the analysis interface.
+
+Keep the original diagnostic and both results. The example illustrates
+rounding in this orthogonal design. It does not justify discarding
+discrepancies, changing the correction count, or relaxing the checks for
+other models.
