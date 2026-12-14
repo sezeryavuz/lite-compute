@@ -397,6 +397,60 @@ def changed_replies(browser):
         print("Changed lookup, test and page withheld. Three charged attempts, no follow-up")
 
 
+def connection_changes(browser):
+    with simulation(browser) as (c, page, seen):
+        # Change sessions between the real search response and the owner's
+        # refreshed status. The old file choices must not survive.
+        def disconnect(route):
+            response = route.fetch(max_redirects=0)
+            assert response.status == 200
+            c.post(profile + "/zenodo/disconnect")
+            route.fulfill(response=response)
+
+        at(page, "term").fill("sample")
+        press(page, "find")
+        page.route("**/zenodo/searches", disconnect, times=1)
+        send(c, page, "search")
+        expect(at(page, "connect")).to_be_enabled()
+        expect(page.get_by_role("alert")).to_contain_text("Settings changed")
+        expect(at(page, "hits")).to_be_empty()
+        assert c.get(profile)["usage"]["metadata"] == 1 and not sends(seen)
+        print("An earlier search offered no file choices after disconnection")
+
+
+def malformed_limits(browser):
+    with simulation(browser) as (c, page, seen):
+        for change in (
+            lambda p: p.update(payable=1),
+            lambda p: p.update(currency="other"),
+            lambda p: p.update(simulated="false"),
+            lambda p: p["requested"].update(unknown=10),
+            lambda p: p["effective"].update(metadataAttempts24h=50),
+            lambda p: p["localRemaining"].update(metadata="<b>100</b>"),
+            lambda p: p["usage"].update(reservedBytes=-1),
+            lambda p: p["capacity"]["metadata"].update(remaining=50),
+            lambda p: p.update(handle="../other", credential=True),
+        ):
+
+            def alter(route):
+                response = route.fetch(max_redirects=0)
+                assert response.status == 200
+                value = response.json()
+                change(value)
+                route.fulfill(headers={"ETag": response.headers["etag"]}, json=value)
+
+            page.route("**/settings/providers", alter, times=1)
+            press(page, "refreshBudget")
+            expect(at(page, "providers")).to_contain_text("Check the local provider settings")
+            expect(at(page, "providers").locator("b")).to_have_count(0)
+            expect(page.locator("#secret, #find, #test, #connect, #send")).to_have_count(0)
+            expect(at(page, "disconnect")).to_be_enabled()
+            press(page, "refreshBudget")
+            expect(at(page, "find")).to_be_enabled()
+        assert not sends(seen) and c.get(profile)["usage"]["metadata"] == 0
+        print("Nine malformed settings snapshots blocked previews and retained local disconnect")
+
+
 def changed_rights(browser):
     with simulation(browser) as (c, page, seen):
         review(c, page)
@@ -518,6 +572,8 @@ if __name__ == "__main__":
             overlap(chromium)
             altered_previews(chromium)
             changed_replies(chromium)
+            connection_changes(chromium)
+            malformed_limits(chromium)
             changed_rights(chromium)
             changed_receipt(chromium)
         finally:
