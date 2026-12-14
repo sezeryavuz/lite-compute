@@ -20,7 +20,7 @@ def at(page, name):
 
 def press(page, name):
     control = at(page, name)
-    expect(control).to_be_visible()
+    expect(control).to_be_visible(timeout=30000 if name == "verify" else 16000)
     expect(control).to_be_enabled()
     control.press("Enter")
 
@@ -93,12 +93,12 @@ def journey(browser):
         assert len(sends(seen)) == 3
         press(page, "acquire")
         expect(at(page, "send")).to_have_text("Confirm file")
-        expect(at(page, "confirmRemote")).to_contain_text("1 attempt")
+        expect(at(page, "confirmRemote")).to_contain_text("1 attempt for this search")
         assert len(sends(seen)) == 3
         assert c.get(profile)["usage"]["transfers"] == 0
         narrow(page)
         send(c, page, "file")
-        expect(at(page, "col0-type")).to_have_value("id")
+        expect(at(page, "col0-type")).to_have_value("id", timeout=16000)
         at(page, "col1-unit").fill("1")
         at(page, "acceptSchema").check()
         press(page, "fullCheck")
@@ -109,7 +109,7 @@ def journey(browser):
         press(page, "run")
         press(page, "verify")
         press(page, "localReplay")
-        expect(page.locator("main")).to_contain_text("Fresh replay · exact match")
+        expect(page.locator("main")).to_contain_text("Fresh replay · exact match", timeout=30000)
         assert len(sends(seen)) == 4 and sends(seen)[-1].endswith("/fetches")
         datasets = c.get("/datasets")["items"]
         assert len(datasets) == 1

@@ -121,8 +121,8 @@ async function settings(receipt=null){
         (p.credential?button("remove","Delete token"):"")+button("cancelEntry","Clear entry")+'</div>'):"")+
     '</div><div>'+usagePanel(p)+'</div></div><div id="hits"></div>';
   const refresh=async action=>{await action;if(el.isConnected)await settings()};
-  const discard=()=>$("#confirmRemote")?.replaceChildren();
-  el.addEventListener("input",discard);
+  el.addEventListener("input",discardRemote);
+  el.addEventListener("change",discardRemote);
   if($("#connect"))bind("#connect",()=>refresh(post(zen+"/connect",{confirm:true})));
   if(p.connected){
     bind("#disconnect",()=>refresh(post(zen+"/disconnect")));
@@ -216,24 +216,40 @@ function showPublicRecords(records,searchId,headingText,next){
   target.querySelector("h2").focus();
 }
 
+// A slow destination save and a new preview share this panel. Only the
+// last choice may present a confirmation, even if a save has completed.
+function discardRemote(){
+  const target=$("#confirmRemote");
+  const current=beginRead(target);
+  target.replaceChildren();
+  return current;
+}
+
 async function previewRemote(action,dataset){
   const op=action.operation,testing=op==="test",file=op==="file";
+  const current=discardRemote();
   const target=$("#confirmRemote");
   const panel=document.createElement("section");
   panel.setAttribute("aria-label","Review before sending");
   target.replaceChildren(panel);
-  const preview=await post(testing?zen+"/tests/preview":online+"/previews",action);
-  if(!panel.isConnected)return;
+  let preview;
+  try{
+    preview=await post(testing?zen+"/tests/preview":online+"/previews",action);
+  }catch(err){
+    if(!current())return;
+    throw err;
+  }
+  if(!current())return;
   const {confirmation,...safe}=preview;
   const caps=preview.capacity,bytes=action.file?.size;
   panel.innerHTML='<h3>Review before sending</h3>'+
     '<p>'+esc(preview.destination)+' · '+esc(preview.access)+' · USD 0</p>'+
-    '<p>'+preview.metadataAttempts+' metadata attempt · '+preview.fileTransfers+' transfers'+
+    '<p>'+preview.metadataAttempts+' metadata attempt · '+preview.fileTransfers+(file?' transfer':' transfers')+
     (file?' · '+humanBytes(bytes)+' if the record still matches':'')+
     '. Includes a fresh record check for every file.</p>'+
     (preview.contactIncluded?'<p class="notice">This page includes the public contact you approved. It will be sent in the product header.</p>':'')+
     '<p>Remaining now · '+caps.metadata.remaining+' metadata attempts · '+caps.transfers.remaining+' transfers · '+humanBytes(caps.bytes.remaining)+
-    (preview.searchRemaining!==undefined?' · '+preview.searchRemaining+' attempts for this search':'')+'</p>'+
+    (preview.searchRemaining!==undefined?' · '+preview.searchRemaining+(preview.searchRemaining===1?' attempt':' attempts')+' for this search':'')+'</p>'+
     (preview.earliestMs?'<p>Check again at '+utcStamp(preview.earliestMs)+'</p>':'')+
     '<p>Deadline · '+preview.deadlineSeconds+' seconds. Review expires '+utcStamp(preview.expires*1000)+'.</p>'+
     '<p>Outbound path</p><code>'+esc(preview.path)+'</code>'+details("Operation and budget",safe)+
@@ -280,7 +296,7 @@ async function previewRemote(action,dataset){
 
 function reviewFile(rec,file,searchId){
   const target=$("#hits");
-  $("#confirmRemote").replaceChildren();
+  discardRemote();
   const rights={citation:rec.versionDoi,source:"Zenodo",version:rec.versionDoi,persistentId:rec.versionDoi,license:rec.license};
   target.innerHTML=panel('<h2 tabindex="-1">'+esc(file.key)+'</h2>'+
     '<p>Record '+esc(rec.recordId)+' · '+esc(rec.versionDoi)+' · '+esc(file.size)+' bytes</p>'+
@@ -291,6 +307,14 @@ function reviewFile(rec,file,searchId){
     button("acquire","Save rights and preview transfer")+'<p id="destination" role="status"></p>');
   for(const name of ["source","persistentId","edition","license"])$("#"+name).readOnly=true;
   target.querySelector("h2").focus();
+  const form=target.querySelector("section"),consent=$("#confirm"),agreement=$("#agree");
+  const message=$("#destination"),acquire=$("#acquire");
+  function revised(event){
+    if(event.target===consent||event.target===agreement)return;
+    consent.checked=agreement.checked=false;
+  }
+  form.addEventListener("input",revised);
+  form.addEventListener("change",revised);
   let d;
   bind("#acquire",async()=>{
     if(!$("#agree").checked)throw new Error("Review the rights for this file.");
@@ -298,17 +322,26 @@ function reviewFile(rec,file,searchId){
       const title=inputText("sourceTitle");
       if(!title||encoder.encode(title).length>256)throw new Error("Enter a local title up to 256 UTF-8 bytes.");
       const reviewed={...readRights(),fetch:true};
-      const form=target.querySelectorAll("input");
-      form.forEach(el=>el.disabled=true);
+      const current=discardRemote();
+      const fields=form.querySelectorAll("input");
+      fields.forEach(el=>el.disabled=true);
+      message.textContent="Saving the local destination…";
       try{
         d=await post("/datasets",{title,rights:reviewed});
       }catch(err){
-        form.forEach(el=>el.disabled=false);
+        if(!form.isConnected)return;
+        fields.forEach(el=>el.disabled=false);
+        message.textContent="";
+        if(!current())return;
         throw err;
       }
-      if(!target.isConnected)return;
-      $("#destination").textContent="Saved local destination · "+d.title;
-      $("#acquire").textContent="Review transfer again";
+      if(!form.isConnected)return;
+      message.textContent="Saved local destination · "+d.title;
+      acquire.textContent="Review transfer again";
+      if(!current()){
+        message.textContent+=". Choose Review transfer again when ready. No file has been requested.";
+        return;
+      }
     }
     const action={operation:"file",recordId:rec.recordId,dataset:d.id,file,metadataDigest:rec.metadataDigest,versionDoi:rec.versionDoi};
     if(searchId)action.searchId=searchId;
