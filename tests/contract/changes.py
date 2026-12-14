@@ -51,7 +51,9 @@ def run(c):
     root = "/versions/" + w["id"] + "/changes?"
     for step, kind, total, members in checks:
         record = audit[step - 1]
-        assert record["version"] == "1.2.0"
+        assert record["version"] == ("1.5.0" if step == 4 else "1.2.0")
+        if step == 4:
+            assert record["keyRule"] == "nonblank-exact@1"
         assert record[kind + "Count"] == len(members)
         assert record[kind + "Sample"] == members[:64]
         encoded = plane(members, total)

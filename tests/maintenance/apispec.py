@@ -71,7 +71,25 @@ def recipe_contract(schema):
     recipe = jsonschema_rs.Draft202012Validator(
         {"components": {"schemas": schema}, **schema["Recipe"]}, offline=True
     )
+    stored = jsonschema_rs.Draft202012Validator(
+        {"components": {"schemas": schema}, **schema["StoredRecipe"]}, offline=True
+    )
+    retired = sorted(
+        f"{key}@1.0.{n}" for key in PARAMS for n in range(int(current_version(key).split(".")[-1]))
+    )
+    assert schema["StoredRecipe"]["oneOf"][1]["properties"]["method"]["enum"] == retired
+    for name in retired:
+        archived = dict(method=name, originalFields=True)
+        assert not recipe.is_valid(archived) and stored.is_valid(archived)
+    for invalid in ("profile@1.0.2", "unlisted@1.0.0", "profile", None):
+        assert not stored.is_valid(dict(method=invalid, columns=["id"]))
+    for scope in ("Run", "BundlePlan", "Preview", "ReplayPreview"):
+        expected = "StoredRecipe" if scope in ("Run", "BundlePlan") else "Recipe"
+        assert schema[scope]["properties"]["recipe"]["$ref"] == "#/components/schemas/" + expected
     welch = schema["Recipe"]["examples"][1]
+    stored.validate(welch)
+    archived = dict(welch, method="welch@1.0.0")
+    assert stored.is_valid(archived) and not recipe.is_valid(archived)
     for bad in (
         dict(symmetry=True),
         dict(commonVariance=True),

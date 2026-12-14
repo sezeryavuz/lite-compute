@@ -53,6 +53,7 @@ def method_id(k):
     if k in ("covariance", "paired", "welch", "student", "yuen"):
         return k + "@1.0.2"
     if k in (
+        "profile",
         "describe",
         "dot",
         "mann_whitney",

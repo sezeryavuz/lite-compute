@@ -508,6 +508,52 @@ The target measurement's unit is always in the output schema.
   cannot be recalled. Existing grants and access restrictions still apply.
   An earlier exact replay establishes repeatability under the earlier rules.
 
+## Matching records across files and visits
+
+Choose a stable identifier recorded before analysis. Keep codes such as
+`01` in an ID field. Two adjacent integers, 9007199254740992 and
+9007199254740993, map to the same nearest binary64 value. Each can be
+unique in its own file. A join after rounding could then give the first
+specimen the second specimen's result.
+
+* Use exact fields from the original import. A cast back to decimal
+  cannot restore lost digits. `MATCH_PRECISION` covers both sides of
+  the join and any pivot keys, including derived fields. For safety,
+  even exactly representable binary64 values and numerical reductions
+  other than counts and counts of missing values are ineligible keys.
+* For a join, pair fields with the same type, scale, unit and category
+  definitions. Nulls never match. `JOIN_KEY` stops an attempted match on
+  an empty or whitespace-only string. Other text retains its spelling.
+  Review the two unmatched lists and the expected cardinality.
+* For a wide pivot, every component of the identity must be present,
+  nonblank and uncensored with one unit. `PIVOT_KEY` stops the preview.
+  Correct from the source or explicitly filter and review the exclusion
+  list. Convert measurements in different units before using them as
+  keys. A missing visit can leave an empty measurement cell. Two records
+  in the same cell stop with `DUPLICATE_PIVOT` and their positions.
+
+Submit steps without `keyRule`. The service records `nonblank-exact@1`
+on joins and `complete-exact@2` on pivots, in both the saved steps and
+the 1.5.0 audit. Supplying the current rule still runs every check.
+
+If `reviewKeys` is true, the earlier matching decision cannot be verified.
+This includes earlier pivots, joins with a history of rounding, and
+earlier text joins without proof of the nonblank check. The notice
+extends through derived versions. Inspect the old records, run and
+lineage. Rebuild from the original version. `KEY_REVIEW` stops new work
+with those matches, including exports, receipts and replay. Old download
+tickets no longer grant access. A previous exact replay shows what that
+build computed. It cannot establish which participant a record belonged to.
+
+For a study that used a key only in the analysis, inspect
+`reviewSampling` in run history, the full run and the comparison.
+Restricted receipts add `REVIEW_SAMPLING_KEYS` to the response warnings.
+This is an advisory. The saved calculation and original transfer evidence
+are preserved. Recheck the source IDs before using the result.
+[Review the example](methods/population.md#present-text-and-unknown-identities)
+or run the [matching cases](../tests/contract/matching.py) and
+[participant cases](../tests/contract/key_names.py).
+
 ## Finding every contributing record
 
 In the result, open **Inspect all population decisions**. Choose a list

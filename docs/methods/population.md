@@ -3,10 +3,10 @@
 Start with **Missing patterns and duplicate units**. Choose the columns
 that must be jointly observed, then optionally choose a group and a
 sampling key. Profile keeps missing rows. A row is complete when all
-chosen columns are present. Include the key in that list if an
-unidentified row should count as incomplete.
+chosen columns are present. Include the key in that list to count a
+declared missing ID as an incomplete row.
 
-An ID is a label. Keep leading zeros. Each observed ID contributes
+An ID is a label. Keep leading zeros. Each known ID contributes
 one distinct unit. An additional record for that ID increments the
 duplicate count. The number of records equals distinct units plus
 duplicates plus unknown keys. A single unit can occur in several groups.
@@ -81,3 +81,33 @@ unpacking. The [R reference](../../tests/science/oracle.R) uses
 `complete.cases`, `table` and `prop.test` without continuity correction.
 The [API checks](../../tests/contract/populations.py) independently
 recompute denominators and exercise pattern and category limits.
+
+## Present text and unknown identities
+
+An empty or whitespace-only string can be present in the original text.
+Unless declared a missing token during import, it stays present in
+the column and missingness pattern. It identifies nobody. Profile
+1.0.1 counts each such row as unidentified, like a null key. A mixed
+unit column cannot serve as a key. Leave that choice empty to review
+missingness alone. Text such as ` 2` and `2` remains distinct.
+
+Consider two visits with all six measurements present.
+
+| ID | Pre (s) | Post (s) | Can we pair these rows? |
+| --- | ---: | ---: | --- |
+| Empty on both records | 2 | 1 | No |
+| 2 | 3 | 1 | Yes |
+| 3 | 4 | 1 | Yes |
+
+There are two named participants, two extra visits by named participants
+and two unidentified records. At each visit there are two identified
+units, no duplicates and one unidentified record. All six readings
+still sum to 12 seconds. The earlier profile could report three
+participants and no unknowns. Pairing the empty keys would produce
+a mean difference of (1 + 2 + 3) / 3 = 2 seconds.
+
+Review the unlinked records before making a selection. If the study
+supports excluding them, explicitly select the known IDs. The two
+identified differences are 2 and 3 seconds. Their mean is 2.5 seconds.
+This describes a different population. Check whether the reasons for
+absent identifiers could bias the estimate.

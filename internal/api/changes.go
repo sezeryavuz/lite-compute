@@ -71,9 +71,13 @@ func verifyChanges(dir string, audit []any, steps []Map, lookup, limit int, maxB
 		expected := changesFor(step["op"])
 		sets, found := entry["maps"].(Map)
 		version := "1.2.0"
-		if step["op"] == "wide" {
-			version = "1.4.0"
-			if entry["keyRule"] != pivotRule || step["keyRule"] != pivotRule {
+		if step["op"] == "wide" || step["op"] == "join" {
+			version = "1.5.0"
+			required := pivotRule
+			if step["op"] == "join" {
+				required = joinRule
+			}
+			if entry["keyRule"] != required || step["keyRule"] != required {
 				return 0, ErrStorage
 			}
 		}

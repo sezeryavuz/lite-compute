@@ -12,6 +12,11 @@ profile](population.md) and write down what was sampled or assigned.
 | Technical replicates, survey weights, time dependence or clusters | Record the design and flag each source of dependence | Row summaries only for ordinary methods. A cluster of readings may contain little independent information |
 | Censored measurements | Preserve censoring tokens and flags | Count records and levels. An ordinary fit to a substituted value can distort the estimate |
 
+A blank or missing sampling key stops inference before dropping a row for
+a missing measurement. A row with an unknown participant can still
+contribute to a descriptive summary. Check [identification and
+completeness](population.md#present-text-and-unknown-identities) separately.
+
 The unit key has to be separate from the response, predictors and group.
 Identifier uniqueness is a consistency check. It cannot prove that the
 subjects were sampled independently. The browser asks for confirmation

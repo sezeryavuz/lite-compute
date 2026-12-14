@@ -227,7 +227,7 @@ def operation(db, source, right, q, step, cols, names, audit):
         else:
             need(t == "bool")
     elif op == "join":
-        fields(step, ["op", "keys", "cardinality", "how", "prefix"])
+        fields(step, ["op", "keys", "cardinality", "how", "prefix"], ["keyRule"])
         keys = step["keys"]
         left = ids(list(keys))
         other = {c["id"]: c for c in q["right"]["columns"]}
@@ -244,6 +244,15 @@ def operation(db, source, right, q, step, cols, names, audit):
                 "JOIN_TYPE",
             )
         need(step["cardinality"] in ("1:1", "m:1") and step["how"] in ("left", "inner"))
+        # A null key will never match. A blank string is present in the
+        # typed table but cannot identify two records as belonging together.
+        positions = {k: i for i, k in enumerate(cols, 2)}
+        text_keys = [
+            (k, positions[k]) for k in keys if cols[k]["type"] in ("id", "text", "ordered", "category")
+        ]
+        if text_keys or "keyRule" in step:
+            need(step.get("keyRule") == "nonblank-exact@1", "JOIN_KEY")
+            audit.update(version="1.5.0", keyRule=step["keyRule"])
         for path, ks, unique, side in (
             (source, left, step["cardinality"] == "1:1", "left"),
             (right, rhs, True, "right"),
@@ -314,6 +323,14 @@ def operation(db, source, right, q, step, cols, names, audit):
                         continue
                 origin = links(link(row))
                 if row[1] is not None:
+                    for field, index in text_keys:
+                        need(
+                            row[index].strip(),
+                            "JOIN_KEY",
+                            "A blank value cannot identify a match. Review the left key or declare a missing token.",
+                            column=field,
+                            records=[row[0]],
+                        )
                     origin["right"] = sorted(set(origin.get("right", [])) | {row[1]})
                     origin = attach(origin, json.loads(row[-2]))
                 elif relation:
@@ -367,7 +384,7 @@ def operation(db, source, right, q, step, cols, names, audit):
     elif op == "wide":
         fields(step, ["op", "keys", "variable", "value", "levels", "keyRule"])
         keys = ids(step["keys"])
-        need(step["keyRule"] == "complete-exact@1", "PIVOT_KEY")
+        need(step["keyRule"] == "complete-exact@2", "PIVOT_KEY")
         for key in step["keys"]:
             c = cols[key]
             need(
@@ -377,7 +394,7 @@ def operation(db, source, right, q, step, cols, names, audit):
                 column=key,
             )
         audit.update(
-            version="1.4.0",
+            version="1.5.0",
             keyRule=step["keyRule"],
             unitRule="Complete exact keys with one declared unit per field",
         )
@@ -425,9 +442,10 @@ def operation(db, source, right, q, step, cols, names, audit):
                     need(label in transfers, "PIVOT_LEVELS")
                     for field, component in zip(step["keys"], r[1:-4], strict=True):
                         need(
-                            component is not None,
+                            component is not None
+                            and (not isinstance(component, str) or component.strip()),
                             "PIVOT_KEY",
-                            "A missing key cannot identify a record. Correct it or explicitly filter this row before spreading.",
+                            "A missing or blank key cannot identify a record. Correct it or explicitly filter this row before spreading.",
                             column=field,
                             records=[ordinal],
                         )

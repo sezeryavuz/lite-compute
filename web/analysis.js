@@ -119,7 +119,7 @@ function designControls(ui,r,m,cols){
   const text=[["frame","Sampling frame"],["target","Target population"],["assignment","Assignment process"],
     ["confounders","Possible confounders"],["bias","Selection bias"],["influence","Influential observations"],["extrapolation","Limits to extrapolation"]];
   const blocked=required&&((paired?"paired":"independent")!==d.kind||flags.some(([k])=>d[k]));
-  const body=(required?"<p>Identify the sampling or assignment unit. "+(paired?"Choose a subject key and a visit column. Confirm independence across subjects.":"Choose one key per independent unit. Duplicate keys will stop the analysis.")+"</p>":
+  const body=(required?"<p>Identify the sampling or assignment unit. A missing or blank key cannot identify a participant. "+(paired?"Choose a subject key and a visit column. Confirm independence across subjects.":"Choose one key per independent unit. Duplicate keys will stop the analysis.")+"</p>":
     "<p>Row descriptions carry no population inference. Choose a unit key to distinguish observations from units.</p>")+
     ui.choose("studyType","How were groups formed?",studyTypes,d.studyType||"unknown",v=>{change("studyType",v)})+
     flow(ui.choose("designKind","Study design",designs,d.kind||"unknown",v=>{change("kind",v);change("independent",false);if(v!=="paired")change("visit","")},true)+

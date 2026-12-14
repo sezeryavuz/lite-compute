@@ -196,7 +196,7 @@ def run(browser, root):
         ds = c.dataset("Match by sampling key")
         columns = [col("sample", "id"), col("y", "int64", unit="m"), col("note", "text")]
         measure = dict(
-            method="profile@1.0.0", columns=["y"], design=dict(kind="unknown", unitKey="sample")
+            method="profile@1.0.1", columns=["y"], design=dict(kind="unknown", unitKey="sample")
         )
         prefix = "<i>synthetic</i>" + "Ω" * 280
 

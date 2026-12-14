@@ -161,6 +161,7 @@ func run() error {
 	}
 	sqlite := database.Version + " " + database.Source
 	env := Map{"implementations": runner.Implementations(), "runtime": inventory, "duckdbBufferMiB": st.Limits.Buffer, "build": revision, "binary": sum, "os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version(), "sqlite": sqlite, "threads": 1, "seed": nil, "timezone": "UTC", "timeData": "fixed UTC, TZif v1, no transitions or leap seconds", "locale": "C", "tolerances": verification.Policy()}
+	env["samplingKeys"] = "nonblank@1"
 	env["sqliteBuild"] = Map{"driver": database.Driver, "options": database.Options, "sha256": Sum([]byte(database.Text()))}
 	ln, e := net.Listen("tcp", net.JoinHostPort(bind, strconv.Itoa(*port)))
 	if e != nil {

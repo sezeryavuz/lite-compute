@@ -164,7 +164,7 @@ function operationControls(ui,s,cols,right){
     case "derive":
     case "filter":return (s.op==="derive"?flow(target("id","New stable ID")+target("name","Column title"))+scale():"<p>Keep only rows where the expression is true. False and missing results are excluded from this version.</p>")+
       treeEditor(ui,cols,s.expr)+hasFloat(ui,s);
-    case "join":return "<p>Match on exact keys, such as an identifier or a scaled decimal. Every right key must be unique. Missing keys never match. Both versions and their permissions remain linked.</p>"+
+    case "join":return "<p>Match on exact keys, such as an identifier or a scaled decimal. Every right key must be unique. Missing keys never match. Blank text cannot identify a match. Both versions and their permissions remain linked.</p>"+
       ui.choose("joinHow","Join", [["left","Keep all left rows"],["inner","Keep matched rows"]],s.how,v=>{s.how=v})+
       ui.choose("joinSize","Expected cardinality",[["1:1","One to one"],["m:1","Many to one"]],s.cardinality,v=>{s.cardinality=v})+
       target("prefix","Prefix for right columns")+(right?pairedFields(ui,s,cols,right):"<p>Load a right version below to choose the join keys.</p>");
@@ -173,7 +173,7 @@ function operationControls(ui,s,cols,right){
       "<p>Each selected column creates a row per source observation, in the chosen order.</p>";
     case "wide":return set("keys","One output row per key")+choose("variable","Column with new names")+choose("value","Measurement")+
       ui.lines("stepLevels","All level IDs in order, one per line",s.levels.join("\n"),v=>{s.levels=splitLines(v)})+
-      "<p>Choose complete, exact keys in one unit. Missing keys and duplicate combinations stop the pivot. Missing measurements stay missing. New names must be valid stable IDs.</p>";
+      "<p>Choose complete, exact keys in one unit. Missing keys, blanks and duplicate combinations stop the pivot. Missing measurements stay missing. New names must be valid stable IDs.</p>";
     case "group":return set("keys","Group by up to four keys")+
       s.aggregates.map((a,i)=>{
         const id="summary"+i;

@@ -164,7 +164,7 @@ def journey(browser, folder):
             page.get_by_role("cell", name="1 missing token · Failed measurement", exact=True)
         ).to_be_visible()
         press("Freeze version")
-        expect(page.locator("#method")).to_have_value("profile@1.0.0")
+        expect(page.locator("#method")).to_have_value("profile@1.0.1")
         expect(page.locator("#population")).to_contain_text("001")
         page.get_by_text("Explore records and sources", exact=True).click()
         expect(page.locator("#observationWindow")).to_contain_text("failed measurement")

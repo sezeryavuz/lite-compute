@@ -52,7 +52,7 @@ def journey(browser, root):
 
         press("dataset0")
         press("v0")
-        expect(el("method")).to_have_value("profile@1.0.0")
+        expect(el("method")).to_have_value("profile@1.0.1")
         expect(el("missing").locator("option")).to_have_count(1)
         expect(el("missing")).to_contain_text("Include missing")
         el("methodSearch").fill("not-a-method")

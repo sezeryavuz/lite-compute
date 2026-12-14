@@ -3,7 +3,7 @@
 
 from collections import Counter, defaultdict
 
-from common import MIB, canonical, need
+from common import MIB, canonical, need, unit
 
 
 def level_text(value):
@@ -25,10 +25,28 @@ def declared(cols, key):
     return c.get("levels", [])
 
 
+def unknown_unit(ident, column):
+    unknown = ident + " IS NULL"
+    if column["type"] in ("text", "id", "category", "ordered"):
+        # Match Python's whitespace-only test without trimming or
+        # normalizing any nonblank ID. The column is positional and
+        # the bounded pattern is constant, independent of the data.
+        unknown += " OR regexp_full_match(" + ident + r", '[\x09-\x0d\x1c-\x20\x{85}\p{Z}]*')"
+    return unknown
+
+
 class Profile:
     def __init__(self, r, cols, ids):
         self.group = r.get("group")
         self.key = r.get("design", {}).get("unitKey")
+        if self.key:
+            self.key_column = cols[self.key]
+            need(
+                unit(self.key_column) != "mixed",
+                "UNIT_KEY",
+                "Choose a key with consistent units.",
+                column=self.key,
+            )
         self.columns = r["columns"]
         self.indices = [ids.index(i) for i in self.columns]
         self.declared = declared(cols, self.group)
@@ -63,7 +81,8 @@ class Profile:
         # Count distinct keys in the spillable engine. Units represented in
         # several groups count once in the total and once within each group.
         def keys(grouped):
-            f = names[self.key]
+            field = names[self.key]
+            f = "CASE WHEN " + unknown_unit(field, self.key_column) + " THEN NULL ELSE " + field + " END"
             g = names[self.group] if grouped else "NULL"
             sql = (
                 "SELECT "

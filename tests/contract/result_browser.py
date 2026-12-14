@@ -222,7 +222,7 @@ def exercise(chrome, root):
             4: "pearson linear hc3",
             3: "anova welch_anova one",
             2: "covariance paired welch student yuen",
-            1: "describe dot mann_whitney signed_rank fisher",
+            1: "profile describe dot mann_whitney signed_rank fisher",
         }
         expected = {
             f"{key}@1.0.{n}": f"{key}@1.0.{last}"
@@ -230,7 +230,7 @@ def exercise(chrome, root):
             for key in names.split()
             for n in range(last)
         }
-        assert sum(len(m["retired"]) for m in catalogue) == len(expected) == 41
+        assert sum(len(m["retired"]) for m in catalogue) == len(expected) == 42
         assert retirements == expected, expected.items() ^ retirements.items()
         # No substitution during rendering. The current version is an explicit choice.
         assert page.evaluate(

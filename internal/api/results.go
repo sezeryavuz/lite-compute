@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -27,10 +28,13 @@ func (s *Service) run(c *call) answer {
 		if !c.p.has("data:read") {
 			return problem(f)
 		}
-		return ok(heldRun{r, hold})
+		return ok(heldRun{r, hold, reviewSampling(r)})
 	}
 	if !c.p.has("data:read") {
 		return ok(receipt(r))
+	}
+	if reviewSampling(r) {
+		return ok(heldRun{r, hold, true})
 	}
 	return ok(r)
 }
@@ -193,6 +197,9 @@ func (s *Service) compare(c *call) answer {
 		"warnings": [][]string{a.Result.Warnings, b.Result.Warnings},
 		"recipes":  []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
+	if reviewSampling(a) || reviewSampling(b) {
+		response["reviewSampling"] = true
+	}
 	if a.Environment["blasTargets"] != nil || b.Environment["blasTargets"] != nil {
 		response["blasTargets"] = []any{a.Environment["blasTargets"], b.Environment["blasTargets"]}
 	}
@@ -243,8 +250,33 @@ func (s *Service) compare(c *call) answer {
 	return ok(response)
 }
 
+func reviewSampling(r Run) bool {
+	d, _ := r.Recipe["design"].(Map)
+	key, _ := d["unitKey"].(string)
+	if key == "" || r.Environment["samplingKeys"] == "nonblank@1" {
+		return false
+	}
+	method, _ := r.Recipe["method"].(string)
+	name, _, _ := strings.Cut(method, "@")
+	if name == "profile" || r.Recipe["inference"] == true {
+		return true
+	}
+	for _, desc := range catalogue {
+		if desc.key == name {
+			return desc.design != "descriptive"
+		}
+	}
+	return true
+}
+
 func receipt(r Run) Map {
-	return Map{"run": r.ID, "method": r.Recipe["method"], "counts": r.Result.Counts, "estimates": summaryEstimates(r), "warnings": r.Result.Warnings, "reproducible": false}
+	warnings := r.Result.Warnings
+	if reviewSampling(r) {
+		// A receipt omits the original design and environment. Add the
+		// advisory to this response only. Never alter the saved warnings.
+		warnings = append(slices.Clone(warnings), "REVIEW_SAMPLING_KEYS")
+	}
+	return Map{"run": r.ID, "method": r.Recipe["method"], "counts": r.Result.Counts, "estimates": summaryEstimates(r), "warnings": warnings, "reproducible": false}
 }
 
 type part struct {

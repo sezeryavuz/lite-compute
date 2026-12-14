@@ -7234,6 +7234,10 @@
               "op": {
                 "const": "join"
               },
+              "keyRule": {
+                "const": "nonblank-exact@1",
+                "description": "Required by the service for new matches. Omit to apply the default. Nulls never match. A pair of blank strings is refused."
+              },
               "keys": {
                 "type": "object",
                 "minProperties": 1,
@@ -7339,8 +7343,8 @@
                 "const": "wide"
               },
               "keyRule": {
-                "const": "complete-exact@1",
-                "description": "Always applied at preview and freeze. Each key component must be present, exact, uncensored and expressed in a single declared unit."
+                "const": "complete-exact@2",
+                "description": "Always applied at preview and freeze. Each key component must be present, nonblank, exact, uncensored and expressed in a single declared unit."
               },
               "keys": {
                 "type": "array",
@@ -8009,7 +8013,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "profile@1.0.0"
+            "const": "profile@1.0.1"
           },
           "where": {
             "type": "array",
@@ -8054,7 +8058,7 @@
           "columns"
         ],
         "title": "Missing patterns and duplicate units",
-        "description": "Choose a stable unit key to count units."
+        "description": "Choose a stable unit key. Missing and blank keys count as unidentified."
       },
       "Recipe_frequency": {
         "type": "object",
@@ -10817,9 +10821,77 @@
           "cache"
         ]
       },
+      "StoredRecipe": {
+        "description": "Archived recipes preserve their original fields for inspection. The service refuses to execute retired versions. Use the current Recipe schema to start an analysis.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Recipe"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "anova@1.0.0",
+                  "anova@1.0.1",
+                  "anova@1.0.2",
+                  "covariance@1.0.0",
+                  "covariance@1.0.1",
+                  "describe@1.0.0",
+                  "distribution@1.0.0",
+                  "distribution@1.0.1",
+                  "distribution@1.0.2",
+                  "distribution@1.0.3",
+                  "distribution@1.0.4",
+                  "dot@1.0.0",
+                  "fisher@1.0.0",
+                  "hc3@1.0.0",
+                  "hc3@1.0.1",
+                  "hc3@1.0.2",
+                  "hc3@1.0.3",
+                  "linear@1.0.0",
+                  "linear@1.0.1",
+                  "linear@1.0.2",
+                  "linear@1.0.3",
+                  "mann_whitney@1.0.0",
+                  "one@1.0.0",
+                  "one@1.0.1",
+                  "one@1.0.2",
+                  "paired@1.0.0",
+                  "paired@1.0.1",
+                  "pearson@1.0.0",
+                  "pearson@1.0.1",
+                  "pearson@1.0.2",
+                  "pearson@1.0.3",
+                  "profile@1.0.0",
+                  "signed_rank@1.0.0",
+                  "student@1.0.0",
+                  "student@1.0.1",
+                  "welch@1.0.0",
+                  "welch@1.0.1",
+                  "welch_anova@1.0.0",
+                  "welch_anova@1.0.1",
+                  "welch_anova@1.0.2",
+                  "yuen@1.0.0",
+                  "yuen@1.0.1"
+                ]
+              }
+            },
+            "required": [
+              "method"
+            ],
+            "additionalProperties": true
+          }
+        ]
+      },
       "Run": {
         "type": "object",
         "properties": {
+          "reviewSampling": {
+            "type": "boolean",
+            "description": "An older calculation could use blank sampling keys. Check the original records and rerun."
+          },
           "reviewKeys": {
             "type": "boolean",
             "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
@@ -10841,7 +10913,7 @@
             "$ref": "#/components/schemas/Identifier"
           },
           "recipe": {
-            "$ref": "#/components/schemas/Recipe"
+            "$ref": "#/components/schemas/StoredRecipe"
           },
           "created": {
             "type": "integer",
@@ -11014,6 +11086,10 @@
                 "reviewUnits": {
                   "type": "boolean",
                   "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
+                },
+                "reviewSampling": {
+                  "type": "boolean",
+                  "description": "An older calculation could use blank sampling keys. Check the original records and rerun."
                 },
                 "reviewTransfer": {
                   "type": "boolean",
@@ -11243,6 +11319,10 @@
           },
           "basis": {
             "type": "string"
+          },
+          "reviewSampling": {
+            "type": "boolean",
+            "description": "One or both earlier calculations could use blank sampling keys. Review the original records and rerun."
           },
           "reviewKeys": {
             "type": "boolean",
@@ -11488,7 +11568,7 @@
         "type": "object",
         "properties": {
           "recipe": {
-            "$ref": "#/components/schemas/Recipe"
+            "$ref": "#/components/schemas/StoredRecipe"
           },
           "sources": {
             "type": "array",

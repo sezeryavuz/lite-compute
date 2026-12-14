@@ -26,7 +26,7 @@ def study(c):
     v = source(c, rows, columns)
     design = dict(kind="unknown", unitKey="id")
     report = c.fit(
-        v, dict(method="profile@1.0.0", columns=["id", "arm", "flag"], group="arm", design=design)
+        v, dict(method="profile@1.0.1", columns=["id", "arm", "flag"], group="arm", design=design)
     )["result"]
     p = report["estimates"]
     assert p["records"] == 8 and p["complete"] == 4

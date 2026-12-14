@@ -38,6 +38,21 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* [Sampling keys](population.md#present-text-and-unknown-identities) in
+  `profile@1.0.0` could conflate repeated blank fields with a named
+  participant. Use `profile@1.0.1`. Check `reviewSampling` on earlier
+  keyed analyses before interpreting them. New analyses record
+  `samplingKeys: nonblank@1` in their environment. The REST
+  `StoredRecipe` schema admits retired versions for reading records
+  and inspecting transfers. Only the current version of an available
+  method can start a calculation. The [upgrade check](../../tests/contract/key_names_upgrade.py)
+  retains the original answer and tests the replacement.
+* [Joins and pivots](../api.md#matching-records-across-files-and-visits)
+  before the complete key checks need careful review. A flagged preparation
+  and its descendants remain inspectable. Follow [the two-version exercise](../../tests/contract/matching_upgrade.py)
+  to check the earlier match, an issued download, a clean replacement
+  and the effect of withdrawal.
+
 * [Shared unit labels](units.md#two-measurements-share-one-unit-column)
   require review when an old conversion could replace a label still
   needed for another measurement. Conversion steps from 1.3.0 record

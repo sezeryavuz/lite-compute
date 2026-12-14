@@ -35,10 +35,10 @@ def check_reshape(c):
     complete = dict(op="filter", expr=dict(op="notNull", args=[dict(column="subject")]))
     w = c.transform(v, [complete, spread])
     assert rows(c, w)["items"] == [dict(ordinal=1, left=[3, 4], values=["S1", "1", "4"])]
-    assert w["transform"]["steps"][1] == dict(spread, keyRule="complete-exact@1")
+    assert w["transform"]["steps"][1] == dict(spread, keyRule="complete-exact@2")
     history = w["table"]["quality"]["history"]
     assert history[0]["excluded"] == [1, 2]
-    assert history[1]["keyRule"] == "complete-exact@1" and history[1]["version"] == "1.4.0"
+    assert history[1]["keyRule"] == "complete-exact@2" and history[1]["version"] == "1.5.0"
     # A missing measurement is allowed. A missing part of a composite
     # participant key must never be borrowed from another record.
     items = b"subject,visit,reading,units\n01,pre,5,m\n02,post,9,m\n,post,7,m\n"
@@ -65,7 +65,7 @@ def check_reshape(c):
         [dict(column=i, kind="absent", reason="structural")] for i in (3, 2)
     ]
     assert (
-        c.transform(labels, [conversion, dict(spread, keyRule="complete-exact@1")])["table"]["typed"]
+        c.transform(labels, [conversion, dict(spread, keyRule="complete-exact@2")])["table"]["typed"]
         == clean["table"]["typed"]
     )
     censored = visits(

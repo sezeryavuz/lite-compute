@@ -46,7 +46,7 @@ function initialRecipe(d,v) {
     if(!first&&cols.length>1)return {method:"ols1@1.0.0",x:cols[0].id,y:cols[1].id,missing:"stop"};
     return {method:"summary@1.0.0",y:first?.id||cols[0].id,missing:"stop"};
   }
-  return {method:"profile@1.0.0",columns:cols.map(c=>c.id),design:{kind:"unknown"},missing:"stop"};
+  return {method:"profile@1.0.1",columns:cols.map(c=>c.id),design:{kind:"unknown"},missing:"stop"};
 }
 function template(m,v) {
   const cols=v.table.schema.columns;

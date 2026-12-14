@@ -267,7 +267,7 @@ function sharedUnitNotice(){
 }
 function preparationNotice(...items){
   return (items.some(v=>v.reviewUnits)?sharedUnitNotice():"")+
-    (items.some(v=>v.reviewKeys)?'<p role="alert" class="notice"><b>Review matching keys.</b> An earlier pivot may have grouped missing or mixed keys. A join may have matched rounded numbers. Inspect the saved records, then return to the input version. Use an exact key with one unit and resolve missing pivot keys before trying again.</p>':"");
+    (items.some(v=>v.reviewKeys)?'<p role="alert" class="notice"><b>Review matching keys.</b> Earlier matches could use blanks, missing keys, mixed units or rounded numbers. Inspect the saved records, then return to the input version. Use an exact key with one unit and resolve missing pivot keys before trying again.</p>':"");
 }
 async function prepare(d,v,initial){
   if(v.reviewUnits||v.reviewKeys){

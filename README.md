@@ -121,6 +121,7 @@ Keep the earlier export. Open the saved run and review the suggested method vers
 
 | If the study used… | Check before reuse |
 | --- | --- |
+| A join, pivot or sampling key | [Check which records could match](docs/api.md#matching-records-across-files-and-visits). A blank ID can look like a participant. Two distinct integers can have the same floating-point representation. |
 | Multiple measurements sharing one column of per-row units | [Keep source labels when converting each measurement](docs/methods/units.md#two-measurements-share-one-unit-column). Check affected calculations against the original records. |
 | Means, covariance, correlations or ANOVA | [Cancellation, large changes of scale and nearly straight lines](docs/methods/centering.md) |
 | Fisher 1.0.0 or rank tests | [Very small probabilities and missing tails](docs/methods/small-probabilities.md) |

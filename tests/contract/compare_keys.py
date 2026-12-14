@@ -31,7 +31,7 @@ def study(c):
         b = ("\n".join([header, *records]) + "\n").encode()
         v = c.upload(dataset, b, dict(format="csv", columns=cols))
         return c.fit(
-            v, dict(method="profile@1.0.0", columns=["y"], design=dict(kind="unknown", unitKey="sample"))
+            v, dict(method="profile@1.0.1", columns=["y"], design=dict(kind="unknown", unitKey="sample"))
         )
 
     def compare(a, b):

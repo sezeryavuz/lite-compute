@@ -27,7 +27,7 @@ def measured(c, d):
     recipe = dict(method="describe@1.0.1", response="x", floatReview=True, missing="available_cases")
     denied = c.post("/versions/" + v["id"] + "/preview", recipe, expected=422)
     assert denied["error"]["code"] == "CENSORED"
-    profile = c.fit(v, dict(method="profile@1.0.0", columns=["x"]))
+    profile = c.fit(v, dict(method="profile@1.0.1", columns=["x"]))
     assert profile["result"]["counts"]["total"] == 6
     assert profile["result"]["exclusions"]["reasons"]["x"] == dict.fromkeys(reason.values(), 1)
     c.transform(
@@ -57,14 +57,14 @@ def measured(c, d):
     )
     other = c.upload(d, data, ordinary)
     assert other["table"]["typed"] == v["table"]["typed"]
-    profile2 = c.fit(other, dict(method="profile@1.0.0", columns=["x"]))
+    profile2 = c.fit(other, dict(method="profile@1.0.1", columns=["x"]))
     assert profile["result"]["hashes"]["nulls"] != profile2["result"]["hashes"]["nulls"]
     assert profile2["result"]["exclusions"]["reasons"]["x"] == {"structural": 1, "sentinel": 4}
     prepared = c.transform(v, [dict(op="project", columns=["x", "id"]), dict(op="sort", keys=["id"])])
     assert rows(c, prepared)["items"][4]["missing"] == [
         dict(column=1, kind="sentinel", reason="not_applicable")
     ]
-    derived_profile = c.fit(prepared, dict(method="profile@1.0.0", columns=["x"]))
+    derived_profile = c.fit(prepared, dict(method="profile@1.0.1", columns=["x"]))
     assert derived_profile["result"]["exclusions"]["reasons"]["x"] == dict.fromkeys(reason.values(), 1)
     lookup = c.upload(
         d,

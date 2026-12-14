@@ -28,6 +28,9 @@ function previousQuantityWarning(e,k){
   return "";
 }
 function earlierReplayWarning(r){
+  if(r.reviewSampling&&r.recipe.method!=="profile@1.0.0"){
+    return "Review sampling keys. An earlier calculation could count a blank ID as a participant. Inspect the original records and run a fresh check before using this result.";
+  }
   if(r.verification?.state!=="within tolerance"||!r.recipe.method.startsWith("distribution@"))return "";
   const rule=r.environment?.tolerances;
   const discrete=["binom","pois"].includes(r.recipe.distribution),op=r.recipe.operation;
@@ -40,6 +43,8 @@ function earlierReplayWarning(r){
   return "";
 }
 function retiredMethod(id){
+  if(id==="profile@1.0.0")return {replacement:"profile@1.0.1",
+    reason:"Retired calculation. Blank identifiers could count as distinct participants and mixed units could be combined. Check the sampling key and run a fresh profile."};
   if(id==="distribution@1.0.4")return {replacement:"distribution@1.0.5",
     reason:"Retired calculation. Very small degrees of freedom could change F and chi-square cutoffs or leave a tail unresolved. A large location and scale could change the sign of a normal cutoff. Check the parameters before a fresh run."};
   if(id==="distribution@1.0.3")return {replacement:"distribution@1.0.5",
@@ -302,6 +307,7 @@ function profileView(e,recipe){
   let page='<h2>Missing values and units</h2><p>'+e.records+' records. '+
     (unitCount?e.distinctUnits+' distinct units · '+e.duplicates+' repeated · '+e.unknownUnitKeys+' unidentified.':
      "Choose a unit key to count distinct units.")+'</p>';
+  if(unitCount&&recipe.method==="profile@1.0.1")page+='<p>Missing and blank keys count as unidentified. Empty or whitespace-only text remains present unless declared missing on import.</p>';
   if(e.complete!=null)page+='<p>'+e.complete+' records complete across the chosen columns. Missing rows remain in this profile.</p>';
   page+=table(["Column ID","Present","Missing"],recipe.columns.map(i=>[i,e.records-(e.missing[i]??0),e.missing[i]??0]));
   if(e.byGroup){

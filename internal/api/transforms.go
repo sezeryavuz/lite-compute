@@ -88,6 +88,11 @@ func (s *Service) transform(c *call) answer {
 				return fail(422, "PIVOT_KEY", "A pivot requires complete, exact keys.")
 			}
 			step["keyRule"] = pivotRule
+		} else if step["op"] == "join" {
+			if rule, present := step["keyRule"]; present && rule != joinRule {
+				return fail(422, "JOIN_KEY", "A match requires a nonblank, exact key.")
+			}
+			step["keyRule"] = joinRule
 		}
 		if !rounded[0].apply(step, rounded[1]) {
 			return fail(422, "MATCH_PRECISION", "Use an exact matching field from the original data. Casting a binary64 field cannot recover lost digits.")

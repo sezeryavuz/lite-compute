@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Verify [record matching](docs/api.md#matching-records-across-files-and-visits) before using an earlier join or pivot. New checks stop matches on blank identifiers, mixed units and values with a history of binary rounding. Some prior preparations remain available for inspection only.
+* Inspect [blank sampling keys](docs/methods/population.md#present-text-and-unknown-identities) in older studies. Profile 1.0.1 separates unidentified records from duplicates. A selected blank key stops inference even if the response would later be excluded. Historical estimates stay visible with a review notice.
+
 * Recheck [local import confirmation](docs/api.md#resume-or-cancel-an-import) after file, reader or permission edits. Earlier builds could send the previously selected file to the library while an edited form was visible. Check unfinished imports before retrying.
 
 * Check [replay differences](docs/api.md#verify-locally-or-transfer) at full precision. Compare the environment checksums even when estimates agree. Linux statistical runs now record recognized OpenBLAS targets for each calculation.

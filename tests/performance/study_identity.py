@@ -5,10 +5,11 @@ import hashlib
 import json
 from pathlib import Path
 
-# The fixture at 8463f08 and the shared numerical worker at 796909d.
+# The archived source, the regression correction and sampling-key validation.
 # An edit to the reviewed source list or its contents needs a fresh review.
 previous = "cc4bf8b0d4ea22fd968aae97ef7aa742d48b6cbf38e2403bc8ee896d3add06ff"
-current = "25204cf82df5eb9f53f136461fd656bb54903be936fba8e0cfa2c29979804f93"
+before_keys = "25204cf82df5eb9f53f136461fd656bb54903be936fba8e0cfa2c29979804f93"
+current = "d81f3f45e2a1e4e5d434c2c923ab01146c51e2fb82e2c4e3a8604477555b1992"
 names = """
 centering common data_worker discrete inference linear main normal_cutoff
 options population precision readers reductions row_io scaled statistics_worker
@@ -27,7 +28,8 @@ def checksum(value):
 
 old_preparation = "94b03758b79e104e498f88953b6862a96a5cc143fad86f482d94729915702172"
 shared_labels = "1cc34b5f6268cdfc8176a6cc21c8de1585aa1d557731ad98e05bfedb4feb49a2"
-new_preparation = "01d9bb0c9c863c4f8fd0493a5d50ada976e70c963ea89092cefcb65c3e0567ca"
+first_keys = "01d9bb0c9c863c4f8fd0493a5d50ada976e70c963ea89092cefcb65c3e0567ca"
+new_preparation = "009b76ddb9e7cbde4c9159549566111866fd25d0277ce73bef171f204193a118"
 preparation_sources = """
 common main parquet_guard precision readers units data_worker expressions
 grouping provenance reductions transforms
@@ -148,6 +150,8 @@ def mac_layers(name, *, prior_keys=False):
     transition(name, old, expected, recipe, current, new_preparation)
     if prior_keys:
         expected["transform"] = preparation_binding(name, shared_labels)
+        if name != "A":
+            expected["method"] = checksum(dict(method=recipe["method"], implementation=before_keys))
     assert len(old) == len(expected) == 27
     return expected
 
@@ -169,10 +173,16 @@ def check():
             assert (
                 earlier["transform"] == "ab9f9ab2b9933923c000761b7b447b0e0a73f4c9b6b5c7e8d883a6047d6d201e"
             )
-            assert {k for k, v in expected.items() if earlier[k] != v} == {"transform"}
+            assert {k for k, v in expected.items() if earlier[k] != v} == {"transform", "method"}
             flawed.extend(
                 [
                     (old, earlier, new_preparation),
+                    (
+                        old,
+                        dict(expected, transform=preparation_binding("B", first_keys)),
+                        new_preparation,
+                    ),
+                    (old, expected, first_keys),
                     (old, expected, shared_labels),
                     (dict(old, typed="a" * 64), expected, new_preparation),
                     (old, dict(expected, typed="b" * 64), new_preparation),
@@ -194,6 +204,7 @@ def check():
             (old, expected, dict(recipe, missing="silent"), current),
             (old, expected, dict(recipe, method="retired"), current),
             (old, expected, recipe, previous),
+            (old, expected, recipe, before_keys),
         ]:
             try:
                 transition(name, *tampered, new_preparation)
@@ -201,8 +212,8 @@ def check():
                 rejected += 1
             else:
                 raise AssertionError("Unexpected study method or recipe accepted")
-    assert rejected == 34
-    print("Analysis and preparation source sets, three study transitions and 34 counterexamples checked")
+    assert rejected == 39
+    print("Analysis and preparation source sets, three study transitions and 39 counterexamples checked")
 
 
 if __name__ == "__main__":

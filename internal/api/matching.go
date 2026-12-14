@@ -8,7 +8,34 @@ import (
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
-const pivotRule = "complete-exact@1"
+const pivotRule = "complete-exact@2"
+const joinRule = "nonblank-exact@1"
+
+// A prior numeric, Boolean or temporal lookup never contained an empty
+// string. For an older text lookup the archive has no such guarantee.
+// The right-hand schema stays fixed across all steps of one operation.
+func priorJoinCompatible(step Map, right Schema) bool {
+	if rule, ok := step["keyRule"]; ok {
+		return rule == joinRule
+	}
+	keys, _ := step["keys"].(Map)
+	if len(keys) == 0 || len(keys) > len(right.Columns) {
+		return false
+	}
+	possible := map[string]bool{}
+	for _, c := range right.Columns {
+		switch c.Type {
+		case "decimal", "int64", "date", "timestamp", "bool":
+			possible[c.ID] = true
+		}
+	}
+	for _, key := range keys {
+		if id, ok := key.(string); !ok || !possible[id] {
+			return false
+		}
+	}
+	return true
+}
 
 // A distinctness check within one binary64 column cannot rule out a
 // collision with a separately rounded value in another file. Trace fields
@@ -141,7 +168,7 @@ func (g graph) keyState() (roundedFields, bool) {
 			steps, _ := n.Transform["steps"].([]any)
 			for _, raw := range steps {
 				step, ok := raw.(Map)
-				if !ok || !r.apply(step, other) {
+				if !ok || step["op"] == "join" && (len(n.parents) != 2 || !priorJoinCompatible(step, g[n.parents[1]].Table.Schema)) || !r.apply(step, other) {
 					return nil, false
 				}
 			}
@@ -206,4 +233,5 @@ type heldVersion struct {
 type heldRun struct {
 	Run
 	preparationReview
+	ReviewSampling bool `json:"reviewSampling,omitzero"`
 }

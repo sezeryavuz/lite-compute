@@ -54,11 +54,12 @@ def again(c, r):
     return c.wait(c.post(path, match=header["ETag"]))
 
 
-def check(c, runs, versions):
+def check(c, runs, versions, *, review=False):
     for v in versions:
         assert c.get("/versions/" + v["id"]) == v
     for r in runs:
-        assert c.get("/runs/" + r["id"]) == r
+        marked = review and r["recipe"]["method"] in ("welch@1.0.0", "chi_square@1.0.0")
+        assert c.get("/runs/" + r["id"]) == (dict(r, reviewSampling=True) if marked else r)
 
 
 def trial(data, older, candidate):
@@ -96,7 +97,7 @@ def trial(data, older, candidate):
     snapshot, digest = migrate(data, older, candidate)
     with service(data, False, executable=candidate) as (host, code, _):
         c = Client(host, code)
-        check(c, runs, versions)
+        check(c, runs, versions, review=True)
         assert c.export(br) == archived
         assert c.export(chi, "recipe") == compact and c.export(chi) == full
         assert c.export(tail_run) == tail_file
@@ -128,7 +129,7 @@ def trial(data, older, candidate):
         assert set(repeated["verification"]["differences"]) >= {"parser", "transform", "environment"}
         assert repeated["environment"]["recomputedInputs"] is True
         assert again(c, repeated)["verification"]["state"] == "exact match"
-        check(c, runs, versions)
+        check(c, runs, versions, review=True)
         c.post("/datasets/" + spare + "/revoke")
     base = data.parent
     restored = base / "prior"

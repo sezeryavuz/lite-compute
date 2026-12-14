@@ -17,7 +17,7 @@ type descriptor struct{ key, section, title, parameters, design, work, assumptio
 var catalogue = []descriptor{
 	{"summary", "C0", "Exact summary", "y", "descriptive", "S", "Decimal millionths, additive measures only."},
 	{"ols1", "C0", "Exact straight line", "x y", "descriptive", "S", "Three complete pairs, varying predictor and equal weights."},
-	{"profile", "C1", "Missing patterns and duplicate units", "columns", "descriptive", "S", "Choose a stable unit key to count units."},
+	{"profile", "C1", "Missing patterns and duplicate units", "columns", "descriptive", "S", "Choose a stable unit key. Missing and blank keys count as unidentified."},
 	{"frequency", "C1", "Frequencies and cross-tabulation", "response", "descriptive", "S/K", "Check eligible and unknown denominators."},
 	{"wilson", "C1", "Wilson proportion interval", "response event", "independent", "S/K", "Binary event on independent trials."},
 	{"moments", "C2", "Grouped moments", "response", "descriptive", "S", "Sample variance uses n minus one unless explicitly changed."},
@@ -58,7 +58,7 @@ func methodPatch(key string) int {
 		return 3
 	case "covariance", "paired", "welch", "student", "yuen":
 		return 2
-	case "describe", "dot", "mann_whitney", "signed_rank", "fisher":
+	case "profile", "describe", "dot", "mann_whitney", "signed_rank", "fisher":
 		return 1
 	default:
 		return 0

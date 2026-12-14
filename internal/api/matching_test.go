@@ -16,7 +16,9 @@ func TestRoundedKeyHistory(t *testing.T) {
 	raw := node{}
 	raw.Table.Schema.Columns = []Column{{ID: "s", Type: "id"}, {ID: "a", Type: "float64", Unit: "s"}}
 	left, both := []int{0}, []int{0, 1}
-	lookup := func(x, y string) Map { return Map{"op": "join", "keys": Map{x: y}, "prefix": "r_"} }
+	lookup := func(x, y string) Map {
+		return Map{"op": "join", "keys": Map{x: y}, "prefix": "r_", "keyRule": joinRule}
+	}
 	spread := func(k string) Map {
 		return Map{"op": "wide", "keys": []any{k}, "variable": "name", "value": "v", "levels": []any{"x", "y"}, "keyRule": pivotRule}
 	}

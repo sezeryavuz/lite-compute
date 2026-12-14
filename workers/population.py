@@ -23,7 +23,7 @@ from options import (
 from precision import projected
 from readers import NUMBERS, censored, convert
 from row_io import BUFFER, line
-from tallies import Frequencies, Profile, level_text
+from tallies import Frequencies, Profile, level_text, unknown_unit
 from units import multiplicative
 
 
@@ -236,24 +236,24 @@ def project(q, db, source):
     if unitkey and independent:
         ident = names[unitkey]
         match = ident + ("," + names[group] if paired else "")
+        unknown = unknown_unit(ident, cols[unitkey])
         duplicate = db.execute(
             "SELECT min(ordinal),max(ordinal),"
-            + ident
-            + " IS NULL"
+            + unknown
             + selection
             + " GROUP BY "
             + match
             + " HAVING count(*)>1 OR "
-            + ident
-            + " IS NULL ORDER BY 1 LIMIT 1",
+            + unknown
+            + " ORDER BY 1 LIMIT 1",
             params,
         ).fetchone()
         need(
             not duplicate or not duplicate[2],
             "UNIT_KEY",
-            "A sampling key is missing. Review the source.",
+            "A sampling key is missing or blank. Review the source.",
             column=unitkey,
-            records=duplicate[:2] if duplicate else [],
+            records=sorted(set(duplicate[:2])) if duplicate else [],
         )
         need(
             not duplicate,
