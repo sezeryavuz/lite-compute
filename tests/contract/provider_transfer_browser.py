@@ -184,6 +184,125 @@ def overlap(browser):
         print("Late destination preserved a newer review and reused the saved permissions")
 
 
+def altered_previews(browser):
+    with simulation(browser) as (c, page, seen):
+        at(page, "recordNumber").fill("1")
+        changes = (
+            lambda p: p["action"].update(recordId="2"),
+            lambda p: p.update(destination="zenodo.org"),
+            lambda p: p.update(access="synthetic session token"),
+            lambda p: p.update(path="/api/records/2"),
+            lambda p: p.update(contactIncluded=True),
+            lambda p: p.update(fileTransfers=1),
+            lambda p: p.update(metadataAttempts=0),
+            lambda p: p.update(confirmation=""),
+        )
+        for change in changes:
+
+            def alter(route):
+                response = route.fetch(max_redirects=0)
+                assert response.status == 200
+                value = response.json()
+                change(value)
+                route.fulfill(json=value)
+
+            page.route("**/providers/zenodo/previews", alter, times=1)
+            press(page, "lookup")
+            expect(page.get_by_role("alert")).to_contain_text("does not match")
+            expect(at(page, "send")).to_have_count(0)
+        assert not sends(seen) and c.get(profile)["usage"]["metadata"] == 0
+        print(len(changes), "changed previews withheld without a dispatch")
+
+
+def changed_rights(browser):
+    with simulation(browser) as (c, page, seen):
+        review(c, page)
+
+        def modify(route):
+            response = route.fetch(max_redirects=0)
+            assert response.status == 201
+            dataset = response.json()
+            assert dataset["rights"]["originals"] is False
+            dataset["rights"]["originals"] = True
+            route.fulfill(status=201, json=dataset)
+
+        page.route("**/api/v1/datasets", modify, times=1)
+        press(page, "acquire")
+        expect(at(page, "destination")).to_contain_text("Check Library")
+        expect(page.locator("#acquire,#send")).to_have_count(0)
+        stored = c.get("/datasets")["items"]
+        assert len(stored) == 1 and stored[0]["rights"]["originals"] is False
+        assert len(sends(seen)) == 1
+        print("Changed destination permissions blocked a new file confirmation")
+
+
+def changed_receipt(browser):
+    with simulation(browser) as (c, page, seen):
+        review(c, page)
+        press(page, "acquire")
+        receipts = []
+
+        def change(route):
+            response = route.fetch(max_redirects=0)
+            assert response.status == 202
+            record = response.json()
+            receipts.append(dict(data=response.json(), status=202, location=response.headers["location"]))
+            record["origin"]["fileKey"] = "changed.csv"
+            route.fulfill(status=202, headers={"Location": response.headers["location"]}, json=record)
+
+        page.route("**/api/v1/datasets/*/fetches", change, times=1)
+        send(c, page, "file")
+        expect(page.get_by_role("alert")).to_contain_text("Check the saved drafts", timeout=16000)
+        expect(page.locator("#send,#acquire,#columnChoices")).to_have_count(0)
+        assert not any(p.endswith("/inspect") for _, p in seen)
+        assert len(receipts) == 1 and c.get(profile)["usage"]["transfers"] == 1
+        receipt = receipts[0]
+        draft = receipt["data"]
+        assert c.get("/drafts/" + draft["id"])["origin"] == draft["origin"]
+        assert draft["origin"]["fileKey"] == "example.csv"
+        expected = dict(
+            operation="file",
+            dataset=draft["dataset"],
+            versionDoi="10.0000/example.1",
+            recordId="1",
+            metadataDigest=draft["origin"]["metadataDigest"],
+            file=dict(size=len(sample), key="example.csv", checksum="sha256:" + sha(sample)),
+        )
+        rejected = page.evaluate(
+            """([reply, action])=>{
+          if(!transferMatches(reply,action))throw Error("Original file rejected");
+          const changes=[
+            x=>x.status=201,
+            x=>x.location+="-other",
+            x=>x.data.dataset=x.data.id,
+            x=>x.data.parent=x.data.id,
+            x=>x.data.raw.bytes++,
+            x=>x.data.raw.sha256="0".repeat(64),
+            x=>x.data.origin.recordId="2",
+            x=>x.data.origin.versionDoi+="2",
+            x=>x.data.origin.checksum+="0",
+            x=>x.data.origin.metadataDigest="f".repeat(64),
+            x=>x.data.origin.fileKey="elsewhere.csv"
+          ];
+          for(const change of changes){
+            const wrong=structuredClone(reply);
+            change(wrong);
+            if(transferMatches(wrong,action))throw Error("Different draft accepted");
+          }
+          const both=structuredClone([reply,action]);
+          both[0].data.origin.checksum=both[1].file.checksum="md5:"+"a".repeat(32);
+          if(!transferMatches(...both))throw Error("Transfer checksum rejected");
+          both[0].data.raw.sha256="a".repeat(32);
+          if(transferMatches(...both))throw Error("Missing SHA-256 accepted");
+          return changes.length+1;
+        }""",
+            [receipt, expected],
+        )
+        assert rejected == 12
+        assert len(c.get("/datasets")["items"]) == 1
+        print("Changed file response withheld.", rejected, "receipt substitutions refused")
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         chromium = pw.chromium.launch(
@@ -193,5 +312,8 @@ if __name__ == "__main__":
             journey(chromium)
             edits(chromium)
             overlap(chromium)
+            altered_previews(chromium)
+            changed_rights(chromium)
+            changed_receipt(chromium)
         finally:
             chromium.close()
