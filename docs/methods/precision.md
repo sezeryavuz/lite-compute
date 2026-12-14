@@ -122,3 +122,49 @@ python3 tests/contract/normal_offsets.py "$exe"
 python3 tests/contract/offset_upgrade.py "$previous" "$exe"
 python3 -IB tests/science/check_shapes.py --diagnose
 ```
+
+## Review a distribution transfer
+
+If a saved transfer says **within tolerance** and the study history
+asks you to **Review the original transfer**, keep the old receipt.
+Open **Replay** and supply the original trusted bundle and independent
+digest. Repeat the comparison with matching authorized source bytes.
+**Replay here** compares the saved local calculation with another
+one. It cannot establish that a result received from another lab
+agreed with that calculation.
+
+An earlier comparator applied continuous measurement tolerances to all
+calculator outputs. Two cases demonstrate why the operation matters.
+
+* With a Poisson mean of 10,000,000,000, a one-count error fits inside
+  the usual relative bound. The median is exactly 10,000,000,000.
+  The [median bounds, page 4](https://arxiv.org/pdf/2103.08846#page=4)
+  put it between the mean minus ln(2) and the mean plus 1/3. That
+  leaves only one integer. For 99 fair binomial trials symmetry puts
+  the first cumulative probability of 1/2 at 49 successes. Even the
+  next binary64 value above 49 is an invalid count.
+* For 80 fair binomial trials, one of 2⁸⁰ equally likely sequences has
+  zero successes. Doubling its probability changes the value by far
+  less than 10⁻¹². The change on the natural log scale is ln(2), far
+  above the allowed 10⁻⁶.
+
+Use `count_replay` to alter the reference at row 1 and at row 41,
+beyond the estimates preview. It rebuilds the evidence, including
+the full diagnostic file, byte lengths and checksums. It also doubles
+the probability at row 41 while leaving its accompanying log unchanged.
+All five changes must produce **different**. The [comparison](../../internal/verification/compare.go)
+takes the output type from the validated recipe. Continuous densities
+can exceed one and keep the ordinary rule.
+
+To exercise an upgrade, use a separate, trusted build of `403d624` as
+`previous`. Keep that executable confined to a disposable synthetic
+library. The [upgrade test](../../tests/contract/count_review_upgrade.py)
+requires the browser test dependencies. It preserves the old verdict,
+checks the review warning and submits the original change to the new
+comparator.
+
+```sh
+python3 tests/contract/count_replay.py "$exe"
+python3 tests/contract/count_review_upgrade.py "$previous" "$exe"
+go test ./internal/verification ./internal/runner ./internal/api
+```

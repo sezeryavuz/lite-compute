@@ -38,6 +38,10 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* [Distribution transfers](precision.md#review-a-distribution-transfer)
+  recorded without the new count and probability rules can require
+  another comparison. Check the original reference, including all
+  diagnostics, even if the two local answers agree.
 * [Mean contrasts, Pearson, covariance and one-way tests](centering.md) need
   review after cancellation, large group separation, rescaling or a
   near-perfect association. The version table lists all nine procedures.

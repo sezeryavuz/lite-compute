@@ -411,6 +411,23 @@ returned job. Inspect `verification`, including `cache`, `environmentChanged`,
 environments. A numerical match within tolerance has its own state. Keep
 the raw differences and original run in either case.
 
+Read `GET /runs` as recorded history. An item with `reviewTransfer: true`
+requires [another comparison of the original transfer](methods/precision.md#review-a-distribution-transfer)
+before relying on its earlier verdict. The stored result is unchanged.
+Current `environment.tolerances` records `countCutoffs: "exact"` and
+`distributionProbabilities: "log tail"`. Discrete quantiles must agree
+exactly. Compare cumulative, survival and discrete mass probabilities
+below 10⁻⁸ on the natural log scale with an absolute limit of 10⁻⁶.
+A positive probability cannot match zero. Continuous densities and
+continuous cutoffs retain the ordinary absolute plus relative bound.
+
+When a numerical comparison is possible, `estimates` and `diagnostics`
+in the verification report give counts of changed and failed values.
+`sample` contains at most 64 examples per section, including the first
+failure. Row and array indices in those paths start at zero.
+`diagnostics/40/value` is the value in the 41st output row. It can
+correspond to a different source record after filtering or sorting.
+
 For a transfer, send `{"mode":"full","audience":"lab"}` to
 `POST /runs/{id}/exports/preview` for the synthetic example. Review every
 part and size before sending the identical request to
