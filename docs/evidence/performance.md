@@ -256,6 +256,46 @@ the temporary storage limits were exceeded in these samples.
 | laptop | C | 4.828 / 9.045 | 3.933 / 6.808 | 4.433 / 8.774 | 301.04 | 201.86 | 170.64 | — | 39.77 | 24.29 |
 | laptop | C64 | 6.543 / 10.278 | 3.918 / 5.170 | 6.236 / 7.467 | 403.13 | 200.94 | 170.77 | — | 53.69 | 34.08 |
 
+## Repeated fits after reducing input copies
+
+Revision `4cfe54a2c8766c8562c6864b3a8aac342222cb75` passed the measured
+limits for all six groups on both machines described above. Each group
+has one warm-up and 30 measured journeys, 372 in total. Each used fresh
+application storage. The Linux image ID is
+`3476271ae492d8773a7c9b114a0997c2b8911a31fff1c01e48efce6d6fb3b3dc`.
+The macOS [executable digest](rebuild.md#a-reproducible-bundle-can-still-include-the-wrong-files)
+also matched a separate clean build. Other test and build loads ran
+concurrently. Keep the earlier failed series in the comparison. These
+samples alone cannot attribute the speed difference to a single change.
+
+The reader now batches projected input. Both C fits still used all 120,000
+rows, including for the three-column projection of the 64-column example.
+The slowest measured wide fit in the small service took 11.799156 s.
+Peak cgroup charge over the six series was 284,925,952 bytes. The narrow
+and wide C fits used at most 23.69% of the 704 MiB worker allowance on
+either machine. The near-limit example reached 72.73% of 320 MiB on
+the Mac and 69.44% on Linux. The empty catalogue used 102,400 bytes.
+
+Use `python3 -B tests/performance/report.py docs/evidence/run-*-4cfe54a.jsonl`
+to check the raw records and see separate import, export and replay
+times. Times below give median / p95 in seconds. CPU is cumulative seconds.
+Memory, steady storage and scratch columns give maxima in MiB.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Worker | Cgroup | Steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.109 / 0.559 | 0.049 / 0.177 | 0.096 / 0.271 | 38.59 | 97.61 | 70.18 | 49.46 | 0.02 | 0.00 |
+| small | B | 3.555 / 8.821 | 2.768 / 7.348 | 2.953 / 5.367 | 253.57 | 137.14 | 107.86 | 96.84 | 0.04 | 0.02 |
+| small | legacy | 1.673 / 2.552 | 1.186 / 1.765 | 1.260 / 2.106 | 123.97 | 169.52 | 143.36 | 171.58 | 18.53 | 8.15 |
+| small | near-limit | 2.576 / 6.214 | 1.825 / 4.820 | 1.954 / 5.150 | 189.73 | 250.82 | 222.21 | 271.73 | 24.24 | 8.15 |
+| small | C | 6.132 / 10.343 | 4.759 / 7.875 | 5.657 / 12.491 | 436.07 | 175.87 | 145.50 | 176.64 | 39.90 | 21.83 |
+| small | C64 | 8.594 / 15.873 | 5.325 / 11.033 | 8.134 / 15.687 | 592.17 | 177.34 | 144.94 | 189.10 | 53.83 | 33.29 |
+| laptop | A | 0.132 / 0.239 | 0.075 / 0.146 | 0.093 / 0.228 | 21.42 | 54.52 | 22.52 | — | 0.08 | 0.00 |
+| laptop | B | 3.089 / 5.549 | 2.300 / 4.482 | 2.536 / 3.647 | 187.81 | 156.30 | 124.69 | — | 0.09 | 0.02 |
+| laptop | legacy | 1.352 / 2.058 | 0.994 / 1.565 | 0.996 / 1.511 | 85.98 | 205.14 | 173.92 | — | 18.57 | 9.12 |
+| laptop | near-limit | 2.074 / 2.963 | 1.464 / 1.868 | 1.512 / 2.397 | 124.48 | 262.64 | 232.73 | — | 24.28 | 9.06 |
+| laptop | C | 4.654 / 6.404 | 3.684 / 5.302 | 4.336 / 6.237 | 281.43 | 192.91 | 165.03 | — | 39.77 | 22.13 |
+| laptop | C64 | 6.542 / 9.207 | 3.697 / 5.372 | 6.254 / 7.814 | 387.79 | 192.98 | 166.77 | — | 53.69 | 34.18 |
+
 ## Out-of-core operations
 
 At `f301b41`, every import, filter, 100-key group and sort agreed with
