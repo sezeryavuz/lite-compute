@@ -902,6 +902,7 @@ if __name__ == "__main__":
     assert current["HP6 small service"][0] in observed
     assert current["HP5 physical reserve"][0] == check_reserve(Path("docs/evidence"))
     assert verify_pair(Path("docs/evidence"), administration) in observed
+    assert verify_pair(Path("docs/evidence"), administration, annotations=True) == "06b8831"
     assert current["One GiB administration"][0] in check_admin(Path("docs/evidence"))
     for area in (
         "Motion and exact summaries",

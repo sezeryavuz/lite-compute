@@ -1,6 +1,7 @@
 """Reconstruct each digest set for the Apple silicon update and rollback."""
 
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
 import json
 from copy import deepcopy
 
@@ -41,8 +42,12 @@ def inspect_record(row, intervals, *, annotations=False):
     assert size(row["processHighWater"]) and positive(row["cpuSeconds"])
     peak = row["peak"]
     assert set(peak) == {"rss", "worker", "total", "staging", "scratch", "spill"}
-    for value in peak.values():
-        size(value)
+    for key, value in peak.items():
+        if key == "spill":
+            # Backup trials sample allocated blocks. There is no forced spill here.
+            assert type(value) is int and 0 <= value <= size(peak["scratch"])
+        else:
+            size(value)
     assert peak["total"] >= peak["staging"] and peak["rss"] >= peak["worker"]
     assert set(row["restoredReplays"]) == set(row["layers"]) == set("ABC")
     check_layers(row["updatedReplays"], preparation_only=annotations)
@@ -65,7 +70,14 @@ def inspect_record(row, intervals, *, annotations=False):
 
 def verify_pair(directory, intervals, *, annotations=False):
     revision = annotation_candidate if annotations else candidate
-    row = json.loads((directory / f"upgrade-{revision[:7]}.json").read_bytes())
+    data = (directory / f"upgrade-{revision[:7]}.json").read_bytes()
+    digest = (
+        "6fe9192e6cb170ff45e8118196cd53f7041d605d84a423581ba60e53cbaf8c3d"
+        if annotations
+        else "854e52edf67e3ae6b3f2805a9cf69a59ae8c82469e1a6264b11ed5b44cb1e2c7"
+    )
+    assert hashlib.sha256(data).hexdigest() == digest
+    row = json.loads(data)
     inspect_record(row, intervals, annotations=annotations)
     changes = [
         lambda r: r.update(candidate=prior),
@@ -111,6 +123,11 @@ def verify_pair(directory, intervals, *, annotations=False):
                     differences=["parser", "method", "environment"],
                 ),
                 lambda r: r["restoredReplays"]["A"].update(environments=[original, original]),
+                lambda r: r["peak"].update(spill=False),
+                lambda r: r["peak"].update(spill=-1),
+                lambda r: r["peak"].pop("spill"),
+                lambda r: r["peak"].update(spill=r["peak"]["scratch"] + 1),
+                lambda r: r["peak"].update(scratch=0),
             ]
         )
     for mutate in changes:

@@ -1,0 +1,127 @@
+{
+  "binaries": [
+    "5d22455c2b05e04fc5133dd6893859b5e59a152fa3b49620ffc5277c46b0dc6b",
+    "2d93c7b80a908f336fdf0559e5f2d02b13323bba6ac7ad177be78ffbb379bd68"
+  ],
+  "candidate": "06b88314580e01d53b50bef65be5450a18350af2",
+  "cpuSeconds": 65.63951399999999,
+  "free": 16794492928,
+  "layers": {
+    "A": [
+      "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689",
+      "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689"
+    ],
+    "B": [
+      "3cdae4f38dc929a44b416ffdb12c7837b7996e27991d08ea1d07fe0349ad18f5",
+      "b085dc3d72063e247b439aa462e1801b08e3c310a24267a839c037950e2923a2"
+    ],
+    "C": [
+      "9d236a876f9a290ed42a5d7695062bce3bf924ae96b425343e97cb51fd5ec7fa",
+      "9d236a876f9a290ed42a5d7695062bce3bf924ae96b425343e97cb51fd5ec7fa"
+    ]
+  },
+  "migrated": false,
+  "peak": {
+    "rss": 338788352,
+    "scratch": 135143424,
+    "spill": 0,
+    "staging": 134217728,
+    "total": 1233039360,
+    "worker": 303890432
+  },
+  "prior": "5cd82433b4cb29a7850dba7eaaffa7173e0f55e5",
+  "processHighWater": 304005120,
+  "restoredReplays": {
+    "A": {
+      "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+      "diagnostic": "0db5676667314bcf2f20d87952365d64e4802ff3496854c80781727323aded70",
+      "digest": "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689",
+      "environmentChanged": false,
+      "environments": [
+        "4cccbc153273c5cd7e37eefe6cdfc7be955e2ba03fe71808084a4e00791083c2",
+        "4cccbc153273c5cd7e37eefe6cdfc7be955e2ba03fe71808084a4e00791083c2"
+      ],
+      "fields": 27,
+      "localSeconds": 0.072061,
+      "transferSeconds": 0.097864
+    },
+    "B": {
+      "core": "87b890056aeb592fb286282884962e15ebecc1728b7916f1127bdb6a437c99c0",
+      "diagnostic": "e9d0f1f647be1aa132ab379ec908b8bbc71092bc9dba5f769627b01c5a4fc8bd",
+      "digest": "3cdae4f38dc929a44b416ffdb12c7837b7996e27991d08ea1d07fe0349ad18f5",
+      "environmentChanged": false,
+      "environments": [
+        "4cccbc153273c5cd7e37eefe6cdfc7be955e2ba03fe71808084a4e00791083c2",
+        "4cccbc153273c5cd7e37eefe6cdfc7be955e2ba03fe71808084a4e00791083c2"
+      ],
+      "fields": 27,
+      "localSeconds": 2.317808,
+      "transferSeconds": 2.353189
+    },
+    "C": {
+      "core": "1abbb04965593b684177b138804bba21ceae638f977b54009c5d6313ddb86501",
+      "diagnostic": "194b92d9f1394786d80a5ea62a745912acf852d40cd73a2a4b133c7b8188fbec",
+      "digest": "9d236a876f9a290ed42a5d7695062bce3bf924ae96b425343e97cb51fd5ec7fa",
+      "environmentChanged": false,
+      "environments": [
+        "4cccbc153273c5cd7e37eefe6cdfc7be955e2ba03fe71808084a4e00791083c2",
+        "4cccbc153273c5cd7e37eefe6cdfc7be955e2ba03fe71808084a4e00791083c2"
+      ],
+      "fields": 27,
+      "localSeconds": 3.796583,
+      "transferSeconds": 4.244455
+    }
+  },
+  "saved": 1097960216,
+  "seconds": {
+    "backup": 3.674783,
+    "backupAndChecks": 5.00311,
+    "independentRead": 0.568235,
+    "migration": 0.758949,
+    "prepare": 33.806293,
+    "rollbackToReady": 6.660181,
+    "updateAndRollback": 39.283352,
+    "updateToReady": 6.84919,
+    "verify": 0.755318
+  },
+  "snapshotBytes": 1097785344,
+  "sourceBytes": 1073741824,
+  "updatedReplays": {
+    "A": {
+      "changedImplementations": [],
+      "differences": [
+        "environment"
+      ],
+      "first": "environment",
+      "repeat": "exact match",
+      "retained": 27,
+      "seconds": 0.1401
+    },
+    "B": {
+      "changedImplementations": [
+        "transform"
+      ],
+      "differences": [
+        "transform",
+        "environment"
+      ],
+      "first": "transform",
+      "repeat": "exact match",
+      "retained": 26,
+      "seconds": 4.62305
+    },
+    "C": {
+      "changedImplementations": [],
+      "differences": [
+        "environment"
+      ],
+      "first": "environment",
+      "repeat": "exact match",
+      "retained": 27,
+      "seconds": 7.89954
+    }
+  },
+  "verifiedBytes": 1097714456,
+  "versionChecks": 11,
+  "withdrawalPreserved": true
+}
