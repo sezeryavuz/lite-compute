@@ -30,7 +30,7 @@ are about −3823.74 and −869.53. Chi-square and F values in the same
 check had no usable log result. Treat extreme tails from
 `distribution@1.0.0` as unreliable. That contract is withdrawn.
 Keep the original receipt and run a new, explicitly selected calculation
-with `distribution@1.0.3`. All three earlier versions are retired.
+with `distribution@1.0.4`. All four earlier versions are retired.
 
 Since version 1.0.1 the calculation calls the survival function directly. It records
 natural logarithms for tiny positive values and withholds normal-scale
@@ -47,6 +47,82 @@ power and exponential factors in log form. See
 The [tail tests](../../tests/contract/tails.py) compare the logs to
 R with a fixed absolute tolerance of 1e-6. They also require explicit zeros
 at genuine boundaries and refusal of the old contract.
+
+## Extreme F, chi-square and normal values
+
+**Recheck very small F and chi-square values and very large normal
+measurements or parameters calculated with version 1.0.3 or earlier.**
+Open the archived result, select **Review distribution@1.0.4**, check
+the operation, parameters and units, then choose to run a new analysis.
+The original receipt, data and export stay available. The old calculation
+cannot run as the new one.
+
+For an [F distribution](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Fdist.html)
+with 1 and 2 degrees of freedom, the lower-tail probability is
+√(x / (2 + x)). Inverting this gives 2p² / (1 − p²). On macOS the
+earlier version returned one cutoff for two different probabilities.
+The last column shows the nearest binary64 values in compact decimal form.
+
+| Lower-tail probability | Earlier result | Checked cutoff |
+| ---: | ---: | ---: |
+| 2⁻⁵³⁷ | 4.450147717014402e−308 | 1e−323 |
+| 2⁻⁵³⁰ | 4.450147717014402e−308 | 1.61895e−319 |
+
+At p = 2⁻¹⁰⁷⁴ both the F(1, 2) cutoff and the chi-square cutoff with
+one degree of freedom lie below the smallest positive binary64 number.
+The calculation stops. Treating zero as the answer would change the
+event. For probabilities and densities the software can retain a
+logarithm even when it withholds the ordinary-scale number.
+
+### How scale affects the calculation
+
+For extreme F arguments use the smaller of two complementary beta
+arguments. Compute its log from the log ratio of the two scaled terms.
+For the [chi-square distribution](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Chisquare.html)
+the analogous argument is x / 2. It too can round to zero before
+integration. The [worker](../../workers/scaled.py) keeps the leading
+power in log form and checks the error from the remaining factor. A
+small positive inverse must recover the requested log probability
+within 1e−8. If the cutoff cannot be resolved, the request fails.
+
+For normal input x = −2¹⁰²³, location 2¹⁰²³ and scale 2¹⁰²³ the
+standard score is −2 even though subtracting the location first
+overflows. Divide first in this case. For a normal cutoff use a
+[fused multiply and add](https://docs.python.org/3.13/library/math.html#math.fma)
+and check the standard score against the
+[smaller tail](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.log_ndtr.html).
+
+### Independent comparisons
+
+The [R 4.6.2 script](../../tests/science/limits.R) computes scaled
+formulas, including the limiting factors for small arguments. The
+[decimal check](../../tests/science/scaled_limits.py) independently
+integrates or inverts the expressions. It agreed with all 463 values in
+the [frozen table](../../tests/science/limits.tsv). Two disconnected
+runs on Linux arm64 reproduced its SHA-256
+`ee0e6b2ae0e7d964e3c6694b7514081481857ea4723c3c7a96c2cbfb4e2a4e36`.
+
+At `1828cb0` nine refused batches accounted for 116 unavailable values
+and 50 additional values missed the comparison. At `0e7b95f` the
+[REST check](../../tests/contract/scaled_inputs.py) passed all 463
+on macOS. A separate [rational check](../../tests/contract/tiny_f.py)
+compares seven exact cutoffs with powers of two and two required refusals.
+The earlier build missed six cutoffs and both refusals. The updated
+build passed all nine. These checks apply to the stated cases. They
+cannot establish validity for every possible parameter combination.
+
+```sh
+sh tests/science/reference.sh limits | cmp - tests/science/limits.tsv
+python3 -IB tests/science/scaled_limits.py
+python3 tests/contract/scaled_inputs.py "$exe"
+python3 tests/contract/tiny_f.py "$exe"
+python3 tests/contract/scaled_upgrade.py "$previous" "$exe"
+```
+
+Use a separately built `4cfe54a` executable for `previous`. The last
+test opens two disposable libraries. It compares the old export
+before and after review, then checks a no-cache replay and the two
+distinct values at a 320-pixel browser width.
 
 ## Extreme Student cutoffs
 
@@ -66,7 +142,7 @@ binary64 input. Select **Quantile**. The values here are rounded for reading.
 
 The matching numbers in the middle column are a numerical error. Other
 studies may show an unavailable tail or refuse a finite cutoff. Keep
-the earlier receipt and select **Review distribution@1.0.3**. Compare
+the earlier receipt and select **Review distribution@1.0.4**. Compare
 the probability column, degrees of freedom and method before running again.
 An older version cannot be selected for a new calculation or replayed
 as the current one.

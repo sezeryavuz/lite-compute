@@ -53,11 +53,15 @@ load implementation code from an export.
 * [Rank and Fisher 1.0.1](small-probabilities.md) preserve small log
   probabilities and compare exact integer weights for Fisher. The 1.0.0
   contracts are retired. Recheck old small probabilities before reuse.
-* [Distribution 1.0.3](distributions.md#extreme-student-cutoffs) corrects
+* [Distribution 1.0.4](distributions.md#extreme-f-chi-square-and-normal-values)
+  checks extreme F and chi-square cutoffs, tails and densities. A normal
+  calculation can now retain a finite result when an intermediate quantity
+  would overflow. Review any such results through version 1.0.3.
+  [Distribution 1.0.3](distributions.md#extreme-student-cutoffs) corrected
   Student cutoffs that could coincide for distinct small probabilities,
   along with missing tails and densities for large inputs. It retains
   the [integer cutoff checks](distributions.md#integer-cutoffs) added in
-  1.0.2 and the log tails in 1.0.1. All three older versions are retired.
+  1.0.2 and the log tails in 1.0.1. All four older versions are retired.
 * The typed float reader accepts reviewed subnormal values such as `5e-324`.
   The [reader check](../../tests/contract/binary_edges.py) covers both signs,
   all finite exponent fields, out-of-range inputs and loss of distinctions.

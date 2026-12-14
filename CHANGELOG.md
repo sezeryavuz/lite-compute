@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Recheck [extreme F, chi-square and normal values](docs/methods/distributions.md#extreme-f-chi-square-and-normal-values) from distribution 1.0.3 or earlier. Keep each original receipt and use the explicit review action for a new calculation.
+* Respect overlapping provider limits and retry delays, including a pause received after a backup. Import the latest control record during recovery to preserve those restrictions.
+
 * Review [Student t cutoffs](docs/methods/distributions.md#extreme-student-cutoffs), tails and densities from distribution 1.0.2 or earlier. Two small probabilities could return a single cutoff. Version 1.0.3 checks the smaller tail and keeps earlier results intact.
 * Check the worker memory, query buffer, disk and time limit in the analysis preview. The large profile previously displayed a lower memory limit than the worker enforced.
 * Review [mean contrasts, covariance, Pearson and one-way tests](docs/methods/centering.md) after upgrading. Earlier calculations could lose small differences, depend on row order or stop at an intermediate power. Earlier records stay readable.

@@ -46,6 +46,9 @@ python3 tests/contract/nearly_affine.py "$exe"
 python3 tests/contract/contrast_bounds.py "$exe"
 python3 tests/contract/digits_browser.py "$exe"
 python3 -IB tests/science/continuous.py
+python3 -IB tests/science/scaled_limits.py
+python3 tests/contract/scaled_inputs.py "$exe"
+python3 tests/contract/tiny_f.py "$exe"
 python3 tests/contract/inversion.py "$exe"
 python3 tests/contract/tiny_t.py "$exe"
 python3 tests/contract/wide_t.py "$exe"
