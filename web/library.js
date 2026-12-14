@@ -130,6 +130,7 @@ function reviewBadge(item){
   const labels=[];
   if(item.reviewUnits)labels.push("review shared unit labels");
   if(item.reviewKeys)labels.push("review matching keys");
+  if(item.reviewSpread)labels.push("review grouped spread");
   return labels.length?'<p class="notice">Inspect only · '+labels.join(" · ")+'</p>':"";
 }
 async function versionPage(d,offset=0){
@@ -177,7 +178,7 @@ async function runPage(d,offset=0,version=""){
   box.innerHTML=(version?'<p>Version '+esc(smallID(version))+'</p>'+button("allRuns","Show all runs"):"")+
     (rows.length?rows.map((r,i)=>'<article><h3>'+esc(r.method)+'</h3><p>Version '+esc(smallID(r.version))+' · '+
     r.counts.used.toLocaleString("en")+' used · '+dayStamp(r.created)+'</p>'+
-    (r.reviewLevels?'<p class="notice">Review numeric levels</p>':r.reviewFilter?'<p class="notice">Review filter precision</p>':r.reviewUnits||r.reviewKeys?reviewBadge(r):r.reviewSampling?'<p class="notice">Review sampling keys</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
+    (r.reviewLevels?'<p class="notice">Review numeric levels</p>':r.reviewFilter?'<p class="notice">Review filter precision</p>':r.reviewUnits||r.reviewKeys||r.reviewSpread?reviewBadge(r):r.reviewSampling?'<p class="notice">Review sampling keys</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
       r.verification?'<p>Recorded replay · '+esc(r.verification)+'</p>':"")+
     button("run"+i,"Inspect "+smallID(r.id))+'</article>').join(""):"<p>No saved runs here yet. Select a version to begin.</p>")+
     pager("runs",offset,items.length>6);

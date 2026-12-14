@@ -112,7 +112,7 @@ func (s *Service) export(c *call) answer {
 		return invalid()
 	}
 	m, _, e := s.packageRun(c, r, x.Mode, x.Audience)
-	if f, ok := e.(*Fault); ok && (f.Code == "UNIT_REVIEW" || f.Code == "KEY_REVIEW" || f.Code == "FILTER_REVIEW" || f.Code == "LEVEL_REVIEW") {
+	if f, ok := e.(*Fault); ok && (f.Code == "UNIT_REVIEW" || f.Code == "KEY_REVIEW" || f.Code == "SPREAD_REVIEW" || f.Code == "FILTER_REVIEW" || f.Code == "LEVEL_REVIEW") {
 		return problem(f)
 	}
 	if e != nil {

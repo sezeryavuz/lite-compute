@@ -81,6 +81,18 @@ func verifyChanges(dir string, audit []any, steps []Map, lookup, limit int, maxB
 				return 0, ErrStorage
 			}
 		}
+		usesOrder := hasOrderStatistics(step)
+		_, sent := step["orderRule"]
+		_, reported := entry["orderRule"]
+		if sent != usesOrder || reported != usesOrder {
+			return 0, ErrStorage
+		}
+		if usesOrder {
+			version = "1.6.0"
+			if entry["orderRule"] != orderRule || step["orderRule"] != orderRule {
+				return 0, ErrStorage
+			}
+		}
 		if step["op"] == "convert" {
 			version = "1.3.0"
 			column, _ := step["unitColumn"].(string)

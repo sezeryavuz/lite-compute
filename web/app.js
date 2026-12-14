@@ -293,10 +293,11 @@ function sharedUnitNotice(){
 }
 function preparationNotice(...items){
   return (items.some(v=>v.reviewUnits)?sharedUnitNotice():"")+
+    (items.some(v=>v.reviewSpread)?'<p role="alert" class="notice"><b>Review grouped spread.</b> Earlier grouped calculations could round quantiles, medians and spreads too soon. Inspect the saved values, then recompute the groups from the original measurements before using this table.</p>':"")+
     (items.some(v=>v.reviewKeys)?'<p role="alert" class="notice"><b>Review matching keys.</b> Earlier matches could use blanks, missing keys, mixed units or rounded numbers. Inspect the saved records, then return to the input version. Use an exact key with one unit and resolve missing pivot keys before trying again.</p>':"");
 }
 async function prepare(d,v,initial){
-  if(v.reviewUnits||v.reviewKeys){
+  if(v.reviewUnits||v.reviewKeys||v.reviewSpread){
     show(heading("Version "+v.id.slice(0,8),d.title)+preparationNotice(v)+
       button("showEarlier","Review source versions",true)+panel('<h2>Recorded values</h2>'+sample(v.table)+
         details("Steps and inputs",{steps:v.transform,inputs:v.inputs})+observationControl(v)));
@@ -415,7 +416,7 @@ async function result(r,d,v,fresh=false){
   const historyWarning=earlierReplayWarning(r);
   const held=retiredMethod(r.recipe.method);
   const levelHold=r.reviewLevels||r.reviewFilter;
-  const inputHold=r.reviewUnits||v.reviewUnits||r.reviewKeys||v.reviewKeys;
+  const inputHold=r.reviewUnits||v.reviewUnits||r.reviewKeys||v.reviewKeys||r.reviewSpread||v.reviewSpread;
   const outcome=inputHold?preparationNotice(r,v):historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
     match&&!held&&!levelHold?'<p class="'+(match.state==="exact match"&&!match.environmentChanged?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";

@@ -24,7 +24,7 @@ def measured(c, d):
     assert "missing" not in recs[0]
     for row, r in zip(recs[1:], reason.values(), strict=True):
         assert row["missing"] == [dict(column=2, kind="sentinel", reason=r)]
-    recipe = dict(method="describe@1.0.1", response="x", floatReview=True, missing="available_cases")
+    recipe = dict(method="describe@1.0.2", response="x", floatReview=True, missing="available_cases")
     denied = c.post("/versions/" + v["id"] + "/preview", recipe, expected=422)
     assert denied["error"]["code"] == "CENSORED"
     profile = c.fit(v, dict(method="profile@1.0.1", columns=["x"]))

@@ -10,6 +10,7 @@ from centres import CONTRAST
 from client import Client, service
 from domain import close, col, independent, method_id, references, source
 from nearly_affine import REQUEST, series
+from order_cases import samples
 from playwright.sync_api import sync_playwright
 from replay_browser import local, narrow
 from secondary import secondary
@@ -66,6 +67,29 @@ def exercise(browser, root):
         # Plot length 420, origin x=20. Q1=0.75 and Q3=2.25 relative to datum.
         print("Quartile box x and width", geom, flush=True)
         require("quartile geometry", geom == [125, 210])
+
+        boundary = samples["boundary_positive1"]
+        v = source(c, [(x,) for x in boundary["source"]], [col("y", "int64", unit="m")])
+        est, text = render(v, "describe", response="y")
+        g = est["groups"]["all"]
+        assert g["relative"] == dict(
+            origin=datum,
+            q1=-0.25,
+            median=0,
+            q3=0.25,
+            quantiles=[-0.25, 0, 0.25],
+            lowerFence=-1,
+            upperFence=1,
+        )
+        assert g["outside"] == 2 and g["mad"] == g["iqr"] == 0.5
+        require(
+            "exact fence neighbours",
+            "unrounded values" in text
+            and "exactly on a fence" in text
+            and "-0.25" in text
+            and page.locator('main circle[r="6"]').count() == 2
+            and page.locator('main circle[r="4"]').count() == 6,
+        )
 
         v = groups(c, 1)
         est, text = render(v, "student", commonVariance=True, **CONTRAST)

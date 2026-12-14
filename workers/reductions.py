@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exact sums of admitted finite binary64 values and their squared values."""
 
-from math import sqrt
+from fractions import Fraction
+from math import inf, nextafter, sqrt
 
 from common import need, real
 
@@ -65,6 +66,72 @@ class Moments:
         denominator = (self.n * (self.n - ddof)) << (2 * self.shift)
         value = rounded(numerator, denominator)
         return sqrt(value) if key == "sd" else value
+
+
+def as_number(value):
+    """Convert a final rational estimate once, with the usual range checks."""
+    return rounded(value.numerator, value.denominator)
+
+
+class Ordered:
+    """Type 7 on a sorted, nonempty sequence of reviewed binary64 values."""
+
+    __slots__ = ("x", "n")
+
+    def __init__(self, values):
+        self.x = values
+        self.n = len(values)
+        need(self.n > 0, "ROW_COUNT")
+
+    def at(self, index):
+        return Fraction.from_float(float(self.x[index]))
+
+    def quantile(self, probability):
+        # Keep the binary64 index convention. Do the interpolation before
+        # rounding either the location or any differences derived from it.
+        position = (self.n - 1) * probability
+        left = int(position)
+        base = self.at(left)
+        if position == left:
+            return base
+        weight = Fraction.from_float(position - left)
+        return base + weight * (self.at(left + 1) - base)
+
+    def mad(self, middle):
+        # Around the unrounded centre, the absolute deviations form two
+        # sorted lists. Partition their merge at its middle without storing
+        # a rational per row. The left list includes the centre for odd n.
+        split = (self.n + 1) // 2
+        right = self.n - split
+        lo, hi = split - right, split
+        while lo <= hi:
+            i = (lo + hi) // 2
+            j = split - i
+            last_left = middle - self.at(split - i) if i else -inf
+            next_right = self.at(split + j) - middle if j < right else inf
+            if last_left > next_right:
+                hi = i - 1
+                continue
+            last_right = self.at(split + j - 1) - middle if j else -inf
+            next_left = middle - self.at(split - i - 1) if i < split else inf
+            if last_right > next_left:
+                lo = i + 1
+                continue
+            lower = max(last_left, last_right)
+            if self.n % 2:
+                return lower
+            return (lower + min(next_left, next_right)) / 2
+        need(False, "NUMERICAL_FAILURE", "The ordered deviations do not have a consistent median.")
+
+
+def inside_edge(fence, lower):
+    """Nearest representable value on or inside an exact fence."""
+    point = as_number(fence)
+    if lower and point < fence:
+        return nextafter(point, inf)
+    if not lower and point > fence:
+        return nextafter(point, -inf)
+    return point
 
 
 def product_ratio(left, right):

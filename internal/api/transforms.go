@@ -77,12 +77,21 @@ func (s *Service) transform(c *call) answer {
 		if !safe {
 			return problem(unitReview())
 		}
+		if g.reviewSpread() {
+			return problem(spreadReview())
+		}
 		labels[i] = state
 		if rounded[i], safe = g.keyState(); !safe {
 			return problem(keyReview())
 		}
 	}
 	for _, step := range x.Steps {
+		if hasOrderStatistics(step) {
+			if rule, present := step["orderRule"]; present && rule != orderRule {
+				return problem(spreadReview())
+			}
+			step["orderRule"] = orderRule
+		}
 		if step["op"] == "wide" {
 			if rule, present := step["keyRule"]; present && rule != pivotRule {
 				return fail(422, "PIVOT_KEY", "A pivot requires complete, exact keys.")

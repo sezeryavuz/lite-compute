@@ -85,7 +85,7 @@ def main():
         assert find(creator="Assem") == find(tag="motion") == find(format="csv@1.0.0") == {first}
         assert find(q="marker-05") == find(q="internal clock") == find(q="distance") == {first}
         assert find(q=first) == find(q=v["id"]) == {first}
-        assert find(q="kg") == find(q="quantity") == find(method="describe@1.0.1") == {other}
+        assert find(q="kg") == find(q="quantity") == find(method="describe@1.0.2") == {other}
         assert find(method="ols1@1.0.0") == {first}
         assert find(rights="private") == {limited}
         assert find(format="csv", rights="metadata") == {other}

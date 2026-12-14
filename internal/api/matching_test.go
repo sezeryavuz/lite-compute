@@ -74,7 +74,7 @@ func TestRoundedKeyHistory(t *testing.T) {
 }
 
 func TestAdvisoryAgainstSavedFields(t *testing.T) {
-	for _, h := range []preparationReview{{}, {ReviewKeys: true}, {ReviewUnits: true}, {true, true}} {
+	for _, h := range []preparationReview{{}, {ReviewKeys: true}, {ReviewUnits: true}, {ReviewSpread: true}, {ReviewKeys: true, ReviewUnits: true, ReviewSpread: true}} {
 		expected := Map{}
 		h.annotate(expected)
 		if Digest(h) != Digest(expected) {

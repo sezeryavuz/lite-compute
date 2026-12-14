@@ -39,6 +39,8 @@ esac
 python3 tests/maintenance/apispec.py
 python3 -IB tests/science/rank_order.py | cmp - testdata/rank-order.json
 python3 -IB tests/science/order_statistics.py | cmp - testdata/order-statistics.json
+python3 -IB tests/science/order_limits.py | cmp - testdata/order-limits.json
+python3 -IB tests/science/check_order_statistics.py
 python3 -IB tests/science/rank_balance.py | cmp - testdata/rank-balance.json
 python3 -IB tests/science/study_bytes.py | cmp - testdata/study-bytes.json
 python3 -IB tests/science/range_grid.py

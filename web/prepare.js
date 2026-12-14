@@ -313,7 +313,7 @@ function transformView(d,v,initial=[],after=null){
         const target=$("#rightVersions");
         const {items:rows,nextOffset}=await get("/datasets/"+study+"/versions?view=summary&limit=20&offset="+start);
         if(!target.isConnected||current.value!==study)return;
-        const options=rows.filter(w=>w.id!==v.id&&w.prepared&&!w.reviewUnits&&!w.reviewKeys);
+        const options=rows.filter(w=>w.id!==v.id&&w.prepared&&!w.reviewUnits&&!w.reviewKeys&&!w.reviewSpread);
         target.innerHTML=(options.length?select("right","Right version",options.map(w=>[
           w.id,[w.note,dayStamp(w.created),smallID(w.id),w.rows+" rows"].filter(Boolean).join(" · ")]))+
           button("useRight","Use right version"):"<p>No other typed version is available on this page.</p>")+

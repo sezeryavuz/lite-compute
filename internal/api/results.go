@@ -255,7 +255,7 @@ func (s *Service) compare(c *call) answer {
 	if a.Environment["blasTargets"] != nil || b.Environment["blasTargets"] != nil {
 		response["blasTargets"] = []any{a.Environment["blasTargets"], b.Environment["blasTargets"]}
 	}
-	for _, flag := range []string{"reviewUnits", "reviewKeys"} {
+	for _, flag := range []string{"reviewUnits", "reviewKeys", "reviewSpread"} {
 		if g[len(g)-1][flag] == true || h[len(h)-1][flag] == true {
 			response[flag] = true
 		}

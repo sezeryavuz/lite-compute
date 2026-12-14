@@ -11,7 +11,8 @@ previous = "cc4bf8b0d4ea22fd968aae97ef7aa742d48b6cbf38e2403bc8ee896d3add06ff"
 before_keys = "25204cf82df5eb9f53f136461fd656bb54903be936fba8e0cfa2c29979804f93"
 before_alignment = "d81f3f45e2a1e4e5d434c2c923ab01146c51e2fb82e2c4e3a8604477555b1992"
 prior_analysis = "7d253b22800c6a6fdc8c0f2f9bd84d75877adade20988d3a1a95a459912829ef"
-current = "47889f8a52095e883b89b2eb3c352c502af1a835da0fd4bf6676e32b2c52e657"
+current = "8f59f1290741ebf7c3842c2361cba038a480a84c272556d029eab65f3786653b"
+before_spread = "47889f8a52095e883b89b2eb3c352c502af1a835da0fd4bf6676e32b2c52e657"
 before_order = "a9319c8a13c2b9792f9e73dbffa72351bff70f594cc9f3e18ebc1092fbaf2343"
 before_ranks = "8452257a55c7361969262be7f50bf261ed7b4448fd04d7d1190c1cae670f86c4"
 before_levels = "0e099e10b2eb5d09f2272f69f6211b403ba111a62d5da2457982f2820ef86400"
@@ -40,7 +41,8 @@ shared_labels = "1cc34b5f6268cdfc8176a6cc21c8de1585aa1d557731ad98e05bfedb4feb49a
 first_keys = "01d9bb0c9c863c4f8fd0493a5d50ada976e70c963ea89092cefcb65c3e0567ca"
 prepared_keys = "009b76ddb9e7cbde4c9159549566111866fd25d0277ce73bef171f204193a118"
 prior_preparation = "2940a3b6d4039d7a681bcd486f7a727c016f8efd8fcbd6c7171e4fa280bb53ef"
-new_preparation = "7642889fe307272761b55e9e2bcbee80424fc115feb8df452ba8fdcfd7d79961"
+new_preparation = "0de8d9afcc5d5a8ab0413add9c3ce3866e13ca8a35508faba25f10c3d77da2e8"
+previous_spread = "7642889fe307272761b55e9e2bcbee80424fc115feb8df452ba8fdcfd7d79961"
 preparation_sources = """
 common main parquet_guard precision readers units data_worker expressions
 grouping provenance reductions transforms
@@ -167,16 +169,19 @@ def study_recipes():
     )
 
 
-def mac_layers(name, *, prior_keys=False, prior_lines=False, prior_ranks=False):
+def mac_layers(name, *, prior_keys=False, prior_lines=False, prior_ranks=False, prior_spread=False):
     """Preserve the archived Apple silicon values and derive the changed bindings."""
     root = source_files()
     recipe = study_recipes()[name]
     old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
     expected = {**old, **binding(name, recipe)}
     transition(name, old, expected, recipe, current, new_preparation, reader)
-    assert sum((prior_keys, prior_lines, prior_ranks)) <= 1
-    if prior_ranks and name != "A":
-        expected["method"] = checksum(dict(method=recipe["method"], implementation=before_ranks))
+    assert sum((prior_keys, prior_lines, prior_ranks, prior_spread)) <= 1
+    if prior_ranks or prior_spread:
+        expected["transform"] = preparation_binding(name, previous_spread)
+        if name != "A":
+            version = before_ranks if prior_ranks else before_spread
+            expected["method"] = checksum(dict(method=recipe["method"], implementation=version))
     if prior_lines:
         expected["parser"] = reader_binding(name, prior_reader)
         expected["transform"] = preparation_binding(name, prior_preparation)
@@ -201,6 +206,7 @@ def check():
         flawed = [
             (old, expected, old_preparation),
             (old, expected, prior_preparation),
+            (old, expected, previous_spread),
             (dict(old, transform="0" * 64), expected, new_preparation),
             (old, dict(expected, transform="1" * 64), new_preparation),
         ]
@@ -253,6 +259,7 @@ def check():
             (old, expected, recipe, before_levels),
             (old, expected, recipe, before_ranks),
             (old, expected, recipe, before_order),
+            (old, expected, recipe, before_spread),
         ]:
             try:
                 transition(name, *tampered, new_preparation, reader)
@@ -267,17 +274,17 @@ def check():
                 rejected += 1
             else:
                 raise AssertionError("Unexpected reader accepted")
-        prior = mac_layers(name, prior_ranks=True)
-        difference = {k for k, v in mac_layers(name).items() if v != prior[k]}
-        assert difference == (set() if name == "A" else {"method"})
+        for prior in (mac_layers(name, prior_ranks=True), mac_layers(name, prior_spread=True)):
+            difference = {k for k, v in mac_layers(name).items() if v != prior[k]}
+            assert difference == dict(A=set(), B={"method", "transform"}, C={"method"})[name]
         prior = mac_layers(name, prior_lines=True)
         difference = {k for k, v in mac_layers(name).items() if v != prior[k]}
         assert (
             difference == dict(A=set(), B={"parser", "transform", "method"}, C={"parser", "method"})[name]
         )
-    assert rejected == 70
+    assert rejected == 76
     print(
-        "Reader, analysis and preparation source sets, three study transitions and 70 counterexamples checked"
+        "Reader, analysis and preparation source sets, three study transitions and 76 counterexamples checked"
     )
 
 

@@ -6379,6 +6379,10 @@
       "Version": {
         "type": "object",
         "properties": {
+          "reviewSpread": {
+            "type": "boolean",
+            "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."
+          },
           "reviewKeys": {
             "type": "boolean",
             "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
@@ -6444,6 +6448,10 @@
       "VersionSummary": {
         "type": "object",
         "properties": {
+          "reviewSpread": {
+            "type": "boolean",
+            "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."
+          },
           "reviewKeys": {
             "type": "boolean",
             "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
@@ -7282,6 +7290,10 @@
                   "$ref": "#/components/schemas/ColumnId"
                 },
                 "maxItems": 4
+              },
+              "orderRule": {
+                "const": "type7@2",
+                "description": "Recorded on grouped quantiles, median, IQR and raw MAD. Omit for other aggregates. The service adds this rule at preview."
               },
               "aggregates": {
                 "type": "array",
@@ -8280,7 +8292,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "describe@1.0.1"
+            "const": "describe@1.0.2"
           },
           "where": {
             "type": "array",
@@ -10843,6 +10855,7 @@
                   "covariance@1.0.0",
                   "covariance@1.0.1",
                   "describe@1.0.0",
+                  "describe@1.0.1",
                   "distribution@1.0.0",
                   "distribution@1.0.1",
                   "distribution@1.0.2",
@@ -10905,6 +10918,10 @@
           "reviewSampling": {
             "type": "boolean",
             "description": "An older calculation could use blank sampling keys. Check the original records and rerun."
+          },
+          "reviewSpread": {
+            "type": "boolean",
+            "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."
           },
           "reviewKeys": {
             "type": "boolean",
@@ -11092,6 +11109,10 @@
                 "verification": {
                   "type": "string",
                   "description": "Recorded outcome under the rules at the time of the run."
+                },
+                "reviewSpread": {
+                  "type": "boolean",
+                  "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."
                 },
                 "reviewKeys": {
                   "type": "boolean",
@@ -11354,6 +11375,10 @@
           "reviewSampling": {
             "type": "boolean",
             "description": "One or both earlier calculations could use blank sampling keys. Review the original records and rerun."
+          },
+          "reviewSpread": {
+            "type": "boolean",
+            "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."
           },
           "reviewKeys": {
             "type": "boolean",

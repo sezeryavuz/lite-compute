@@ -2,13 +2,14 @@
 """Stream group membership and moments. Admit order statistics separately."""
 
 import hashlib
+from array import array
 from collections import Counter
 
 from common import MIB, digest, fields, need, real, unit
 from data_worker import string
 from precision import projected
 from readers import NUMBERS, censored
-from reductions import Moments
+from reductions import Moments, Ordered, as_number
 from units import ABSOLUTE, difference, power_unit
 
 COUNT = {"count", "missing"}
@@ -102,10 +103,13 @@ class Group:
 
 
 def collect(db, source, keys, used, spec, names):
-    streams = {a["column"] for a in spec if a["fn"] in STREAM}
-    active = {i for i, k in enumerate(used) if k in streams}
+    streams = {used.index(a["column"]) for a in spec if a["fn"] in STREAM}
+    ordered = {used.index(a["column"]) for a in spec if a["fn"] in ORDER}
+    active = streams | ordered
     # Project a flag for counted text to avoid retaining the text itself.
-    projection = [names[k] if k in streams else "(" + names[k] + " IS NOT NULL)" for k in used]
+    projection = [
+        names[k] if i in active else "(" + names[k] + " IS NOT NULL)" for i, k in enumerate(used)
+    ]
     sql = "SELECT " + ",".join(["ordinal", *keys, *projection]) + BASE + " ORDER BY ordinal"
     cur = db.execute(sql, [source])
     groups = {}
@@ -129,94 +133,48 @@ def collect(db, source, keys, used, spec, names):
             if i in active:
                 if value is None:
                     continue
-                if i not in current.moments:
-                    current.moments[i] = Moments()
-                current.moments[i].add(value)
+                if i in streams:
+                    if i not in current.moments:
+                        current.moments[i] = Moments()
+                    current.moments[i].add(value)
+                if i in ordered:
+                    if i not in current.ordered:
+                        current.ordered[i] = array("d")
+                    current.ordered[i].append(real(value))
             elif not value:
                 continue
             current.present[i] += 1
     return groups, missing_keys
 
 
-def order_statistics(db, source, keys, names, spec, groups):
-    outputs = []
-    parameters = []
-    projections = keys.copy()
-    # A close pair of large quartiles can round to the same number. Use
-    # exactly representable differences for spreads in each group.
-    bounds = {}
-    window = " OVER (" + ("PARTITION BY " + ",".join(keys) if keys else "") + ")"
-    for a in spec:
-        fn = a["fn"]
-        if fn not in ORDER:
+def order_statistics(group, requests):
+    # Only one sorted vector is live here. The input arrays store eight
+    # bytes per admitted measurement, shared by all requests on that field.
+    results = {}
+    for position, specs in requests.items():
+        values = group.ordered.pop(position, None)
+        if not values:
+            results.update({a["id"]: None for a in specs})
             continue
-        field = names[a["column"]]
-        # Decimal input to a fixed-scale median can lose a fractional
-        # place. Use the reviewed projection for every order statistic.
-        x = "CAST(CAST(" + field + " AS VARCHAR) AS DOUBLE)"
-        if fn in ("iqr", "mad"):
-            if field not in bounds:
-                index = str(len(bounds))
-                bounds[field] = (x, "lo" + index, "hi" + index)
-            _, lo, hi = bounds[field]
-            x = (
-                "("
-                + x
-                + " - CASE WHEN "
-                + lo
-                + ">0 AND "
-                + hi
-                + "-"
-                + lo
-                + "<="
-                + lo
-                + "/8 THEN "
-                + lo
-                + " WHEN "
-                + hi
-                + "<0 AND "
-                + hi
-                + "-"
-                + lo
-                + "<=-"
-                + hi
-                + "/8 THEN "
-                + hi
-                + " ELSE 0 END)"
-            )
-        if fn == "quantile":
-            projections.append("quantile_cont(" + x + ",?)")
-            parameters.append(a["probability"])
-        elif fn == "iqr":
-            projections.append("quantile_cont(" + x + ",[0.25,0.75])")
-        else:
-            projections.append(("median" if fn == "median" else "mad") + "(" + x + ")")
-        outputs.append(a)
-    if not outputs:
-        return
-    relation = BASE
-    if bounds:
-        extrema = [
-            "min(" + x + ")" + window + " AS " + lo + ",max(" + x + ")" + window + " AS " + hi
-            for x, lo, hi in bounds.values()
-        ]
-        relation = " FROM (SELECT *," + ",".join(extrema) + BASE + ")"
-    sql = "SELECT " + ",".join(projections) + relation
-    if keys:
-        sql += " GROUP BY " + ",".join(keys)
-    cur = db.execute(sql, [*parameters, source])
-    for row in iter(cur.fetchone, None):
-        current = groups[row[: len(keys)]]
-        for a, value in zip(outputs, row[len(keys) :], strict=True):
-            if value is not None:
-                if a["fn"] == "iqr":
-                    value = value[1] - value[0]
-                value = real(value)
-            current.ordered[a["id"]] = value
+        ordered = Ordered(sorted(values))
+        mid = ordered.quantile(0.5)
+        for a in specs:
+            fn = a["fn"]
+            if fn == "iqr":
+                value = ordered.quantile(0.75) - ordered.quantile(0.25)
+            elif fn == "median":
+                value = mid
+            elif fn == "mad":
+                value = ordered.mad(mid)
+            else:
+                value = ordered.quantile(a["probability"])
+            results[a["id"]] = as_number(value)
+        del ordered
+    return results
 
 
 def aggregate(db, source, step, cols, names, limits, audit):
-    fields(step, ["op", "keys", "aggregates"], ["floatReview", "missing"])
+    fields(step, ["op", "keys", "aggregates"], ["floatReview", "missing", "orderRule"])
     spec = step["aggregates"]
     given = step["keys"]
     policy = step.get("missing", "stop")
@@ -228,8 +186,17 @@ def aggregate(db, source, step, cols, names, limits, audit):
     new = {k: cols[k] for k in given}
     specifications(step, cols, new)
     used = measures(db, source, keys, spec, names, cols, policy, limits, audit)
+    positions = {k: i for i, k in enumerate(used)}
+    requests = {}
+    for a in spec:
+        if a["fn"] in ORDER:
+            requests.setdefault(positions[a["column"]], []).append(a)
+    if requests:
+        need(step.get("orderRule") == "type7@2", "SPREAD_REVIEW", "Review the grouped order statistics.")
+        audit.update(version="1.6.0", orderRule=step["orderRule"])
+    else:
+        need("orderRule" not in step, "AGGREGATE")
     groups, missing_keys = collect(db, source, keys, used, spec, names)
-    order_statistics(db, source, keys, names, spec, groups)
     undefined = Counter()
     audit.update(
         membership="SHA-256 of ordered step-input ordinals, one base-10 integer and LF per member",
@@ -237,13 +204,17 @@ def aggregate(db, source, step, cols, names, limits, audit):
         order="First source record per key. Missing keys kept in their own groups.",
         missingKeys=missing_keys,
         undefinedGroups=undefined,
-        convention="Binary64 inputs, exact integer accumulators, linear quantiles (type 7), raw MAD. IQR and MAD use exact endpoint shifts for narrow ranges. Sample SD and variance unless ddof is 0.",
+        convention=(
+            "Binary64 inputs, exact integer accumulators. "
+            + ("Type 7 quantiles with unrounded interpolation for IQR and raw MAD. " if requests else "")
+            + "Sample SD and variance unless ddof is 0."
+        ),
     )
-    positions = {k: i for i, k in enumerate(used)}
 
     def reduced():
         for key, g in groups.items():
             values = list(key)
+            ordered = order_statistics(g, requests)
             for a in spec:
                 fn = a["fn"]
                 i = positions[a["column"]]
@@ -252,7 +223,7 @@ def aggregate(db, source, step, cols, names, limits, audit):
                 elif fn in STREAM:
                     value = g.moments[i].get(fn, a.get("ddof", 1)) if i in g.moments else None
                 else:
-                    value = g.ordered[a["id"]]
+                    value = ordered[a["id"]]
                 if value is None:
                     undefined[a["id"]] += 1
                 values.append(value)

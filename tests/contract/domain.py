@@ -50,11 +50,10 @@ def method_id(k):
         return k + "@1.0.4"
     if k in ("anova", "welch_anova", "one"):
         return k + "@1.0.3"
-    if k in ("covariance", "paired", "welch", "student", "yuen"):
+    if k in ("describe", "covariance", "paired", "welch", "student", "yuen"):
         return k + "@1.0.2"
     if k in (
         "profile",
-        "describe",
         "dot",
         "mann_whitney",
         "signed_rank",
@@ -96,7 +95,7 @@ def descriptive(c):
     preview_error(c, v, "describe", "UNIT", **args)
     w = c.transform(v, clean)
     preview_error(c, w, "describe", "MISSING_REQUIRED", **args)
-    r = c.fit(w, dict(method="describe@1.0.1", floatReview=True, missing="available_cases", **args))[
+    r = c.fit(w, dict(method="describe@1.0.2", floatReview=True, missing="available_cases", **args))[
         "result"
     ]
     assert r["counts"] == dict(total=10, selected=9, used=7)

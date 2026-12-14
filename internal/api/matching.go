@@ -190,13 +190,14 @@ func keyReview() *Fault {
 // Return advisories alongside historical data, never inside the stored
 // records. An older matching decision remains inspectable by its owner.
 type preparationReview struct {
-	ReviewUnits bool `json:"reviewUnits,omitzero"`
-	ReviewKeys  bool `json:"reviewKeys,omitzero"`
+	ReviewUnits  bool `json:"reviewUnits,omitzero"`
+	ReviewKeys   bool `json:"reviewKeys,omitzero"`
+	ReviewSpread bool `json:"reviewSpread,omitzero"`
 }
 
 func (g graph) matchingHistory() (preparationReview, roundedFields) {
 	rounded, ok := g.keyState()
-	return preparationReview{ReviewUnits: g.checkLabels() != nil, ReviewKeys: !ok}, rounded
+	return preparationReview{ReviewUnits: g.checkLabels() != nil, ReviewKeys: !ok, ReviewSpread: g.reviewSpread()}, rounded
 }
 
 func (g graph) review() preparationReview {
@@ -211,6 +212,9 @@ func (h preparationReview) fault() *Fault {
 	if h.ReviewKeys {
 		return keyReview()
 	}
+	if h.ReviewSpread {
+		return spreadReview()
+	}
 	return nil
 }
 
@@ -220,6 +224,9 @@ func (h preparationReview) annotate(m Map) {
 	}
 	if h.ReviewKeys {
 		m["reviewKeys"] = true
+	}
+	if h.ReviewSpread {
+		m["reviewSpread"] = true
 	}
 }
 

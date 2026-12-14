@@ -63,7 +63,7 @@ func (s *Service) compareGraph(p Principal, r Run, checked map[string]Object) ([
 	// unique on both sides and still refer to two different original IDs.
 	design, _ := r.Recipe["design"].(Map)
 	key, _ := design["unitKey"].(string)
-	unsafeKey := review.ReviewUnits || review.ReviewKeys || rounded[key]
+	unsafeKey := review.fault() != nil || rounded[key]
 	return ancestry, Digest(identities), unsafeKey, nil
 }
 func (g graph) validRun(r Run) bool {

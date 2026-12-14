@@ -43,6 +43,8 @@ function earlierReplayWarning(r){
   return "";
 }
 function retiredMethod(id){
+  if(id==="describe@1.0.0"||id==="describe@1.0.1")return {replacement:"describe@1.0.2",
+    reason:"Retired calculation. Rounding could change the interquartile range, raw median absolute deviation and which observations cross a fence. Review the source values before interpreting these flags."};
   if(id==="spearman@1.0.0")return {replacement:"spearman@1.0.1",
     reason:"Retired calculation. An imperfect ordering can round to a correlation of 1 or −1. Review the ranks before assuming a perfect relationship."};
   if(id==="kruskal@1.0.0")return {replacement:"kruskal@1.0.1",
@@ -85,7 +87,7 @@ function retiredMethod(id){
     return {replacement,reason:"Retired calculation. A very small probability and its logarithm can lose precision. Review a fresh calculation before interpreting the tail."};
   if(model&&version==="1.0.0")return {replacement,
     reason:"Retired solver. Diagnostic positions differed across systems for repeated residuals."};
-  if(model&&version==="1.0.1"||version==="1.0.0"&&(tests||["describe","covariance","one","welch","student","yuen","dot"].includes(key))){
+  if(model&&version==="1.0.1"||version==="1.0.0"&&(tests||["covariance","one","welch","student","yuen","dot"].includes(key))){
     return {replacement,
       reason:"Retired calculation. Rounding can obscure small differences on a large measurement baseline or lose cancelling products."};
   }
@@ -196,7 +198,7 @@ function coefficientView(e){
     '<p>Condition number '+estimateNumber(e.rawCondition)+' before scaling, '+fmt(e.scaledCondition)+' after scaling. '+esc(e.influences)+' observations flagged for review.</p>'+
     '<p>Each test compares one coefficient to zero conditional on the other terms. Intervals are marginal. Inspect residuals, leverage and influence below.</p>'+regressionScale(e);
 }
-function descriptiveView(e,rows){
+function descriptiveView(e,rows,method){
   const groups=Object.entries(e.groups);
   const ordered=Object.hasOwn(groups[0][1],"median");
   const head='<h2>Descriptive statistics</h2><p>Location in '+esc(e.unit)+'. Spread in '+esc(e.spreadUnit||e.unit)+'. Variance in '+esc(e.varianceUnit)+
@@ -232,7 +234,9 @@ function descriptiveView(e,rows){
       '</svg><figcaption>Horizontal · '+esc(left)+' to '+esc(right)+' '+esc(e.unit)+
       '<br>Box from Q1 to Q3, median bar and full range. Dots show '+points.length+' of '+g.n+' values in this group from the first diagnostic page. Repeats overlap. Larger orange dots fall beyond the 1.5 IQR fences.</figcaption></figure>';
   }).join("");
-  return head+metrics+plots+relative+
+  const convention=method==="describe@1.0.2"?
+    '<p>Quartiles use linear interpolation. Spread and outlier flags use the unrounded values. A point exactly on a fence stays inside.</p>':"";
+  return head+metrics+convention+plots+relative+
     table(["Group","Q1","Median","Q3","IQR","Raw MAD","Lower fence","Upper fence","Outside"],groups.map(([g,t])=>
       [g,t.q1,t.median,t.q3,fmt(t.iqr),fmt(t.mad),t.lowerFence,t.upperFence,t.outside]))+
     '<p>No value was removed for crossing a fence.</p>'+
@@ -381,7 +385,7 @@ function estimateView(e,recipe,rows){
     table(["Quantity","Exact value",e.unit],[["Minimum",e.min,fmt(e.min)],["Maximum",e.max,fmt(e.max)],["Sum",e.sum,fmt(e.sum)],["Mean",e.mean,fmt(e.mean)]]);
   if(k==="profile")return profileView(e,recipe);
   if(["frequency","wilson","chi_square","fisher"].includes(k))return categoricalView(e,k);
-  if(k==="moments"||k==="describe")return descriptiveView(e,rows);
+  if(k==="moments"||k==="describe")return descriptiveView(e,rows,recipe.method);
   if(k==="linear"||k==="hc3")return coefficientView(e);
   if(k==="pearson"||k==="covariance"||k==="spearman")return associationView(e,k,rows);
   if(k==="holm"||k==="bh")return '<h2>'+esc(e.family)+'</h2><p>'+e.size+' hypotheses · control of '+esc(e.criterion)+

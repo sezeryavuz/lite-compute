@@ -92,7 +92,7 @@ def refuse(page, c, left, right):
           e=>e.after.unit="unknown", e=>e.differences.push("environment"),
           e=>e.differences.push("used"), e=>e.differences.push("formula"),
           e=>e.differences.push("diagnostics"), e=>e.reviewLevels=true,
-          e=>e.reviewSampling=true, e=>e.reviewFilter=true, e=>e.reviewKeys=true,
+          e=>e.reviewSampling=true, e=>e.reviewFilter=true, e=>e.reviewKeys=true, e=>e.reviewSpread=true,
           e=>e.reviewUnits=true,e=>e.differences.push("future"),
           e=>e.recipes[1].exploratory=true, e=>e.differences.push("categories"),
           e=>e.schemas[0].columns.pop(), e=>e.versions.push("extra"),
@@ -116,7 +116,7 @@ def refuse(page, c, left, right):
     }""",
         diff,
     )
-    assert rejected in (27, 30)
+    assert rejected == (31 if "coefficients" in diff["after"] else 28)
     return rejected
 
 
@@ -147,7 +147,7 @@ def exercise(browser, root):
         expect(warning).to_contain_text("Review the two estimates separately")
         assert not warning.get_by_role("region", name="Uncertainty for one model").count()
         rejected = sum(refuse(page, c, *pair) for pair in (fits, contrast))
-        assert rejected == 57
+        assert rejected == 59
         assert not errors
         assert all(
             method == "GET" for method, path in seen if path.endswith(("/jobs", "/exports", "/replays"))

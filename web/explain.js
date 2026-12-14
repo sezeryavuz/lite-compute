@@ -219,7 +219,7 @@ function varianceEvidence(diff){
   const {before:a,after:b,versions,methods,differences,recipes,counts}=diff;
   if(![methods,versions,recipes,counts].every(x=>x?.length===2)||
       diff.first!=="method"||!versions[0]||versions[0]!==versions[1]||
-      diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||
+      diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||diff.reviewSpread||
       a.unit!==b.unit||!a.unit||a.null!==b.null||a.alternative!==b.alternative||
       canonicalJSON(counts[0])!==canonicalJSON(counts[1])||
       canonicalJSON(diff.schemas[0])!==canonicalJSON(diff.schemas[1]))return "";
@@ -366,7 +366,7 @@ function explainDifference(diff){
     const b=diff.schemas[1].columns.find(c=>c.id===a.id);
     return b&&a.unit!==b.unit?[[a.name,a.unit||"Not declared",b.unit||"Not declared"]]:[];
   });
-  const incompatible=diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
+  const incompatible=diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||diff.reviewSpread||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
     (has("uncertainty")&&!intentOnly)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
   const point=["norm","dot"].includes(diff.recipes[0].method.split("@")[0])?"value":"estimate";
@@ -412,7 +412,7 @@ function explainDifference(diff){
   if(diff.reviewSampling){
     evidence='<p class="notice" role="alert">Review sampling keys. An earlier result could count blank IDs. Recheck the original records before interpreting the difference.</p>'+evidence;
   }
-  if(diff.reviewUnits||diff.reviewKeys){
+  if(diff.reviewUnits||diff.reviewKeys||diff.reviewSpread){
     evidence=preparationNotice(diff)+evidence;
   }else if(incompatible){
     const comparison=varianceEvidence(diff);

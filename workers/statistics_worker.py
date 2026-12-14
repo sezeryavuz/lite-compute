@@ -5,12 +5,13 @@ import json
 import math
 import warnings
 from collections import Counter
+from fractions import Fraction
 
 import inference
 import linear
 import numpy as np
 from common import Reject, digest, exact_bits, need, real, unit
-from reductions import Moments, exact_dot, origin
+from reductions import Moments, Ordered, as_number, exact_dot, inside_edge, origin
 from row_io import BUFFER, line, matrix
 from scipy import linalg, stats
 from tallies import level_text
@@ -186,49 +187,60 @@ class Analysis:
         probs = list(map(real, self.r.get("quantiles", [0.25, 0.5, 0.75])))
         need(0 < len(probs) <= 100 and all(0 <= p <= 1 for p in probs), "QUANTILES")
         values = self.vector(self.y)
-        for g, stats_g in result["groups"].items():
-            indices = [
-                i for i in range(self.n) if not self.group or level_text(self.data[self.group][i]) == g
-            ]
-            original = values[indices]
-            datum = origin(original)
-            a = original - datum
-            q1, mid, q3 = np.quantile(a, [0.25, 0.5, 0.75], method="linear")
+        groups = result["groups"]
+        if self.group:
+            indices = {g: [] for g in groups}
+            for i, label in enumerate(self.data[self.group]):
+                indices[level_text(label)].append(i)
+        else:
+            indices = {"all": range(self.n)}
+        for g, stats_g in groups.items():
+            selected = indices[g]
+            original = values[selected] if self.group else values
+            ordered = Ordered(np.sort(original))
+            q1, mid, q3 = (ordered.quantile(p) for p in (0.25, 0.5, 0.75))
             iqr = q3 - q1
-            lo = q1 - 1.5 * iqr
-            hi = q3 + 1.5 * iqr
-            quantiles = np.quantile(a, probs, method="linear")
+            lo, hi = q1 - 3 * iqr / 2, q3 + 3 * iqr / 2
+            quantiles = [ordered.quantile(p) for p in probs]
+            # Binary64 observations can be compared exactly to a rational
+            # boundary by rounding the lower fence up and the upper down.
+            outside = (original < inside_edge(lo, True)) | (original > inside_edge(hi, False))
+            datum = origin(original)
+            if not datum and iqr and 8 * iqr <= abs(mid):
+                # A distant endpoint need not obscure closely spaced quartiles.
+                datum = as_number(mid)
             if datum:
                 if "WORKING_ORIGIN" not in self.warnings:
                     self.warnings.append("WORKING_ORIGIN")
+                offset = Fraction.from_float(datum)
                 stats_g["relative"] = dict(
                     origin=datum,
-                    median=mid,
-                    q1=q1,
-                    q3=q3,
-                    quantiles=quantiles.tolist(),
-                    lowerFence=lo,
-                    upperFence=hi,
+                    median=as_number(mid - offset),
+                    q1=as_number(q1 - offset),
+                    q3=as_number(q3 - offset),
+                    quantiles=[as_number(q - offset) for q in quantiles],
+                    lowerFence=as_number(lo - offset),
+                    upperFence=as_number(hi - offset),
                 )
             stats_g.update(
-                median=mid + datum,
-                mad=np.median(abs(a - mid)),
-                iqr=iqr,
-                q1=q1 + datum,
-                q3=q3 + datum,
+                median=as_number(mid),
+                mad=as_number(ordered.mad(mid)),
+                iqr=as_number(iqr),
+                q1=as_number(q1),
+                q3=as_number(q3),
                 probabilities=probs,
-                quantiles=(quantiles + datum).tolist(),
-                lowerFence=lo + datum,
-                upperFence=hi + datum,
-                outside=int(np.sum((a < lo) | (a > hi))),
+                quantiles=[as_number(q) for q in quantiles],
+                lowerFence=as_number(lo),
+                upperFence=as_number(hi),
+                outside=int(np.count_nonzero(outside)),
             )
-            for idx, v in zip(indices, a):
+            for idx, flagged in zip(selected, outside, strict=True):
                 self.point(
                     dict(
                         record=self.data["_id"][idx],
                         group=g,
                         value=values[idx],
-                        outside=bool(v < lo or v > hi),
+                        outside=bool(flagged),
                     )
                 )
         return result

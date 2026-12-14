@@ -1,25 +1,17 @@
 """Compare both order-statistic paths to rational samples with far-away observations."""
 
 # SPDX-License-Identifier: Apache-2.0
-import hashlib
 import json
 import math
 from collections import Counter
 from fractions import Fraction as Q
-from pathlib import Path
 
 from ancestry import rows
 from client import lab
 from domain import col, references, source
+from order_cases import probabilities, samples
 from reductions import aggregate, group
 
-raw = (Path(__file__).resolve().parents[2] / "testdata/order-statistics.json").read_bytes()
-assert (
-    hashlib.sha256(raw).hexdigest() == "3ca202dfd411cfbf02af463d1f49684b3d2e54e2bb3c6224a95daca12d67e980"
-)
-facts = json.loads(raw)
-samples = facts["groups"]
-probabilities = [float(Q(p)) for p in facts["probabilities"]]
 keys = ["median", "mad", "iqr", *("p" + str(i) for i in range(len(probabilities)))]
 preparation = group(
     *(aggregate(k) for k in keys[:3]),
@@ -49,6 +41,14 @@ def analyze(c, v, method):
 
 def compare(c, v, data, method, reverse=False):
     prepared = c.transform(v, [preparation])
+    if method == "describe@1.0.2":
+        assert prepared["transform"]["steps"] == [dict(preparation, orderRule="type7@2")]
+        (audit,) = prepared["table"]["quality"]["history"]
+        assert audit["version"] == "1.6.0" and audit["orderRule"] == "type7@2"
+        assert "unrounded" in audit["convention"] and not prepared.get("reviewSpread")
+        if not reverse:
+            c.transform(v, [dict(preparation, orderRule="type7@1")], error="SPREAD_REVIEW")
+            c.transform(v, [dict(group(aggregate("mean")), orderRule="type7@2")], error="AGGREGATE")
     record = rows(c, prepared, "?limit=200")
     assert len(record["items"]) == len(samples)
     values = {
