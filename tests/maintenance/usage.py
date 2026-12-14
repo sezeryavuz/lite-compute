@@ -50,10 +50,9 @@ assert set(windows) == set(names) | {"Service recovery", "Browser recovery"}
 journeys = Path("docs/evidence/run-linux-6b939a1.jsonl")
 timed = [json.loads(line)["peak"] for line in journeys.read_bytes().splitlines()[len(names) :]]
 assert len(timed) == 180
-for i, name in enumerate((*names, "timedStudies")):
-    all_studies = name == "timedStudies"
-    rows = timed if all_studies else timed[i :: len(names)]
-    result = facts[name] if all_studies else windows[name]
+
+
+def check_window(rows, result):
     ns = sum(r["elapsedNs"] for r in rows)
     cpu = sum(r["cpuUs"] - r["cpuStartUs"] for r in rows)
     assert result["elapsedNs"] == ns and result["lifetimes"] == len(rows)
@@ -61,8 +60,34 @@ for i, name in enumerate((*names, "timedStudies")):
     assert result["meanCPU"] == float(round(Fraction(cpu * 1000, ns), 8))
     for key in ("meanMemory", "meanTrackedBytes"):
         assert result[key] == round(sum(Fraction(r["elapsedNs"], ns) * r[key] for r in rows))
-    for key in ("cgroupPeak", "workerHighWater", "trackedPeak", "scratch"):
-        assert result["peaks"][key] == max(r[key] for r in rows)
+    first = sum(row["cpuStartUs"] for row in rows)
+    assert result["cpuBeforeSampling"] == float(Fraction(first, 10**6))
+    assert result["samples"] == sum(r["samples"] for r in rows)
+    assert result["maxGapNs"] == max(r["maxGapNs"] for r in rows)
+    peaks = (
+        "cgroupPeak",
+        "memory",
+        "rss",
+        "worker",
+        "workerHighWater",
+        "processes",
+        "catalog.sqlite",
+        "catalog.sqlite-journal",
+        "objects",
+        "scratch",
+        "staging",
+        "trackedPeak",
+    )
+    assert result["peaks"] == {k: max(r[k] for r in rows) for k in peaks}
+
+
+for i, name in enumerate(names):
+    check_window(timed[i :: len(names)], windows[name])
+check_window(timed, facts["timedStudies"])
+for label, stem in (("Service recovery", "hosted"), ("Browser recovery", "browser")):
+    path = journeys.with_name(stem + "-current-" + facts["revision"][:7] + ".jsonl")
+    events = [json.loads(line) for line in path.read_bytes().splitlines()]
+    check_window([r["resources"] for r in events if "resources" in r], windows[label])
 
 service = windows["Service recovery"]
 assert service["lifetimes"] == 4 and service["fullBackupBytes"] == 140398726
