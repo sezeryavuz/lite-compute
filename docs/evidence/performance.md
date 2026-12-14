@@ -1932,3 +1932,33 @@ python3 -IB tests/maintenance/evidence.py
 A full clone additionally checks the historical measurement code.
 These results apply to this guest, workload and build. They do not
 qualify the reference x86 machines or establish hosted performance.
+
+## New libraries with a full Linux idle trace
+
+The [startup record](cold-d0c93c5.jsonl) covers 20 clean small
+libraries on the same [disconnected guest](#six-studies-in-a-disconnected-arm64-container)
+and executable at `d0c93c5`. The test client and reader came from
+`6cd644f`. Readiness includes isolation checks. We retained every
+reading in the idle interval on the twentieth launch. The summary
+reader derives CPU from monotonic elapsed time and the service counter.
+It checks the sample intervals, every worker count, the maximum RSS
+and the cgroup readings. The original readings carry no process IDs.
+
+| Measurement | Linux arm64 |
+| --- | ---: |
+| Ready, median / p95 / slowest | 0.613 / 0.634 / 0.826 s |
+| Maximum tracked empty allocation | 110,592 bytes |
+| Service CPU, 20 launches including idle | 10.110202 s |
+| Overall cgroup peak, including startup workers | 52,703,232 bytes |
+| Idle samples / longest gap | 301 / 1.011 s |
+| Idle interval / CPU time | 301.288389 s / 0.119141 s |
+| Idle CPU as a share of one core | 0.03954% |
+| Workers at every idle reading | 0 |
+| Peak / final RSS while idle | 32,124,928 / 27,963,392 bytes |
+| Peak / final cgroup charge while idle | 23,252,992 / 19,058,688 bytes |
+
+Run `python3 -B tests/performance/report.py docs/evidence/cold-d0c93c5.jsonl`.
+The [evidence check](../../tests/maintenance/evidence.py) also verifies
+the startup files and ties both platforms to their respective timed
+executables. The [Mac startup](#apple-silicon-startup-after-the-comparison-fix)
+used a separate native sampler.

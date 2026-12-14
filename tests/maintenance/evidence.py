@@ -39,6 +39,35 @@ captures = {
 }
 
 
+# Connect the startup observations to the same executables as the timed
+# studies. Earlier startup files need not have a corresponding timed run.
+starts = {
+    "cold-d0c93c5": (
+        "48ed765ce93ce7519c63961b246acddc6faf145dd09c14f8d56809c3384b3baa",
+        "adf75738b7037e610e8131e483655f68fe7b484d5f15eae26c50a8bf9c519c8b",
+    ),
+    "cold-mac-d0c93c5": (
+        "df119e23a0c99bf5443c014ad40c59f58b0804cda34a51e0067964f094a357e2",
+        None,
+    ),
+}
+
+
+def check_launches(path, host, revision, target, binary):
+    from report import cold
+
+    name = ("cold-mac-" if host == "mac" else "cold-") + revision[:7]
+    expected, image = starts[name]
+    raw = (path / (name + ".jsonl")).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == expected
+    stats = cold([json.loads(line) for line in raw.splitlines()])
+    assert stats["revision"] == revision and stats["platform"] == target
+    assert stats["binary"] == binary and stats.get("image") == image
+    assert not stats["exceeded"] and stats["trials"] == 20
+    assert stats["idle"]["workers"] == 0
+    assert stats["idle"]["samples"] == (301 if image else 300)
+
+
 def check_captures(path, *, full):
     from journey_integrity import digest, sources
     from report import report
@@ -48,6 +77,7 @@ def check_captures(path, *, full):
         assert re.fullmatch("[0-9a-f]{40}", revision)
         file = path / f"run-{host}-{revision[:7]}.jsonl"
         known.add(file)
+        check_launches(path, host, revision, target, binary)
         assert hashlib.sha256(file.read_bytes()).hexdigest() == expected
         results = list(report(file))
         assert len(results) == 6

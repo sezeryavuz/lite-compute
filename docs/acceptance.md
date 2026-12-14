@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Linux idle trace at d0c93c5 | d0c93c5 | passed | [20 clean starts](evidence/performance.md#new-libraries-with-a-full-linux-idle-trace) on disconnected Linux arm64. Ready p95 0.634 s. All 301 idle readings had zero workers. CPU 0.03954% and peak idle RSS 32,124,928 bytes. |
 | Disconnected timed studies at d0c93c5 | d0c93c5 | passed | [Six workloads](evidence/performance.md#six-studies-in-a-disconnected-arm64-container) in 186 fresh small libraries with replay. C and C64 fit p95 4.291 and 4.474 s. B answer p95 3.173 s. Largest worker peak 241,217,536 bytes. Peak journal 57,344 bytes. |
 | Docker inspection of an omitted volume field | 6cd644f | failed | Docker 29.10.2 omitted the empty key. The original template failed before any reserve checks. |
 | Docker inspection and protected numerical scratch | c297bcb | passed | [Three real tmpfs sizes](evidence/rebuild.md#scratch-reserve-and-the-numerical-check) against image 6cd644f. Accepted omitted, null and empty volume metadata. Refused 14 invalid images and 19 incorrect process outcomes. |
