@@ -74,6 +74,7 @@ history to verify the revision references and count outcomes.
 | Finite range probabilities | b11c853 | failed | [Finite-df comparison](methods/discrepancies.md#where-the-implementations-diverge) on macOS. SciPy missed seven of 18 probabilities and four cutoffs. Exact bounds exclude two reported tails. Both procedures remain disabled. |
 | Numerical cross-check of the finite reference | 81af4e8 | passed | [Joint density of the extremes](methods/discrepancies.md#a-separate-integral-over-the-extreme-observations) on macOS. Two quadrature orders, 42 cases, 96 interval endpoints and both rational tail bounds. The original product methods remain on hold. |
 | Multiplicity | 960241c | passed | `families`. Planned family, Holm, Benjamini–Hochberg, marginal intervals. |
+| Adjusted probabilities near zero | 9b60b27 | failed | [18 incorrect log probabilities](methods/design.md#earlier-family-results) for Benjamini–Hochberg. All 70 Holm comparisons passed. |
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
 | Distribution operations | 403d624 | passed | `math_checks`, `tails`, `inversion` and `quantiles` on macOS. All 24 family and operation combinations checked against R. Separate scale checks below. |
 | Extreme F, chi-square and normal values | 403d624 | passed | [463 scaled comparisons](methods/distributions.md#extreme-f-chi-square-and-normal-values), seven rational F cutoffs and two required refusals. Two offline Linux R runs and independent decimal checks. |

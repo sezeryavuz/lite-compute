@@ -110,3 +110,47 @@ of the design. The vector cases use
 150,000 observations for a norm and 125,000 rows by eight columns for
 a covariance matrix. One additional row crosses the corresponding
 small-profile limit. The numeric row filter must declare the unit `1`.
+
+## Adjusting probabilities near zero
+
+Consider three hypotheses with reviewed binary64 probabilities *s*,
+*s* and 1, where *s* is 2⁻¹⁰⁷⁴. This is the [smallest positive
+binary64 number](https://numpy.org/doc/stable/reference/generated/numpy.finfo.html).
+Treat the supplied probabilities as fixed inputs. This example cannot
+establish the accuracy of a researcher's source probabilities.
+
+* Holm compares the smallest value with a family of three. The
+  next two multipliers are two and one. A cumulative maximum gives
+  3*s*, 3*s* and 1. Each result can be stored exactly.
+* In the [Benjamini–Hochberg procedure](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.false_discovery_control.html),
+  multiply by three and divide by rank. Use the minimum across this
+  and all higher ranks, capped at one. The first two values become
+  3*s*/2. There is no binary64 number halfway between *s* and 2*s*.
+  Rounding to 2*s* changes the natural logarithm by ln(4/3).
+
+The [independent calculation](../../tests/science/family_tails.py)
+enumerates distinct levels. For Holm use the number of hypotheses
+at or above that level. For Benjamini–Hochberg use the number at or
+below it. This accounts for ties without relying on the sorting
+order. It stores each answer as a rational multiple of *s* and its
+logarithm at 90-digit working precision. Two cases rescale the
+[original R comparisons](../../tests/science/oracle.R) with
+[`p.adjust`](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/p.adjust.html)
+by 100*s* or 500*s*. Neither rescaling needs a probability cap below
+the original adjusted result. Keep the exact fractions when scaling.
+
+### Earlier family results
+
+The [service test](../../tests/contract/family_probabilities.py) checks
+nine families in both orders, 70 adjustments per procedure. At
+`9b60b27` on macOS arm64 all Holm adjustments passed. Against the
+`1bf07f5` references, `bh@1.0.0` missed 18 logarithms across the
+`half`, `late` and `third` families. The three-test example returned
+ln(2*s*) ≈ −743.746925 instead of ln(3*s*/2) ≈ −744.034607.
+The error exceeds the [absolute limit](verification.md) of 10⁻⁶.
+A replay with the same error could still match exactly.
+
+```sh
+python3 -IB tests/science/family_tails.py | cmp - testdata/family-tails.json
+python3 tests/contract/family_probabilities.py ./litecompute
+```

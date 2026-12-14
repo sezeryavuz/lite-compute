@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Adjusted probabilities at the binary64 limit | 9b60b27 | failed | `family_probabilities` with the 1bf07f5 targets. All 70 Holm values passed on macOS arm64. [18 log errors in 70 Benjamini–Hochberg values](methods/design.md#earlier-family-results), three families in both orders. |
 | Unrounded spread and outlier flags | 9b60b27 | passed | [The earlier failing cases](methods/translation.md#measurements-after-the-correction) all matched in six fresh runs and replays. 11,439 sorted samples and 160 possible fences on Python 3.12 and 3.13. |
 | Upgrade from rounded grouped measurements | 9b60b27 | passed | `order_statistics_upgrade` from cc56008. Preserved direct export, earlier result, table and descendant. Earlier input blocked for new uses and downloads. Explicit replacement and exact replay, including a 320 px keyboard review. |
 | Resource limits for quartiles | 9b60b27 | passed | [Three macOS observations](methods/translation.md#measurements-after-the-correction), one per profile. At most 365,789,184 bytes sampled RSS. Rejected each extra record and cell. No partial version. |
