@@ -38,6 +38,11 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* The [visit comparison](../api.md#follow-a-visit-after-reordering)
+  changes a shared worker file. The reader, preparation and analysis
+  digests all change, even though the statistical formulas stay the same.
+  See [the two-build check](#replaying-across-the-visit-comparison-update).
+
 * Review [very small adjusted probabilities](design.md#log-adjustments-by-hypothesis)
   from `bh@1.0.0`. Recheck the complete family with `bh@1.0.1`. The
   implementation retains adjustments below the normal binary64 range
@@ -173,3 +178,46 @@ The [independent test](../../tests/contract/stages.py) recomputes the stage
 versions and changes each in turn. The [two-build trial](../../tests/contract/upgrade.py)
 checks preservation of saved runs and the first changed layer across
 a specific development transition.
+
+## Replaying across the visit comparison update
+
+These stage digests follow directly from the reviewed worker bytes at
+`18bbfb5` and `cdc2909`. The [independent calculation](../../tests/performance/study_identity.py)
+preserves previous versions and rejects a stale component in any stage.
+
+| Stage | Earlier SHA-256 | Updated SHA-256 |
+| --- | --- | --- |
+| parser | `03ec553f6b17a8009e4f3470c4cc60d2c71443823fa64121ccd4468c24b1fb9d` | `ab21982c0118e22d5db2cd32828b37e5483f46749029d0cc63d61e241aa3662a` |
+| transform | `0de8d9afcc5d5a8ab0413add9c3ce3866e13ca8a35508faba25f10c3d77da2e8` | `8e7e90b82209eafa1c8406b326d7e29a86a82896970751888ded22648b83eec6` |
+| analysis | `c3871ea493b91466619cd0a4f01c5664d8b967ef77fab91725fc64dcc5da00b1` | `adf1d2521f42477a4dca1ac15a4f7ea6e36664350bc3e934858c567d053fdb2f` |
+
+Build each revision in a separate checkout and assign its executable to
+`old` or `new`. Use the test driver at `d7de332` with the
+[development tools](../maintenance/implementation.md).
+
+```sh
+python3 -IB tests/performance/study_identity.py
+python3 -B tests/contract/visits_upgrade.py "$old" "$new"
+```
+
+On macOS arm64, the test checked all 27 expected hashes for Motion,
+Assay and Factorial under each build. It also checked the exact set of
+changed hashes for both paired runs. The estimates, diagnostics,
+selections and exclusions agreed.
+
+| Study | Unchanged calculation hashes | Differences in comparison order |
+| --- | ---: | --- |
+| Motion | 27 | environment |
+| Assay | 24 | parser, transform, method, environment |
+| Factorial | 25 | parser, method, environment |
+| Both paired runs | 25 each | parser, method, environment |
+
+The environment is recorded separately from the 27 calculation hashes.
+Motion reported an exact calculation with a changed environment. The
+other four reported a difference. A second replay under the same build
+matched exactly. The earlier paired versions and exports remained
+unchanged. Both executables verified 22,001,756 bytes in the same
+local snapshot. Restoring to a new directory with current controls
+reproduced all five studies on the prior build and kept a subsequent
+withdrawal in force. This small synthetic library used format 2 before
+and after the update.

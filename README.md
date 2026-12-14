@@ -89,6 +89,8 @@ Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep
 
 For categorical data, [inspect the full table](docs/methods/population.md#inspect-a-long-result) or [follow a corrected response](docs/api.md#one-corrected-response). One correction can change percentages in groups whose counts stayed the same.
 
+[Trace a corrected visit](docs/api.md#follow-a-visit-after-reordering). Two rows swap places. Only one measurement changes. The comparison shows the reading from reference row 7 at its new position in row 1.
+
 [Check which pairs contribute to a test](docs/api.md#when-an-exact-test-becomes-unavailable). A zero difference can leave the rank-biserial correlation unchanged while making an exact test unavailable.
 
 [Compare correlations across versions](docs/api.md#compare-associations-after-one-correction). Correcting one temperature changes 15 pairs in a 16-column study. Find the variable and see why one tie moves two ranks.

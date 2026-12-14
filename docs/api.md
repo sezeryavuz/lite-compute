@@ -323,20 +323,24 @@ examples in the [browser test](../tests/contract/effects_browser.py).
 at the same position. It cannot establish whether a record was corrected.
 When typed digests differ within compatible file families, `rowChanges`
 compares the full inputs. The exact reader compares source positions.
-The ordinary reader attempts the same declared sampling key only when
-both definitions agree and each side is complete, unique and exact.
+The ordinary reader checks the sampling key declared in each run.
+For paired analyses the browser adds `&match=study` to compare by
+[unit and visit](#follow-a-visit-after-reordering) together. The basic
+request without that option checks only the sampling key. Both definitions
+must agree and each side must be complete, unique and exact.
 The `alignment` field explains the evidence.
 
 | Value | Basis for comparison |
 | --- | --- |
 | `unique` | Matched by the named key. Compare both source positions on each edit |
+| `unit_visit` | Matched by the combination of `key` and `visit` in both files |
 | `ordinal` | No shared key chosen. Compare positions only |
 | `non_unique` | A key is missing, blank or repeated |
 | `incompatible` | The two key definitions differ |
 | `unverified` | The key may have been rounded, uses mixed units or a censoring convention, or belongs to a flagged preparation |
 
-Only `unique` can establish a movement across positions. Every other
-mode compares positions. The same position can refer to different
+Only `unique` and `unit_visit` can establish a movement across positions.
+Every other mode compares positions. The same position can refer to different
 observations. Inspect the records before describing a correction. The
 [matching rules](#matching-records-across-files-and-visits) explain why
 a decimal cast alone cannot establish identity.
@@ -355,6 +359,49 @@ a decimal cast alone cannot establish identity.
 
 See [the keyed examples](../tests/contract/compare_keys.py) for additions,
 removals, repeated keys, incompatible units and matching text prefixes.
+
+## Follow a visit after reordering
+
+A participant appears at two visits, so the unit ID alone repeats.
+Open the current saved result. Choose **Compare runs**, select a
+reference and press **Compare with current**. Opening a saved result
+alone leaves the reference undecided. A newly completed analysis can
+still show a comparison to the last result for the same version or
+its parent.
+
+In the [four-unit example](../tests/contract/visit_examples.py), the
+first visit minus the second gives differences of 1, 2, 3 and 4 m.
+The correction changes the fourth difference to 0 m. The paired mean
+falls from **2.5 to 1.5 m**. Open **Changed positions** to see how
+the two movements and the correction were counted.
+
+| Reference row | Current row | Change |
+| ---: | ---: | --- |
+| 1 | 7 | Same unit and visit, same measurement |
+| 7 | 1 | Same unit and visit, new position |
+| 7 | 1 | Measurement `y` changed from 5 to 1 m |
+
+Use `GET /api/v1/runs/{reference}/compare?with={current}&match=study`
+with `run:read` and `data:read` on both inputs. The paired t and signed
+rank procedures must share the same unit and visit columns. Matching
+uses the original typed components separately. In this example a colon
+between components would merge two different visits. Numeric conversion
+would also merge the distinct codes `03` and `3`.
+
+Inspect `rowChanges.alignment` before attributing a change. For
+`unit_visit`, `key` identifies the sampling unit column and `visit`
+identifies the visit column. The service checks all records on both
+sides, including excluded visits. An incomplete, inexact, incompatible
+or repeated combination gives a position-only comparison. An edit to
+the visit identifier can remove one record and add another. Review
+which records actually contributed using the run membership.
+
+Omit `match` to reproduce the original four position differences.
+A change in visit order in a recipe can reverse a contrast even when
+every record matches. Review that direction separately. Run the
+[REST checks](../tests/contract/compare_visits.py) and
+[keyboard checks](../tests/contract/visits_browser.py) with the
+[development environment](maintenance/implementation.md).
 
 ## Compare counts and outcomes
 

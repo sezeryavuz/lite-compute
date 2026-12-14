@@ -120,6 +120,12 @@ checks both input histories. When the key cannot identify a record,
 Reordering rows could change both the measurement and the participant
 at that position.
 
+A paired analysis deliberately repeats the unit ID. Use the same visit
+field in both analyses and inspect the [two-part comparison](../api.md#follow-a-visit-after-reordering).
+A repeated unit and visit outside the analysis population still prevents
+a unique match across the full files. The comparison leaves selection
+and exclusion rules unchanged.
+
 ## Read flat text safely
 
 For CSV, TSV and JSONL use UTF-8 with LF or CRLF line endings. Quote
