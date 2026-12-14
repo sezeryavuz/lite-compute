@@ -283,7 +283,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			send(w, ok(Map{"status": "ready"}))
 		}
 		return
-	case "/", "/app.css", "/app.js", "/studies.js", "/library.js", "/explain.js", "/summaries.js", "/counts.js", "/count_changes.js", "/digest.js", "/import.js", "/analysis.js", "/results.js", "/prepare.js", "/observations.js", "/overview.js", "/replay.js", "/providers.js", "/owner.js", "/examples/motion.csv", "/examples/assay.csv":
+	case "/", "/app.css", "/app.js", "/studies.js", "/library.js", "/explain.js", "/summaries.js", "/counts.js", "/count_changes.js", "/contrast_changes.js", "/digest.js", "/import.js", "/analysis.js", "/results.js", "/prepare.js", "/observations.js", "/overview.js", "/replay.js", "/providers.js", "/owner.js", "/examples/motion.csv", "/examples/assay.csv":
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = "index.html"
@@ -293,7 +293,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(404)
 			return
 		}
-		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "studies.js": "text/javascript", "library.js": "text/javascript", "explain.js": "text/javascript", "summaries.js": "text/javascript", "counts.js": "text/javascript", "count_changes.js": "text/javascript", "digest.js": "text/javascript", "import.js": "text/javascript", "analysis.js": "text/javascript", "results.js": "text/javascript", "prepare.js": "text/javascript", "observations.js": "text/javascript", "overview.js": "text/javascript", "replay.js": "text/javascript", "providers.js": "text/javascript", "owner.js": "text/javascript", "app.css": "text/css"}[name]
+		kind := map[string]string{"index.html": "text/html", "app.js": "text/javascript", "studies.js": "text/javascript", "library.js": "text/javascript", "explain.js": "text/javascript", "summaries.js": "text/javascript", "counts.js": "text/javascript", "count_changes.js": "text/javascript", "contrast_changes.js": "text/javascript", "digest.js": "text/javascript", "import.js": "text/javascript", "analysis.js": "text/javascript", "results.js": "text/javascript", "prepare.js": "text/javascript", "observations.js": "text/javascript", "overview.js": "text/javascript", "replay.js": "text/javascript", "providers.js": "text/javascript", "owner.js": "text/javascript", "app.css": "text/css"}[name]
 		if kind == "" {
 			kind = "text/plain"
 		}
