@@ -875,3 +875,46 @@ evidence fails, including a byte count one below that minimum.
 
 These checks detect inconsistent summaries. Preserve the complete study
 and both environment records separately for scientific review.
+
+## Repeating the disconnected upgrade at 931f417
+
+The offline image for `931f417ffe70b438afb5fe7d21b88224e74342bf` was
+`158d8ced2bd1a8de87294818b0c7503872d196fe3cf3ac544fd65b247085caf5`.
+The Linux arm64 guest ran four isolated drills with no external route,
+one CPU, 1 GiB for the service including its helpers, no swap and a
+separate 1 GiB saved-data quota. The ext4 study volume started with
+3,149,816 KiB available. Upgrade and restore used `559e6dc` as the
+earlier build. These observations describe the local guest.
+
+| Trial | Ready s | Replacements or update s | Rollback s | Cgroup peak bytes | Mean bytes | CPU s / sampled s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-931f417.jsonl) | 0.890 | 1.102, 2.868 | 2.037 | 233,799,680 | 102,103,684 | 65.921 / 72.567 |
+| [REST with migration](hosted-931f417.jsonl) | 0.657 | 0.701, 3.274 | 2.161 | 269,586,432 | 111,866,795 | 83.930 / 89.979 |
+| [Browser](browser-current-931f417.jsonl) | 0.825 | 0.808 | 0.900 | 178,921,472 | 56,071,233 | 17.816 / 30.189 |
+| [Browser with migration](browser-upgrade-931f417.jsonl) | 0.783 | 1.239 | 1.344 | 168,206,336 | 52,409,016 | 20.253 / 33.871 |
+
+Recompute these summaries from the checkout with
+`python3 -B tests/performance/report.py docs/evidence/hosted*-931f417.jsonl docs/evidence/browser*-931f417.jsonl`.
+There were 7,301 samples over 14 service lifetimes, with 0.183 to
+0.283 additional CPU seconds before sampling in each drill. The highest
+worker reading was 196,169,728 bytes. Objects peaked at 199,651,328,
+staging at 19,857,408, worker scratch at 26,116,096 and the journal
+at 61,440. These maxima need not coincide. A same-format backup covered
+140,394,630 bytes in 1.160 s. The migration checked 101,509,802 bytes
+in 0.898 s.
+
+Both REST drills accepted 125,000 design rows and rejected 125,001,
+exercised width and cell limits, retried the same request 20 times,
+reached one running job and four waiting jobs and checked four interrupted
+jobs. The slowest cancellation took 7.14 ms to acknowledge and 11.88 ms
+to stop. Both recovered all three calculations.
+
+The two browser drills reached export in 14.663 s and 16.222 s including
+startup. In the current drill the two sessions together sent 23,450,468
+bytes and received 23,250,515. In the upgrade drill those totals were
+23,073,812 and 3,370,672. These count HTTP bodies on the isolated network.
+Client and driver RSS peaked at 1,134,563,328 bytes outside the service
+cgroup and may count shared pages twice. Each restored browser checked
+all three studies with no reported error. Run
+`python3 -IB tests/maintenance/evidence.py` to verify consistency and
+check deliberately altered copies in memory.
