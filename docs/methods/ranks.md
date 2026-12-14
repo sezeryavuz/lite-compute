@@ -203,3 +203,25 @@ python3 tests/contract/rank_balance_upgrade.py "$EARLIER" "$CURRENT"
 The variables identify the two executables. The transition check
 preserves the receipt and original export, refuses a retired replay
 and requires explicit review before a new calculation.
+
+## When one rank changes
+
+[R computes the correlation of the ranks](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/cor.html)
+with [average ranks for ties](https://stat.ethz.ch/R-manual/R-devel/library/base/html/rank.html).
+For a pair with ranks 1 through N in both columns, write S = N(N²−1)/12.
+Swapping ranks 1 and 2 in the second column changes ρ from one to
+1−1/S. Changing just the first entry from 1 to 2 makes the first two ranks
+1.5. The new ρ is √(1−1/(2S)). Reversing the second variable reverses
+the sign in each case.
+
+At a million observations both positive values round to 1 in binary64.
+The [interpretation of a perfect monotone
+relationship](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.spearmanr.html)
+depends on the actual order of the records. Test the exact distinction
+between aligned and changed ranks separately from the numerical
+tolerance of 1e−12 plus 1e−10 times the absolute reference. If an
+imperfect pair rounds to either endpoint, the reader needs a visible
+warning. The [analytic targets](../../testdata/rank-order.json) retain
+the rational square and 85-digit reference for each sample size.
+Reconstruct them with
+`python3 -IB tests/science/rank_order.py | cmp - testdata/rank-order.json`.
