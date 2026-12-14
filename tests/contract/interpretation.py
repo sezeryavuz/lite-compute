@@ -136,6 +136,108 @@ def instants(c, d):
         c.upload(d, data.replace(b"-06:00", offset), stamp, bad="TIMEZONE")
 
 
+# Two different offsets represent the same instant. They must survive
+# conversion, copying and reordering even though the typed instants agree.
+clock_source = (
+    b'{"stamp":"2024-12-01T13:00:30.001-03:30","dist":"1.2"}\n'
+    b'{"stamp":"none","dist":"NA"}\n'
+    b'{"stamp":"2024-12-01T16:30:30.001Z","dist":""}\n'
+    b'{"stamp":null,"dist":null}\n{}\n'
+)
+clock_schema = dict(
+    format="jsonl",
+    missingKeys=True,
+    columns=[
+        col("stamp", "text", nulls=["none"], nullReasons={"none": "not_applicable"}),
+        col(
+            "dist",
+            "decimal",
+            unit="m",
+            scale=1,
+            nulls=["NA", ""],
+            nullReasons={"NA": "failed_measurement", "": "structural"},
+        ),
+    ],
+)
+clock_steps = [
+    dict(op="cast", column="stamp", type="timestamp", format="RFC3339"),
+    dict(op="derive", id="at", name="Instant", expr=dict(column="stamp")),
+    dict(op="derive", id="y", name="Distance", expr=dict(prefix=[dict(column="dist")]), scale=1),
+]
+clock_profile = dict(method="profile@1.0.1", columns=["stamp", "dist", "at", "y"])
+clock_reasons = dict(not_applicable=1, null=1, absent=1)
+distance_reasons = dict(failed_measurement=1, structural=1, null=1, absent=1)
+
+
+def check_copies(c, w):
+    records = rows(c, w)["items"]
+    assert len(records) == 5
+    instant = "2024-12-01T16:30:30.001000+00:00"
+    for index, offset in [(0, "-03:30"), (2, "Z")]:
+        item = records[index]
+        assert item["values"][0] == item["values"][2] == instant
+        assert item.get("offsets") == {"stamp": offset, "at": offset}
+    assert (
+        [r["values"][1] for r in records]
+        == [r["values"][3] for r in records]
+        == ["1.2", None, None, None, None]
+    )
+    assert "missing" not in records[0]
+    for index, notes in [
+        (1, [("sentinel", "not_applicable"), ("sentinel", "failed_measurement")]),
+        (2, [None, ("blank", "structural")]),
+        (3, [("null", "null"), ("null", "null")]),
+        (4, [("absent", "absent"), ("absent", "absent")]),
+    ]:
+        item = records[index]
+        if index != 2:
+            assert "offsets" not in item
+        assert item["missing"] == [
+            dict(column=i, kind=note[0], reason=note[1]) for i, note in enumerate(notes * 2, 1) if note
+        ]
+    result = c.fit(w, clock_profile)
+    assert result["result"]["exclusions"]["reasons"] == dict(
+        stamp=clock_reasons, at=clock_reasons, dist=distance_reasons, y=distance_reasons
+    )
+    return result
+
+
+def copies(c, d):
+    v = c.upload(d, clock_source, clock_schema)
+    w = c.transform(v, clock_steps)
+    check_copies(c, w)
+    last = w["table"]["quality"]["history"]
+    for audit, step in zip(last, w["transform"]["steps"], strict=True):
+        assert audit["version"] == "1.7.0"
+        assert audit["annotationRule"] == step["annotationRule"] == "field-annotations@1"
+    again = c.transform(v, w["transform"]["steps"])
+    assert rows(c, again)["items"] == rows(c, w)["items"]
+    for step in clock_steps:
+        c.transform(v, [dict(step, annotationRule="drop")], error="ANNOTATION_REVIEW")
+    # A copy of a typed timestamp must not acquire a synthetic UTC offset
+    # when its value passes through a second conversion or another version.
+    recast = dict(clock_steps[0], column="at")
+    reorder = dict(op="project", columns=["y", "at"])
+    copy = c.transform(w, [recast, reorder, dict(op="sort", keys=["at"])])
+    records = rows(c, copy)["items"]
+    assert [r["left"] for r in records] == [[1], [3], [2], [4], [5]]
+    assert [r.get("offsets") for r in records] == [{"at": "-03:30"}, {"at": "Z"}, None, None, None]
+    assert records[1]["missing"] == [dict(column=1, kind="blank", reason="structural")]
+    assert records[2]["missing"] == [
+        dict(column=1, kind="sentinel", reason="failed_measurement"),
+        dict(column=2, kind="sentinel", reason="not_applicable"),
+    ]
+    # The source of a computed missing value is a different question.
+    derived = dict(clock_steps[-1], expr=dict(op="abs", args=[dict(column="dist")]))
+    calculated = c.transform(v, [derived])
+    assert "annotationRule" not in calculated["transform"]["steps"][0]
+    assert rows(c, calculated)["items"][1]["missing"][-1] == dict(column=3, kind="null", reason="null")
+    c.transform(v, [dict(derived, annotationRule="field-annotations@1")], error="ANNOTATION_REVIEW")
+    print(
+        "Copied fields, source offsets, four missing kinds, two syntaxes, recast and calculated null checked"
+    )
+
+
 def decimals(c, d):
     spec = dict(format="csv", floatReview=True, columns=[col("x", "float64", unit="1")])
     for fields in [
@@ -158,6 +260,7 @@ if __name__ == "__main__":
         measured(c, d)
         instants(c, d)
         decimals(c, d)
+        copies(c, d)
         print(
             "Missingness reasons, censoring guard, original offsets, subsecond precision and binary64 distinctions passed"
         )
