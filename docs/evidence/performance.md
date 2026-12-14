@@ -256,6 +256,54 @@ workload below the measured ceiling. The resource check applies to every
 trial, including warm-up, even when the results are correct. Inspect the
 experiment with `python3 -B tests/performance/exceeded.py`.
 
+## Spill with earlier reclaim
+
+At `96218f9` we repeated the laptop study with a fresh library and client
+each time. Both series include one recorded warm-up followed by 30 timed
+trials. All 62 observations matched every expected row count, typed
+digest, grouping check and sorted sample. All rejected the dense fit
+before allocation, used disk spill and left scratch and staging empty.
+
+The [Linux arm64 series](spill-linux-96218f9.jsonl) used a separate parent
+cgroup with `memory.high` set to 939,524,096 bytes (896 MiB). Each fresh
+child kept its 1 GiB hard limit. Docker image ID
+`3fd2a959a0cbd71ac5c0b4d66f3ad5bd58015cdcf40f19eebf077b77c8d50c1f`,
+harness `ffad9f1`. Peak charge including cache, generator, service,
+workers and client was **952,246,272 bytes**. The parent recorded
+210,863 high events in total, zero max events and zero out-of-memory
+events. The kernel may exceed the earlier threshold while reclaiming
+pages. These results depend on the separate pressure control. The
+failure without it remains open.
+
+The [native macOS series](spill-mac-96218f9.jsonl) ran on the 16 GiB
+M1 Pro without cgroup controls. Executable SHA-256
+`876babf26e8157f93b5025fc975af80d13739750f369ac8ed9b69e29b6a9ce5f`.
+Trials 0–6 used harness `e90a908`, trials 7–30 used `ffad9f1`. That
+edit added Linux diagnostics with the same native operations and
+timers. Other tests ran on this machine during both series.
+
+Timings are median / p95 / maximum in seconds. Resource peaks include
+the warm-up. CPU sums the 30 timed trials.
+
+| Metric | macOS arm64 | Docker Linux arm64 |
+| --- | ---: | ---: |
+| Upload | 1.357 / 2.557 / 3.005 | 2.394 / 6.692 / 7.596 |
+| Validate | 21.239 / 39.484 / 49.087 | 24.845 / 39.743 / 52.252 |
+| Filter | 6.723 / 10.439 / 12.898 | 8.440 / 11.224 / 12.770 |
+| Group | 2.253 / 3.669 / 7.570 | 2.682 / 4.481 / 4.516 |
+| Sort | 17.816 / 27.944 / 30.721 | 19.907 / 34.071 / 37.517 |
+| CPU seconds | 1302.28 | 1855.56 |
+| Peak sampled service tree RSS, bytes | 532135936 | 523698176 |
+| Peak sampled worker RSS, bytes | 504397824 | 495493120 |
+| Peak scratch, bytes | 320229376 | 309284864 |
+| Peak spill, bytes | 32899072 | 61739008 |
+| Peak allocated library, bytes | 739631104 | 722341888 |
+| Steady library, bytes | 437096448 | 423489536 |
+
+The original input and test process are outside the library. Only the
+Linux charge includes the generator and client memory. Neither series
+establishes performance on a different CPU, storage device or service.
+
 ## Service replacement
 
 See the [earlier](hosted-37d75d2.jsonl) and [revised](hosted-a365502.jsonl)

@@ -87,7 +87,8 @@ history to verify the revision references and count outcomes.
 | Repeated A to C | 96218f9 | failed | [Timings](evidence/performance.md#measured-worker-limits). Laptop C fit exceeded 6 s at p95. All six Linux groups within bounds. |
 | Capacity estimates | 96218f9 | passed | Six cases with a warm-up and 30 timed journeys per case on each platform. [Worker, cgroup and scratch comparison](evidence/performance.md#measured-worker-limits). |
 | Disk spill | f301b41 | passed | [Out-of-core trials](evidence/performance.md#out-of-core-operations). 1.5 million rows and three 10 million row trials. |
-| Docker spill with test client | 96218f9 | failed | [Observed above 1 GiB](evidence/performance.md#spill-memory-under-linux) including the generator and file cache on the laptop profile. |
+| Docker spill with test client | 96218f9 | failed | [Observed above 1 GiB](evidence/performance.md#spill-memory-under-linux) with a hard limit alone, including generator and file cache. |
+| Docker spill with earlier reclaim | 96218f9 | passed | [Separate test](evidence/performance.md#spill-with-earlier-reclaim). A parent threshold of 896 MiB and a 1 GiB child limit. Peak 952,246,272 bytes over 31 fresh trials. |
 | One GiB administration | 965604e | passed | [Two macOS binaries](evidence/performance.md#historical-mean-and-model-receipts). Eleven identities, withdrawn access and verified hashes. Backup with checks took 6.206 s, update and rollback 73.999 s. |
 | Reference machines | ebdd9ac | untested | Base M1 with 8 GiB, 8 GiB Intel laptop and four-core x86-64 workstation still needed. |
 | Physical media loss | ebdd9ac | untested | Software process interruptions do not establish durability under physical storage failure. |
