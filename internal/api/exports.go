@@ -119,8 +119,11 @@ func (s *Service) export(c *call) answer {
 		return invalid()
 	}
 	m, _, e := s.packageRun(c, r, x.Mode, x.Audience, x.FileReceipts)
-	if f, ok := e.(*Fault); ok && (f.Code == "UNIT_REVIEW" || f.Code == "KEY_REVIEW" || f.Code == "SPREAD_REVIEW" || f.Code == "FILTER_REVIEW" || f.Code == "LEVEL_REVIEW") {
-		return problem(f)
+	if f, ok := e.(*Fault); ok {
+		switch f.Code {
+		case "UNIT_REVIEW", "KEY_REVIEW", "SPREAD_REVIEW", "ANNOTATION_REVIEW", "FILTER_REVIEW", "LEVEL_REVIEW":
+			return problem(f)
+		}
 	}
 	if e != nil {
 		return denied()
