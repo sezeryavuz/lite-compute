@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Native builds and offline verification at 723be15 | 723be15 | passed | [Two macOS arm64 clones](evidence/rebuild.md#clean-installs-after-the-browser-test-correction) produced identical unsigned archives. Both passed 140 scripts and rejected all 80 altered packages. The public clone passed the documented start and client replay. |
 | First upgrade browser at 723be15 | 723be15 | failed | [Driver interruption](evidence/disconnected.md#recovery-with-unchanged-calculation-code) during the initial visit with 6cd644f. The selected node disappeared before the visibility check. No completed upgrade or measurements from that attempt. |
 | Linux REST and browser recovery at 723be15 | 723be15 | passed | [Four completed checks](evidence/disconnected.md#recovery-with-unchanged-calculation-code), including a clean retry using the original scripts. Environment changed first on upgrade from 6cd644f. All 81 calculation digests and all three rollback results agreed. |
 | Lookup during page replacement | ec2c0c8 | passed | `driver_reads.py` on Apple silicon. Red test at 59796bd. On a stale visibility lookup, reselect within the same deadline. Eight errors or actions must never trigger an automatic retry. |
