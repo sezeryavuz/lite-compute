@@ -171,6 +171,18 @@ def run(browser, root, attempt, bundle):
             expect(values).to_have_text(["8 m", "8.6 m", "0.6 m"])
             cursor.blur()
             capture("correction")
+            point = page.locator("#pointReview")
+            point.locator("summary").press("Enter")
+            point.get_by_label("Plotted observation").select_option("5")
+            expect(point.locator("dd")).to_have_text(["4 s", "9 m", "8.6 m", "0.4 m"])
+            expect(point.get_by_role("status")).to_contain_text("above")
+            press("Inspect record 5")
+            expect(page.locator("#recordHeading")).to_be_focused()
+            expect(page.locator("#observationWindow tbody tr").first.locator("td")).to_have_text(
+                ["5", "Line 6", "4", "9"]
+            )
+            page.locator("#inspectRecords summary").press("Enter")
+            point.locator("summary").press("Enter")
             page.locator("#diagnose summary").press("Enter")
             press("Show rows")
             chart = page.locator("#diagnosticRows")

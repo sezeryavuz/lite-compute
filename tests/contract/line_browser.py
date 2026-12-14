@@ -1,6 +1,7 @@
 """Compare saved exact fits by keyboard and verify every position against hand calculations."""
 
 # SPDX-License-Identifier: Apache-2.0
+import copy
 import sys
 import tempfile
 from pathlib import Path
@@ -113,6 +114,80 @@ def check(browser, root):
         for current in (base, fit(raw, "cm"), fit(raw.replace(b"6,30", b"6,31"))):
             scope = compare(base, current)
             expect(scope.get_by_role("slider")).to_have_count(0)
+
+        def plot(run):
+            page.evaluate(
+                """r=>{
+                  const view=document.querySelector('main');
+                  view.innerHTML='<section class="panel">'+linePlot(r)+'</section>';
+                  if(typeof attachPointReview==="function")attachPointReview(r);
+                }""",
+                run,
+            )
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            return page.locator("#pointReview")
+
+        def inspect(run, records, last, expected):
+            box = plot(run)
+            box.locator("summary").press("Enter", timeout=4000)
+            picker = box.get_by_label("Plotted observation")
+            assert picker.locator("option").all_text_contents() == [
+                "Record " + str(record) for record in records
+            ]
+            picker.select_option(str(last))
+            expect(box.get_by_role("status")).to_contain_text("Record " + str(last))
+            expect(box.locator("dd")).to_have_text(expected)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert page.evaluate("""()=>{
+              const svg=document.querySelector('.observedFit svg');
+              if(/NaN|Infinity|undefined/.test(svg.innerHTML))return false;
+              const rect=svg.getBoundingClientRect();
+              const boxes=Array.from(svg.querySelectorAll("text"))
+                .map(t=>t.getBoundingClientRect()).filter(b=>b.height>0);
+              return boxes.every((b,i)=>b.height>=11&&b.left>=rect.left-1&&b.right<=rect.right+1&&
+                b.top>=rect.top-1&&b.bottom<=rect.bottom+1&&boxes.slice(i+1).every(a=>
+                  a.bottom<=b.top||a.top>=b.bottom||a.left>=b.right||a.right<=b.left));
+            }""")
+
+        inspect(base, range(1, 6), 5, ["4 s", "8 m", "8 m", "0 m"])
+        inspect(corrected, range(1, 6), 5, ["4 s", "9 m", "8.6 m", "0.4 m"])
+        picker = page.get_by_label("Plotted observation")
+        picker.press("ArrowUp")
+        expect(page.locator("#pointReview dd")).to_have_text(["3 s", "6 m", "6.4 m", "-0.4 m"])
+        observed = page.locator(".observedFit [data-pair]")
+        expect(observed).to_have_count(5)
+        observed.first.click()
+        expect(picker).to_have_value("1")
+        expect(page.locator("#pointReview dd")).to_have_text(["0 s", "0 m", "-0.2 m", "0.2 m"])
+        clipped = fit(heading + b"0,1\n6,3\n1,\n1,1\n1,1\n3,4\n")
+        inspect(clipped, [1, 4, 5, 6], 5, ["1 s", "1 m", "28/19 m", "-9/19 m"])
+        repeated = fit(heading + b"1,2\n" * 40 + b"2,4\n", where=[])
+        inspect(repeated, range(1, 41), 40, ["1 s", "2 m", "2 m", "0 m"])
+        expect(page.locator("main")).to_contain_text("Showing 40 of 41")
+        expect(page.locator(".observedFit polyline")).to_have_count(0)
+        warm = fit(temperature.replace(b"281", b"282"), "K")
+        inspect(warm, range(1, 6), 5, ["4 s", "282 K", "281.6 K", "0.4 deltaK"])
+        shifted = fit(high, where=[])
+        inspect(shifted, range(1, 4), 2, ["999999999.000001 s", "4 m", "4 m", "0 m"])
+        coords = page.locator(".observedFit [data-pair]").evaluate_all(
+            "items=>items.map(e=>Number(e.getAttribute('cx')))"
+        )
+        assert coords[0] < coords[1] < coords[2] and abs(2 * coords[1] - coords[0] - coords[2]) < 1e-8
+
+        for altered in (
+            dict(record=1),
+            dict(record=8),
+            dict(fitted="7/1"),
+            dict(x="1/0"),
+            dict(residual="0/1"),
+        ):
+            damaged = copy.deepcopy(corrected)
+            damaged["result"]["diagnostics"][-1].update(altered)
+            expect(plot(damaged)).to_have_count(0)
+            expect(page.locator("main")).to_contain_text("Check the saved diagnostics")
+        print(
+            "Plotted readings, signed residuals, row gaps, absolute temperatures and diagnostic limits passed"
+        )
         assert not errors and not offsite
         print(
             "707 fitted comparisons, keyboard, four readings per position and five limits at 320 px passed"
