@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Factorial interval capture and narrow artwork | d5c3f63 | passed | Native browser capture from 4ac8f15. Seven screenshots, captions, diagrams and all four sizes with and without images. |
+| Switching variance models on a saved run | e3486f9 | failed | The form rebuilt a new method from defaults. It did not offer a comparison with the same measurements and a fresh design review. |
+| Reviewing four changes of variance model | 4f3d0c8 | passed | Keyboard switches in both directions, isolated drafts, no unconfirmed edits in the jobs, no fit during previews. Seven browser suites passed. |
+| Comparing uncertainty with the same estimates | 4f3d0c8 | passed | Classical versus HC3 and Welch versus pooled in both directions. Direct comparison withheld on a selection change and 57 inconsistent records. |
 | Two-way offline replay with repeated workload digests | 6b939a1 | passed | [All six manifests](evidence/exchange.md#a-second-two-way-replay), 186 core digests and 77 reciprocal examples agreed. The client and server checked all diagnostic records. Fifteen altered reports were rejected. |
 | Native Apple silicon at 6b939a1 | 6b939a1 | passed | Two clean clones passed all 114 contract suites on a 16 GiB M1 Pro. The GitHub clone also passed install, start, restart, Motion, the independent client and offline packaging. |
 | Cold and idle measurements at 6b939a1 | 6b939a1 | passed | [20 launches](evidence/performance.md#clean-starts-and-idle-cost-on-arm64) on disconnected Linux arm64. Readiness p95 0.678 s, final RSS 27,713,536 bytes and 0.0360% idle CPU. No workers at either idle check. |

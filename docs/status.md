@@ -64,6 +64,7 @@ history to verify the revision references and count outcomes.
 | Numerical projection | 0e7c184 | passed | `projection_upgrade` and `row_streams.py`. Verified membership and every diagnostic byte for two models, with the sampling key retained only in the data stage. |
 | HC3 intervals | 960241c | passed | `secondary` and `thresholds`. Two designs, leverage rejection and [independent references](methods/secondary.md). |
 | Coefficient plots by unit | 4ac8f15 | passed | [Interval detail](methods/regression-units.md#read-one-coefficient) for classical and HC3 estimates. Keyboard at 320 and 1180 px, perfect fit and five limits. Six Factorial endpoints matched the frozen R values. |
+| Comparing variance assumptions | 4f3d0c8 | passed | [Review both methods](api.md#compare-two-variance-choices) on the same rows. Four switches with separate drafts and fresh confirmation. Direct comparison withheld after a selection change or 57 altered records. |
 | Regression in extreme units | 796909d | passed | [66 rescaling checks](methods/regression-units.md) and four rejected products on both arm64 systems. Keyboard review on macOS retained both prior estimates and exports from a20f77f. |
 | Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
 | Independent interval diagnostics | 27ba249 | passed | `range_check.py`. 48 values, mirrored contrasts, two-group t identities. The R holds remain in effect. |
