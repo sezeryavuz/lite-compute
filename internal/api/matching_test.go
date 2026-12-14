@@ -32,6 +32,7 @@ func TestRoundedKeyHistory(t *testing.T) {
 	}
 	derive := func(expr Map) Map { return Map{"op": "derive", "expr": expr, "id": "b", "floatReview": true} }
 	copyValue := derive(Map{"column": "a"})
+	copyValue["annotationRule"] = annotationRule
 	log := derive(Map{"prefix": []any{Map{"op": "log"}, Map{"column": "s"}}})
 	for _, tt := range []struct {
 		name   string
@@ -57,7 +58,7 @@ func TestRoundedKeyHistory(t *testing.T) {
 		{"attached value", graph{raw, raw, stage(both, lookup("s", "s"))}, false, roundedFields{"a": true, "r_a": true}},
 		{"other version", graph{raw, stage(left, exact), stage(both, lookup("s", "a"))}, true, nil},
 		{"later match", graph{raw, raw, stage(both, lookup("s", "s")), stage([]int{2, 0}, lookup("r_a", "s"))}, true, nil},
-		{"removal and reuse", graph{raw, stage(left, project, Map{"op": "derive", "id": "a", "expr": Map{"column": "s"}})}, false, roundedFields{}},
+		{"removal and reuse", graph{raw, stage(left, project, Map{"op": "derive", "id": "a", "expr": Map{"column": "s"}, "annotationRule": annotationRule})}, false, roundedFields{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			original := Digest(tt.g)
@@ -74,7 +75,7 @@ func TestRoundedKeyHistory(t *testing.T) {
 }
 
 func TestAdvisoryAgainstSavedFields(t *testing.T) {
-	for _, h := range []preparationReview{{}, {ReviewKeys: true}, {ReviewUnits: true}, {ReviewSpread: true}, {ReviewKeys: true, ReviewUnits: true, ReviewSpread: true}} {
+	for _, h := range []preparationReview{{}, {ReviewKeys: true}, {ReviewUnits: true}, {ReviewSpread: true}, {ReviewAnnotations: true}, {ReviewKeys: true, ReviewUnits: true, ReviewSpread: true, ReviewAnnotations: true}} {
 		expected := Map{}
 		h.annotate(expected)
 		if Digest(h) != Digest(expected) {

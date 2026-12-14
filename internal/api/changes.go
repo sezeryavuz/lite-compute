@@ -93,6 +93,18 @@ func verifyChanges(dir string, audit []any, steps []Map, lookup, limit int, maxB
 				return 0, ErrStorage
 			}
 		}
+		copyNotes := needsAnnotations(step)
+		_, sentNotes := step["annotationRule"]
+		_, reportedNotes := entry["annotationRule"]
+		if sentNotes != copyNotes || reportedNotes != copyNotes {
+			return 0, ErrStorage
+		}
+		if copyNotes {
+			version = "1.7.0"
+			if step["annotationRule"] != annotationRule || entry["annotationRule"] != annotationRule {
+				return 0, ErrStorage
+			}
+		}
 		if step["op"] == "convert" {
 			version = "1.3.0"
 			column, _ := step["unitColumn"].(string)

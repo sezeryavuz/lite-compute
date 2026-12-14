@@ -6493,6 +6493,10 @@
       "Version": {
         "type": "object",
         "properties": {
+          "reviewAnnotations": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild from the originals to recover missing reasons or written time offsets."
+          },
           "reviewSpread": {
             "type": "boolean",
             "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."
@@ -6574,6 +6578,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "reviewAnnotations": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild from the originals to recover missing reasons or written time offsets."
           },
           "reviewSpread": {
             "type": "boolean",
@@ -7231,6 +7239,10 @@
               },
               "floatReview": {
                 "type": "boolean"
+              },
+              "annotationRule": {
+                "const": "field-annotations@1",
+                "description": "Pinned when converting to an instant. Retain the written offset alongside the UTC value."
               }
             },
             "additionalProperties": false,
@@ -7238,7 +7250,16 @@
               "op",
               "column",
               "type"
-            ]
+            ],
+            "dependentSchemas": {
+              "annotationRule": {
+                "properties": {
+                  "type": {
+                    "const": "timestamp"
+                  }
+                }
+              }
+            }
           },
           {
             "type": "object",
@@ -7353,6 +7374,10 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 38
+              },
+              "annotationRule": {
+                "const": "field-annotations@1",
+                "description": "Pinned on a direct column copy. Carry the source missing reason and any original time offset."
               }
             },
             "additionalProperties": false,
@@ -7361,7 +7386,37 @@
               "id",
               "name",
               "expr"
-            ]
+            ],
+            "dependentSchemas": {
+              "annotationRule": {
+                "properties": {
+                  "expr": {
+                    "oneOf": [
+                      {
+                        "required": [
+                          "column"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "prefix"
+                        ],
+                        "properties": {
+                          "prefix": {
+                            "maxItems": 1,
+                            "items": {
+                              "required": [
+                                "column"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
           },
           {
             "type": "object",
@@ -11047,6 +11102,10 @@
             "type": "boolean",
             "description": "An older calculation could use blank sampling keys. Check the original records and rerun."
           },
+          "reviewAnnotations": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild from the originals to recover missing reasons or written time offsets."
+          },
           "reviewSpread": {
             "type": "boolean",
             "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."
@@ -11237,6 +11296,10 @@
                 "verification": {
                   "type": "string",
                   "description": "Recorded outcome under the rules at the time of the run."
+                },
+                "reviewAnnotations": {
+                  "type": "boolean",
+                  "description": "When true, inspect only. Rebuild from the originals to recover missing reasons or written time offsets."
                 },
                 "reviewSpread": {
                   "type": "boolean",
@@ -11557,6 +11620,10 @@
           "reviewSampling": {
             "type": "boolean",
             "description": "One or both earlier calculations could use blank sampling keys. Review the original records and rerun."
+          },
+          "reviewAnnotations": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild from the originals to recover missing reasons or written time offsets."
           },
           "reviewSpread": {
             "type": "boolean",

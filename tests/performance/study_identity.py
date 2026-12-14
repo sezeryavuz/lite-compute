@@ -48,7 +48,8 @@ prepared_keys = "009b76ddb9e7cbde4c9159549566111866fd25d0277ce73bef171f204193a11
 prior_preparation = "2940a3b6d4039d7a681bcd486f7a727c016f8efd8fcbd6c7171e4fa280bb53ef"
 pre_visit_preparation = "0de8d9afcc5d5a8ab0413add9c3ce3866e13ca8a35508faba25f10c3d77da2e8"
 pre_decimal_preparation = "8e7e90b82209eafa1c8406b326d7e29a86a82896970751888ded22648b83eec6"
-new_preparation = "2918b37c4a6823c1ac7f8c8e28ccd57e7a40c6a645528b0743a79c3494622d60"
+pre_annotation_preparation = "2918b37c4a6823c1ac7f8c8e28ccd57e7a40c6a645528b0743a79c3494622d60"
+new_preparation = "457fa126e7f08130da7b8f999be32590ef17ff88b682df977a3ddac39ffd802b"
 previous_spread = "7642889fe307272761b55e9e2bcbee80424fc115feb8df452ba8fdcfd7d79961"
 preparation_sources = """
 common main parquet_guard precision readers units data_worker expressions
@@ -186,6 +187,7 @@ def mac_layers(
     prior_adjustment=False,
     prior_visits=False,
     prior_decimals=False,
+    prior_annotations=False,
 ):
     """Preserve the archived Apple silicon values and derive the changed bindings."""
     root = source_files()
@@ -203,10 +205,13 @@ def mac_layers(
                 prior_adjustment,
                 prior_visits,
                 prior_decimals,
+                prior_annotations,
             )
         )
         <= 1
     )
+    if prior_annotations:
+        expected["transform"] = preparation_binding(name, pre_annotation_preparation)
     if prior_decimals:
         expected["parser"] = reader_binding(name, pre_decimal_reader)
         expected["transform"] = preparation_binding(name, pre_decimal_preparation)
@@ -253,6 +258,7 @@ def check():
             (old, expected, previous_spread),
             (old, expected, pre_visit_preparation),
             (old, expected, pre_decimal_preparation),
+            (old, expected, pre_annotation_preparation),
             (dict(old, transform="0" * 64), expected, new_preparation),
             (old, dict(expected, transform="1" * 64), new_preparation),
         ]
@@ -341,9 +347,12 @@ def check():
         assert (
             difference == dict(A=set(), B={"parser", "transform", "method"}, C={"parser", "method"})[name]
         )
-    assert rejected == 97
+        prior_notes = mac_layers(name, prior_annotations=True)
+        delta = {k for k, v in mac_layers(name).items() if v != prior_notes[k]}
+        assert delta == ({"transform"} if name == "B" else set())
+    assert rejected == 100
     print(
-        "Reader, analysis and preparation source sets, three study transitions and 97 counterexamples checked"
+        "Reader, analysis and preparation source sets, three study transitions and 100 counterexamples checked"
     )
 
 

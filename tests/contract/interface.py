@@ -100,9 +100,36 @@ class Checked(Client):
         return data, headers
 
 
+def annotation_contract(c):
+    from interpretation import check_copies, clock_schema, clock_source, clock_steps
+
+    step = compile_rule(json.dumps(doc["components"]["schemas"]["Step"]))
+    copied = dict(clock_steps[1], annotationRule="field-annotations@1")
+    instant = dict(clock_steps[0], annotationRule="field-annotations@1")
+    assert step.is_valid(copied) and step.is_valid(instant)
+    for bad in [
+        dict(instant, type="date", format="YYYY-MM-DD"),
+        dict(instant, annotationRule="stale"),
+        dict(copied, annotationRule=False),
+        dict(copied, expr=dict(literal="stamp", type="text")),
+        dict(copied, expr=dict(prefix=[dict(literal="stamp", type="text")])),
+        dict(copied, expr=dict(prefix=[dict(op="abs"), dict(column="dist")])),
+    ]:
+        assert not step.is_valid(bad)
+    raw = c.upload(c.dataset("Time offsets and source notes"), clock_source, clock_schema)
+    w = c.transform(raw, clock_steps)
+    prepared = c.transform(raw, w["transform"]["steps"])
+    run = check_copies(c, prepared)
+    assert c.replay(prepared, c.export(run))["verification"]["state"] == "exact match"
+    print(
+        "Field notes on preview, pinned submission, profile, export and replay checked. Six malformed rules rejected"
+    )
+
+
 def operations(c):
     assert c.get("/openapi.json") == doc
     assert c.get("/session")["owner"]
+    annotation_contract(c)
     assert c.get("/methods/" + recipe["method"])["available"]
     methods = c.get("/methods?limit=200")["items"]
     assert {m["id"] for m in methods} == {

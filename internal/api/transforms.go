@@ -80,12 +80,18 @@ func (s *Service) transform(c *call) answer {
 		if g.reviewSpread() {
 			return problem(spreadReview())
 		}
+		if g.reviewAnnotations() {
+			return problem(annotationReview())
+		}
 		labels[i] = state
 		if rounded[i], safe = g.keyState(); !safe {
 			return problem(keyReview())
 		}
 	}
 	for _, step := range x.Steps {
+		if f := pinAnnotations(step); f != nil {
+			return problem(f)
+		}
 		if hasOrderStatistics(step) {
 			if rule, present := step["orderRule"]; present && rule != orderRule {
 				return problem(spreadReview())

@@ -82,6 +82,17 @@ def operation(db, source, right, q, step, cols, names, audit):
     select = "ordinal," + ",".join(names.values()) + ",ancestry"
     end = -1
     same = None
+    copied = None
+    read_offset = None
+    expr = tree(step.get("expr")) if op in ("derive", "filter") else None
+    copy_field = op == "derive" and type(expr) is dict and "column" in expr
+    to_instant = op == "cast" and step.get("type") == "timestamp"
+    if copy_field or to_instant:
+        need(step.get("annotationRule") == "field-annotations@1", "ANNOTATION_REVIEW")
+        step = step.copy()
+        audit.update(version="1.7.0", annotationRule=step.pop("annotationRule"))
+    else:
+        need("annotationRule" not in step, "ANNOTATION_REVIEW")
 
     def link(row, transfer=None):
         nonlocal same
@@ -92,7 +103,10 @@ def operation(db, source, right, q, step, cols, names, audit):
                 same = annotations(cols, new, {k: k for k in cols if k in new})
             transfer = same
         prior = json.loads(row[-1])
-        return transfer(ancestor(row[0], prior, carried), prior)
+        origin = transfer(ancestor(row[0], prior, carried), prior)
+        # Transfer the source annotations a second time for a direct
+        # copy. A computed result does not have one source field.
+        return copied(origin, prior) if copied else origin
 
     sql = "SELECT " + select + " FROM " + base + " ORDER BY ordinal"
     cost = 1
@@ -149,6 +163,8 @@ def operation(db, source, right, q, step, cols, names, audit):
             for option in ("scale", "format", "reference", "levels"):
                 c.pop(option, None)
             c.update({k: v for k, v in step.items() if k not in ("op", "column", "floatReview")})
+            if to_instant and cols[key]["type"] != "timestamp":
+                read_offset = key
             if step["type"] == "float64" and cols[key]["type"] != "float64":
                 need(step.get("floatReview") is True, "FLOAT_REVIEW")
             edit = lambda r: r[key]
@@ -204,7 +220,6 @@ def operation(db, source, right, q, step, cols, names, audit):
         fields(
             step, ["op", "expr"] + (["id", "name"] if op == "derive" else []), ["floatReview", "scale"]
         )
-        expr = tree(step["expr"])
         t, u, edit, cost = compile_tree(expr, cols, step.get("floatReview", False))
         if step.get("floatReview"):
             projected(db, " FROM " + base + " WHERE TRUE", params, cols, names, operands(expr))
@@ -223,6 +238,12 @@ def operation(db, source, right, q, step, cols, names, audit):
                     "Use a named source to retain its dictionary or date convention.",
                 )
                 new[key] = dict(cols[expr["column"]], id=key, name=step["name"])
+            if copy_field:
+                original = expr["column"]
+                for option in ("nulls", "nullReasons"):
+                    if option in cols[original]:
+                        new[key][option] = cols[original][option]
+                copied = annotations(cols, new, {original: key})
             audit["unitRule"] = "Expression result in " + (u or t)
         else:
             need(t == "bool")
@@ -517,7 +538,14 @@ def operation(db, source, right, q, step, cols, names, audit):
                         "Check dimensions, range, conversion and zero denominators.",
                         records=[row[0]],
                     ) from exc
-            yield [r[k] for k in new], link(row)
+            origin = link(row)
+            if read_offset and isinstance(r[read_offset], str):
+                # Only the input spelling has this offset. The materializer
+                # validates the entire timestamp before storing a UTC value.
+                stamp = r[read_offset]
+                origin = links(origin)
+                origin.setdefault("offsets", {})[read_offset] = "Z" if stamp.endswith("Z") else stamp[-6:]
+            yield [r[k] for k in new], origin
         if changed is not None:
             changed.finish(audit, "excluded" if op == "filter" else "changed", excluded=op == "filter")
         else:
