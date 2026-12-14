@@ -405,6 +405,54 @@ to inspect each stage and the admission comparisons.
 | laptop | C | 4.586 / 5.791 | 3.608 / 4.652 | 4.056 / 5.798 | 279.17 | 195.80 | 164.11 | — | 39.77 | 22.26 |
 | laptop | C64 | 6.365 / 9.213 | 3.612 / 5.490 | 5.879 / 10.715 | 381.01 | 195.28 | 165.28 | — | 53.69 | 34.11 |
 
+## Repeated studies with verified numeric tokens
+
+Build `6cb0e2002bf2628fd5d885716d0c961280c1f883` recomputed the statistical
+result hash before saving each answer. All 372 journeys passed. Each
+of six studies used a fresh library for a warm-up and for each of 30
+timed runs per platform. The two widths of Factorial gave the same
+core digest on each system, including the warm-ups. The Linux and
+macOS digests differ. See the [numerical comparison](exchange.md).
+
+* [Linux arm64](run-linux-6cb0e20.jsonl) used the one-CPU, 1 GiB service
+  in a disconnected VM. The Docker image was
+  `4b2ffb369a7441d7f6e56cae8526d5aeba7b1794b880e8474f248cd41df75172`.
+  At least 3,168,825,344 bytes were available. The highest readiness
+  p95 was 1.684 s. Peak cgroup charge was 274,935,808 bytes.
+* [Native macOS arm64](run-mac-6cb0e20.jsonl) used the laptop profile
+  on the same 16 GiB M1 Pro. The executable digest was
+  `b9a99805ac71eb6050298bd1ec313e869dba1f8d10ae9627b1b53733c2f1163d`.
+  At least 15,531,110,400 bytes were available. The highest readiness
+  p95 was 1.218 s. The service used loopback. The OS could still reach
+  the network.
+
+Other checks ran concurrently under the existing power policy with
+filesystem caches intact. The exact CSV near the size boundary used
+73.16% of the Linux worker allowance and 72.08% on macOS. Neither
+Factorial width used more than 20.87% on Linux or 23.52% on macOS.
+The 64-column Linux fit p95 was 5.987 s. Allow for variation when
+repeating this measurement on the reference machines.
+
+Times give median / nearest-rank p95 seconds. Answer covers import through
+fit. Round trip covers export and uncached replay. CPU gives cumulative
+seconds. Peaks in MiB include the warm-up. Regenerate the summaries with
+`python3 -B tests/performance/report.py docs/evidence/run-*-6cb0e20.jsonl`.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Worker | Cgroup | Steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.077 / 0.168 | 0.034 / 0.066 | 0.059 / 0.139 | 22.01 | 99.88 | 69.04 | 49.91 | 0.02 | 0.00 |
+| small | B | 2.875 / 4.216 | 2.194 / 2.887 | 2.498 / 3.389 | 182.21 | 138.26 | 107.57 | 97.11 | 0.04 | 0.02 |
+| small | legacy | 1.390 / 2.342 | 1.028 / 1.843 | 1.101 / 1.346 | 97.23 | 175.42 | 148.13 | 189.66 | 18.53 | 8.15 |
+| small | near-limit | 2.196 / 2.886 | 1.555 / 2.237 | 1.641 / 2.264 | 138.12 | 259.89 | 234.11 | 262.20 | 24.24 | 8.15 |
+| small | C | 5.090 / 6.646 | 4.058 / 5.221 | 4.857 / 6.162 | 328.12 | 175.76 | 145.95 | 174.55 | 39.90 | 21.83 |
+| small | C64 | 6.791 / 10.575 | 4.026 / 5.987 | 6.783 / 8.627 | 446.90 | 177.32 | 146.88 | 189.66 | 53.83 | 33.17 |
+| laptop | A | 0.139 / 0.287 | 0.078 / 0.134 | 0.086 / 0.141 | 21.82 | 53.86 | 22.53 | — | 0.09 | 0.00 |
+| laptop | B | 3.186 / 4.866 | 2.378 / 3.102 | 2.524 / 3.081 | 188.15 | 155.94 | 124.80 | — | 0.09 | 0.02 |
+| laptop | legacy | 1.362 / 1.661 | 0.995 / 1.256 | 0.991 / 1.441 | 85.16 | 212.80 | 181.64 | — | 18.57 | 8.15 |
+| laptop | near-limit | 2.098 / 3.405 | 1.484 / 2.341 | 1.507 / 2.070 | 124.99 | 261.59 | 230.66 | — | 24.28 | 9.06 |
+| laptop | C | 4.796 / 6.329 | 3.806 / 4.796 | 4.182 / 5.408 | 284.06 | 195.81 | 165.58 | — | 39.77 | 22.26 |
+| laptop | C64 | 6.360 / 7.940 | 3.656 / 4.339 | 5.826 / 7.682 | 382.57 | 195.36 | 163.27 | — | 53.69 | 34.09 |
+
 ## Out-of-core operations
 
 At `f301b41`, every import, filter, 100-key group and sort agreed with
