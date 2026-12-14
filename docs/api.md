@@ -303,6 +303,12 @@ which tied-looking record appears first.
   floor((i + 1) × count / k). Each block contains its signed minimum and
   maximum, the number flagged by the saved method and the first flagged
   position if one exists. A flag prompts inspection. It never deletes a row.
+* Check the block endpoints in their original precision. Across the blocks,
+  the largest absolute residual must be an endpoint. Count a flat block
+  once. Add the ties at both endpoints when their signs differ and their
+  absolute values agree. The earliest tied observation determines the
+  sign and position. A comparison of rounded values can manufacture ties
+  and select the wrong observation.
 * Read a marked row with `GET /runs/{id}/diagnostics?view=page&offset={position-1}&limit=1`.
   Check its `record` in the input version. To [trace that observation](#trace-observations),
   use `GET /versions/{version}/records?offset={record-1}&limit=1`.
