@@ -70,10 +70,10 @@ history to verify the revision references and count outcomes.
 | Complete export check | 796909d | passed | `exchange_check` at 3a5bcb2 on macOS and disconnected Linux arm64. All 97 estimates and 840,035 diagnostic fields checked with historical exports and independent references. Last-record substitution refused. |
 | Statistical worker digest | 6cb0e20 | passed | [Coordinator checks](operations/local.md#verify-a-numerical-result). Eight frozen examples, 64 combinations and 15 malformed or altered frames on macOS. Both arm64 platforms passed the 64-operation REST check. |
 | Recomputation between systems | 796909d | passed | [macOS to disconnected Linux arm64](evidence/exchange.md). Both exports checked. Motion and Assay matched exactly. All 13 changed Factorial estimates and 240,006 diagnostic differences met the fixed tolerances. |
-| Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
+| Client isolation | 3bb1b33 | passed | [Distinct scoped receipts](api.md#compare-two-exact-line-receipts) on macOS and disconnected Linux arm64. Four local refusals, 38 response faults, both frozen hashes, a unit change, denied, incompatible and unavailable endpoints. |
 | Browser exchange | 1aa9fe1 | passed | `browser`, `replay_browser` and `component_browser` on macOS. Four complete replays in a fresh library, restricted inputs, malformed frames and retained summaries at 320 px. |
 | Separate transfer storage | 15bdf02 | passed | A two-library comparison passed in Docker with a separate 64 MiB tmpfs for client exports. The earlier shared-volume attempt stopped below 3 GiB free. |
-| REST and operator policy | ebdd9ac | passed | `interface`, `components` and `reduced_limits`. 64 successful operations. No launch after component removal. |
+| REST and operator policy | 3bb1b33 | passed | `interface` validated 65 REST operations. `components` and `reduced_limits` checked component removal, 15 invalid startup lists and an installation without a wait queue. |
 
 ## Storage, providers and execution
 
@@ -106,7 +106,7 @@ history to verify the revision references and count outcomes.
 | Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
-| Native Apple silicon | 6529b00 | passed | The local and GitHub clones passed the full macOS arm64 suites on a 16 GiB M1 Pro. The GitHub clone also passed the quickstart, restart, Motion replay and receipt client. Reference hardware remains separate. |
+| Native Apple silicon | e48b687 | passed | Two standalone macOS arm64 clones on a 16 GiB M1 Pro passed the entire suite. The GitHub clone also passed quickstart, restart, Motion and external receipt comparison. Reference hardware remains separate. |
 | Native Linux amd64 | e48b687 | passed | [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49212219788), [draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49212223488) and [draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49212229998) passed all 18 jobs including the three aggregates. The two drafts tested merge d76355c, same tree. |
 | Numerical comparison across amd64 runners | c4d125b | passed | [Six core comparisons](evidence/exchange.md#comparing-the-same-estimates-after-the-method-change) at e48b687. Offline review of all changed estimate bits from three clients and 11 altered records. Earlier discrepancy remains open. |
 | Identical Factorial estimates across amd64 runners | 6529b00 | failed | Two different solver discrepancies produced two core hashes for the same source tree. Coefficients and R² agree. Hardware and library effects require separate investigation. |
