@@ -200,7 +200,9 @@ before distributing anything.
 make bundle
 sh tests/maintenance/package.sh
 candidate="$PWD/dist/$(git rev-parse HEAD)/$target"
-(cd "$candidate" && shasum -a 256 -c SHA256SUMS)
+index=$(shasum -a 256 "$candidate/SHA256SUMS" | cut -c1-64)
+python3 -ISB packaging/verify_candidate.py "$candidate" --target "$target" \
+    --revision "$(git rev-parse HEAD)" --index-sha256 "$index"
 unpacked=$(mktemp -d)
 tar -xzf "$candidate/litecompute-$target.tar.gz" -C "$unpacked"
 "$unpacked/litecompute/litecompute" probe
@@ -212,6 +214,37 @@ requires a separate channel. For an independently approved build, verify
 the expected signatures, digest, target and member list before extracting
 into a new directory. Keep the binary, worker files, runtime and notices
 together. The unpacked `litecompute` takes the same `serve` arguments.
+
+### Check a transferred candidate before extraction
+
+Use a trusted, clean checkout of the expected revision and Python 3.12
+or 3.13. Keep the candidate in private local storage with no concurrent
+writers. Supply the full expected commit in `revision`, the platform
+in `target` and the directory containing the four files in `candidate`.
+Get the SHA-256 digest of `SHA256SUMS` through an independent trusted
+channel, for example from a reviewed second build. Put that digest in
+`expectedIndex`. The local rehearsal above computes it from the same
+build, which checks consistency only.
+
+```sh
+python3 -ISB packaging/verify_candidate.py "$candidate" --target "$target" \
+    --revision "$revision" --index-sha256 "$expectedIndex"
+```
+
+The [offline verifier](../../packaging/verify_candidate.py) authenticates
+the checksum list against the supplied digest before opening the archive.
+It checks all three file hashes before decompressing. It reads the tar
+members without extracting them or running the candidate. It checks the
+build ID, worker scripts, locked runtime tree, notices, permissions and
+installation size, and cross-checks the unsigned provenance and the
+package entries and relationships in the SPDX inventory.
+
+Stop on any error. A match covers the listed files and source inputs.
+This project-specific check does not identify a signer, certify an SPDX
+document for other uses or establish that an executable is safe. Confirm
+the source, repeatable builds, signatures and operator approval separately.
+Keep the verified directory unchanged until unpacking. Only extract to
+an empty private directory on a compatible machine.
 
 ## Review a limit change offline
 

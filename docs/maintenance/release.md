@@ -20,6 +20,11 @@ keys or grant a test job publication authority.
   in both clean checkouts. Compare the two SHA256SUMS files for the same
   target. Compare archive members and inputs before accepting differences.
   Inspect the SPDX inventory, licenses, sizes and unsigned provenance.
+  From the trusted source revision, [verify each candidate](../operations/local.md#check-a-transferred-candidate-before-extraction)
+  with the digest of the other build's checksum list. Record both digests.
+  The automated packaging check uses its own list to test consistency
+  and [damages disposable copies](../../tests/maintenance/candidate.py)
+  to test refusals before any archive is unpacked.
   Keep release artifacts out of Git and untrusted CI storage.
   The quality script includes a [second offline build](../evidence/rebuild.md)
   and an intentional rejection of a mismatched executable. Repeat on

@@ -6,7 +6,11 @@ case "$target" in linux-*|darwin-*) ;; *) exit 1 ;; esac
 root="$PWD/dist/$(git rev-parse HEAD)/$target"
 tmp=$(mktemp -d "$PWD/build/lite-compute-dev-unpack.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-(cd "$root" && shasum -a 256 -c SHA256SUMS)
+# Local consistency check only. Release verification needs an independent digest.
+index=$(shasum -a 256 "$root/SHA256SUMS" | cut -c1-64)
+python3 -ISB packaging/verify_candidate.py "$root" --target "$target" \
+    --revision "$(git rev-parse HEAD)" --index-sha256 "$index"
+python3 -ISB tests/maintenance/candidate.py "$root"
 tar -xzf "$root/litecompute-$target.tar.gz" -C "$tmp"
 test "$(go tool buildid "$tmp/litecompute/litecompute")" = "$target-$(git rev-parse HEAD)"
 cmp "$exe" "$tmp/litecompute/litecompute"
