@@ -43,6 +43,27 @@ def integral(x, a, b):
     return float(values[1])
 
 
+# Here x is extreme but z is in the interior. The CDF for b=1 is
+# z^a, and for b=2 it is z^a times 1+a(1-z). Use enough digits
+# to resolve even the smallest complement at the largest exponent.
+balance = (256, 512, 990)
+offsets = (-3, -2, -1, 0, 1, 2, 3)
+
+
+def interior(k, b):
+    values = []
+    with localcontext() as ctx:
+        ctx.prec = 390
+        a = D(2) ** -k
+        for j in offsets:
+            z = D(2) ** j / (D(2) ** j + b)
+            factor = 1 + a * (1 - z) if b == 2 else 1
+            value = 1 - z**a * factor
+            assert value > 0
+            values.append(float(value))
+    return values
+
+
 def compute():
     out = {}
     with localcontext() as ctx:

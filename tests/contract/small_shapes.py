@@ -11,7 +11,7 @@ from quantiles import probabilities
 from scaled_inputs import spec
 
 sys.path.insert(0, str(here))
-from shape_limits import grid, others, powers
+from shape_limits import balance, grid, interior, offsets, others, powers
 
 
 def matches(row, target):
@@ -62,6 +62,30 @@ def run(c):
     assert total == 615 and not (missing or failed)
 
 
+def balanced(c):
+    bad = []
+    total = 0
+    for k in balance:
+        first = str(2.0 ** (1 - k))
+        for sign, op in [(1, "survival"), (-1, "cdf")]:
+            xs = [2.0 ** (sign * (k + j)) for j in offsets]
+            v = probabilities(c, xs)
+            for b in (1, 2):
+                target = interior(k, b)
+                params = dict(df1=first, df2=2 * b) if sign > 0 else dict(df1=2 * b, df2=first)
+                total += len(xs)
+                try:
+                    output = c.fit(v, spec("f", params, op))["result"]["diagnostics"]
+                except AssertionError:
+                    bad.extend((op, k, b, x) for x in xs)
+                    continue
+                for row, t in zip(output, target, strict=True):
+                    if not matches(row, t):
+                        bad.append((op, k, b, row["input"], row["value"], t))
+    print(total, "balanced arguments,", len(bad), "missing or inaccurate", bad[:2], flush=True)
+    assert total == 84 and not bad
+
+
 def cutoffs(c):
     data = json.loads((here / "shape_inverses.json").read_text())
     total = missing = failed = 0
@@ -93,5 +117,6 @@ def cutoffs(c):
 
 if __name__ == "__main__":
     with lab() as client:
+        balanced(client)
         cutoffs(client)
         run(client)
