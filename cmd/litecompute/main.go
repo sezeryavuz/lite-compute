@@ -68,13 +68,24 @@ func run() error {
 	}
 	engine := runner.Engine{Binary: binary, Runtime: filepath.Dir(binary)}
 	if os.Args[1] == "probe" {
+		numerics := len(os.Args) == 3 && os.Args[2] == "--numerics"
+		if len(os.Args) != 2 && !numerics {
+			return errors.New("use litecompute probe [--numerics]")
+		}
 		if engine.Probe() != nil {
 			return errors.New("exact isolation unavailable")
 		}
 		if _, e = engine.Inventory(); e != nil {
 			return errors.New("runtime integrity unavailable")
 		}
-		return engine.ProbeRuntime("", Profiles["small"])
+		if e = engine.ProbeRuntime("", Profiles["small"]); e != nil || !numerics {
+			return e
+		}
+		if e = engine.CheckInstallation(); e != nil {
+			return e
+		}
+		_, e = fmt.Println("Synthetic Welch check passed. Seven observations gave B minus A = 2 mg/L and df = 5.")
+		return e
 	}
 	if os.Args[1] != "serve" {
 		return errors.New("unknown command")
