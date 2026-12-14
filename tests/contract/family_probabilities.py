@@ -56,6 +56,11 @@ def compare(run, key, case, reverse=False):
     assert run["result"]["counts"] == dict(total=n, selected=n, used=n)
     assert estimates["ids"] == ids and estimates["size"] == len(ids) == n
     logs = estimates.get("logAdjusted", [None] * n)
+    revised = run["recipe"]["method"] == "bh@1.0.1"
+    tiny = revised and any(raw(x) < sys.float_info.min for x in expected[key])
+    assert ("logAdjusted" in estimates) == tiny
+    assert ("LOG_ADJUSTED" in run["result"]["warnings"]) == tiny
+    assert estimates.get("tail") == ("Below normal binary64 range" if tiny else None)
     errors = []
     for j, (observed, prop, log) in enumerate(
         zip(estimates["raw"], estimates["adjusted"], logs, strict=True)
@@ -69,6 +74,8 @@ def compare(run, key, case, reverse=False):
             unit = 500 if case == "mixed" else 100
             label = ("mixed" + ("BH" if key == "bh" else "Holm")) if case == "mixed" else key
             assert float(exact / delta / unit) == references[label][i]
+        if revised:
+            assert (log is not None) == (prop is None) == (exact < sys.float_info.min)
         if log is not None:
             assert math.isfinite(log) and abs(log - expected_log) <= 1e-6
         if prop is None:
@@ -110,7 +117,7 @@ def main():
         "outside tolerance",
         Counter((k, g) for k, g, *_ in failures),
     )
-    assert not failures
+    assert not failures and checks == 140
 
 
 if __name__ == "__main__":

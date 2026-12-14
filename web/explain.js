@@ -487,6 +487,7 @@ const warnings={
   CONSTANT_RESPONSE_R2_UNDEFINED:"The response is constant, so R² is undefined.",
   INTERCEPT_EXTRAPOLATION:"Zero falls outside the observed predictor range.",
   NARROW_RANGE:"The predictor range is very narrow.",ROUNDED_TO_ZERO:"One nonzero estimate rounds to zero at six decimal places.",
+  LOG_ADJUSTED:"At least one adjusted probability is below the normal binary64 range. Use its natural logarithm.",
   MARGINAL_ONLY:"Each supplied interval belongs to its original test. Adjusted probabilities do not change its individual coverage.",
   ROUNDED_CORRELATION:"At least one nonperfect correlation rounds to the boundary. Inspect the measurements before interpreting the apparent fit.",
   WORKING_ORIGIN:"A common baseline was subtracted exactly during calculation. Inspect the working origin and differences before interpreting rounded locations.",

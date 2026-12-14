@@ -43,6 +43,8 @@ function earlierReplayWarning(r){
   return "";
 }
 function retiredMethod(id){
+  if(id==="bh@1.0.0")return {replacement:"bh@1.0.1",
+    reason:"Retired calculation. An extremely small adjusted probability could lose precision. Review the original family and dependence assumption before recalculating."};
   if(id==="describe@1.0.0"||id==="describe@1.0.1")return {replacement:"describe@1.0.2",
     reason:"Retired calculation. Rounding could change the interquartile range, raw median absolute deviation and which observations cross a fence. Review the source values before interpreting these flags."};
   if(id==="spearman@1.0.0")return {replacement:"spearman@1.0.1",
@@ -392,8 +394,10 @@ function estimateView(e,recipe,rows){
     '. Use adjusted probabilities for decisions within this family. '+(e.marginal?
       'Each supplied interval describes a single effect. These are marginal intervals without simultaneous coverage.':
       'No marginal intervals supplied.')+'</p>'+
-    resultTable(["Hypothesis","Original p","Adjusted p",...(e.marginal?["Supplied marginal 95% interval · "+e.marginal.unit]:[])],
-      e.ids.map((id,i)=>[id,String(e.raw[i]),String(e.adjusted[i]),...(e.marginal?[rangeText(e.marginal.bounds[i])]:[])]),1000);
+    (e.logAdjusted?'<p>For very small adjustments, read the natural log of the adjusted p. The probability is positive. Rounding it first could hide the difference between tests.</p>':"")+
+    resultTable(["Hypothesis","Original p","Adjusted p",...(e.logAdjusted?["Natural log of adjusted p"]:[]),...(e.marginal?["Supplied marginal 95% interval · "+e.marginal.unit]:[])],
+      e.ids.map((id,i)=>[id,String(e.raw[i]),e.adjusted[i]==null?"See log":String(e.adjusted[i]),
+        ...(e.logAdjusted?[e.logAdjusted[i]==null?"—":String(e.logAdjusted[i])]:[]),...(e.marginal?[rangeText(e.marginal.bounds[i])]:[])]),1000);
   if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
     "<p>Log values use the natural logarithm. A boundary zero is exact. Below the normal binary64 range, read the log value.</p>"+

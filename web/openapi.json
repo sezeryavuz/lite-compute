@@ -9842,7 +9842,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "bh@1.0.0"
+            "const": "bh@1.0.1"
           },
           "where": {
             "type": "array",
@@ -10852,6 +10852,7 @@
                   "anova@1.0.0",
                   "anova@1.0.1",
                   "anova@1.0.2",
+                  "bh@1.0.0",
                   "covariance@1.0.0",
                   "covariance@1.0.1",
                   "describe@1.0.0",

@@ -54,6 +54,7 @@ python3 tests/science/range_reference.py | cmp - tests/science/range.json
 python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-unequal.json
 "build/$target/python/bin/python3" -IB tests/science/check_ranks.py
 "build/$target/python/bin/python3" -IB tests/science/check_rank_order.py
+"build/$target/python/bin/python3" -IB tests/science/check_adjustments.py
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 "build/$target/python/bin/python3" -IB tests/maintenance/row_streams.py
 python3 -IB tests/science/accumulator.py

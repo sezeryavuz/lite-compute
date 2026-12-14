@@ -14,6 +14,7 @@ OMNIBUS = {"anova", "welch_anova", "kruskal", "tukey", "games_howell"}
 COMPARISONS = TWO_ARM | PAIRED | OMNIBUS | {"one"}
 MODELS = {"linear", "hc3"}
 REVISED = {
+    "bh",
     "profile",
     "dot",
     "mann_whitney",

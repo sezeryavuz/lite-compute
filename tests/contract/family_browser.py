@@ -6,9 +6,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from client import Client, service
-from domain import close, references
+from domain import close, col, method_id, references
 from families import ids, marginal, table, values
+from family_probabilities import compare, delta, specs
 from playwright.sync_api import expect, sync_playwright
+from unit_labels_browser import fit, open_page
+from unit_scale import column, floating
 
 
 def exercise(chrome, root):
@@ -83,6 +86,40 @@ def exercise(chrome, root):
     print("Six raw and adjusted probabilities with individually labelled 95% intervals passed at 320 px")
 
 
+def small(chrome, root):
+    fields = [column("prob"), col("low", "int64", unit="m"), col("high", "int64", unit="m")]
+    with service(root) as (host, code, _):
+        c = Client(host, code)
+        v = floating(c, fields, [(float(delta), -2, 0), (float(delta), -1, 1), (1, 0, 2)])
+        req = dict(specs(method_id("bh"), 3), marginal=marginal)
+        run = c.fit(v, req)
+        assert not compare(run, "bh", "half")
+    with service(root, False) as (host, code, _):
+        page, errors = open_page(chrome, host, code, 320, "Change of scale")
+        page.locator("#run0").press("Enter")
+        for width in (320, 1180):
+            if width == 1180:
+                page.set_viewport_size({"width": width, "height": 740})
+                page.emulate_media(color_scheme="light")
+            text = page.locator("main")
+            expect(text).to_contain_text("The probability is positive.")
+            expect(text).to_contain_text("below the normal binary64 range")
+            t = page.get_by_role("table").filter(has_text="Natural log of adjusted p")
+            expect(t.locator("tbody tr")).to_have_count(3)
+            for i, row in enumerate(t.locator("tbody tr").all()):
+                key, original, adjusted, logged, bounds = row.locator("td").all_text_contents()
+                assert key == "question" + str(i + 1) and bounds == f"{i - 2} to {i}"
+                if i < 2:
+                    assert float(original) == float(delta) and adjusted == "See log"
+                    assert float(logged) == run["result"]["estimates"]["logAdjusted"][i]
+                else:
+                    assert (original, adjusted, logged) == ("1", "1", "—")
+            fit(page)
+            assert not errors
+        page.close()
+    print("Tiny positive adjustments, ordinary p and supplied endpoints passed at both widths")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-family-") as tmp, sync_playwright() as pw:
         chrome = pw.chromium.launch(
@@ -90,5 +127,6 @@ if __name__ == "__main__":
         )
         try:
             exercise(chrome, Path(tmp) / "library")
+            small(chrome, Path(tmp) / "adjustments")
         finally:
             chrome.close()

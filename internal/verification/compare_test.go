@@ -19,6 +19,10 @@ func TestBounds(t *testing.T) {
 		{"residual", -2., -2. - 1e-10, true}, {"p", 1e-20, 1e-20 * math.Exp(0.99e-6), true},
 		{"p", 1e-20, 1e-20 * math.Exp(1.01e-6), false}, {"p", 1e-99, 0., false},
 		{"logP", -1e9, -1e9 - 1e-4, false}, {"adjusted", []any{1e-29}, []any{1e-31}, false},
+		{"logAdjusted", []any{nil, -744.}, []any{nil, -744. + 0.99e-6}, true},
+		{"logAdjusted", []any{-744., nil}, []any{-744. - 1.01e-6, nil}, false},
+		{"logAdjusted", []any{-744., nil}, []any{nil, nil}, false},
+		{"adjusted", []any{nil, 1.}, []any{math.SmallestNonzeroFloat64, 1.}, false},
 		{"n", 5., 5. + 1e-12, false}, {"record", 3., 3.00000000001, false},
 		{"unit", "m", "cm", false}, {"interval", []any{1.}, []any{1., 1.}, false},
 		{"estimate", nil, 0., false}, {"interval", []any{1., 2.}, []any{1., 2. + 1e-11}, true},
@@ -35,6 +39,21 @@ func TestBounds(t *testing.T) {
 		}
 	}
 }
+func TestLogAdjustedOrder(t *testing.T) {
+	report := ForRecipe(Map{"method": "bh@1.0.1"})
+	before := Map{"logAdjusted": []any{-744., nil}, "adjusted": []any{nil, 1.}}
+	after := Map{"logAdjusted": []any{nil, -744.}, "adjusted": []any{1., nil}}
+	report.Compare("estimates", before, after)
+	if report.Failed != 4 || report.Changed != 4 || len(report.Sample) != 4 {
+		t.Fatal(report)
+	}
+	for i, path := range []string{"adjusted/0", "adjusted/1", "logAdjusted/0", "logAdjusted/1"} {
+		if report.Sample[i]["path"] != "estimates/"+path || report.Sample[i]["within"] != false {
+			t.Fatal("unlabelled position change", report.Sample[i])
+		}
+	}
+}
+
 func TestCompareAllRows(t *testing.T) {
 	before := strings.Repeat("{\"residual\":0}\n", 100)
 	after := strings.Repeat("{\"residual\":1e-13}\n", 99) + "{\"residual\":1}\n"

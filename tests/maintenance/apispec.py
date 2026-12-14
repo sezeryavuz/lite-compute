@@ -115,12 +115,14 @@ def recipe_contract(schema):
         marginal=dict(lower="lo", upper="hi", level="0.95"),
     )
     recipe.validate(family)
+    recipe.validate(dict(family, method="bh@1.0.1", dependence="positive"))
     for bad in (
         dict(inputKind="simultaneous"),
         dict(hypotheses=["a", "a"]),
         dict(marginal=dict(lower="lo", upper="hi")),
         dict(marginal=dict(lower="lo", upper="hi", level=0.9)),
-        dict(method="bh@1.0.0"),
+        dict(method="bh@1.0.1"),
+        dict(method="bh@1.0.0", dependence="positive"),
     ):
         assert not recipe.is_valid({**family, **bad})
     normal = dict(

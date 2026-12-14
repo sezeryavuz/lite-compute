@@ -708,6 +708,25 @@ def omnibus(a):
     return probability(out, p, logp)
 
 
+def adjusted_tails(values):
+    """Return natural logs only where a BH result lies below the normal range."""
+    # Normal inputs cannot yield a subnormal candidate: m / rank >= 1.
+    # The subnormal values therefore occupy exactly the first len(order)
+    # ranks. Traverse from the last of those ranks, keeping the minimum
+    # as a rational. This also uses the last rank in each tied block.
+    order = sorted((i for i, p in enumerate(values) if p < MIN_NORMAL), key=values.__getitem__)
+    boundary = Fraction.from_float(MIN_NORMAL)
+    best = boundary
+    logs = {}
+    for j in range(len(order), 0, -1):
+        index = order[j - 1]
+        candidate = Fraction.from_float(float(values[index])) * len(values) / j
+        best = min(candidate, best)
+        if best < boundary:
+            logs[index] = math.log(best.numerator) - math.log(best.denominator)
+    return logs
+
+
 def adjust(a):
     r = a.r
     ids = r.get("hypotheses")
@@ -744,6 +763,15 @@ def adjust(a):
         criterion="FDR" if a.kind == "bh" else "family-wise error",
         intervals="marginal only",
     )
+    if a.kind == "bh" and (logs := adjusted_tails(v)):
+        # The two parallel fields use the declared hypothesis order. Never
+        # take a logarithm after the adjusted probability has been rounded.
+        result.update(
+            adjusted=[None if i in logs else p for i, p in enumerate(adjusted)],
+            logAdjusted=[logs.get(i) for i in range(a.n)],
+            tail="Below normal binary64 range",
+        )
+        a.warnings.append("LOG_ADJUSTED")
     if "inputKind" in r:
         result["inputKind"] = "ordinary"
     if "marginal" in r:

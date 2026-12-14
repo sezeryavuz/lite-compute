@@ -32,7 +32,7 @@ contracts studies motion interface allocation validation lifetimes slow_upload u
     populations design_rules membership recovery pressure activity reduced_limits retention_policy \
     components damage consumer receipt_checks aggregate_grants access replay exchange_check runtime_identity stages private_replay canary overview
 
-contracts estimators matrix families family_probabilities comparisons secondary rare_events subnormal unit_scale centres \
+contracts estimators matrix families family_probabilities family_replay comparisons secondary rare_events subnormal unit_scale centres \
     nearly_affine affine_limits contrast_bounds ordinal rank_balance rank_order models thresholds width math_checks \
     translation regression_scale order_statistics
 
