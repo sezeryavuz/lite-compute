@@ -106,7 +106,14 @@ def summarize(name, records):
         for key, limit in limits.get("C" if name == "C64" else name, {}).items()
         if timing[key]["p95"] > limit
     ]
-    if peaks["rss"] > MIB * {"A": 128, "B": 512, "legacy": 384, "C": 768, "C64": 768}.get(name, ceiling):
+    # A short peak can occur between samples. Neither the high-water mark
+    # of one process nor the sampled sum can rule out a larger tree peak.
+    # Either is enough to show a breach. Do not add peaks at different times.
+    # Spill studies already report the process ceiling separately below.
+    rss = peaks["rss"]
+    if name != "D":
+        rss = max(rss, peaks["processHighWater"], peaks["workerHighWater"])
+    if rss > MIB * {"A": 128, "B": 512, "legacy": 384, "C": 768, "C64": 768}.get(name, ceiling):
         failures.append("rss")
     if (profile == "small" or any("cgroupPeak" in r["peak"] for r in records)) and not all(
         0 < r["peak"].get("cgroupPeak", 0) <= ceiling * MIB for r in records
