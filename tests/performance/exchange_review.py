@@ -362,6 +362,10 @@ def review(directory):
     check_inconsistent_totals()
     execution_controls()
     paired = {
+        "d0c93c5": (
+            "f6d8f0b35957e3b3a0edf009d2a45d8118d7cb401a2d0d05bb2bfb6b5f5694ef",
+            "9a15c9500341a0d715848563fc107833498be7ccc7cc724a3d6bd68b9b70c088",
+        ),
         "4ed61ad": (
             "38fca06a0d9f9d0308acab5f3f23f0a6cc75b1c5c0ac26c15e85263cdabe2848",
             "26e90ae61c253cfcb5c664f9c43fc59cba14b752d8c8e132738ae64208d1f013",
@@ -391,7 +395,7 @@ def review(directory):
         for target, side in (("mac", "before"), ("linux", "after")):
             records = directory / f"run-{target}-{rev}.jsonl"
             if not records.exists():
-                assert rev not in {"4cfe54a", "a365502", "6b939a1"}
+                assert rev not in {"4cfe54a", "a365502", "6b939a1", "d0c93c5"}
                 continue
             rows = [json.loads(line) for line in records.read_bytes().splitlines()]
             for name, entry in studies.items():

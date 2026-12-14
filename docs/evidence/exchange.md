@@ -654,3 +654,40 @@ Both values again met the independent tolerance, with exact replay in
 each container. Cross-target bit equality failed. The [offline check](../../tests/maintenance/dispatch_observations.py)
 verifies [the captures](dispatch-f89b778.jsonl) against the earlier
 references and exercises 24 changes to the reports.
+
+## Replaying the timed builds in both directions
+
+At `d0c93c527de9ea90d5c073462efa43cab2d60363` the independently
+created [macOS exports](exchange-d0c93c5.json) and [Linux exports](return-d0c93c5.json)
+each carried Motion, Assay and Factorial. The two arm64 installations
+loaded the other's originals into fresh libraries and compared all
+parts. The environment differed first in all six cases. Motion
+and Assay matched exactly. Factorial matched **within tolerance**.
+Its 13 changed estimates out of 49 and 240,006 changed diagnostic
+fields out of 840,000 were identical to the [previous
+comparison](#a-second-two-way-replay). The counts refer to fields.
+The independent comparison read every one of the 120,007 diagnostic
+records across A–C in each direction. It also checked that all 77
+sampled pairs reversed, down to their binary64 encodings.
+
+We used the [paired procedure](#replaying-in-both-directions) with
+a loopback-only Linux guest. The local Docker service verifying Mac
+exports ran with one CPU and 1 GiB. Across 510 samples in 14.199 s,
+mean charged memory was 72,457,394 bytes and the cgroup peaked at
+179,326,976 bytes. Service CPU totaled 10.544 s from launch. Its
+client ran separately. The Linux client that created the return set
+shared its container limit with the service. Docker warned about
+separate swap controls. The guest had no active swap. Native macOS
+used local loopback and worker isolation on a network-capable host.
+
+The first return attempt stopped because the test directory lacked
+`web/openapi.json`. We restored the schema from the same source
+revision and started with a fresh library. A missing contract must
+stop the comparison, since the CPU target list comes from that file.
+No references or tolerances changed.
+
+Run `python3 -IB tests/performance/exchange_review.py` to verify both
+reports, their file hashes and the 15 altered return cases. It also
+matches the three numerical hashes to each of the 31 observations
+per study on each system in the [timing series](performance.md#six-studies-in-a-disconnected-arm64-container).
+The reports are unsigned and cover the synthetic inputs only.

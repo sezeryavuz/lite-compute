@@ -1406,3 +1406,26 @@ measurements, their file digests and the numerical comparison with
 the [timed series](performance.md#six-studies-in-a-disconnected-arm64-container).
 The browser files omit an empty verification state on a first run.
 They retain all replay states. These local tests did not deploy a service.
+
+### Seventeen additional checks on the timed build
+
+The [first image from the offline build](rebuild.md#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest)
+at `d0c93c5` passed all 17 scripts below. Each ran inside a fresh,
+read-only Linux arm64 container with networking disabled, one CPU,
+1 GiB of RAM, no Linux capabilities and a disposable temporary
+filesystem. The API checks used the separately verified test validator.
+Docker warned about swap controls on each invocation. We confirmed
+that the guest had no swap devices. These runs do not establish the
+effectiveness of an external swap control.
+
+| Area | Scripts in `tests/contract` |
+| --- | --- |
+| Numbers and table boundaries | `numeric_levels`, `selection_bounds`, `interpretation`, `text_bounds` |
+| Storage | `recovery`, `pressure`, `reduced_limits`, `retention_policy`, `damage`, `upload_crash` |
+| Simulated access | `provider_settings`, `provider_access`, `provider_quarantine`, `canary` |
+| Independent client | `interface`, `stages`, `exchange_check` |
+
+The client checked all 66 successful REST operations, the first
+change in each of three implementation layers and a final-row edit
+among 120,007 diagnostic records. The [two-way verification](exchange.md#replaying-the-timed-builds-in-both-directions)
+uses the same executable with independent exports.
