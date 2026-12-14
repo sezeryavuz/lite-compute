@@ -807,3 +807,55 @@ The client ran in each container alongside the service with the same
 one CPU and 1 GiB total. They used a temporary filesystem for independent
 libraries. Run the scripts from a [prepared checkout](../maintenance/implementation.md).
 The preceding measurements use the separate ext4 volume.
+
+## Recovery with two recorded execution environments
+
+The guest ran `3f331f1caa0b0aee4c0157413206577b4d13d608` with Docker
+image `5563ec9cba77c0f7bd4aab3eea6f4ac84a37ff6e7e66111702356dffeae59ee1`
+on arm64. The service used one CPU, a 1 GiB cgroup, no swap, a 1 GiB
+saved quota and an ext4 volume with 3,149,816 KiB initially available.
+All requests stayed in a disconnected namespace. The migration and
+rollback pair used `559e6dc` as the original build.
+
+| Trial | Ready s | Replacements or update s | Rollback s | Cgroup peak bytes | Mean bytes | CPU s / sampled s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-3f331f1.jsonl) | 0.653 | 0.922, 1.816 | 1.903 | 234,754,048 | 103,551,912 | 61.673 / 66.833 |
+| [REST with migration](hosted-3f331f1.jsonl) | 0.618 | 0.729, 2.486 | 1.959 | 272,211,968 | 112,495,149 | 81.583 / 87.065 |
+| [Browser](browser-current-3f331f1.jsonl) | 0.753 | 0.749 | 0.985 | 179,810,304 | 54,139,171 | 16.920 / 29.215 |
+| [Browser with migration](browser-upgrade-3f331f1.jsonl) | 0.777 | 0.834 | 0.906 | 167,534,592 | 52,848,252 | 17.965 / 29.265 |
+
+Run `python3 -B tests/performance/report.py docs/evidence/hosted*-3f331f1.jsonl docs/evidence/browser*-3f331f1.jsonl`.
+The 7,007 samples cover 14 service lifetimes. CPU time before the first
+sample per service adds 0.174 to 0.245 seconds per trial. The guest
+reported worker high water of 194,674,688 bytes, scratch 26,116,096,
+staging 20,545,536, SQLite journal 57,344 and objects 199,651,328.
+The maxima occurred at different times. The same-format backup included
+140,394,630 bytes and took 0.631 seconds. The separate migration verified
+101,506,861 bytes in 0.681 seconds.
+
+Both REST trials checked a 125,000-row design and rejected 125,001,
+tested 128 source columns, 32 design columns, 16 matrix columns and a
+million cells, and revalidated four interrupted jobs. Twenty duplicates
+left one active job and four queued. The slowest cancellation took
+6.76 ms to acknowledge and 19.43 ms to stop. Both trials reproduced
+all three studies after recovery.
+
+The current browser checked the pending library selection before
+recomputation and verified the reported targets afterwards. It reached
+export for all three studies in 13.655 s including startup. New and
+restored clients together received 23,435,692 response bytes and sent
+23,250,515 request bytes. The client on the earlier version took 14.764 s.
+Its corresponding totals were 23,049,568 and 3,370,672 bytes. Current
+replay uploads the reference diagnostic records. These are body sizes,
+excluding protocol overhead. No provider calls were charged. Both
+restored browser sessions obtained three exact matches with no reported
+errors. Peak client RSS including the driver was 1,103,593,472 bytes
+outside the service budget. Shared pages may count more than once.
+
+Separate read-only containers ran the [offline contracts](../../tests/contract)
+in the same image with their client sharing the 1 GiB service budget.
+`runtime_identity`, `interface`, `exchange_check`, `unit_labels`, `replay`,
+`stages`, `private_replay`, `access`, `aggregate_grants`, `components`, `canary`,
+`overview`, `changes`, `transform`, `damage`, `receipt_checks` and `consumer`
+passed. The [Mac transfer](exchange.md#a-separate-digest-for-each-execution)
+used a separate client and the same revision on both systems.

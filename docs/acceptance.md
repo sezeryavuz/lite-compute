@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Replacement and rollback with observed runtime settings | 3f331f1 | passed | [Linux arm64 recovery](evidence/disconnected.md#recovery-with-two-recorded-execution-environments). 14 service lifetimes, 7,007 samples, 4 interrupted jobs revalidated in each REST trial. Both browsers obtained three exact replays after rollback. No live deployment. |
 | Full exchange with execution settings | 3f331f1 | passed | [Ninth offline transfer](evidence/exchange.md#a-separate-digest-for-each-execution) from macOS arm64 to Linux arm64. All 97 estimates and 840,035 diagnostic fields compared from the two exports. Independent audit checked 704 sampled differences across nine trials. |
 | Disconnected contracts with observed BLAS settings | 3f331f1 | passed | 17 scripts in separate Linux arm64 containers with one CPU, a 1 GiB limit and no network. `runtime_identity` checked two NeoverseN1 labels, seven corrupt reports, restart and exact replay. All 65 REST operations validated. `damage` rejected 31 corrupt or unexpected cases. Both receipt clients passed. |
 | Spill after a warm-up below the pressure threshold | 3938a6b | passed | [31 new launches](evidence/performance.md#repeat-after-the-quiet-warm-up). Earlier reclaim, same dedicated parent on Linux arm64. Counter rose from 16,237 to 35,991. Every study checked, dense fits refused, scratch cleaned. Highest stage p95 26.383 s. No max or out-of-memory events. |
