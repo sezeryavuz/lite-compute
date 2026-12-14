@@ -12195,6 +12195,10 @@
           "effective": {
             "$ref": "#/components/schemas/Allowance"
           },
+          "usageKnown": {
+            "type": "boolean",
+            "description": "When false, accounting is unavailable. Provider requests are blocked. Usage, capacity, localRemaining and earliestMs are empty objects. No remaining balance or reset time can be inferred."
+          },
           "usage": {
             "type": "object",
             "additionalProperties": true
@@ -12220,6 +12224,7 @@
           "simulated",
           "allowed",
           "connected",
+          "usageKnown",
           "effective",
           "localRemaining",
           "payable",

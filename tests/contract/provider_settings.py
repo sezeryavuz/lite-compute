@@ -1,11 +1,13 @@
 """Settings accept only an explicit whole replacement within JSON precision."""
 
 # SPDX-License-Identifier: Apache-2.0
+import sqlite3
 import tempfile
 from pathlib import Path
 
 from client import service
 from interface import Checked
+from motion import check, raw, recipe, schema
 
 profile = "/settings/providers"
 put = profile + "/zenodo/limits"
@@ -47,6 +49,23 @@ def main():
             after = c.get(profile)
             assert after["requested"] == approved and after["usage"] == before["usage"]
             assert not after["connected"] and not after["allowed"]
+        with sqlite3.connect(root / "catalog.sqlite") as db:
+            db.execute("INSERT INTO ledger VALUES ('sample','zenodo','file','',0,-1,'TRANSFER')")
+        with service(root, fresh=False, extra=["--simulate-providers"]) as (host, code, _):
+            c = Checked(host, code)
+            state = c.get(profile)
+            assert state["reason"] == "LEDGER" and not state["allowed"] and not state["connected"]
+            assert state["usageKnown"] is False and state["providerRemaining"] == "unknown"
+            assert all(state[k] == {} for k in ("localRemaining", "capacity", "usage", "earliestMs"))
+            assert set(state["blocked"].values()) == {"LEDGER"} and state["payable"] == 0
+            refused = c.post(profile + "/zenodo/connect", dict(confirm=True), expected=422)
+            assert refused["error"]["code"] == "LEDGER"
+            v = c.upload(c.dataset("Local study"), raw, schema)
+            fit = c.fit(v, recipe)
+            check(v, fit, 0)
+            assert c.replay(v, c.export(fit))["verification"]["state"] == "exact match"
+            assert c.get(profile)["reason"] == "LEDGER"
+        print("Unverified accounting gives no allowance or reset, local replay passed")
     print("38 malformed preference replacements refused, exact upper value reopened within ceilings")
 
 

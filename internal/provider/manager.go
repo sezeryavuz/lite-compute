@@ -143,6 +143,9 @@ func (p *Manager) Connect(id string, expires int64, handle string, key []byte) (
 		len(key) == 0 && handle != "" {
 		return nil, Fail("PROFILE", "Check owner, handle, session and supported access class.")
 	}
+	if _, err := count(p.st.DB, "zenodo", "", p.now().UnixMilli()); err != nil {
+		return nil, Fail("LEDGER", "Review provider accounting before connecting.")
+	}
 	p.clear()
 	p.current = session{id: id, expiry: expires, generation: ID()}
 	p.current.ctx, p.current.cancel = context.WithCancel(context.Background())
@@ -227,9 +230,27 @@ func (p *Manager) Status(id string) Map {
 		"localRemaining":    Map{"metadata": max(0, effective.Metadata-used.Metadata), "files": max(0, effective.Transfers-used.Files), "bytes": max(0, effective.Bytes-used.Bytes)},
 		"providerRemaining": "unknown", "currency": "USD", "payable": 0, "persistence": false, "cache": "off",
 		"lastCode": p.last, "lastAt": p.lastAt, "revision": p.revision(), "windows": Map{"globalMinute": 48, "globalHour": 1600, "searchMinute": 24, "searchPaceMs": 2500, "globalPaceMs": 1250}}
-	data["capacity"] = dimensions(effective, p.requested, p.operator, used)
+	data["usageKnown"] = e == nil
 	data["nowMs"] = now.UnixMilli()
 	next, reasons := Map{}, Map{}
+	data["earliestMs"] = next
+	data["blocked"] = reasons
+	if connected {
+		data["handle"] = p.current.handle
+		data["expires"] = p.current.expiry
+		data["credential"] = len(p.current.key) > 0
+	}
+	if e != nil {
+		// Do not present a failed or partial read as a fresh allowance.
+		// Keep disconnect and deletion available to a connected owner.
+		data["allowed"] = false
+		data["usage"], data["localRemaining"], data["capacity"] = Map{}, Map{}, Map{}
+		for _, op := range p.profile.Operations {
+			reasons[op] = "LEDGER"
+		}
+		return data
+	}
+	data["capacity"] = dimensions(effective, p.requested, p.operator, used)
 	for _, op := range p.profile.Operations {
 		next[op] = used.eligibleTime(effective, op, now.UnixMilli())
 		f := budget(effective, used, event{Op: op, Provider: "zenodo", Bytes: 1}, now.UnixMilli())
@@ -246,15 +267,10 @@ func (p *Manager) Status(id string) Map {
 			reasons[op] = ""
 		}
 	}
-	data["earliestMs"] = next
-	data["blocked"] = reasons
 	if used.Feedback.Known {
 		data["providerRemaining"] = used.Feedback.Remaining
 	}
 	if connected {
-		data["handle"] = p.current.handle
-		data["expires"] = p.current.expiry
-		data["credential"] = len(p.current.key) > 0
 		if len(p.current.key) > 0 {
 			for _, op := range []string{"search", "lookup", "file"} {
 				reasons[op] = "SYNTHETIC_TEST_ONLY"

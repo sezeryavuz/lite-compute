@@ -136,6 +136,28 @@ A malformed start blocks new sends. An unresolved reservation after
 interruption keeps its full debit for a new rolling day from recovery.
 If a recorded time is later, the service requires the clock to catch up.
 
+The [storage checks](../../internal/provider/damaged_test.go) validate
+the complete ledger before authorizing a request or writing recovery
+controls. Invalid timestamps, negative bytes, payloads charged to metadata,
+an empty reservation or a damaged or orphaned dispatch time stop provider
+use. The owner sees `LEDGER`. Preserve the original catalogue and the
+latest controls. Do not delete rows, guess when a request ended or retry
+with a new key. Restore a verified snapshot and controls in isolation.
+The local catalogue and offline studies remain usable when the problem is
+confined to provider accounting.
+
+[Restore](../../internal/catalog/provider_test.go) rejects conflicting
+amounts, times or other fields for the same settled reservation. An
+interrupted file retains the full reservation from the later of the
+recorded time and recovery. The pause starts at millisecond precision.
+[A separate exercise](../../internal/provider/provider_restore_test.go)
+combines an earlier 64 MiB charge with a later 13-byte interruption.
+The latest controls lack the later dispatch time. They preserve settlement
+and add ten minutes to the rolling byte window. The service refuses the
+first byte at one millisecond before release and admits the exact
+remaining amount at release. The test uses synthetic counters and no
+external connection.
+
 Repeated headers and overlapping responses use the smallest allowance
 through the latest reset. If a response increases the limit or reports
 only a later reset during an active window, we cannot tell which shared

@@ -38,7 +38,10 @@ const preferenceNames={paceMs:"Minimum start interval (ms)",concurrent:"Requests
 const poolNames={metadata:"Metadata attempts",transfers:"File attempts",bytes:"File bytes",concurrency:"In flight",
   paceMs:"Pace (ms)",pageSize:"Results per page",searchAttempts:"Per search",cacheMiB:"Cache MiB",cacheHours:"Cache hours"};
 
+const missingUsage="Usage is unknown. Provider requests are blocked until accounting can be verified.";
 function publicRequests(p){
+  if(!p.usageKnown)return p.connected?'<p>Disconnect to clear this session and its credentials.</p>'+
+    button("disconnect","Disconnect")+(p.handle?button("remove","Delete token"):""):"";
   if(!p.connected)return p.allowed?button("connect","Enable for this session",true):
     '<p>Public reads are unavailable under the current policy.</p>';
   return '<p>Session expires · '+utcStamp(p.expires*1000)+'</p>'+
@@ -57,6 +60,9 @@ function publicRequests(p){
       button("lookup","Preview record"));
 }
 function budgetFigures(p){
+  if(!p.usageKnown)return '<h2>Provider accounting</h2><p class="notice" role="status">'+missingUsage+'</p>'+
+    '<p>Local files and studies remain available. Preserve the library and recovery controls. Ask the operator to check the ledger and disk space before reconnecting.</p>'+
+    details("Configured limits",{requested:p.requested,operator:p.operator,effective:p.effective});
   const u=p.usage;
   const rows=["metadata","transfers","bytes"].map(k=>{
     const x=p.capacity[k];
@@ -108,7 +114,7 @@ async function settings(receipt=null){
       '<p>Only explicit tests, public search words, record IDs and approved file requests can leave this installation. Zenodo sees the IP address and product name. Use only for permitted non-military purposes.</p>')+
     '<p>Policy reviewed '+esc(p.reviewed)+' · '+esc(p.profile)+'. Check file rights separately. No account or key is needed for a public read.</p>'+
     publicRequests(p)+'<div id="confirmRemote"></div>')+
-    (p.simulated?panel('<h2>Synthetic credential test</h2><p>Use a generated fake value only. Host operators can observe process memory. Session storage expires on sign-out or restart. Disconnect locally and revoke real grants separately at the provider.</p>'+
+    (p.simulated&&p.usageKnown?panel('<h2>Synthetic credential test</h2><p>Use a generated fake value only. Host operators can observe process memory. Session storage expires on sign-out or restart. Disconnect locally and revoke real grants separately at the provider.</p>'+
       '<p>'+(p.credential?"Configured · masked":"No credential stored")+'</p>'+
       label("Synthetic token",'<input type="password" id="secret" autocomplete="off" spellcheck="false" minlength="16" maxlength="512">')+
       '<div class="actions">'+button("credential",p.credential?"Replace token":"Add fake token")+
@@ -120,7 +126,7 @@ async function settings(receipt=null){
   if($("#connect"))bind("#connect",()=>refresh(post(zen+"/connect",{confirm:true})));
   if(p.connected){
     bind("#disconnect",()=>refresh(post(zen+"/disconnect")));
-    bind("#test",()=>previewRemote({operation:"test"}));
+    if($("#test"))bind("#test",()=>previewRemote({operation:"test"}));
     if($("#find")){
       bind("#find",()=>{
         const action={operation:"search",term:inputText("term"),page:1,size:p.effective.pageSize};
@@ -134,14 +140,14 @@ async function settings(receipt=null){
       bind("#lookup",()=>previewRemote({operation:"lookup",recordId:inputText("recordNumber")}));
     }
   }
-  if(p.simulated){
+  if(p.simulated&&p.usageKnown){
     bind("#cancelEntry",()=>{$("#secret").value="";$("#secret").focus()});
     bind("#credential",async()=>{
       const input=$("#secret"),secret=input.value;input.value="";
       await refresh(api(zen+"/credentials"+(p.handle?"/"+p.handle:""),p.handle?"PUT":"POST",{secret}));
     });
-    if(p.handle)bind("#remove",()=>refresh(api(zen+"/credentials/"+p.handle,"DELETE")));
   }
+  if(p.handle)bind("#remove",()=>refresh(api(zen+"/credentials/"+p.handle,"DELETE")));
   const edits=$("#limitEdits"),review=$("#resetPreview"),message=$("#limitStatus");
   const clearReview=()=>{review.replaceChildren();message.textContent=""};
   edits.addEventListener("input",clearReview);
@@ -161,9 +167,9 @@ async function settings(receipt=null){
     const q=await get("/settings/providers");
     if(!el.isConnected)return;
     // Keep a pending review available while checking local capacity.
-    if(q.revision!==p.revision){await settings();return}
+    if(q.revision!==p.revision||q.usageKnown!==p.usageKnown){await settings();return}
     $("#budgetFigures").innerHTML=budgetFigures(q);
-    $("#budgetCheck").textContent=q.localRemaining.metadata+" metadata attempts, "+q.localRemaining.files+" transfers and "+humanBytes(q.localRemaining.bytes)+" remaining. "+q.usage.pending+" in flight.";
+    $("#budgetCheck").textContent=!q.usageKnown?missingUsage:q.localRemaining.metadata+" metadata attempts, "+q.localRemaining.files+" transfers and "+humanBytes(q.localRemaining.bytes)+" remaining. "+q.usage.pending+" in flight.";
   }));
   bind("#apply",editing(async()=>{
     const prefs={};

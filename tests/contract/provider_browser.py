@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise write-only synthetic credentials, session revocation and offline settings."""
 
+import sqlite3
 import time
 from base64 import b64encode
 from pathlib import Path
@@ -100,12 +101,43 @@ def run():
             page.locator("#exit").click()
             expect(page.locator("#pair")).to_be_visible()
             storage()
+        page.close()
+        assert not any(x.startswith("http") and urlsplit(x).netloc != host for x in captures)
+        # Damage only the stopped temporary fixture. Its owner can still
+        # inspect configured ceilings and work locally, without a false balance.
+        with sqlite3.connect(root / "catalog.sqlite") as db:
+            assert db.execute("UPDATE ledger SET time=0").rowcount > 0
+        with service(root, fresh=False, extra=["--simulate-providers"]) as (host, code, _):
+            blocked = browser.new_page(viewport={"width": 320, "height": 720})
+            blocked.set_default_timeout(6500)
+            attempted = []
+
+            def only_local(route):
+                u = urlsplit(route.request.url)
+                if u.netloc != host or "/providers/" in u.path:
+                    attempted.append(u.path)
+                    route.abort()
+                else:
+                    route.continue_()
+
+            blocked.route("**/*", only_local)
+            blocked.goto("http://" + host + "/")
+            blocked.get_by_label("Owner code").fill(code)
+            blocked.keyboard.press("Enter")
+            blocked.locator("#settings").click()
+            warning = blocked.locator("#budgetFigures")
+            expect(warning).to_contain_text("Usage is unknown")
+            expect(warning).not_to_contain_text("attempts left")
+            expect(blocked.locator("#connect,#test,#secret,#find,#send")).to_have_count(0)
+            blocked.get_by_role("button", name="Refresh local usage").press("Enter")
+            expect(blocked.locator("#budgetCheck")).to_contain_text("Usage is unknown")
+            assert blocked.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not attempted
         browser.close()
         for f in root.rglob("*"):
             if f.is_file():
                 assert all(x.encode() not in f.read_bytes() for x in (canary, encoded))
         assert all(canary[:10] not in s and encoded not in s for s in captures)
-        assert not any(x.startswith("http") and urlsplit(x).netloc != host for x in captures)
         print("synthetic browser canary and local request boundary passed")
 
 

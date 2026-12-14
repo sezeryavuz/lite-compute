@@ -69,3 +69,44 @@ func TestMalformedDebits(t *testing.T) {
 		})
 	}
 }
+
+func TestUnknownUsageStillAllowsCredentialRemoval(t *testing.T) {
+	p, now := setup(t)
+	result, f := p.Connect("owner", now.Unix()+600, "", []byte(ID()+ID()))
+	if f != nil {
+		t.Fatal(f)
+	}
+	handle := result["handle"].(string)
+	secret := p.current.key
+	if _, err := p.st.DB.Exec("INSERT INTO ledger VALUES(?, 'zenodo','file','',?,-1,'TRANSFER')", ID(), now.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	status := p.Status("owner")
+	if status["reason"] != "LEDGER" || status["usageKnown"] != false || status["allowed"] != false || status["handle"] != handle {
+		t.Fatal("unusable recovery state")
+	}
+	for _, key := range []string{"earliestMs", "capacity", "usage", "localRemaining"} {
+		if len(status[key].(Map)) != 0 {
+			t.Errorf("inferred %s from unreliable counters", key)
+		}
+	}
+	for op, reason := range status["blocked"].(Map) {
+		if reason != "LEDGER" {
+			t.Errorf("wrong refusal for %s", op)
+		}
+	}
+	if _, f := p.Connect("owner", now.Unix()+600, handle, []byte(ID()+ID())); f == nil || f.Code != "LEDGER" {
+		t.Fatal("replacement allowed with unknown usage", f)
+	}
+	if !p.Remove("owner", handle) {
+		t.Fatal("cannot delete credential with unknown usage")
+	}
+	for _, b := range secret {
+		if b != 0 {
+			t.Fatal("retained credential bytes")
+		}
+	}
+	if _, f := p.Connect("owner", now.Unix()+600, "", nil); f == nil || f.Code != "LEDGER" {
+		t.Fatal("reconnected with unknown usage", f)
+	}
+}

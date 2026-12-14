@@ -536,6 +536,19 @@ exclude the queue wait. Elapsed times are in whole milliseconds. Reading
 storage or previewing cleanup contributes no event. Use the independent
 provider ledger to check billable units and remaining capacity.
 
+### Provider accounting errors
+
+An owner can inspect `GET /api/v1/settings/providers` offline. Read
+`usageKnown` before interpreting any balances. With `reason` equal
+to `LEDGER` the service cannot verify usage. The response sets
+`usageKnown` and `allowed` to false. Usage, capacity, local balances
+and release times are empty objects. An empty balance has no numerical
+meaning. The policy itself remains available. Stop all requests, keep
+the catalogue and controls, and follow the [accounting recovery
+guide](operations/providers.md#free-use-controls). Session disconnect
+and credential removal remain available. Offline imports and replays
+do not draw from a provider allowance.
+
 ## Reconcile failures
 
 Keep the key, request bytes, confirmation headers and target together in
