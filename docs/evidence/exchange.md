@@ -1,6 +1,6 @@
 # Replaying synthetic exports across systems
 
-Seven trials moved full exports from macOS arm64 into a fresh Linux arm64
+Eight trials moved full exports from macOS arm64 into a fresh Linux arm64
 library. The Linux client and service ran inside a disconnected network
 namespace in a separate virtual machine. Both machines used one numerical
 thread and the same dependency versions. The operating systems, BLAS
@@ -18,6 +18,7 @@ the source and transfer. It does not establish authorship.
 | [4cfe54a](exchange-4cfe54a.json) | `3476271ae492d8773a7c9b114a0997c2b8911a31fff1c01e48efce6d6fb3b3dc` | Exact | Exact | Within tolerance |
 | [050a1eb](exchange-050a1eb.json) | `401563411fe6ecd062ee21bb49256af1b8196819fe95658348d938df5fc6bcd0` | Exact | Exact | Within tolerance |
 | [8463f08](exchange-8463f08.json) | `767c88a51e42c51b0f765be22080e15eb5c8f36de3a22e661d7d51b72a9705db` | Exact | Exact | Within tolerance |
+| [796909d](exchange-796909d.json) | `f7c57a63b2de688db3d84b3e08dda93d7f72a42dab674c4a15afd5e1c0b347db` | Exact | Exact | Within tolerance |
 
 The first harness was committed at `e05c499`. The second ran at `a365502`.
 The third repeated the transfer after the [large baseline correction](../methods/translation.md).
@@ -45,26 +46,27 @@ bytes and 56.688 seconds including verification under concurrent load.
 [Repeated timings](performance.md#repeated-fits-after-reducing-input-copies)
 give the separate results on the two platforms.
 
-The last two trials exported the recomputed result back out of the
+The last three trials exported the recomputed result back out of the
 destination library. The independent client checked both sides from the
 full exports. Motion retained all 22 estimate fields, Assay all 26 estimate
 and 35 diagnostic fields. Factorial had 13 differences in 49 estimate
-fields and 240,006 in 840,000 diagnostic fields on each transfer. Both
+fields and 240,006 in 840,000 diagnostic fields on each transfer. All three
 checks agreed with the reported totals and the original tolerances.
-The service cgroup recorded 177,250,304 bytes over 17.301 s at `050a1eb`
-and 233,717,760 bytes over 15.840 s at `8463f08`. The client shared the
+The service cgroup recorded 177,250,304 bytes over 17.301 s at `050a1eb`,
+233,717,760 bytes over 15.840 s at `8463f08` and 182,525,952 bytes over
+12.655 s at `796909d`. The client shared the
 network namespace and had a separate memory budget.
 
 ## Independent checks
 
 The [offline audit](../../tests/performance/exchange_review.py) recalculates
 the decision for each **recorded example** using decimal arithmetic on
-the unrounded binary64 inputs. It checked 550 examples across the seven
-trials, including 396 from the first five. The historical reports provide totals, not every changed
-measurement. The audit checks the earlier failure explicitly and
-rejects inconsistent examples. On `a365502` and `4cfe54a` it also
+the unrounded binary64 inputs. It checked 627 examples across the eight
+trials, including 396 from the first five. The reports include totals and selected
+examples. The audit checks the earlier failure explicitly and
+rejects inconsistent examples. On `a365502`, `4cfe54a` and `8463f08` it also
 compares the source and destination core digests with the warm-up and
-each of 30 timed repeats on each platform. That covers 372 digests.
+each of 30 timed repeats on each platform. That covers 558 digests.
 
 Starting with `90e1d95` the [offline review](../../tests/performance/exchange_review.py)
 also checks that each sampled field belongs to the corresponding study,
@@ -102,11 +104,31 @@ It contains three result files, seven Assay diagnostics and the values
 needed to reconstruct 120,000 Factorial records. It carries no runtime
 files or credentials. All inputs are synthetic. The [test client](../../tests/performance/portability.py)
 reads the old and new results, verifies each against the independent
-checks, requires unchanged input, masks, methods, recipe and warnings,
+checks, requires unchanged input, masks and warnings, verifies the
+exact method and recipe digests for both versions,
 then compares all 97 estimate and 840,035 diagnostic fields. Changed
 measurements must meet the [original limits](../methods/precision.md).
 It prints counts and maximum absolute changes for each affected field.
 A digest difference alone cannot explain whether a result is acceptable.
+
+### Expected version changes
+
+After the [regression update](../methods/regression-units.md), the
+earlier test stopped at Assay. Welch had the same recipe but a new
+digest for its shared numerical worker. Factorial also moved from
+`linear@1.0.3` to `linear@1.0.4`. Motion retained its exact method.
+The [independent check](../../tests/performance/study_identity.py)
+at `3a5bcb2` reconstructs the old and new recipe and method hashes for
+each case. It requires the new source digest from 20 worker files and
+the runtime lock. It rejects 21 deliberate substitutions, including a
+change to the missing-value policy. Run it with
+`python3 -IB tests/performance/study_identity.py`.
+
+The `796909d` results on macOS retained every historical estimate and
+diagnostic value. The Linux arm64 results had the same differences as
+the new cross-platform transfer above. The comparison with the older
+files is an independent audit. Running a new method with a historical
+recipe still requires explicit review.
 
 Run `exchange_check.py` as above. It also compares two complete fresh
 exports with each other. The comparison to the historical sample covers

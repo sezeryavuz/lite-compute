@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Historical method and recipe transitions on Linux arm64 | 796909d | passed | [Independent client](evidence/exchange.md#expected-version-changes) at 3a5bcb2. Twenty-one source bindings verified separately. The container checked 120,007 rows and refused a changed last record. |
+| Cross-system replay after the regression scale correction | 796909d | passed | [macOS to Linux arm64](evidence/exchange-796909d.json). Motion and Assay exact. Factorial had 13 changed estimate fields and 240,006 changed diagnostic fields within the fixed rules. Service cgroup peak 182,525,952 bytes. |
 | Two disconnected REST paths after regression scaling | 796909d | passed | [Same format and migration](evidence/disconnected.md#replacement-after-the-regression-scale-correction) from 559e6dc. Eight service lifetimes. Peak 260,988,928 bytes. All A–C replays, capacity, interruption and cancellation checks passed. |
 | Two disconnected browser paths after regression scaling | 796909d | passed | Six service lifetimes with and without migration. Exact A–C replays, no provider charge, 13.925 s and 13.432 s through export. Browser plus driver peak 1,095,917,568 bytes outside service. |
 | One GiB recovery after the regression scale update | 796909d | passed | [Native macOS](evidence/performance.md#recovering-earlier-regression-studies) from 559e6dc with 3a5bcb2. All 11 versions, withdrawal and three earlier studies verified after a 46.071 s update and rollback. |
