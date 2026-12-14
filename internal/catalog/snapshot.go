@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 	"golang.org/x/sys/unix"
@@ -103,6 +104,9 @@ func (s *Store) ExportControls(file string) (string, error) {
 	}
 	c := Controls{Library: id, Time: Now()}
 	e = s.Tx(func(tx *sql.Tx) error {
+		if err := CheckProviderDebits(tx); err != nil {
+			return err
+		}
 		read := func(q string, scan func(*sql.Rows) error) error {
 			r, e := tx.Query(q)
 			if e != nil {
@@ -371,14 +375,32 @@ func (s *Store) reconcile(c Controls) error {
 			}
 		}
 		for _, x := range c.Ledger {
-			if _, e := tx.Exec("INSERT OR IGNORE INTO ledger VALUES(?,?,?,?,?,?,?)", x.ID, x.Provider, x.Op, x.Search, x.Time, x.Bytes, x.State); e != nil {
+			r, e := tx.Exec("INSERT INTO ledger VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", x.ID, x.Provider, x.Op, x.Search, x.Time, x.Bytes, x.State)
+			if e != nil {
 				return e
 			}
+			n, e := r.RowsAffected()
+			if e != nil {
+				return e
+			}
+			if n == 0 {
+				// The drained snapshot contains only immutable final debits.
+				// Two different amounts or times cannot share a reservation.
+				var old debit
+				err := tx.QueryRow("SELECT * FROM ledger WHERE id=?", x.ID).Scan(&old.ID, &old.Provider, &old.Op, &old.Search, &old.Time, &old.Bytes, &old.State)
+				if err != nil || old != x {
+					return ErrStorage
+				}
+			}
 		}
-		if _, e := tx.Exec("UPDATE ledger SET state='uncertain' WHERE state='pending'"); e != nil {
+		if err := CheckProviderDebits(tx); err != nil {
+			return err
+		}
+		recovered := time.Now().UnixMilli()
+		if _, e := tx.Exec("UPDATE ledger SET state='uncertain',time=max(time,?) WHERE state='pending'", recovered); e != nil {
 			return e
 		}
-		for _, x := range append(c.Pauses, cooldown{"*", (Now() + 86400) * 1000, 0}) {
+		for _, x := range append(c.Pauses, cooldown{"*", recovered + 86400000, 0}) {
 			if _, e := tx.Exec(`INSERT INTO cooldown VALUES(?,?,?) ON CONFLICT(bucket) DO UPDATE SET until_ms=max(until_ms,excluded.until_ms),strikes=max(strikes,excluded.strikes)`, x.Bucket, x.Until, x.Strikes); e != nil {
 				return e
 			}

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
@@ -99,6 +100,9 @@ const debitTimes = `WITH debits AS (
 
 func count(q query, provider, search string, now int64) (usage, error) {
 	var u usage
+	if e := catalog.CheckProviderDebits(q); e != nil {
+		return u, e
+	}
 	e := q.QueryRow(debitTimes+`SELECT count(*) FILTER(WHERE op!='file' AND time>?),
  count(*) FILTER(WHERE op='file' AND time>?),
  coalesce(sum(bytes) FILTER(WHERE payload>?),0),

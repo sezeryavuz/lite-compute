@@ -94,7 +94,9 @@ func New(st *catalog.Store, enable, simulate bool, ceilings ...Allowance) (*Mana
 	}
 	// A pending dispatch may have happened after a slow reservation. Charge
 	// the full reservation from recovery unless its recorded time is later.
-	_, e := st.DB.Exec("UPDATE ledger SET state='uncertain',time=max(time,?) WHERE state='pending'", p.now().UnixMilli())
+	// Never repair a missing or impossible timestamp on startup. Keep the
+	// damaged row visible to accounting so the provider remains blocked.
+	_, e := st.DB.Exec("UPDATE ledger SET state='uncertain',time=max(time,?) WHERE state='pending' AND time BETWEEN 1 AND ?", p.now().UnixMilli(), LastProviderTime)
 	return p, e
 }
 
