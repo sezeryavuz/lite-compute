@@ -171,6 +171,37 @@ def incomplete(c, page):
         "Successful replay remained inspectable during a busy comparison. Manual failure cleared the previous comparison."
     )
 
+    # Issue an automatic comparison for a second replay. While its
+    # response is held, select a different saved fit explicitly.
+    changed = c.fit(c.upload(d, raw.replace(b"4,8", b"4,9"), schema, parent=v["id"]), recipe)
+    enter(page, "Replay here")
+    hold(page, "GET", "/compare")
+    submit(page, "#localReplay")
+    ready(page)
+    expect(page.locator("main")).to_contain_text("Fresh replay · exact match")
+    expect(page.locator("#comparison")).to_contain_text("Checking the saved reference")
+    enter(page, "Compare runs")
+    reference = page.locator("#reference")
+    reference.select_option(changed["id"])
+    enter(page, "Compare with current")
+    expect(detail).to_contain_text("Slope changed from 2.2 to 2 m/s")
+    restore(page)
+    expect(reference).to_have_value(changed["id"])
+    expect(detail).to_contain_text("Slope changed from 2.2 to 2 m/s")
+
+    # Changing a choice and changing it back is still a new decision.
+    hold(page, "GET", "/compare")
+    submit(page, "#checkDifference")
+    ready(page)
+    reference.select_option(r["id"])
+    reference.select_option(changed["id"])
+    restore(page)
+    expect(detail).to_be_empty()
+    enter(page, "Compare with current")
+    expect(detail).to_contain_text("Slope changed from 2.2 to 2 m/s")
+    narrow(page)
+    print("Manual reference and repeated choice protected from late automatic and manual replies")
+
 
 def grants(c, page):
     d = c.dataset("Shared example", example)

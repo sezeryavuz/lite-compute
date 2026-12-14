@@ -420,14 +420,11 @@ async function result(r,d,v,fresh=false){
   const outcome=inputHold?preparationNotice(r,v):historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
     match&&!held&&!levelHold?'<p class="'+(match.state==="exact match"&&!match.environmentChanged?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
-  const comparisonTables=[];
-  let change="",comparison,referenceID;
+  let referenceID;
   // Opening a saved result should not scan two files or imply that the
   // last item viewed was its intended reference. Offer a direct choice.
   if(fresh&&previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
     referenceID=previous.id;
-    comparison=await requestComparison(referenceID,r.id);
-    change=explainDifference(comparison,comparisonTables);
   }
   const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
   const available=selectedMethods.has(r.recipe.method);
@@ -451,19 +448,17 @@ async function result(r,d,v,fresh=false){
     (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
     (r.recipe.family?'<p>Hypothesis family · '+esc(r.recipe.family)+'</p>':"")+
-    '<div id="comparison">'+change+'</div><div class="split"><div>'+
+    '<div id="comparison"></div><div class="split"><div>'+
     panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(visibleTerm(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
       membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+
       libraryReport(r.environment?.blasTargets)+details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(r));
-  attachFitComparison($("#comparison"),comparison);
-  attachEvaluationChanges($("#comparison"),comparison,referenceID,r);
   const openRecord=attachObservations(v,r);
   attachDiagnosticOverview(r,openRecord);
   attachAssociation(r);
-  attachCountTables([...countTables(e,r.recipe),...comparisonTables]);
+  attachCountTables(countTables(e,r.recipe));
   attachCoefficientFocus(e);
   bind("#compareRuns",()=>selectReference(r));
   bind("#reopen",()=>versions(d));
@@ -491,4 +486,5 @@ async function result(r,d,v,fresh=false){
     bind("#localReplay",async()=>wait(await post(path,{},tag),d,v));
   });
   if($("#correct"))bind("#correct",()=>motion(d,v));
+  if(referenceID)await loadComparison($("#comparison"),referenceID,r,true);
 }

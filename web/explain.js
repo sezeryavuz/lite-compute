@@ -542,8 +542,39 @@ function explainDifference(diff,tables=[]){
         layers.map(k=>'<li>'+esc(reason(k))+'</li>').join("")+'</ol></details>':"")+
     details("Compare all layers",diff));
 }
+// A comparison is a separate read. Display the completed calculation
+// before requesting it, and discard replies to a superseded choice.
+async function loadComparison(target,reference,current,automatic=false){
+  const slot=document.createElement("div");
+  slot.innerHTML='<p role="status">Checking the saved reference and current run…</p>';
+  target.replaceChildren(slot);
+  try{
+    const diff=await requestComparison(reference,current.id);
+    if(!slot.isConnected)return;
+    const tables=[];
+    slot.innerHTML=explainDifference(diff,tables);
+    attachCountTables(tables);
+    attachFitComparison(slot,diff);
+    attachEvaluationChanges(slot,diff,reference,current);
+    if(!automatic)target.scrollIntoView({block:"nearest"});
+  }catch(err){
+    if(!slot.isConnected||err.abandoned)return;
+    target.replaceChildren();
+    if(!automatic)throw err;
+    const notice=document.createElement("p");
+    notice.className="notice";
+    notice.setAttribute("role","status");
+    notice.textContent="Comparison unavailable. The result is saved. "+
+      (err.status===429?"The library is busy. Use Compare runs to retry.":
+       "Check access to both runs before choosing a reference.");
+    target.append(notice);
+  }
+}
+
 async function selectReference(r,offset=0){
   const box=$("#comparison");
+  // Choosing manually retires any automatic comparison still in flight.
+  box.replaceChildren();
   const {items}=await get("/runs?dataset="+r.dataset+"&offset="+offset+"&limit=11");
   if(!box.isConnected)return;
   const rows=items.slice(0,10).filter(x=>x.id!==r.id);
@@ -555,17 +586,7 @@ async function selectReference(r,offset=0){
   if(!rows.length)return;
   const reference=$("#reference"),target=$("#difference");
   reference.onchange=()=>target.replaceChildren();
-  bind("#checkDifference",async()=>{
-    const id=reference.value;
-    const diff=await requestComparison(id,r.id);
-    if(!target.isConnected||reference.value!==id)return;
-    const tables=[];
-    target.innerHTML=explainDifference(diff,tables);
-    attachCountTables(tables);
-    attachFitComparison(target,diff);
-    attachEvaluationChanges(target,diff,id,r);
-    target.scrollIntoView({block:"nearest"});
-  });
+  bind("#checkDifference",()=>loadComparison(target,reference.value,r));
   reference.focus();
 }
 
