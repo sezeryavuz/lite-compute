@@ -287,3 +287,40 @@ The branch executable differed because its build identifies the
 checkout commit. The image hashes themselves differed. For the full
 hashes see the [measurements](solver-c98e63b.json). Check them with
 `python3 -IB tests/maintenance/solver_observations.py`.
+
+## Clean installation after the shared unit correction
+
+Two checkouts of each revision ran on a 16 GiB M1 Pro. One came from
+local Git history and one from the public branch. Each used a new
+home, a dedicated Go module directory and two Go scheduler threads.
+The [rebuild test](../../tests/maintenance/rebuild.sh) made a new
+checkout and repeated assembly offline from the verified inputs.
+For each revision the four builds agreed on the executable, archive,
+SBOM, provenance and checksum list. Both public checkouts also passed
+the documented installation, loopback startup, stop and restart,
+Motion replay and independent receipt check.
+
+| Revision | Source | Downloads (s) | Go modules (s) | Total to worker probe (s) |
+| --- | --- | ---: | ---: | ---: |
+| `c98e63b` | Local | 3.359 | 3.661 | 41.502 |
+| `c98e63b` | Public | 3.484 | 3.045 | 45.873 |
+| `ba98cc4` | Local | 3.921 | 4.312 | 49.747 |
+| `ba98cc4` | Public | 3.168 | 4.529 | 52.624 |
+
+These single observations include concurrent work. The measured
+download column covers six verified files totalling 135,441,540 bytes
+per initial install. It excludes Git traffic and the separately timed
+Go module command. Total time includes those six downloads and Go
+module acquisition, excluding the initial clone. The package sizes
+below are the gzip archive and the sum of extracted file sizes. Run
+the [setup commands](#setup-on-apple-silicon) from an independent
+checkout. The software and package lack release signatures.
+
+| Output | `c98e63b` | `ba98cc4` |
+| --- | --- | --- |
+| Archive bytes | 57,582,664 | 57,597,124 |
+| Extracted bytes | 175,082,428 | 175,116,525 |
+| `litecompute-darwin-arm64.tar.gz` SHA-256 | `51f62f1aa09835f259967667dc069ca687895cff19ee950fdc1222ee785f5932` | `d7614075dc450ef0a44ebbf436c8e66da7c03e1a187598c15164a4556f5352fc` |
+| `sbom.spdx.json` SHA-256 | `c15206629c0288de8c22f55877184ceb719c3c606c03c6a81825310fc7aa3ade` | `903f79be11d26cea79177ec743220f41ea563c7d33a9b4828a5afb261c21de21` |
+| `provenance.json` SHA-256 | `1d0857f0eff5b2a9ca1f4e4eb0e5ded33642d39beb8bc67ab67b7669fbfef7e2` | `b0fa24ca6713e540cb976230c56e50a435aab64844a503cf2dd02127dc69779a` |
+| Executable SHA-256 | `a77718db262bf58e5c7badadfaf32b9d6316441e7dad8d520ea798eb3788ef62` | `4dd4cafeb8d302716e0650bb94e6e561b3e1d202f7f079858b613b7e6d6c5684` |
