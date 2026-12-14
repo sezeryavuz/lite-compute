@@ -97,6 +97,44 @@ two fresh offline replays and an independent client receipt check.
 | `sbom.spdx.json` | `92431c93b7d21ff735f389d14265cf3e39ef481af13afed2622ce08b92c0e2ed` |
 | `provenance.json` | `1021ffaa9e16de03e5c291f111c0e6cca2b88e6b18706c5448f78fcf5c9feddb` |
 
+## Setup on Apple silicon
+
+A [timed acquisition and offline build](setup-7332c04.jsonl) used a
+new local clone of `7332c047b2feadcda768db5adfaa74954e5002ae` in a
+directory with spaces. It ran on the 16 GiB M1 Pro alongside other
+checks, with a new home directory and two Go scheduler threads.
+The first six verified archives totaled 135,441,540 bytes. Their
+network and file transfer time was 3.634 seconds. This includes
+the compiler archive, numerical inputs and notices. The separate Go
+module command took 3.573 s. Its wire bytes were not measured. Initial
+compiler extraction and verification took 9.650 s. The full install
+through the worker probe took **41.641 s**.
+
+The second command on the same tree used offline mode, preserved the
+cache and checked the extracted compiler again in 5.137 s. Go module
+resolution took 0.016 s. It reported no downloads and finished in
+**10.688 s**. The machine had a network connection. The separate Docker
+trials enforced egress denial during the study. This measures source
+build setup. There is no published archive to time over a network.
+
+```sh
+LC_SETUP_TIMING=1 python3 -B packaging/install.py
+./litecompute probe
+python3 -B tests/contract/motion.py ./litecompute
+LC_OFFLINE=1 LC_SETUP_TIMING=1 python3 -B packaging/install.py
+. tests/maintenance/env.sh
+make bundle
+sh tests/maintenance/package.sh
+```
+
+Motion passed in two fresh libraries with the first build and again
+after unpacking. The unsigned archive contained 57,559,585 bytes
+(175,029,842 unpacked). Its SHA-256 was
+`9fec55f99fb75214cc285c366b623da4cac59c2cc0c20b22f5d8e53daf647f8d`.
+The [bootstrap test](../../tests/maintenance/compiler.py) uses temporary,
+inert files. It checks interrupted extraction, modified tools, unexpected
+file modes, linked files, invalid downloads and timing output.
+
 ## Installed files
 
 With the `37388cc` launcher on macOS, five out of 15 alterations escaped

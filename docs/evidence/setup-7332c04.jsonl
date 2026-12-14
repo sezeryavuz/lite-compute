@@ -1,0 +1,12 @@
+{"bytes":68324942,"nanoseconds":1090515792,"sha256":"fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0","step":"download"}
+{"nanoseconds":9650420083,"step":"compiler"}
+{"nanoseconds":3573236875,"step":"modules"}
+{"bytes":22954497,"nanoseconds":841709625,"sha256":"20f92cc152f5aa46ea47acace237833feb7c1b2a538e7845cca186aa69f99041","step":"download"}
+{"bytes":5313904,"nanoseconds":213580666,"sha256":"126b88d95e8ff9b00c9e717aa540469f21d6180162f84c0caec51b16215d49cd","step":"download"}
+{"bytes":20404960,"nanoseconds":341428292,"sha256":"68363b7eaacd8b5dd426df56d782cc156468ac79a127a1b87ca597d6e2e82197","step":"download"}
+{"bytes":18043168,"nanoseconds":736069958,"sha256":"68ff6c4ff3dda16762019db0591ee775954094c266f99e16212884a4e656009d","step":"download"}
+{"bytes":400069,"nanoseconds":410532000,"sha256":"edefda057867264524659d0d57e0e2870a865836d03eebfb5e8dbadb960bf242","step":"download"}
+{"nanoseconds":41640613709,"step":"installation"}
+{"nanoseconds":5136595375,"step":"compiler"}
+{"nanoseconds":15733583,"step":"modules"}
+{"nanoseconds":10688226583,"step":"installation"}

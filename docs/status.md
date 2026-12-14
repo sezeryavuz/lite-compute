@@ -20,12 +20,13 @@ history to verify the revision references and count outcomes.
 | Motion and exact summaries | 960241c | passed | `motion` and `independent.py`. Both sets of rational values and all seven stable record positions. |
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
-| Assay and model comparisons | 68c20a7 | passed | `effects_browser` with a one-record exclusion, variance and family changes, contrast reversal, unit conversion, exact repeat and row 120,000. All comparison columns readable at 320 px. |
+| Assay and model comparisons | 1aa9fe1 | passed | `effects_browser` on macOS. One-record exclusion, variance and family changes, contrast reversal, converted units, exact repeat and changed final record. |
 | Exploratory exclusions | 68c20a7 | passed | `choices_browser` changed one selection and its [exploratory declaration](api.md#account-for-a-changed-measurement) by keyboard. Original test passed on retry after one timeout. |
 | Visible precision | 42c7906 | passed | `digits_browser` and `result_browser` on macOS. Adjacent probabilities, [log tails](methods/precision.md#read-a-tail-below-the-normal-binary64-range), extreme log statistics, intervals, skew and near-perfect associations. |
 | Historical calculations | d4360f4 | passed | Seven numerical two-build checks, library upgrade and historical browser review on macOS. Pearson 1.0.4 has a separate comparison. |
 | Calculator history | 403d624 | passed | Five historical browser and REST comparisons with 75c6f78, 4cfe54a, 08612c0, 184f487 and ea834f9. Explicit keyboard review of previous calculations and preserved exports. |
-| Walkthrough images | 42f3144 | passed | `artwork.py` verified seven [captures](assets/README.md), four responsive variants and invalid files. New Assay and Factorial results and selection limits. |
+| Walkthrough images | 37003d6 | passed | `artwork.py` and `repository.py` on macOS. Seven [synthetic captures](assets/README.md), four responsive hero variants, missing image alternatives and section links. |
+| Example downloads | 1aa9fe1 | passed | `samples_browser` downloaded Motion, corrected Motion, Assay and Factorial. Byte checks, six refusals and [keyboard use](../README.md#save-the-example-files) at 320 px. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Binary input limits | 322808c | passed | `binary_edges` on macOS and Linux arm64. 2,055 values per text format and nine invalid cases, including rounding collisions. |
 | Preparation and lineage | ebdd9ac | passed | `changes`. Complete membership for casts, joins, movement and exclusions. |
@@ -64,7 +65,7 @@ history to verify the revision references and count outcomes.
 | Complete export check | 4b60a09 | passed | [Historical and fresh exports](evidence/exchange.md#compare-a-later-build-with-apple-silicon) on macOS. `exchange_check` and `replay` verified 97 estimates and 840,035 diagnostic fields against earlier and independent expectations. |
 | Recomputation between systems | 8463f08 | passed | [macOS to disconnected Linux arm64](evidence/exchange.md). Both exports checked. Motion and Assay matched exactly. All 13 changed Factorial estimates and 240,006 diagnostic differences met the fixed tolerances. |
 | Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
-| Browser exchange | 9f3c4ec | passed | `replay_browser` and `component_browser`. Restricted recipe, bad frames and retained summaries at 320 px. |
+| Browser exchange | 1aa9fe1 | passed | `browser`, `replay_browser` and `component_browser` on macOS. Four complete replays in a fresh library, restricted inputs, malformed frames and retained summaries at 320 px. |
 | REST and operator policy | ebdd9ac | passed | `interface`, `components` and `reduced_limits`. 64 successful operations. No launch after component removal. |
 
 ## Storage, providers and execution
@@ -91,16 +92,18 @@ history to verify the revision references and count outcomes.
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
 | Repeated software builds | 8463f08 | passed | Two macOS arm64 clones and their fresh rebuilds produced the same [57,554,136-byte archive](evidence/rebuild.md#the-browser-comparison-build), executable, inventory, provenance and checksum list. |
+| Build input verification | 7332c04 | passed | [Installation and offline rebuild](evidence/rebuild.md#setup-on-apple-silicon). Toolchain reuse, interruption, archive verification and Motion after unpacking. |
 | Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
-| Native Apple silicon | 050a1eb | passed | Two clean installations and complete local suites on the 16 GiB M1 Pro. Served study and disposable client from the remote clone. Reference hardware remains separate. |
+| Native Apple silicon | 8463f08 | passed | Clean local and GitHub source clones on the 16 GiB M1 Pro passed the full suites and reproducible archive comparisons. The second clone also served Motion through restart and the disposable client. Reference hardware remains separate. |
 | Native Linux amd64 | 8463f08 | passed | [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49194428970) and two draft runs ([synchronization](https://github.com/sezeryavuz/lite-compute/actions/runs/49194432414), [edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49194440973)). All 18 jobs passed including three disconnected container rehearsals and three complete aggregates. |
 | Repeated amd64 recovery | 8463f08 | passed | [Three GitHub-hosted jobs](evidence/disconnected.md#three-disconnected-services-on-standard-runners). All studies exact within amd64 trials, two replacements per job, service peaks at most 221,794,304 bytes. Disk larger than small target. |
 | Linux arm64 guest | 8463f08 | passed | Disconnected Docker on one CPU with 1 GiB. Twelve study and API scripts. Scaled inputs, cutoffs, late file checks, upload interruption, rollback, all 64 REST operations. |
 | Shared macOS runtime in Docker | 1af6b65 | failed | The [worker probe](evidence/disconnected.md#runtime-location) failed on direct shared storage. Keep the runtime on native storage and recheck the image on the target. |
 | Cold and idle measurements | 8463f08 | passed | [Twenty Linux arm64 launches](evidence/performance.md#cold-starts). P95 2.062 s. Idle for five minutes with one process, 28,909,568 bytes RSS and 0.051% of one CPU. |
 | Startup record verification | d083b71 | passed | `guards.py` rejected malformed, incomplete and over-budget reports. Four historical guest series passed. |
+| Performance record verification | 1bf4faf | passed | [Six independently derived source fingerprints](evidence/performance.md#check-the-six-input-sizes-and-the-timing-records), 21 malformed records and two over-limit cases. Prior failures reproduced. |
 | Apple silicon startup | 8463f08 | passed | [Twenty M1 Pro launches](evidence/performance.md#native-apple-silicon) with harness d083b71. P95 0.921 s and 17,219,584 bytes final idle RSS over 300.912 s. Reference M1 pending. |
 | Repeated A to C | 4cfe54a | passed | [Six groups on each platform](evidence/performance.md#repeated-fits-after-reducing-input-copies). Thirty measured trials after warm-up. C fit p95 5.302 s on macOS and 7.875 s on Linux. Wide repeat 5.372 and 11.033 s. |
 | Capacity estimates | 4cfe54a | passed | [CPU, storage and memory](evidence/performance.md#repeated-fits-after-reducing-input-copies). Maximum service cgroup charge 284,925,952 bytes. Near-limit case reached 72.73% of its 320 MiB worker allowance on the Mac. |

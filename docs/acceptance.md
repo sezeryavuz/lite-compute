@@ -7,6 +7,14 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Complete journey record checks | 1bf4faf | passed | `study_bytes.py`, `report.py`, `guards.py` and `exceeded.py`. Six regenerated inputs, seven historical series, 21 malformed records and two limit failures. Retained out-of-budget trials still refused. |
+| Journey record substitutions | 7332c04 | failed | The earlier reporter accepted 13 altered copies, including mixed builds, swapped order, missing admission data, inconsistent elapsed time and wrong source bytes. |
+| Installation with spaces in the path | 7332c04 | passed | [Six verified archives](evidence/rebuild.md#setup-on-apple-silicon), 41.641 s initial setup and 10.688 s cached in offline mode. Core checks passed before and after unpacking. |
+| GitHub branch and test merge identity | b835627 | passed | `evidence.py` checked three jobs for 8463f08. The API confirmed the two-parent test merge and identical source tree. Fourteen invalid in-memory copies rejected. |
+| Four downloadable synthetic files | 1aa9fe1 | passed | Seven browser suites. Original bytes verified at download, six damaged examples blocked, no automatic import. Four fresh offline replays including both Motion versions. |
+| Missing example identity check | 4b60a09 | failed | A synthetic one-digit replacement in the Motion example response did not stop the browser before rights review. |
+| No-image walkthrough | 37003d6 | passed | Seven captures, four responsive variants with and without image bytes, 73 local section links, three deliberately broken link tests. |
+| Two complete clean installations at 8463f08 | 8463f08 | passed | On macOS arm64 both clean clone suites passed. The GitHub clone also passed owner pairing, restart, fresh replay of saved Motion and the scoped receipt client. |
 | Prior binary64 values and current results | 4b60a09 | passed | Fresh native macOS build. Independent references and full agreement with the [compact Apple silicon sample](evidence/exchange.md#compare-a-later-build-with-apple-silicon). Six invalid field changes rejected. No-cache, restricted and changed-input checks passed. |
 | Three amd64 service recoveries | 8463f08 | passed | [All three container jobs](evidence/disconnected.md#three-disconnected-services-on-standard-runners). Four service windows per job under the 1 GiB limit, 20 duplicates, 125,000-row boundary, readbacks and rollback. Cross-platform differences recorded separately. |
 | Incomplete accounting in the browser | 71a0421 | passed | Fresh macOS build. Ten provider, recovery and API suites including a damaged ledger, hidden balances, provider shutdown, local Motion, 64 operations and 149 schemas. 60 provider and catalogue Go tests under the race detector. |
