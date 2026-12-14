@@ -121,7 +121,7 @@ def operations(c):
         assert method["limits"]["deadlineSeconds"] > 0
         for filename in method["references"]:
             assert filename.startswith("tests/") and ".." not in filename
-            assert (Path(__file__).resolve().parents[2] / filename).is_file()
+            assert (Path(__file__).resolve().parents[2] / filename).is_file(), (method["id"], filename)
         if method["status"] == "withheld":
             assert not method["available"] and method["blocked"]
     assert c.get("/methods?q=unlisted_method")["items"] == []
