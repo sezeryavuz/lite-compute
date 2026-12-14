@@ -94,6 +94,50 @@ in `run-linux-4cfe54a.jsonl` reached 5.74534 s. The nearest-rank p95
 remained within the target. Empty storage must fit 10 MiB every time.
 Only the historical `f301b41` and `a365502` series lack admission records.
 
+### Capture and verify the six studies
+
+Use an executable built from the revision under test. Set `work` to a new
+directory outside the checkout. Choose the native or container command,
+then read the new file with the same measurement code.
+
+```sh
+python3 -B tests/performance/workloads.py "$exe" --trials 30 > "$work/native.jsonl"
+python3 -B tests/performance/report.py --require-current "$work/native.jsonl"
+python3 -B tests/performance/workloads.py lite-compute-dev:local --trials 30 > "$work/small.jsonl"
+python3 -B tests/performance/report.py --require-current "$work/small.jsonl"
+```
+
+For each of the 186 observations, keep the executable SHA-256, target
+and the digest of the [measurement sources](../../tests/performance/journey_integrity.py).
+The guest resolves a local image before starting each trial and uses that
+image ID for both service and client. Neither can pull a missing image.
+The reader checks the complete trial order, the six independent input
+identities and the exact Motion and 50,000-record results. A shared
+timing and resource observation cannot count twice under new trial numbers.
+
+The Welch and both regression runs also retain their numerical answers.
+[Independent calculations](../../tests/performance/timed_answers.py)
+check these against the [Welch reference](../../tests/science/reference.tsv),
+the orthogonal design and the [three coefficient tails](../../tests/science/factorial_tails.tsv).
+They check the sign, counts, units, undefined fields and the original
+precision rules. For example, the three orthogonal columns give residual
+sum of squares 120,000 and total sum of squares 1,680,000. Each estimated
+coefficient has standard error 1/√119997. The reader also reconstructs
+the [binary64 result digest](../../tests/performance/estimate_digest.py).
+A plausible answer with a different digest and an internally consistent
+digest for a wrong answer both fail.
+
+The earlier 18 series at nine revisions did not retain these answer
+objects. Recheck the [archived identities](../../tests/performance/journey_history.json)
+without `--require-current`. Seventeen series met their limits. The
+[eighteenth](exceeded-mac-96218f9.jsonl) still exceeds the six-second
+regression target with a p95 of 6.808153 s. Run
+`python3 -B tests/performance/exceeded.py` to check that failure.
+The inventory recognizes those exact records. It cannot recover absent
+measurements or independently authenticate a capture. Check the source
+revision and executable digest against the build record before relying
+on a report.
+
 ### Capture a new spill series
 
 Use a build stamped with its full Git revision. The runner checks the
