@@ -396,6 +396,31 @@ The original input and test process are outside the library. Only the
 Linux charge includes the generator and client memory. Neither series
 establishes performance on a different CPU, storage device or service.
 
+## Native spill with an independent input digest
+
+The [macOS records](spill-mac-4cfe54a.jsonl) cover the executable at
+`4cfe54a` with the runner from `5902de0`. The combined test code SHA-256 is
+`c846a2ce1bb8bf7d55c94c06e179bb822ed84dec438e07acf221eeb94855db49`.
+All 31 private runs matched the 390,000,070-byte source hash and the
+typed outputs from validation, filtering to 15,000 rows, aggregation into
+100 groups and a complete external sort. The dense design was rejected
+in every run. No scratch files remained.
+
+| Step | Median (s) | p95 (s) | Maximum (s) |
+| --- | ---: | ---: | ---: |
+| Upload | 1.341 | 3.076 | 4.583 |
+| Validate | 23.320 | 39.604 | 52.575 |
+| Filter | 6.950 | 13.425 | 13.535 |
+| Group | 2.261 | 4.301 | 7.330 |
+| Sort | 18.126 | 28.541 | 35.053 |
+
+After the warm-up, the 30 timed observations used 1,350.143 CPU seconds.
+Maximum process-tree RSS was 385,957,888 bytes. Maximum observed worker
+usage was 363,216,896 bytes. Scratch reached 320,237,568 bytes including
+a spill peak of 33,062,912 bytes. The peak library allocation including
+temporary data was 742,748,160 bytes and the largest steady addition was
+439,816,192 bytes. These maxima need not occur in the same sample.
+
 ## Service replacement
 
 See the [earlier](hosted-37d75d2.jsonl) and [revised](hosted-a365502.jsonl)

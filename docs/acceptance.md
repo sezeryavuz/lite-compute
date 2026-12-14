@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Mac spill with independent input and code hashes | 4cfe54a | passed | [Thirty timed D trials and warm-up](evidence/performance.md#native-spill-with-an-independent-input-digest) using `spill_series.py` from 5902de0 and 1.5 million rows. Matched raw and typed digests. All refusal and cleanup checks passed. |
 | Six repeated groups after the projection change | 4cfe54a | passed | [Twelve series](evidence/performance.md#repeated-fits-after-reducing-input-copies), each with 30 timed runs and a warm-up. Native macOS and Linux arm64 in Docker under the small profile. `report.py` validated all 372 journeys. Each C fit read 120,000 rows. |
 | Startup file inventory | 75c6f78 | passed | macOS arm64. `installed.py`, `motion`, `upload_crash`, `components`, `supervision` and `stages`. All 16 installation mutations refused. Both interrupted upload prefixes recovered. Parent loss to worker exit 0.002391 s. |
 | Additional links and directories | 37388cc | failed | `installed.py` from 75c6f78 found five accepted changes out of 15 macOS trials. [Altered files](evidence/rebuild.md#installed-files). The test stopped before the named pipe. |
