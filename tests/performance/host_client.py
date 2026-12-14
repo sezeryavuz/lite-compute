@@ -78,6 +78,9 @@ def migrated(c, items):
         assert out["verification"]["cache"] is False
         return out
 
+    regression = items["C"]["regression"]
+    assert regression in {"linear@1.0.2", models.recipe["method"]}
+    same_methods = regression == models.recipe["method"]
     evidence = {}
     for case in ("A", "B", "C"):
         start = now()
@@ -86,7 +89,7 @@ def migrated(c, items):
         assert r["result"]["hashes"] == before
         # Recheck the two frozen recipes before requesting their replacements.
         # No automatic substitution is allowed in either replay route.
-        replaced = case in ("B", "C")
+        replaced = case in ("B", "C") and not same_methods
         if replaced:
             recipe, earlier = (welch, "welch@1.0.1") if case == "B" else (models.recipe, "linear@1.0.2")
             assert r["recipe"] == dict(recipe, method=earlier)
@@ -107,6 +110,7 @@ def migrated(c, items):
             assert c.get("/runs/" + r["id"]) == r
             fresh = replay(revised)
         else:
+            assert r["recipe"] == {"A": motion.recipe, "B": welch, "C": models.recipe}[case]
             fresh = replay(r)
         after = fresh["result"]["hashes"]
         assert before.keys() == after.keys()
@@ -118,12 +122,12 @@ def migrated(c, items):
             stages["transform"] = "transform"
         changes = {field for stage, field in stages.items() if prior[stage] != active[stage]}
         expected = changes | ({"recipe"} if replaced else set())
-        if case == "B":
+        if replaced and case == "B":
             # The earlier Welch denominator rounded to 4.999999999999999.
             # This fixture has an exact df of 5. Both agree with R to tolerance.
             assert r["result"]["estimates"]["df"] < 5
             expected.update({"core", "estimates", "summary"})
-        elif case == "C":
+        elif replaced and case == "C":
             # The text for three unrepresentable probabilities is more precise.
             # Their logarithms and every other field must be unchanged.
             expected.update({"core", "estimates"})
@@ -137,6 +141,28 @@ def migrated(c, items):
         assert repeated["verification"]["state"] == "exact match"
         assert after == repeated["result"]["hashes"]
         evidence[case] = {"changedImplementations": sorted(changes), "seconds": round(now() - start, 5)}
+        if same_methods:
+            # Across builds with the same API recipes, pin the ordering as
+            # well as the exact content digests. No outcome may drift.
+            assert len(before) == 27 and fresh["recipe"] == r["recipe"]
+            sequence = [name for name in ("parser", "transform", "method") if name in changes] + [
+                "environment"
+            ]
+            assert (
+                report["environmentChanged"]
+                and report["differences"] == sequence
+                and report["first"] == sequence[0]
+            )
+            assert (
+                repeated["verification"]["differences"] == [] and repeated["verification"]["first"] == ""
+            )
+            assert c.get("/runs/" + r["id"]) == r
+            evidence[case].update(
+                first=sequence[0],
+                differences=sequence,
+                retained=len(before) - len(changes),
+                repeat="exact match",
+            )
         if replaced:
             evidence[case]["reviewedReplacement"] = True
             evidence[case]["differentHashes"] = sorted(different)

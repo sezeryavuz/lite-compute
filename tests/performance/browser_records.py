@@ -84,7 +84,16 @@ def check_visit(row, first):
         assert row["sentBytes"] >= body
 
 
-def audit(rows, upgrade, staged, details=0):
+def retained_format(m):
+    assert m["applied"] is False and m["retainedSchema"] == 2 and type(m["retainedSchema"]) is int
+    assert type(m["verifiedBytes"]) is int and m["verifiedBytes"] == 0
+    assert positive(m["seconds"]) <= 1800
+    assert set(m) == {"applied", "retainedSchema", "verifiedBytes", "seconds"}
+
+
+def audit(rows, upgrade, staged, details=0, *, same_schema=False):
+    if same_schema:
+        assert upgrade and staged
     expected = ["browser", "disk ready throughExport", "resources"]
     if upgrade:
         expected.append("migration")
@@ -103,14 +112,16 @@ def audit(rows, upgrade, staged, details=0):
     assert window["ready"] + before["elapsed"] <= positive(window["throughExport"]) + 0.00002
     assert raw <= size(window["disk"]) <= size(times["backupBytes"])
     assert positive(times["update"]) <= 1800 and positive(times["rollback"]) <= 1800
-    if upgrade:
+    if same_schema:
+        retained_format(rows[3]["migration"])
+    elif upgrade:
         m = rows[3]["migration"]
         assert m["applied"] is True and positive(m["seconds"]) <= 1800
         assert raw <= size(m["verifiedBytes"]) <= times["backupBytes"]
     if staged:
         # The separate REST measurement gives the size of the original
         # diagnostic streams. Payload counters exclude protocol overhead.
-        assert not upgrade and size(details)
+        assert (not upgrade or same_schema) and size(details)
         assert after["receivedBytes"] >= raw + details
         assert sum(before[k]["bundleBytes"] for k in "ABC") >= raw + details
 

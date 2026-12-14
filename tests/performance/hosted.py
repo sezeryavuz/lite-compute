@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from service_meter import blocks, controls, disk, group_of, resident, summarize, validate
+from update_pair import historical_methods
 
 if not __debug__:
     raise SystemExit("Assertions must be enabled")
@@ -273,12 +274,14 @@ def size(volume, *, with_free=False):
     return (saved, free) if with_free else saved
 
 
-def upgrade_volume(both):
+def upgrade_volume(both, *, same_schema=False):
     stage = now()
     receipt = json.loads(
         once("migrate", "migrate", "--data", "/data", "--out", "/saved/pre-upgrade", mounts=both)
     )
     assert receipt["schema"] == 2
+    if same_schema:
+        assert receipt == {"applied": False, "schema": 2, "previous": 2}
     if receipt["applied"]:
         assert receipt["previous"] == 1
         assert (
@@ -301,6 +304,7 @@ def upgrade_volume(both):
                 "applied": receipt["applied"],
                 "seconds": round(now() - stage, 5),
                 "verifiedBytes": receipt.get("verifiedBytes", 0),
+                **({"retainedSchema": 2} if same_schema else {}),
             }
         )
     )
@@ -311,6 +315,7 @@ def run():
     updated = image
     baseline = os.getenv("LC_PRIOR_IMAGE", updated)
     assert baseline.startswith("lite-compute-dev:")
+    historical = historical_methods(baseline, updated)
     image = baseline
     if baseline != updated:
         builds = [
@@ -340,7 +345,7 @@ def run():
     ready = start(initial, True)
     emit(dict(ready=ready, initialBytes=size(initial)))
     once("locked", *denied, mounts=bound(initial), ok=False)
-    study = trial("primary", {"historical": baseline != updated})
+    study = trial("primary", {"historical": historical})
     items = study["items"]
     emit(
         {
@@ -374,7 +379,7 @@ def run():
     env["LC_LIBRARY_ID"] = library
     image = updated
     if updated != baseline:
-        upgrade_volume(both)
+        upgrade_volume(both, same_schema=not historical)
     start(initial)
     emit(
         {

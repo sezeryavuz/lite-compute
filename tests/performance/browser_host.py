@@ -11,13 +11,13 @@ from pathlib import Path
 import hosted as h
 
 
-def journey(folder, replay):
+def journey(folder, replay, current):
     pid = h.docker("inspect", "-f", "{{.State.Pid}}", h.service)
     assert pid.isdigit() and int(pid) > 1
     entry = Path(__file__).with_name("offline_browser.py").resolve()
     result = subprocess.run(
         ["nsenter", "-t", pid, "-n", "python3", "-IB", entry, folder],
-        input=json.dumps(dict(code=h.owner, replay=replay, current=not os.getenv("LC_PRIOR_IMAGE"))),
+        input=json.dumps(dict(code=h.owner, replay=replay, current=current)),
         text=True,
         capture_output=True,
         env={"PATH": "/usr/bin:/bin"},
@@ -56,12 +56,13 @@ def run():
     upstream = h.image
     baseline = os.getenv("LC_PRIOR_IMAGE", upstream)
     assert baseline.startswith("lite-compute-dev:")
+    current = not h.historical_methods(baseline, upstream)
     h.image = baseline
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-") as tmp:
         os.chown(tmp, 65533, 65533)
         start = time.monotonic()
         ready = h.start(initial, True)
-        expected = journey(tmp, False)
+        expected = journey(tmp, False, current)
         h.emit(dict(ready=ready, throughExport=round(time.monotonic() - start, 5), disk=h.size(initial)))
         assert h.trial("provider-balance")["offline"]
         h.stop()
@@ -70,7 +71,7 @@ def run():
         assert len(backup) == 64
         h.image = upstream
         if baseline != upstream:
-            h.upgrade_volume(pair)
+            h.upgrade_volume(pair, same_schema=current)
         update = h.start(initial)
         assert h.trial("provider-balance")["offline"]
         h.stop()
@@ -99,7 +100,7 @@ def run():
         h.emit(
             dict(update=update, rollback=round(time.monotonic() - start, 5), backupBytes=h.size(saved))
         )
-        assert journey(tmp, True) == expected
+        assert journey(tmp, True, current) == expected
         assert h.trial("provider-balance")["offline"]
         h.stop()
         assert all(0 < x["cgroupPeak"] <= 2**30 for x in h.reports)
