@@ -27,6 +27,7 @@ python3 tests/maintenance/artwork.py
 python3 tests/maintenance/usage.py
 python3 tests/maintenance/evidence.py
 python3 -IB tests/maintenance/observations.py
+python3 -IB tests/maintenance/runner_observations.py
 python3 -I -B tests/maintenance/cgroups.py
 case "$target" in
     linux-*) "build/$target/python/bin/python3" -I -B tests/maintenance/cgroups.py --worker ;;
