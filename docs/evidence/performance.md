@@ -1665,3 +1665,113 @@ The service used 0.090677 CPU s, 0.03016% of one core. Its idle RSS
 peaked at 32,129,024 bytes and ended at 15,466,496 bytes. The
 [launch commands](#apple-silicon-startup-with-distribution-comparisons)
 apply to this build too. These numbers leave the 8 GiB M1 check open.
+
+## Six studies and the first numerical load on Apple silicon
+
+The [186 observations](run-mac-d0c93c5.jsonl) use the [same native
+executable and machine](#apple-silicon-startup-after-the-comparison-fix)
+at `d0c93c5`. Each study used 31 fresh libraries. The first column of
+times gives the separate warm-up. The other times are median / p95
+seconds from the 30 timed trials. Answer includes import, preparation,
+preview, fit and persistence. Replay excludes export. CPU sums the 30
+trials, including each export and replay. All runs returned the expected
+result and replayed with identical hashes. No timed p95 or resource
+limit was exceeded. **The initial Assay warm-up took 17.270 s**.
+
+Memory and storage are maxima in MiB over all 31 observations per
+study. The worker share compares the largest worker reading with its
+reservation. Tree RSS is sampled, while process peak is a high-water
+reading for an individual process. They can differ in either direction.
+The sampler found at least 26,459,721,728 free bytes. This host had
+network access. Workers ran with their normal sandbox and the service
+used loopback. Other builds and the large sort ran concurrently.
+
+| Study | Warm-up to answer | Timed answer | Fit | Replay | CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 0.166 | 0.127 / 0.239 | 0.072 / 0.109 | 0.073 / 0.125 | 21.11 |
+| B | 17.270 | 2.979 / 3.381 | 2.208 / 2.412 | 2.439 / 2.974 | 180.14 |
+| legacy | 1.310 | 1.325 / 1.460 | 0.982 / 1.077 | 0.980 / 1.079 | 82.52 |
+| near-limit | 2.081 | 2.056 / 2.232 | 1.474 / 1.621 | 1.449 / 1.541 | 120.00 |
+| C | 4.326 | 4.404 / 4.833 | 3.494 / 3.888 | 3.968 / 4.200 | 269.72 |
+| C64 | 6.045 | 6.150 / 6.835 | 3.477 / 4.254 | 5.590 / 6.425 | 369.39 |
+
+| Study | Tree RSS | Process peak | Worker | Saved | Scratch | Worker share |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 54.89 | 61.02 | 23.05 | 0.08 | <0.01 | 7.20% |
+| B | 158.02 | 126.58 | 125.97 | 0.09 | 0.02 | 17.89% |
+| legacy | 227.16 | 194.45 | 194.44 | 18.57 | 8.15 | 60.76% |
+| near-limit | 263.83 | 232.48 | 232.48 | 24.28 | 8.15 | 72.65% |
+| C | 196.86 | 164.42 | 164.39 | 39.77 | 21.74 | 23.35% |
+| C64 | 197.36 | 164.42 | 164.38 | 53.69 | 34.02 | 23.35% |
+
+C and C64 read 120,000 records and returned the same core beginning
+`1abbb0496559`. Import and freeze at p95 took 1.045 and 2.752 s
+respectively. Each of the 31 complete Assay calculations reported the
+same core beginning `87b890056aeb`. The first one spent 0.930 s
+preparing the table and 16.340 s on preview and fitting. Its fresh
+replay took 2.700 s.
+
+To reproduce the numerical checks and [peak rules](#check-a-short-memory-peak)
+from the current checkout, run the commands below. In a full clone the
+second command reads historical inputs as bytes and checks the digest
+of the measurement code at `d0c93c5`. A shallow checkout can verify the
+raw records but cannot independently reconstruct those sources.
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/run-mac-d0c93c5.jsonl
+python3 -IB tests/maintenance/evidence.py
+```
+
+The capture also passed `--require-current` using the reader at its
+own revision. A later change to `report.py` changes the measurement
+digest. Use that flag with [new observations](#capture-and-verify-the-six-studies)
+and their original checkout. It cannot authenticate a publisher.
+
+### Measuring installation separately
+
+The first Assay wait matters even when the next 30 studies meet the
+8 s p95 target. On a new copy of the same verified runtime, loading the
+statistics module alone took 16.057 s elapsed with 1.671 s process CPU.
+A second interpreter took 1.678 s with 1.605 s process CPU. No file or
+study was supplied to either interpreter. Afterward, two complete Assay
+answers in new libraries took 2.971 and 2.862 s. This diagnostic isolates
+a wait before data processing. It does not identify the operating system
+event responsible or measure a service request.
+
+At `1f529c4`, the installer runs `./litecompute probe --numerics`.
+After the inventory and containment checks, the probe takes seven fixed
+observations through table validation, typed storage and a Welch fit.
+It checks the difference of 2 mg/L, df of 5, standard error, test
+statistic, interval and probability. It exits without opening a server
+or saving a study. A missing confirmation fails installation.
+
+In a separate, clean local clone on this M1 Pro, the following commands
+used previously verified inputs, including the compiler and Go modules.
+The host still had a network connection.
+
+```sh
+LC_SETUP_TIMING=1 LC_OFFLINE=1 GOPROXY=off python3 -B packaging/install.py
+python3 -B tests/contract/installation.py ./litecompute
+python3 -B tests/performance/workloads.py build/darwin-arm64/litecompute --single B
+```
+
+Setup took **43.605 s**, including 7.931 s preparing the compiler,
+0.013 s for modules and 18.958 s for the full probe. Three studies
+started after setup in separate fresh libraries.
+
+| Study | Time to answer (s) | Preview and fit (s) |
+| --- | ---: | ---: |
+| First | 2.808 | 2.090 |
+| Second | 2.798 | 2.066 |
+| Third | 2.772 | 2.064 |
+
+These observations describe this installation only. They cannot establish
+a p95 or guarantee a warm filesystem at the next launch. The packaged
+executable matched the one tested here, SHA-256
+`1c065810c2d518c1771d7bc365567dd98da5c02cb27c3492ff1195afa137e765`.
+The 57,688,460-byte unsigned archive passed the same calculation, two
+fresh Motion replays and 15 altered-runtime checks. The reader rejected
+80 inconsistent records, entries or file types. The
+[installer checks](../../tests/maintenance/compiler.py) also reject
+a silent success, failure status, truncated or extra output, unexpected
+diagnostics, a missing executable and a timeout.
