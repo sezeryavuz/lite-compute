@@ -183,3 +183,54 @@ python3 -B tests/contract/selection_bounds.py "$new"
 python3 -B tests/contract/selection_bounds_browser.py "$new"
 python3 -B tests/contract/selection_bounds_upgrade.py "$old" "$new"
 ```
+
+## Which zero counts?
+
+A floating-point measurement can store either sign of zero. Both
+satisfy `x = 0`. Use `0.0` as their shared level when specifying an event
+or a contrast. If the written tokens are identifiers whose spellings
+matter, import them as text and inspect their frequencies first.
+
+Consider four measurements in metres. The grouping variable `x` is a
+dimensionless binary64 number.
+
+| Observation | Original x | Measurement (m) |
+| ---: | ---: | ---: |
+| 1 | −0 | 2 |
+| 2 | 0 | 4 |
+| 3 | −0.0 | 3 |
+| 4 | +0.0 | 6 |
+
+The equality filter selects all four. Their sum is 15 m and their sum
+of squares is 65 m². The mean is 3.75 m and the sample variance is
+(65 − 15² / 4) / 3 = 35 / 12 m². A proportion counting zero has four
+events out of four. There is no second group for a Welch comparison.
+
+At `ba396c7` the same filter selected all four, yet grouping by printed
+floating-point values split records 1 and 3 from 2 and 4. A contrast
+between the two spellings returned −2.5 m. Its exact replay reproduced
+the mistake. The corrected calculation at `4a6847f` uses numeric equality
+for groups, visits and outcomes. It leaves the original bytes and typed
+table intact. If records 5 and 6 instead supply a real second group
+`x = 1`, measuring 6 and 8 m, the zero group minus the one group is
+3.75 − 7 = −3.25 m.
+
+When **Review numeric levels** appears, inspect the saved fields and
+their types. The notice applies to older calculations with a floating
+group or a floating categorical response. It is conservative because an
+aggregate alone may not reveal the original signs. Check both margins
+of contingency tables and review the event and direction. Start a new
+run under **Review levels**. Compare the counts before interpreting any
+effect. Keep earlier exports with a note about the discrepancy.
+
+For the [four-row regression](../../tests/contract/numeric_levels.py),
+use `old` and `new` executables from `ba396c7` and `4a6847f` in the
+[test environment](../maintenance/implementation.md). The upgrade
+uses a temporary library, tests an earlier transfer and reconstructs
+two queued attempts while the service is stopped.
+
+```sh
+python3 -B tests/contract/numeric_levels.py "$new"
+python3 -B tests/contract/numeric_levels_browser.py "$new"
+python3 -B tests/contract/numeric_levels_upgrade.py "$old" "$new"
+```

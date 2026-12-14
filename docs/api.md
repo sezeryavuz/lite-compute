@@ -590,6 +590,28 @@ download handles no longer authorize an export. A separately retained
 file can still contain the earlier result. Recheck its study population.
 See the [worked three-row example](methods/population.md#a-threshold-between-two-stored-values).
 
+## Reviewing floating-point levels
+
+Use `0.0` to identify either sign of zero in a floating-point event or
+contrast. A choice such as `-0.0` stops with 422 `NUMERIC_LEVEL`.
+A new calculation records `environment.numericLevels` as `equal-zero@1`.
+A job using numeric levels also records `numericLevels` for recovery.
+Restricted job status omits it along with the recipe.
+
+Check `reviewLevels` on the run, in run history and when comparing two
+results. Older calculations can require review for a `float64` group
+(including visits), or a `float64` response in a frequency table,
+Wilson interval, Pearson chi-square test or Fisher exact test. A
+floating-point outcome used only as a measurement does not trigger
+this check. See the [four observations](methods/population.md#which-zero-counts).
+
+A request for a restricted receipt, export or replay of a flagged
+calculation returns 422 `LEVEL_REVIEW`. A previously issued download
+handle is denied. An older pending owner job using these levels fails
+on recovery. Users with data access can still inspect the stored
+answer and submit a new recipe. Recheck files already downloaded
+outside the library.
+
 ## Finding every contributing record
 
 In the result, open **Inspect all population decisions**. Choose a list

@@ -38,6 +38,15 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* Review earlier [floating-point levels](population.md#which-zero-counts)
+  on runs missing `numericLevels` or using an unrecognized rule. The
+  `equal-zero@1` implementation counts both signs of numeric zero
+  together. A saved receipt can lack the counts needed to tell whether
+  the result was affected. See the [API guidance](../api.md#reviewing-floating-point-levels).
+  Analysis changed from `0e099e10b2eb5d09f2272f69f6211b403ba111a62d5da2457982f2820ef86400`
+  to `8452257a55c7361969262be7f50bf261ed7b4448fd04d7d1190c1cae670f86c4`. The
+  [independent identity check](../../tests/performance/study_identity.py)
+  keeps the reader and preparation versions fixed for this change.
 * [Sampling keys](population.md#present-text-and-unknown-identities) in
   `profile@1.0.0` could conflate repeated blank fields with a named
   participant. Use `profile@1.0.1`. Check `reviewSampling` on earlier

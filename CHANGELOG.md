@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Group [both signs of numeric zero](docs/methods/population.md#which-zero-counts) together. Earlier floating-point groups and outcomes could produce a spurious contrast or count too few events. Review those results before reuse. Text labels remain distinct.
+
 * Keep [quoted line breaks](docs/methods/interpretation.md#when-two-labels-look-the-same) in the first record. Earlier versions could inspect the value and then stop during validation. Try the unmodified source again. Replays of older general tables can identify a [reader change](docs/evidence/exchange.md#quoted-text-across-a-reader-update). Exact decimal CSV is unchanged.
 
 * Check [selection thresholds](docs/methods/population.md#a-threshold-between-two-stored-values) before running. An earlier binary64 analysis could change the filter limit and use a different set of records from a prepared table. Affected results remain available for inspection. New exports and replays stop for review.
