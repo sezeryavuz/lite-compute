@@ -282,7 +282,7 @@ func (p *Manager) finish(ev event, n int64, state string, h http.Header, status 
 				until = max(until, f.Until)
 			}
 			if _, e := tx.Exec(`INSERT INTO cooldown VALUES('*',?,1) ON CONFLICT(bucket)
-   DO UPDATE SET until_ms=max(until_ms,excluded.until_ms), strikes=strikes+1`, until); e != nil {
+   DO UPDATE SET until_ms=max(until_ms,excluded.until_ms), strikes=min(?,strikes+1)`, until, MaxJSONInteger); e != nil {
 				return e
 			}
 		}

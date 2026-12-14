@@ -342,6 +342,13 @@ func readTrusted(file, checksum string, out any) error {
 	return nil
 }
 func (s *Store) reconcile(c Controls) error {
+	// Validate supplied pauses before touching a restored library. Taking
+	// a maximum first could conceal a stale or malformed restriction.
+	for _, x := range c.Pauses {
+		if x.Bucket != "*" && x.Bucket != "zenodo" || x.Until < 1 || x.Strikes < 0 || x.Strikes > MaxJSONInteger {
+			return ErrStorage
+		}
+	}
 	for _, x := range c.Events {
 		if x.Kind == "deleted" {
 			p, e := s.Removal(x.Target, true, "")
@@ -401,7 +408,7 @@ func (s *Store) reconcile(c Controls) error {
 			return e
 		}
 		for _, x := range append(c.Pauses, cooldown{"*", recovered + 86400000, 0}) {
-			if _, e := tx.Exec(`INSERT INTO cooldown VALUES(?,?,?) ON CONFLICT(bucket) DO UPDATE SET until_ms=max(until_ms,excluded.until_ms),strikes=max(strikes,excluded.strikes)`, x.Bucket, x.Until, x.Strikes); e != nil {
+			if _, e := tx.Exec(`INSERT INTO cooldown VALUES(?,?,?) ON CONFLICT(bucket) DO UPDATE SET until_ms=max(until_ms,excluded.until_ms),strikes=max(strikes,excluded.strikes)`, x.Bucket, min(x.Until, LastProviderTime), x.Strikes); e != nil {
 				return e
 			}
 		}

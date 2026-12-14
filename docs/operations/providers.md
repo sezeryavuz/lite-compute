@@ -146,6 +146,13 @@ with a new key. Restore a verified snapshot and controls in isolation.
 The local catalogue and offline studies remain usable when the problem is
 confined to provider accounting.
 
+The same check examines every stored cooldown, including expired ones.
+Only the installation-wide pause and Zenodo pause are recognized. Missing
+deadlines, negative or oversized retry counts and unknown reset scopes
+block dispatch. Recovery validates each incoming pause before merging
+deadlines. A later pause cannot conceal a damaged entry. Historical times
+beyond the supported calendar stay blocked through the last supported day.
+
 [Restore](../../internal/catalog/provider_test.go) rejects conflicting
 amounts, times or other fields for the same settled reservation. An
 interrupted file retains the full reservation from the later of the

@@ -10,6 +10,8 @@ import (
 // CheckProviderDebits checks the whole ledger, including records which a
 // damaged time would omit from a rolling sum. Local studies are independent
 // of this check. Only admissions and recovery controls require accounting.
+// Inspect every cooldown before taking a maximum. Only the global pause
+// and the approved provider can currently own a restriction.
 //
 // A positive old file debit can lack a dispatch time. The provider manager
 // treats it conservatively. A separate dispatch record, if present, must
@@ -28,7 +30,11 @@ func CheckProviderDebits(q interface{ QueryRow(string, ...any) *sql.Row }) error
  l.id IS NULL OR l.op<>'file' OR l.bytes<=0 OR l.state IN ('pending','uncertain')
  OR CAST(CAST(s.value AS INTEGER) AS BLOB)<>s.value
  OR CAST(s.value AS INTEGER) NOT BETWEEN 1 AND l.time)
- )`, LastProviderTime, MaxJSONInteger).Scan(&invalid)
+ ) OR EXISTS (
+ SELECT 1 FROM cooldown WHERE bucket NOT IN ('*','zenodo') OR until_ms<1 OR strikes NOT BETWEEN 0 AND ?
+ ) OR EXISTS (
+ SELECT 1 FROM settings WHERE key GLOB 'feedback:*' AND key<>'feedback:zenodo'
+ )`, LastProviderTime, MaxJSONInteger, MaxJSONInteger).Scan(&invalid)
 	if err != nil || invalid {
 		return ErrStorage
 	}

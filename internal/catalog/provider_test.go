@@ -53,3 +53,24 @@ func TestConservativeControlReconciliation(t *testing.T) {
 		t.Fatal("missing full restore window", until-before, started-before, amount, status)
 	}
 }
+
+func TestControlsValidatePausesBeforeMerging(t *testing.T) {
+	s := openTest(t)
+	good := cooldown{Bucket: "zenodo", Until: time.Now().Add(72 * time.Hour).UnixMilli(), Strikes: 3}
+	require(t, s.reconcile(Controls{Pauses: []cooldown{good}}))
+	for _, bad := range []cooldown{
+		{"", good.Until, 1}, {"zenod0", good.Until, 1}, {"zenodo", 0, 1},
+		{"zenodo", -1, 1}, {"*", good.Until, -1}, {"*", good.Until, MaxJSONInteger + 1},
+	} {
+		prior := good
+		prior.Until++
+		if s.reconcile(Controls{Pauses: []cooldown{prior, bad}}) == nil {
+			t.Error("accepted invalid pause", bad)
+		}
+		var until int64
+		require(t, s.DB.QueryRow("SELECT until_ms FROM cooldown WHERE bucket='zenodo'").Scan(&until))
+		if until != good.Until {
+			t.Error("committed partial change")
+		}
+	}
+}
