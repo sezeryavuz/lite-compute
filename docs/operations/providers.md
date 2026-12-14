@@ -60,7 +60,11 @@ The projection excludes hidden or restricted attachments, rejects duplicate
 file keys and honors stricter record and metadata flags. Any loss of access
 at the required metadata refresh stops the transfer.
 
-The coordinator reserves reader capacity and scratch before the refresh.
+The coordinator reserves the entire file, 64 KiB for its draft, reader
+capacity and scratch before the refresh. One file reservation stays live
+through the sandboxed inspection and catalogue write. The reservation
+must belong to this library. A missing or released reservation, the wrong
+reader, or even one byte too little stops the refresh before dispatch.
 A preview does not reserve a download. Another client may use the last file
 attempt or spend the remaining bytes while the owner is reading the preview.
 The refresh transaction rechecks both file limits before it charges metadata.

@@ -25,6 +25,7 @@ type Reservation struct {
 	saved, temporary, spent int64
 	worker, exact           bool
 	directory, stage        string
+	objects                 []string
 	release                 sync.Once
 }
 
@@ -144,6 +145,10 @@ func (r *Reservation) Release() {
 		s := r.store
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		for _, id := range r.objects {
+			s.publishing.Delete(id)
+		}
+		r.objects = nil
 		delete(s.claims, r)
 	})
 }
@@ -152,6 +157,12 @@ func (r *Reservation) ScratchLimit() int64 {
 		return 0
 	}
 	return r.store.Limits.WorkerBudget(r.exact).ScratchBytes
+}
+
+// ReaderCovers checks that inspection and the ensuing catalogue write
+// belong to the same library and share the original file reservation.
+func (r *Reservation) ReaderCovers(s *Store, n int64) bool {
+	return r != nil && r.store == s && r.worker && !r.exact && n > 0 && r.Covers(n)
 }
 
 // Recheck physical headroom before external file I/O. A successful

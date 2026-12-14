@@ -32,6 +32,10 @@ type Store struct {
 	maintenance sync.Mutex
 	quarantine  atomic.Bool
 	claims      map[*Reservation]bool
+	// Mark names before rename. A cleanup transaction can see a new file
+	// before its catalogue entry. Reading this set must never take mu
+	// because publication holds mu while acquiring the sole DB connection.
+	publishing sync.Map // object ID -> struct{}, through reservation release
 }
 
 func Open(root, profile string, init bool) (*Store, error) {
@@ -347,6 +351,9 @@ func (s *Store) save(src io.Reader, limit int64, r *Reservation) (Object, error)
 		s.mu.Unlock()
 		return Object{}, ErrStorage
 	}
+	objectID := ID()
+	s.publishing.Store(objectID, struct{}{})
+	r.objects = append(r.objects, objectID)
 	r.stage = f.Name()
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); r.stage = ""; s.mu.Unlock() }()
@@ -361,7 +368,7 @@ func (s *Store) save(src io.Reader, limit int64, r *Reservation) (Object, error)
 	if f.Sync() != nil || f.Close() != nil {
 		return Object{}, ErrStorage
 	}
-	o := Object{ID: ID(), SHA: sum, Bytes: n}
+	o := Object{ID: objectID, SHA: sum, Bytes: n}
 	p := s.Path(o)
 	if os.Rename(f.Name(), p) != nil || syncDir(filepath.Dir(p)) != nil || syncDir(filepath.Dir(f.Name())) != nil {
 		return Object{}, ErrStorage

@@ -190,7 +190,7 @@ func (s *Service) remote(c *call) answer {
 		}
 		defer s.queue.release(format, dataset)
 		var err error
-		claim, err = s.store.ReserveWorker(65536, format)
+		claim, err = s.store.ReserveWorker(x.File.ReviewBytes(), format)
 		if err != nil {
 			return problem(err)
 		}
@@ -203,7 +203,7 @@ func (s *Service) remote(c *call) answer {
 		}
 		return state
 	}
-	data, obj, f := p.Dispatch(ctx, c.p.ID, c.p.ProviderEpoch, x.Confirmation, x.Action)
+	data, obj, f := p.Dispatch(ctx, c.p.ID, c.p.ProviderEpoch, x.Confirmation, x.Action, claim)
 	if ctx.Err() != nil || !s.auth.valid(c.p) {
 		if obj != nil {
 			os.Remove(s.store.Path(*obj))

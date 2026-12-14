@@ -57,12 +57,17 @@ func TestNoRefreshAfterCapacitySpent(t *testing.T) {
 				calls++
 				return nil, context.Canceled
 			})
-			_, obj, f := p.Do(context.Background(), "owner", view["confirmation"].(string), a)
+			hold, err := p.st.ReserveWorker(a.File.ReviewBytes(), a.File.Format())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer hold.Release()
+			_, obj, f := p.Dispatch(context.Background(), "owner", "", view["confirmation"].(string), a, hold)
 			u, e := count(p.st.DB, "zenodo", "", now.UnixMilli())
 			if e != nil || obj != nil || f == nil || f.Code != limit || calls != 0 || u.Metadata != 0 || u.Files != 1 || u.Bytes != 3 || u.Pending != 0 {
 				t.Fatalf("failure=%v sends=%d metadata=%d files=%d bytes=%d pending=%d", f, calls, u.Metadata, u.Files, u.Bytes, u.Pending)
 			}
-			_, _, f = p.Do(context.Background(), "owner", view["confirmation"].(string), a)
+			_, _, f = p.Dispatch(context.Background(), "owner", "", view["confirmation"].(string), a, hold)
 			if f == nil || f.Code != "CONFIRMATION" || calls != 0 {
 				t.Fatal("replayed confirmation", f)
 			}

@@ -429,8 +429,19 @@ establish that an earlier operation completed.
 The exclusive opener checks references and hashes before cleanup. Worker
 scratch is disposable. Unpublished objects and abandoned partial files
 remain inaccessible for one hour from their last write before they are
-eligible for cleanup. An active writer is never classified as abandoned
-by age. The library keeps up to 128 recovery summaries for the configured
+eligible for cleanup. The service protects the names of unpublished
+objects from before the move into storage until the writer releases
+its reservation. This includes downloads awaiting inspection. A clock
+jump cannot make those objects eligible for deletion. Once a write
+commits, the catalogue references protect its contents.
+
+Earlier builds could lose an unpublished file if its timestamp was
+already an hour old at cleanup and the catalogue write had yet to
+complete. If a library from an earlier build fails to open after a
+clock change, preserve the stopped library and check the last verified
+backup before attempting recovery.
+
+The library keeps up to 128 recovery summaries for the configured
 diagnostic window. A reference or commit failure closes admission. Preserve
 the stopped library for inspection and use a verified restore if necessary.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Protect files [between writing and catalogue attachment](docs/operations/local.md#check-an-interrupted-library), including provider files waiting for inspection. In earlier builds a long pause or forward clock jump could make cleanup remove an active file and leave a broken reference.
+
 * Protect [synthetic session tokens](docs/operations/providers.md#check-the-simulated-credential-boundary) with a fresh in-memory key per grant. The simulated test rejects altered records before sending. Live guest access stays keyless and persistence remains disabled.
 
 * Check the [basis for a comparison](docs/methods/interpretation.md#which-fields-identify-the-same-observation). Earlier comparisons could match blank or rounded keys. Uncertain cases now show the positions compared and explain why a match cannot be established.

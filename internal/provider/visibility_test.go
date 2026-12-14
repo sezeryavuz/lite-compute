@@ -74,7 +74,12 @@ func TestWithdrawalAtMetadataGuard(t *testing.T) {
 		t.Fatal(f)
 	}
 	*now = now.Add(2 * time.Second)
-	_, o, f := p.Do(context.Background(), "owner", view["confirmation"].(string), file)
+	hold, err := p.st.ReserveWorker(file.File.ReviewBytes(), file.File.Format())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Release()
+	_, o, f := p.Dispatch(context.Background(), "owner", "", view["confirmation"].(string), file, hold)
 	if f == nil || f.Code != "METADATA" || o != nil || calls != 2 {
 		t.Fatal("missing visibility refusal", f)
 	}

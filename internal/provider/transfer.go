@@ -15,6 +15,15 @@ func (f *File) Format() string {
 	return strings.TrimPrefix(filepath.Ext(f.Key), ".")
 }
 
+// ReviewBytes covers one quarantined object and its draft catalogue
+// entry. Worker scratch and journal space are admitted separately.
+func (f *File) ReviewBytes() int64 {
+	if f == nil || !f.valid() {
+		return 0
+	}
+	return f.Size + 65536
+}
+
 // A transfer continues through quarantine and the isolated reader, even
 // though the provider's payload accounting finishes when the stream ends.
 type Transfer struct {

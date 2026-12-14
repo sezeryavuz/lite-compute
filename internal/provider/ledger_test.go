@@ -19,6 +19,11 @@ import (
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
+// Metadata calls in controller tests use owner permissions and no reader.
+func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *catalog.Object, *Fault) {
+	return p.Dispatch(ctx, id, "", token, a, nil)
+}
+
 func setup(t *testing.T) (*Manager, *time.Time) {
 	t.Helper()
 	dir := t.TempDir()

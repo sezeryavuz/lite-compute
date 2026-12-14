@@ -360,11 +360,9 @@ func (p *Manager) Review(id, epoch string, a Action) (Map, *Fault) {
 	return view, nil
 }
 
-func (p *Manager) Do(ctx context.Context, id, token string, a Action) (Map, *catalog.Object, *Fault) {
-	return p.Dispatch(ctx, id, "", token, a)
-}
-
-func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Action) (result Map, object *catalog.Object, failure *Fault) {
+// Dispatch borrows the API's worker reservation for files. The caller
+// retains it through inspection, attachment and any failed-write cleanup.
+func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Action, hold *catalog.Reservation) (result Map, object *catalog.Object, failure *Fault) {
 	p.mu.Lock()
 	p.expire()
 	i, ok := p.previews[token]
@@ -401,17 +399,14 @@ func (p *Manager) Dispatch(ctx context.Context, id, epoch, token string, a Actio
 			p.lastAt = p.now().Unix()
 		}
 	}()
-	var hold *catalog.Reservation
 	if a.Op == "file" {
 		d, e := catalog.Data(p.st.DB, a.Dataset)
 		if e != nil || !d.Rights.Fetch || d.Rights.Version != a.DOI || d.Rights.Source != "Zenodo" || !d.Rights.Process || !d.Rights.Retain {
 			return nil, nil, Fail("RIGHTS", "Confirm processing rights and the pinned source version.")
 		}
-		hold, e = p.st.ReserveUpload(a.File.Size + 65536)
-		if e != nil {
+		if !hold.ReaderCovers(p.st, a.File.ReviewBytes()) {
 			return nil, nil, Fail("DISK_RESERVE", "Check saved and staging capacity.")
 		}
-		defer hold.Release()
 		guard := Action{Op: "lookup", Record: a.Record, Search: a.Search}
 		metadata, _, f := p.transmit(ctx, i.generation, guard, nil, a.File.Size)
 		if f != nil {

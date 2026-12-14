@@ -154,8 +154,9 @@ func (s *Store) candidates(tx *sql.Tx, now int64, pressure bool, adjustment *dea
 	if e != nil {
 		return c, w, e
 	}
-	// A single live use keeps a shared object. A new unregistered file can
-	// still belong to a writer. Leave those files alone during the grace period.
+	// The transaction excludes concurrent catalogue publication. A live
+	// reservation protects an object even if the clock moves forward or
+	// the writer pauses for longer than the crash recovery grace period.
 	rows, e := tx.Query("SELECT objects.id, parts.record FROM objects LEFT JOIN parts ON parts.object=objects.id")
 	if e != nil {
 		return c, w, e
@@ -188,8 +189,10 @@ func (s *Store) candidates(tx *sql.Tx, now int64, pressure bool, adjustment *dea
 		if e != nil || !f.Mode().IsRegular() {
 			return c, w, ErrStorage
 		}
-		if _, registered := refs[id]; !registered && f.ModTime().Unix() > now-graceSeconds {
-			continue
+		if _, registered := refs[id]; !registered {
+			if _, live := s.publishing.Load(id); live || f.ModTime().Unix() > now-graceSeconds {
+				continue
+			}
 		}
 		w.Orphans = append(w.Orphans, id)
 		w.Files = append(w.Files, disposable{filepath.Join("objects", id), f.ModTime().Unix(), f.Size()})
