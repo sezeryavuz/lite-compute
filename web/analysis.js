@@ -353,14 +353,18 @@ function describeWork(m){
     '<h4>Reference tests in the source tree</h4><ul>'+m.references.map(file=>"<li><code>"+esc(file)+"</code></li>").join("")+"</ul></details>";
 }
 
-function reviewSelection(r,v,policy,pop,estimate){
-  const col=id=>v.table.schema.columns.find(c=>c.id===id)?.name||id;
-  const filters=(r.where||[]).map(f=>{
+function filterDescriptions(r,col){
+  return (r.where||[]).map(f=>{
     const op=filterTypes.find(([k])=>k===f.op)?.[1]||f.op;
     if(f.op==="between")return col(f.column)+" from "+f.bounds[0]+" to "+f.bounds[1]+(f.unit?" "+f.unit:"")+", inclusive";
     const val=f.value??"";
     return [col(f.column),op.toLowerCase(),val,f.unit].filter(s=>s!==""&&s!=null).join(" ");
   });
+}
+
+function reviewSelection(r,v,policy,pop,estimate){
+  const col=id=>v.table.schema.columns.find(c=>c.id===id)?.name||id;
+  const filters=filterDescriptions(r,col);
   const terms=[["Predictor",r.x],["Response",r.y||r.response],["Group",r.group],["Unit key",r.design?.unitKey]]
     .filter(([,id])=>id).map(([title,id])=>[title,col(id)]);
   if(r.design?.studyType)terms.push(["Group assignment",r.design.studyType]);

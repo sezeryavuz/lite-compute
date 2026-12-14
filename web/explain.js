@@ -58,11 +58,104 @@ function editCaption(diff){
   if(edits.some(r=>r.beforeClipped||r.afterClipped))html+='<p>Long text shows its first 256 characters. The full values differ even when their prefixes match.</p>';
   return html;
 }
+function comparisonTable(name,headers,rows){
+  return table(headers,rows,undefined,name);
+}
+// The recipe stores identifiers. Display the column name from the same
+// version so a later rename cannot change what an earlier filter meant.
+function choiceComparison(diff){
+  const [left,right]=diff.recipes,rows=[];
+  const add=(name,x,y)=>{if(x!==y)rows.push([name,x??"Not specified",y??"Not specified"])};
+  const kind=r=>r.method.split("@")[0];
+  const variance=new Map([["welch","Welch"],["student","Pooled variance"],
+    ["linear","Classical"],["hc3","HC3"],["welch_anova","Welch"],["anova","Pooled variance"]]);
+  if(kind(left)!==kind(right))add("Variance assumption",variance.get(kind(left)),variance.get(kind(right)));
+  add("Direction",diff.before.direction,diff.after.direction);
+  if(diff.differences.includes("predicate")){
+    const descriptions=diff.recipes.map((r,i)=>{
+      const col=id=>diff.schemas[i].columns.find(c=>c.id===id)?.name||id;
+      return filterDescriptions(r,col).join(" and ")||"All records";
+    });
+    add("Keep",...descriptions);
+  }
+  if(diff.differences.includes("missing")){
+    const describe=r=>(r.missing||"stop").replaceAll("_"," ");
+    add("Missing values",describe(left),describe(right));
+  }
+  if(left.distribution&&right.distribution){
+    add("Distribution",left.distribution,right.distribution);
+    add("Operation",left.operation,right.operation);
+    for(const k of new Set([...Object.keys(left.parameters),...Object.keys(right.parameters)]))
+      add(k,left.parameters[k],right.parameters[k]);
+  }
+  if(!rows.length)return "";
+  return comparisonTable("Study choices",["Choice","Reference","Current"],rows);
+}
+const pairedDigits=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?axisRange(a,b):[fmt(a),fmt(b)];
+function pairedIntervals(a,b){
+  if(!a||!b)return [rangeText(a),rangeText(b)];
+  const values=[...a,...b];
+  // Check rounding across both sets, including adjacent endpoints.
+  if(values.every(Number.isFinite)&&new Set(values.map(fmt)).size<new Set(values).size)
+    return [a,b].map(pair=>pair.map(String).join(" to "));
+  return [rangeText(a),rangeText(b)];
+}
+function compareContrast(a,b,r){
+  if(!a.interval||!b.interval||a.confidence!==0.95||b.confidence!==0.95||a.direction!==b.direction)return "";
+  const unit=a.unit?" · "+a.unit:"";
+  const p=e=>e.p==null&&e.logP!=null?"log p = "+String(e.logP):probabilityText(e);
+  const tableRows=[
+    ["95% interval"+unit,...pairedIntervals(a.interval,b.interval)],
+    ["Standard error"+unit,...pairedDigits(a.se,b.se)],
+    ["Degrees of freedom",...pairedDigits(a.df,b.df)],
+    ["Two-sided p",p(a),p(b)]
+  ];
+  let html="<h3>"+esc(a.direction)+"</h3>"+
+    comparisonTable("Contrast comparison",["Quantity","Reference","Current"],tableRows);
+  if(a.groups&&b.groups&&r.contrast?.every(label=>Object.hasOwn(a.groups,label)&&Object.hasOwn(b.groups,label))){
+    const groups=r.contrast.map(label=>{
+      const x=a.groups[label],y=b.groups[label];
+      return [label,x.n,y.n,...pairedDigits(x.mean,y.mean)];
+    });
+    html+="<h3>Group means · "+esc(a.locationUnit||a.unit)+"</h3>"+
+      comparisonTable("Group comparison",["Group","Reference n","Current n","Reference mean","Current mean"],groups);
+  }
+  return html;
+}
+function compareFit(a,b){
+  const matched=a.coefficients?.length&&a.coefficients.length===b.coefficients?.length&&
+    new Set(a.coefficients.map(x=>x.term)).size===a.coefficients.length&&
+    a.coefficients.every((x,i)=>x.term===b.coefficients[i].term&&x.unit===b.coefficients[i].unit);
+  if(!matched)return '<p class="notice">The fitted terms or their units differ. Review the two models separately.</p>';
+  const rows=[],intervals=[];
+  for(const [i,term] of a.coefficients.entries()){
+    const current=b.coefficients[i],x=term.estimate,y=current.estimate;
+    rows.push([term.term,term.unit,...pairedDigits(x,y),x===y?"Same":x<y?"Increased":"Decreased"]);
+    intervals.push([term.term,term.unit,...pairedIntervals(term.interval,current.interval)]);
+  }
+  const fit=[
+    ["R²",...pairedDigits(a.r2,b.r2)],
+    ["RMSE · "+intervalUnit(a.unit),...pairedDigits(a.rmse,b.rmse)],
+    ["Residual degrees of freedom",a.residualDf,b.residualDf],
+    ["Influential observations",a.influences,b.influences]
+  ];
+  return "<h3>Model coefficients</h3>"+
+    comparisonTable("Coefficient comparison",["Term","Unit","Reference","Current","Estimate"],rows)+
+    "<p>Direction compares the stored estimates. Check rounding and sampling uncertainty before interpreting a change.</p>"+
+    "<details><summary>Intervals and fit diagnostics</summary><p>"+esc(a.intervalType)+"</p>"+
+    comparisonTable("Coefficient intervals",["Term","Unit","Reference interval","Current interval"],intervals)+
+    comparisonTable("Fit comparison",["Quantity","Reference","Current"],fit)+"</details>";
+}
+
 function explainDifference(diff){
   const {before,after,differences:layers,first}=diff;
   const has=key=>layers.includes(key);
   const edits=diff.rowChanges?.edits||[];
-  const incompatible=["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method","uncertainty"].some(has)||
+  const unitChanges=diff.schemas[0].columns.flatMap(a=>{
+    const b=diff.schemas[1].columns.find(c=>c.id===a.id);
+    return b&&a.unit!==b.unit?[[a.name,a.unit||"Not declared",b.unit||"Not declared"]]:[];
+  });
+  const incompatible=unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method","uncertainty"].some(has)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
   const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
   const changes=edits.length?edits:bytesOnly?diff.sampleEdits:[];
@@ -83,13 +176,8 @@ function explainDifference(diff){
     evidence+='<p class="edit">Record '+esc(record.record??record.otherRecord)+' · '+esc(measureName(diff,record.column))+
       ' changed from <b>'+esc(written(record.before))+'</b> to <b>'+esc(written(record.after))+'</b>.</p>';
   }
-  if(has("units")){
-    const rows=diff.schemas[0].columns.flatMap(a=>{
-      const b=diff.schemas[1].columns.find(c=>c.id===a.id);
-      return b&&a.unit!==b.unit?[[a.name,a.unit,b.unit]]:[];
-    });
-    if(rows.length)evidence+=table(["Measure","Reference unit","Current unit"],rows);
-  }
+  if(unitChanges.length)evidence+=comparisonTable("Measurement units",["Measure","Reference unit","Current unit"],unitChanges);
+  if(layers.length)evidence+=choiceComparison(diff);
   if(has("predicate")||has("missing")){
     evidence+=details("Selection and missing-value changes",diff.recipes.map(r=>({where:r.where||[],missing:r.missing||"stop"})));
   }
@@ -102,6 +190,11 @@ function explainDifference(diff){
     if(a===b)evidence+='<p>Estimate stayed at '+fmt(a)+unit+'.</p>';
     else if(fmt(a)===fmt(b))evidence+='<p>Estimate changed from '+esc(a)+' to '+esc(b)+unit+'. The two values round to the same value at display precision.</p>';
     else evidence+='<p>Estimate changed from '+fmt(a)+' to '+fmt(b)+unit+'.</p>';
+  }
+  if(!incompatible&&(has("estimates")||has("typed")||has("used"))){
+    const method=diff.recipes[0].method.split("@")[0];
+    if(["welch","student"].includes(method))evidence+=compareContrast(before,after,diff.recipes[0]);
+    if(["linear","hc3"].includes(method))evidence+=compareFit(before,after);
   }
   if(layers.length){
     if(has("used")||has("method")||has("mapping")||has("design")){
