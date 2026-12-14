@@ -49,6 +49,8 @@ python3 -IB tests/science/centred_checks.py
 python3 -IB tests/science/affine_limits.py
 python3 -IB tests/science/tiny.py
 python3 -IB tests/science/factorial_tails.py
+python3 -IB tests/science/refinement.py
+"build/$target/python/bin/python3" -IB tests/maintenance/solver_trace.py
 python3 -IB tests/science/unit_scale.py
 python3 -IB tests/science/fit_scales.py
 python3 -IB tests/science/continuous.py
