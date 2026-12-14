@@ -103,11 +103,51 @@ function usagePanel(p){
     '<div class="actions">'+button("apply","Save limits")+button("reset","Review defaults")+'</div><div id="resetPreview"></div></details></fieldset>');
 }
 
+const poolPreferences={metadata:"metadataAttempts24h",transfers:"transfers24h",bytes:"bytes24h",concurrency:"concurrent",
+  paceMs:"paceMs",pageSize:"pageSize",searchAttempts:"searchAttempts",cacheMiB:"cacheMiB",cacheHours:"cacheHours"};
+function providerStatus(p){
+  if(p?.provider!=="zenodo"||p.payable!==0||p.currency!=="USD"||p.persistence!==false||
+     p.cache!=="off"||typeof p.revision!=="string"||!/^[a-f0-9]{64}$/.test(p.revision)||
+     ![p.simulated,p.connected,p.allowed,p.usageKnown].every(x=>typeof x==="boolean"))return false;
+  if(p.connected){
+    if(!studyNumber(p.expires)||typeof p.credential!=="boolean"||
+       (p.credential?(!p.simulated||!studyID(p.handle)):p.handle!==""))return false;
+  }else if(p.handle||p.credential)return false;
+  if(![p.requested,p.effective,p.operator].every(a=>
+      exactFields(a,Object.keys(preferenceNames))&&Object.values(a).every(studyNumber)))return false;
+  const u=p.usage,left=p.localRemaining,caps=p.capacity;
+  if(!p.usageKnown)return !p.allowed&&[u,left,caps,p.earliestMs].every(v=>exactFields(v,[]));
+  if(!consistentCapacity(caps)||!Object.entries(poolPreferences).every(([pool,k])=>
+    ["requested","operator","effective"].every(name=>caps[pool][name]===p[name][k])))return false;
+  if(!exactFields(left,["metadata","files","bytes"])||!u||
+    ![u.pending,u.reservedBytes,u.pendingFiles,u.metadata,u.transfers,u.bytes].every(studyNumber)||
+    u.pendingFiles>u.pending||u.pending!==caps.concurrency.reserved||
+    u.pendingFiles!==caps.transfers.reserved||u.reservedBytes!==caps.bytes.reserved||
+    u.pending-u.pendingFiles!==caps.metadata.reserved||!u.observed||!p.windows||!p.blocked||!p.earliestMs)return false;
+  if(p.transfer&&(!studyNumber(p.transfer.received)||!studyNumber(p.transfer.expected)||
+     p.transfer.received>p.transfer.expected))return false;
+  return ["metadata","transfers","bytes"].every(k=>u[k]===caps[k].used+caps[k].reserved&&
+    left[k==="transfers"?"files":k]===caps[k].remaining);
+}
+
+// If a local status read is incomplete, do not keep an earlier confirmation
+// or interpolate its fields. Recovery uses only fixed local endpoints.
+function invalidSettings(el){
+  el.innerHTML=panel('<p class="notice" role="alert">Check the local provider settings. The usage or connection details could not be verified. No public request is available.</p>'+
+    '<div class="actions">'+button("refreshBudget","Refresh local usage")+button("disconnect","Disconnect")+'</div>');
+  bind("#refreshBudget",()=>settings());
+  bind("#disconnect",async()=>{
+    await post(zen+"/disconnect");
+    if(el.isConnected)await settings();
+  });
+}
+
 async function settings(receipt=null){
   ownerSection("Providers",'<div id="providers">Reading local settings…</div>');
   const el=$("#providers");
   const {data:p,tag}=await api("/settings/providers");
   if(!el.isConnected)return;
+  if(!providerStatus(p)||tag!==JSON.stringify(p.revision))return invalidSettings(el);
   el.innerHTML='<div class="split"><div>'+panel('<span class="kicker">'+(p.simulated?"Local simulation":"Public guest reads")+'</span><h2>Zenodo</h2>'+
     '<p>'+(p.connected?"Connected for this session":"Local only")+' · USD 0 provider fees · '+esc(providerMessage(p.reason))+'</p>'+
     (p.simulated?'<p>All requests stay in the local fixture. Enter synthetic values only.</p>':
@@ -121,6 +161,7 @@ async function settings(receipt=null){
         (p.credential?button("remove","Delete token"):"")+button("cancelEntry","Clear entry")+'</div>'):"")+
     '</div><div>'+usagePanel(p)+'</div></div><div id="hits"></div>';
   const remote=$("#confirmRemote");
+  remote.dataset.revision=p.revision;
   remote.dataset.destination=p.simulated?"local fixture":"zenodo.org";
   remote.dataset.access=p.credential?"synthetic session token":"anonymous";
   const refresh=async action=>{await action;if(el.isConnected)await settings()};
@@ -167,8 +208,9 @@ async function settings(receipt=null){
     if(el.isConnected)await settings({tag:saved.tag,notice});
   };
   bind("#refreshBudget",editing(async()=>{
-    const q=await get("/settings/providers");
+    const {data:q,tag:revision}=await api("/settings/providers");
     if(!el.isConnected)return;
+    if(!providerStatus(q)||revision!==JSON.stringify(q.revision))return invalidSettings(el);
     // Keep a pending review available while checking local capacity.
     if(q.revision!==p.revision||q.usageKnown!==p.usageKnown){await settings();return}
     $("#budgetFigures").innerHTML=budgetFigures(q);
@@ -287,8 +329,7 @@ async function reviewedRecord(record){
 
 async function providerReplyMatches(reply,action){
   const data=reply?.data,budget=data?.budget;
-  if(reply?.status!==200||budget?.provider!=="zenodo"||budget.usageKnown!==true||
-     budget.currency!=="USD"||budget.payable!==0)return false;
+  if(reply?.status!==200||!providerStatus(budget)||!budget.usageKnown||!budget.connected)return false;
   if(action.operation==="test")return exactFields(data,["reachable","credentialVerified","budget"])&&
     data.reachable===true&&data.credentialVerified===false;
   if(action.operation==="lookup")return exactFields(data,["record","budget"])&&
@@ -418,6 +459,11 @@ async function previewRemote(action,dataset){
     }
     const view=await settings();
     if(!view?.isConnected)return;
+    const current=$("#confirmRemote").dataset;
+    if(response.budget.revision!==target.dataset.revision||current.revision!==target.dataset.revision||
+       current.destination!==target.dataset.destination||current.access!==target.dataset.access||
+       response.budget.simulated!==(current.destination==="local fixture"))
+      throw new Error("Settings changed. Check local usage before making a new request.");
     if(testing){
       $("#hits").innerHTML='<section class="panel"><h2 tabindex="-1">Reachable</h2><p>A public response does not verify a credential.</p></section>';
       $("#hits h2").focus();
