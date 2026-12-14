@@ -31,19 +31,19 @@ If volume allocation is inaccessible, report disk as unmeasured. Repeat
 with a disposable test mount on an isolated machine before using those
 numbers for capacity decisions.
 
-[Local recovery evidence](../evidence/disconnected.md) includes a four-lifetime
-REST trial and separate browser trials on Linux arm64. In that REST trial
-the coordinator and workers used a time-weighted mean of 93.52 MB and a
-peak of 239.05 MB in the service cgroup. They used 36.898 CPU-seconds in
-40.785 seconds of active test time. Sampled object storage reached 146.44 MB,
-scratch 27.10 MB, staging 19.86 MB and the SQLite journal 12,288 bytes.
-These peaks need not coincide. A verified backup contained 126,753,198
-bytes. A separate browser trial returned 22,179,049 bytes in response
-bodies including both exports and replay. Browser memory ran outside the
-service budget. The [cold-start series](../evidence/performance.md#cold-starts)
-measured a 300-second idle interval, including one build at 31.18 MB
-RSS and 0.043% of one core. None of these intervals represents a billing
-month. Recheck the exact candidate on the target kernel.
+[Four recovery trials](../evidence/disconnected.md#recovery-with-two-recorded-execution-environments)
+at `3f331f1` used Linux arm64. In the same-format REST trial the coordinator
+and workers used a time-weighted mean of 103.55 MB and a peak of 234.75 MB
+in the service cgroup. They used 61.673 CPU-seconds in 66.833 sampled seconds.
+Tracked storage averaged 65.12 MB. Sampled object storage reached 160.02 MB,
+scratch 26.12 MB, staging 20.55 MB and the SQLite journal 57,344 bytes.
+These peaks need not coincide. A verified backup contained 140,394,630
+bytes. The migration trial peaked at 272.21 MB in its service cgroup.
+A separate browser trial returned 23,435,692 bytes in response bodies
+including both exports and replay. Browser memory ran outside the
+service budget. The [cold-start series](../evidence/performance.md#startup-with-execution-reporting)
+measured a 300-second idle interval, with 34.66 MB final RSS and 0.044%
+of one core. None of these intervals represents a billing month. Recheck the exact candidate on the target kernel.
 
 ## Rebuild a container without network access
 
@@ -235,8 +235,10 @@ A stopped process can still leave billable storage.
 The published [plans](https://docs.railway.com/pricing/plans),
 [usage prices](https://docs.railway.com/pricing) and
 [backup terms](https://docs.railway.com/volumes/backups) were checked on
-13 December 2026. Recheck prices and eligibility before any spending
-decision. Use decimal GB for this calculation. Multiply mean RAM GB by 10,
+14 December 2026. Use the service rates for this single container.
+The separate virtual machine rates do not apply to this estimate. Recheck
+prices and eligibility before any spending decision. Use decimal GB for
+this calculation. Multiply mean RAM GB by 10,
 mean vCPU by 20, mean live plus **incremental** backup GB by 0.15 and
 monthly outbound GB by 0.05. Add the four amounts before rounding.
 
@@ -250,7 +252,10 @@ vCPU, adds 3 GB of outgoing transfers and assumes higher disk use.
 These are planning inputs. There are no hosted measurements. The estimates
 do not apply shared credits, allocate a subscription fee, include taxes,
 independent backup services or promise a cap. Throttling incoming files
-does not bound downloads.
+does not bound downloads. At 23,435,692 response bytes per browser
+trial, 85 repeats would transfer about 1.99 GB before headers. This
+calculation illustrates the egress assumption only. Real export traffic
+and incremental storage require separate measurements.
 
 Run `python3 -B examples/usage.py` to reproduce both scenarios. For a custom
 period, provide just the five values to the offline calculator.

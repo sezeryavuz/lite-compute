@@ -6,7 +6,7 @@ import sys
 from decimal import Decimal as D
 from fractions import Fraction as F
 
-# Published monthly units, checked 2026-12-13. Recheck before budgeting.
+# Published monthly units, checked 2026-12-14. Recheck before budgeting.
 # https://docs.railway.com/pricing/plans
 rates = dict(ram=F(10), cpu=F(20), disk=F("0.15"), backups=F("0.15"), outbound=F("0.05"))
 

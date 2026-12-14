@@ -1048,3 +1048,34 @@ RSS reached 486,346,752 bytes. Scratch reached 309,284,864 bytes
 including up to 60,526,592 spill bytes. Staging peaked at 390,004,736
 bytes, steady storage at 423,489,536 bytes and total allocated storage
 at 722,345,984 bytes. These peaks need not be simultaneous.
+
+## Startup with execution reporting
+
+At `3f331f1caa0b0aee4c0157413206577b4d13d608` the
+[disconnected guest](disconnected.md#recovery-with-two-recorded-execution-environments)
+used a fresh library for each launch, one CPU, 1 GiB total memory and
+a dedicated ext4 volume. The native macOS application ran over loopback
+on the 16 GiB M1 Pro, with host networking available and other tests
+running. Power settings and filesystem caches were left unchanged.
+Readiness included a successful probe. The twentieth service on each
+platform stayed idle for five minutes.
+
+| Measurement | [Linux arm64](cold-3f331f1.jsonl) | [macOS arm64](cold-mac-3f331f1.jsonl) |
+| --- | ---: | ---: |
+| Readiness median / p95 / maximum, s | 0.656 / 0.810 / 0.870 | 0.527 / 0.614 / 1.041 |
+| Maximum empty library bytes | 110,592 | 102,400 |
+| Total CPU s including idle | 10.489 | 10.710 |
+| Idle s | 300.005 | 300.915 |
+| Idle CPU s | 0.13153 | 0.08130 |
+| Idle % of one CPU | 0.0438 | 0.0270 |
+| Final RSS bytes | 34,656,256 | 17,612,800 |
+
+The Linux cgroup peaked at 51,658,752 bytes and ended at 26,275,840.
+Resident file pages and shared pages make process RSS and memory
+charged to the cgroup different measures. Only the coordinator was
+present at both Linux idle checks. The Mac sampler saw no workers
+in 301 readings and a peak idle RSS of 31,703,040 bytes. Process
+high water reached 63,864,832 bytes over all launches. The native
+executable SHA-256 was
+`7c772712de69324b2618c837edcb45d89f00419ec0f8720b9d9141f2cae0e3a3`.
+Recalculate with `python3 -B tests/performance/report.py docs/evidence/cold*-3f331f1.jsonl`.
