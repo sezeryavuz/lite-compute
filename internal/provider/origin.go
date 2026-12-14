@@ -23,7 +23,7 @@ type FileOrigin struct {
 func (o FileOrigin) Consistent(r catalog.Rights, raw string, size int64) bool {
 	file := File{Key: o.Key, Checksum: o.Checksum, Size: size}
 	return r.Fetch && r.Source == "Zenodo" && r.Version == o.Version &&
-		number.MatchString(o.Record) && doi.MatchString(o.Version) && file.valid() &&
+		ValidRecordID(o.Record) && doi.MatchString(o.Version) && file.valid() &&
 		len(o.Metadata) == 64 && strings.Trim(o.Metadata, "0123456789abcdef") == "" &&
 		len(raw) == 64 && strings.Trim(raw, "0123456789abcdef") == "" &&
 		(strings.HasPrefix(o.Checksum, "md5:") || o.Checksum == "sha256:"+raw)

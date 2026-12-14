@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -73,8 +74,9 @@ func (s *Service) datasets(c *call) answer {
 	if !yes {
 		return invalid()
 	}
-	f, valid := s.searchSpec(c.r.URL.Query())
-	if !valid {
+	query, parseErr := url.ParseQuery(c.r.URL.RawQuery)
+	f, valid := s.searchSpec(query)
+	if parseErr != nil || !valid {
 		return invalid()
 	}
 	items := []Dataset{}

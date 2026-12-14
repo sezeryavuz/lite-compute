@@ -48,8 +48,10 @@ async function library() {
       select("rights","Permissions",[["","All permissions"],["private","No sharing"],["metadata","Metadata"],["results","Results"],["rows","Row details"],["originals","Original files"],["fetch","Acquisition"]])+
       select("format","Table format",[["","All formats"],["csv@1.0.0","Exact CSV"],["csv","CSV"],["tsv","TSV"],["json","JSON"],["jsonl","JSONL"],["parquet","Parquet"]])+
       select("compatible","Compatible method",[["","Any method"]])+
+      label("Saved Zenodo record ID",'<input type="text" id="recordId" inputmode="numeric" pattern="[1-9][0-9]{0,17}" maxlength="18" aria-describedby="recordHelp" autocomplete="off">')+
       select("owner","Owner",[["owner","This installation"]])+field("from","Created from","","date")+field("to","Through","","date")+
-      '</div><p>Compatibility uses the column types and units. Review the population and design before running.</p>'+
+      '</div><p id="recordHelp">Use a complete record number from a frozen file receipt. This filter searches only this library.</p>'+
+      '<p>Compatibility uses the column types and units. Review the population and design before running.</p>'+
       '<div class="actions"><button>Apply filters</button>'+button("resetFilters","Clear filters")+'</div></details></form>'+
       '<div id="catalogue" aria-live="polite">Loading…</div>')+samples());
   if($("#motion"))bind("#motion",()=>motion());
@@ -60,7 +62,7 @@ async function library() {
     const query=new URLSearchParams();
     const term=e.target.elements.q.value.trim();
     if(term)query.set("q",term);
-    for(const id of ["creator","tag","rights","format","compatible","from","to","owner"]){
+    for(const id of ["creator","tag","rights","format","compatible","recordId","from","to","owner"]){
       const value=$("#"+id).value.trim();
       if(value)query.set(id==="compatible"?"method":id,value);
     }

@@ -34,6 +34,10 @@ var checksum = regexp.MustCompile("^(md5:[a-f0-9]{32}|sha256:[a-f0-9]{64})$")
 var doi = regexp.MustCompile("^10[.][0-9]{4,9}/[a-zA-Z0-9_.-]{1,128}$")
 var keywords = regexp.MustCompile(`^[\p{L}\p{N} ]{1,160}$`)
 
+// ValidRecordID reports whether id is a canonical public record number.
+// Search in a private library uses the same grammar as an online preview.
+func ValidRecordID(id string) bool { return number.MatchString(id) }
+
 type File struct {
 	Key      string `json:"key"`
 	Size     int64  `json:"size"`
@@ -82,7 +86,7 @@ func endpoint(a Action, l Allowance) (*url.URL, *Fault) {
 		}
 		u.RawQuery = url.Values{"q": {strings.Join(words, " ")}, "page": {strconv.Itoa(a.Page)}, "size": {strconv.Itoa(a.Size)}, "access_right": {"open"}}.Encode()
 	case "lookup", "file":
-		if !number.MatchString(a.Record) {
+		if !ValidRecordID(a.Record) {
 			return nil, bad
 		}
 		u.Path += "/" + a.Record
@@ -122,7 +126,7 @@ func (w wireRecord) safe() (Record, bool) {
 	if w.DOI == "" {
 		w.DOI = m.DOI
 	}
-	if !w.visible() || !m.visible() || !publicWord(w.Right) || strings.TrimSpace(m.Title) == "" || w.ID <= 0 || !number.MatchString(strconv.FormatInt(w.ID, 10)) || !w.Submitted || w.Status != "published" || m.Access != "open" || !doi.MatchString(w.DOI) ||
+	if !w.visible() || !m.visible() || !publicWord(w.Right) || strings.TrimSpace(m.Title) == "" || w.ID <= 0 || !ValidRecordID(strconv.FormatInt(w.ID, 10)) || !w.Submitted || w.Status != "published" || m.Access != "open" || !doi.MatchString(w.DOI) ||
 		m.DOI != "" && m.DOI != w.DOI || len(m.Title) > 512 || strings.Contains(m.Title, "@") ||
 		strings.IndexFunc(m.Title, unicode.IsControl) >= 0 || !filename.MatchString(m.License.ID) {
 		return Record{}, false

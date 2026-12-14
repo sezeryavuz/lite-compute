@@ -9,16 +9,23 @@ import (
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/provider"
 )
 
 type catalogueFilter struct {
-	needle, creator, tag, right, format string
-	from, until                         int64
-	method                              *descriptor
+	needle, creator, tag, right, format, record string
+	from, until                                 int64
+	method                                      *descriptor
 }
 
 func (s *Service) searchSpec(q url.Values) (catalogueFilter, bool) {
-	f := catalogueFilter{needle: strings.ToLower(q.Get("q")), creator: strings.ToLower(q.Get("creator")), tag: q.Get("tag"), right: q.Get("rights"), format: q.Get("format")}
+	f := catalogueFilter{
+		needle: strings.ToLower(q.Get("q")), creator: strings.ToLower(q.Get("creator")),
+		tag: q.Get("tag"), right: q.Get("rights"), format: q.Get("format"), record: q.Get("recordId"),
+	}
+	if q.Has("recordId") && (len(q["recordId"]) != 1 || !provider.ValidRecordID(f.record)) {
+		return f, false
+	}
 	for _, key := range []string{"q", "creator", "tag", "rights", "owner", "format", "method", "from", "to"} {
 		if len(q[key]) > 1 || len(q.Get(key)) > 512 {
 			return f, false
@@ -76,7 +83,7 @@ func (f catalogueFilter) text(fields ...string) bool {
 // Short unit names often occur by chance within random identifiers.
 // Reserve free-text matching for human metadata and stable column names.
 func (f catalogueFilter) matchesID(id string) bool {
-	return strings.EqualFold(f.needle, id)
+	return id != "" && strings.EqualFold(f.needle, id)
 }
 func (f catalogueFilter) includes(d Dataset) bool {
 	return f.text(d.Title, d.Description, d.Rights.Creator, d.Rights.Source, d.Rights.Citation, d.Rights.Version,
@@ -84,7 +91,7 @@ func (f catalogueFilter) includes(d Dataset) bool {
 }
 func (s *Service) matches(c *call, d Dataset, f catalogueFilter) (bool, error) {
 	general := f.includes(d)
-	if general && f.format == "" && f.method == nil {
+	if general && f.format == "" && f.method == nil && f.record == "" {
 		return true, nil
 	}
 	if !c.p.has("data:read") || f.method != nil && !c.p.has("methods:read") {
@@ -102,7 +109,17 @@ func (s *Service) matches(c *call, d Dataset, f catalogueFilter) (bool, error) {
 		if f.method != nil && (s.available(f.method.key) != "" || compatibility(*f.method, v.Table.Schema) != "") {
 			return true
 		}
-		match = general || f.text(v.Note) || f.matchesID(v.ID)
+		// Apply all version filters to the same authorized original. A
+		// manually entered source name or DOI is not a transfer receipt.
+		var record, file string
+		if c.p.has("catalog:read") && len(v.Inputs) == 0 && v.Raw.ID != "" {
+			record, _ = v.Origin["recordId"].(string)
+			file, _ = v.Origin["fileKey"].(string)
+		}
+		if f.record != "" && f.record != record {
+			return true
+		}
+		match = general || f.text(v.Note) || f.matchesID(v.ID) || f.matchesID(record) || f.matchesID(file)
 		for _, col := range v.Table.Schema.Columns {
 			if match || f.text(col.Name, col.ID, col.Unit) {
 				match = true

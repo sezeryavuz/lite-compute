@@ -2,6 +2,7 @@
 package api
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -22,5 +23,20 @@ func TestOpaqueIdentifiersNeedTheWholeQuery(t *testing.T) {
 	d.Title = "Values in kg"
 	if !unit.includes(d) {
 		t.Fatal("unit in title must still match")
+	}
+}
+
+func TestExactRecordFilter(t *testing.T) {
+	s := &Service{}
+	for _, input := range []string{"1", "12980", strings.Repeat("9", 18)} {
+		filter, ok := s.searchSpec(url.Values{"recordId": {input}})
+		if !ok || filter.record != input {
+			t.Fatal("canonical record number rejected", input)
+		}
+	}
+	for _, bad := range [][]string{nil, {""}, {"00019"}, {"-1"}, {"0"}, {"1.1"}, {"19", "19"}, {strings.Repeat("9", 19)}, {"1\n"}, {"１２"}} {
+		if _, ok := s.searchSpec(url.Values{"recordId": bad}); ok {
+			t.Fatal("invalid record number accepted", bad)
+		}
 	}
 }
