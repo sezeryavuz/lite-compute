@@ -239,23 +239,86 @@ def spill(records):
 
 
 def cold(records):
-    launches = [row for row in records if "launch" in row]
-    assert [row["launch"] for row in launches] == list(range(1, 21))
+    # Order matters. The idle measurement belongs to the last running service.
+    assert len(records) == 42
+    launches = records[:40:2]
+    meters = records[1:39:2] + [records[40]]
+    assert [r["launch"] for r in launches] == list(range(1, 21))
+    assert all(type(r["launch"]) is int for r in launches)
+    assert all(set(row) == {"resources"} for row in meters)
+    assert set(records[39]) == {"idle"}
+    resources = [row["resources"] for row in meters]
+    idle = records[39]["idle"]
+
+    def number(value, minimum=0):
+        assert type(value) in (int, float) and math.isfinite(value) and value >= minimum
+        return value
+
+    def size(value, minimum=1):
+        assert type(value) is int and value >= minimum
+        return value
+
+    assert all(number(row["seconds"]) > 0 for row in launches)
     results = aggregate(row["seconds"] for row in launches)
-    assert results["p95"] == records[-1]["p95"]
-    (idle,) = [row["idle"] for row in records if "idle" in row]
-    assert idle["interval"] >= 300
+    assert records[-1] == dict(p95=results["p95"], max=results["maximum"])
+    number(records[-1]["max"])
+    number(records[-1]["p95"])
+    seconds = number(idle["interval"], 300)
+    assert math.isclose(number(idle["fraction"]), number(idle["cpuSeconds"]) / seconds, rel_tol=1e-12)
+    idle_peak = size(idle["rss"])
+    peak = dict(rss=max(size(r["rss"]) for r in resources))
+    native = "platform" in launches[0]
+    meta = {}
+    if native:
+        revision, binary = launches[0]["revision"], launches[0]["binary"]
+        assert re.fullmatch("[0-9a-f]{40}", revision) and re.fullmatch("[0-9a-f]{64}", binary)
+        meta = dict(revision=revision, binary=binary, platform="darwin-arm64", profile="laptop")
+        assert all(row == dict(launch=row["launch"], seconds=row["seconds"], **meta) for row in launches)
+        assert all(
+            set(r) == {"rss", "cpuSeconds", "processHighWater", "empty", "free"} for r in resources
+        )
+        assert all(size(r["free"]) and number(r["cpuSeconds"]) > 0 for r in resources)
+        assert size(idle["samples"]) >= 250 and size(idle["workers"], 0) == 0
+        assert size(idle["peakRSS"]) >= idle_peak
+        idle_peak = idle["peakRSS"]
+        peak.update(
+            empty=max(size(r["empty"]) for r in resources),
+            processHighWater=max(size(r["processHighWater"]) for r in resources),
+        )
+        cpu = sum(r["cpuSeconds"] for r in resources)
+        assert resources[-1]["cpuSeconds"] >= idle["cpuSeconds"]
+    else:
+        assert all(set(row) == {"launch", "seconds"} for row in launches)
+        disk = ("catalog.sqlite", "catalog.sqlite-journal", "objects", "scratch", "staging")
+        for row in resources:
+            assert size(row["catalog.sqlite"])
+            assert size(row["memory"]) <= size(row["cgroupPeak"])
+            assert size(row["processes"]) and size(row["cpuUs"])
+            assert number(row["duration"]) > 0
+        assert size(idle["cgroup"]) <= resources[-1]["cgroupPeak"]
+        assert resources[-1]["duration"] >= seconds and resources[-1]["cpuUs"] >= idle["cpuSeconds"] * 1e6
+        peak.update(
+            cgroupPeak=max(r["cgroupPeak"] for r in resources),
+            empty=max(sum(size(r[k], 0) for k in disk) for r in resources),
+        )
+        cpu = sum(r["cpuUs"] for r in resources) / 1e6
     return dict(
         workload="startup",
         trials=len(launches),
         idle=idle,
+        peakBytes=peak,
+        cpuSeconds=round(cpu, 6),
         seconds=results,
+        **meta,
         exceeded=[
             k
             for k, bad in (
                 ("p95", results["p95"] > 5),
-                ("idleRSS", idle["rss"] > 64 * MIB),
+                ("idleRSS", idle_peak > 64 * MIB),
                 ("idleCPU", idle["fraction"] >= 0.01),
+                ("empty", peak["empty"] > 10 * MIB),
+                ("cgroup", peak.get("cgroupPeak", 0) > 1024 * MIB),
+                ("process", peak.get("processHighWater", 0) > 1024 * MIB),
             )
             if bad
         ],

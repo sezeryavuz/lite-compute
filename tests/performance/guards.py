@@ -5,7 +5,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from report import MIB, check_charge, spill, summarize
+from report import MIB, check_charge, cold, spill, summarize
 
 
 def fixture():
@@ -149,7 +149,98 @@ def spill_guards():
         raise AssertionError(("Invalid spill series accepted", fault))
 
 
+def cold_guards():
+    path = Path(__file__).resolve().parents[2] / "docs/evidence/cold-08612c0.jsonl"
+    series = [json.loads(line) for line in path.read_bytes().splitlines()]
+    assert not cold(series)["exceeded"]
+    for damage in (
+        lambda r: r[-3]["idle"].update(cpuSeconds=299),
+        lambda r: r[-3]["idle"].update(rss=0),
+        lambda r: r[-3]["idle"].update(interval=float("inf")),
+        lambda r: r[-3]["idle"].update(cpuSeconds=False, fraction=0),
+        lambda r: r[-1].update(max=1),
+        lambda r: r.insert(1, r[1]),
+        lambda r: r.__delitem__(slice(1, 39, 2)),
+        lambda r: r[7]["resources"].pop("cgroupPeak"),
+        lambda r: r[1]["resources"].update(cpuUs=0),
+        lambda r: r[5]["resources"].update(scratch=-1),
+        lambda r: r[0].update(launch=True),
+        lambda r: r[18].update(seconds=float("nan")),
+    ):
+        bad = deepcopy(series)
+        damage(bad)
+        try:
+            cold(bad)
+        except (KeyError, AssertionError):
+            continue
+        raise AssertionError("Invalid startup series accepted")
+
+    limit = deepcopy(series)
+    limit[1]["resources"].update(
+        cgroupPeak=1024 * MIB, **{"catalog.sqlite": 10 * MIB, "scratch": 0, "catalog.sqlite-journal": 0}
+    )
+    limit[-3]["idle"]["rss"] = 64 * MIB
+    assert not cold(limit)["exceeded"]
+    limit[1]["resources"].update(cgroupPeak=1024 * MIB + 1, scratch=1)
+    limit[-3]["idle"]["rss"] += 1
+    assert cold(limit)["exceeded"] == ["idleRSS", "empty", "cgroup"]
+
+    mac = []
+    for n in range(1, 21):
+        mac.append(
+            dict(
+                launch=n,
+                seconds=0.5,
+                binary="f" * 64,
+                revision="a" * 40,
+                platform="darwin-arm64",
+                profile="laptop",
+            )
+        )
+        if n == 20:
+            mac.append(
+                dict(
+                    idle=dict(
+                        interval=300,
+                        rss=MIB,
+                        peakRSS=2 * MIB,
+                        samples=301,
+                        workers=0,
+                        cpuSeconds=3,
+                        fraction=0.01,
+                    )
+                )
+            )
+        mac.append(
+            dict(
+                resources=dict(
+                    cpuSeconds=4, processHighWater=40 * MIB, rss=2 * MIB, empty=MIB, free=10 * 1024 * MIB
+                )
+            )
+        )
+    mac.append(dict(p95=0.5, max=0.5))
+    assert cold(mac)["exceeded"] == ["idleCPU"]
+    mac[-3]["idle"].update(cpuSeconds=0.3, fraction=0.001)
+    assert not cold(mac)["exceeded"]
+    for idx, field, value in (
+        (4, "binary", "0" * 64),
+        (16, "profile", "large"),
+        (39, "samples", 2),
+        (39, "workers", 1),
+        (3, "free", 0),
+    ):
+        bad = deepcopy(mac)
+        item = bad[idx]
+        item.get("idle", item.get("resources", item))[field] = value
+        try:
+            cold(bad)
+        except (KeyError, AssertionError):
+            continue
+        raise AssertionError("Invalid native launch accepted")
+
+
 def run():
+    cold_guards()
     charges()
     spill_guards()
     records = fixture()
