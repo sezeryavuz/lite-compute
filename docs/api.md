@@ -338,6 +338,20 @@ again when the library is available. There is no need to repeat the fit
 or replay. Opening a saved result leaves that choice to you. Changing
 the reference clears the old explanation and discards late replies.
 
+In **Study history**, use **Runs for version** to restrict the list or
+**Show all runs** to remove that filter. **Retry history** repeats the
+same page and filter after a failed read. A late page cannot replace a
+newer choice. The current run and selected reference each show the
+method, version and number present, selected and used. On a narrow
+screen, read the selected reference below the selector before comparing.
+
+A client listing `GET /runs?dataset={dataset}&version={version}` should
+check both identifiers on each row. Omit `version` for the complete
+study. When opening a row, match the run and version to that entry,
+including the method, creation time and all three counts. If those
+fields disagree, refresh the history before interpreting the result.
+See the [keyboard and delayed-response tests](../tests/contract/navigation_browser.py).
+
 For an exact line, compare both `estimates.slope.value` and
 `estimates.intercept.value` as reduced fractions. The six-place display
 can conceal a real change. In Motion, raising the last used distance from

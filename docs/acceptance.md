@@ -7,6 +7,11 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Selecting runs from a filtered history | f481736 | passed | [Keyboard checks](api.md#account-for-a-changed-measurement) at 320 and 1,180 pixels covered late history, reference and record responses. Twelve invalid lists and four mismatched records were refused. All 19 targeted browser scripts passed on macOS arm64. |
+| Missing current method name | d0c93c5 | failed | The caption read `undefined` for the current run. `navigation_browser.py` at 643d6ba checked two different selections and required the method and counts for each. |
+| Late history after changing the version | d0c93c5 | failed | An earlier version filter replaced the newer run list. `navigation_browser.py` at 643d6ba held the earlier reply until the second version was visible. |
+| Late second page of references | d0c93c5 | failed | A delayed list of references displaced the explicit selection after reopening Compare runs. Reproduced by keyboard in `navigation_browser.py` at 45116cc. |
+| Keeping an explicit reference on screen | ec9de53 | passed | Both a late success and a late 429 left the chosen comparison intact. The active page still allowed a retry. Keyboard selection and return to the first page retained focus. |
 | Offline setup with a calculation | 1f529c4 | passed | [Local clone and archive](evidence/performance.md#measuring-installation-separately). Checked the fixed Welch calculation, untouched sibling file, empty scratch, synthetic Motion and two fresh replays. The 57,688,460-byte unsigned package rejected 80 mutations. Three new Assay studies completed in under 2.81 s each. |
 | Recognizing an unsupported probe | f481736 | failed | The CLI silently ignored extra probe arguments. The new `installation.py` contract at 3ab2a49 failed on the older executable. A caller could not tell whether any numerical check ran. |
 | Numerical probe without study access | 4b68665 | passed | `installation.py` rejected four attempts to supply arguments and repeated the built-in check twice. Runner tests rejected 25 changes to the expected answer, including direction, units, df, interval and counts. Ordinary probe remained silent. |
