@@ -252,7 +252,7 @@ async function previewRemote(action,dataset){
     const path=testing?zen+"/tests":op==="search"?online+"/searches":file?"/datasets/"+action.dataset+"/fetches":online+"/records/"+action.recordId;
     let response;
     try{
-      response=op==="lookup"?(await api(path,"GET",undefined,null,"",{confirmation,searchId:action.searchId})).data:
+      response=op==="lookup"?(await api(path,"GET",undefined,null,{lookup:{confirmation,searchId:action.searchId}})).data:
         await post(path,{...action,confirmation});
     }catch(err){
       if(!panel.isConnected)return;

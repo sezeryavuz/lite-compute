@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Recheck [local import confirmation](docs/api.md#resume-or-cancel-an-import) after file, reader or permission edits. Earlier builds could send the previously selected file to the library while an edited form was visible. Check unfinished imports before retrying.
+
 * Check [replay differences](docs/api.md#verify-locally-or-transfer) at full precision. Compare the environment checksums even when estimates agree. Linux statistical runs now record recognized OpenBLAS targets for each calculation.
 
 * Review [shared unit labels](docs/methods/units.md#two-measurements-share-one-unit-column) before reusing older preparations. Converting one field could change the interpretation of a second field. Rebuild an affected version from the original source. The service preserves its stored evidence and withholds new calculations and exports.

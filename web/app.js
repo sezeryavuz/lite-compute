@@ -73,7 +73,20 @@ function bind(selector,fn,event="click") {
     finally{el.disabled=false;$("#status").textContent=""}
   });
 }
-async function api(path,method="GET",body,etag,parent="",lookup=null) {
+function requireView(element){
+  if(!element?.isConnected)throw Object.assign(new Error("Review changed."),{abandoned:true});
+}
+async function sourceDigest(body,current){
+  const digest=body instanceof Uint8Array?await hash(body):
+    body.size<8*1024*1024?await hash(await body.arrayBuffer()):
+    await fileDigest(body,(n,size)=>{
+      current();
+      $("#status").textContent="Checking bytes · "+Math.floor(100*n/size)+"%";
+    });
+  current();
+  return digest;
+}
+async function api(path,method="GET",body,etag,{parent="",lookup=null,digest=""}={}) {
   const headers={};
   if(method!=="GET"||lookup) {
     headers["X-CSRF-Token"]=csrf;
@@ -88,13 +101,12 @@ async function api(path,method="GET",body,etag,parent="",lookup=null) {
   if(etag) headers["If-Match"]=etag;
   if(method==="PUT"&&path.startsWith("/drafts/")&&path.endsWith("/schema"))headers.Prefer="respond-async";
   if(path.includes("/credentials"))headers["Submission-Id"]=crypto.randomUUID();
-  if(body instanceof Blob){
-    headers["X-Content-SHA256"]=body.size<8*1024*1024?await hash(await body.arrayBuffer()):
-      await fileDigest(body,(n,size)=>{$("#status").textContent="Checking bytes · "+Math.floor(100*n/size)+"%"});
-    body=body.slice(0,body.size,"application/octet-stream");
+  if(body instanceof Blob||body instanceof Uint8Array){
+    const screen=main.firstElementChild;
+    headers["X-Content-SHA256"]=digest||await sourceDigest(body,()=>requireView(screen));
+    if(body instanceof Blob)body=body.slice(0,body.size,"application/octet-stream");
     $("#status").textContent="Uploading to this library…";
-  }else if(body instanceof Uint8Array)headers["X-Content-SHA256"]=await hash(body);
-  else if(body!==undefined){headers["Content-Type"]="application/json";body=JSON.stringify(body)}
+  }else if(body!==undefined){headers["Content-Type"]="application/json";body=JSON.stringify(body)}
   const response=await fetch("/api/v1"+path,{method,body,headers,cache:"no-store",redirect:"error"});
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
@@ -218,7 +230,7 @@ function sample(t,status){
 }
 async function ingest(title,bytes,schema,rights,d=null,parent=null){
   d=d||await post("/datasets",{title,rights});
-  const {data:draft}=await api("/datasets/"+d.id+"/drafts","POST",bytes,null,parent?.id);
+  const {data:draft}=await api("/datasets/"+d.id+"/drafts","POST",bytes,null,{parent:parent?.id});
   return validateDraft(d,draft,schema,parent);
 }
 async function validateDraft(d,draft,schema,parent=null){

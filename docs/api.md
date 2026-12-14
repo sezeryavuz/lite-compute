@@ -328,6 +328,20 @@ removals, repeated keys, incompatible units and matching text prefixes.
 
 ## Resume or cancel an import
 
+In **Import a table**, select one file and review its reader, source
+edition, processing and sharing permissions. Editing these choices
+clears the confirmation. Before sending the file, the browser checks
+capacity, hashes the local bytes and checks the confirmation again.
+A new study also requires a separate request to save the metadata.
+
+Leaving or editing the form during those steps stops any remaining
+upload request. Metadata may already have created an empty dataset.
+An edit after dispatch cannot recall the original file. If the service
+has already saved it, review the draft in **Library** before starting
+another import. A replacement keeps its original parent and permissions.
+The [timing checks](../tests/contract/consent_browser.py) pause each
+step using a disposable local service.
+
 Use `GET /datasets/{id}/drafts` to page through unexpired uploads. The list
 contains source digests, sizes, expiry times and review status. Open **Library**
 and select the study to see the same list under **Unfinished imports**.

@@ -48,6 +48,14 @@ function importTable(d=null,parent=null){
         check("confirm","These permissions and this source edition still apply."):provenance())+
         button("review","Create and inspect draft",true))+'</div>');
   const control=$("#reader"),fileInput=$("#file"),drop=$("#drop"),info=$("#availableSpace");
+  const consent=$("#confirm"),source=$(".sourcePage");
+  let revision=0;
+  function invalidate(event){
+    revision++;
+    if(event?.target!==consent)consent.checked=false;
+  }
+  source.addEventListener("input",invalidate);
+  source.addEventListener("change",invalidate);
   const status=get("/storage").then(s=>{
     if(info.isConnected)info.textContent=humanBytes(s.limits.source)+" per source · "+humanBytes(s.usage.available)+" currently available. Drafts expire after "+s.limits.draftHours+" h.";
     return s;
@@ -63,6 +71,7 @@ function importTable(d=null,parent=null){
   control.onchange=help;
   help();
   const choose=files=>{
+    invalidate();
     chosen=files.length===1?files[0]:null;
     $("#fileStatus").textContent=chosen?chosen.name+" · "+humanBytes(chosen.size):"Choose exactly one file.";
     if(!chosen)return;
@@ -77,22 +86,42 @@ function importTable(d=null,parent=null){
     e.preventDefault();drop.classList.remove("over");fileInput.value="";choose(e.dataTransfer.files);
   };
   bind("#review",async()=>{
-    const file=chosen,format=control.value;
+    const file=chosen,format=control.value,review=revision;
+    let created=false;
+    function current(){
+      requireView(fileInput);
+      if(review!==revision||file!==chosen||format!==control.value||!consent.checked){
+        consent.checked=false;
+        const saved=created?" An empty dataset was saved. Review it in Library.":"";
+        throw new Error("Import choices changed. Check the file and permissions again."+saved);
+      }
+    }
     if(!file||!file.size)throw new Error("Choose one non-empty file.");
     const rights=d?d.rights:readRights();
     if(!$("#confirm").checked)throw new Error("Confirm the current permissions.");
     const title=d?.title||inputText("title");
     if(!title)throw new Error("Name the study.");
     const description=d?.description||$("#description")?.value||"";
-    const tags=d?.tags||inputText("tags").split(",").map(s=>s.trim()).filter(Boolean);
+    const tags=d?d.tags:inputText("tags").split(",").map(s=>s.trim()).filter(Boolean);
     const capacity=await status;
+    current();
     if(!capacity)throw new Error("Review available capacity before uploading.");
     const limit=Math.min(capacity.usage.available,capacity.limits.source,format==="csv@1.0.0"?8388608:Infinity);
     if(file.size>limit)throw new Error("The file exceeds the current source or available storage limit.");
-    if(!fileInput.isConnected)return;
+    // Hash the selected file locally before writing metadata. Recheck
+    // the same confirmation after each asynchronous boundary.
+    const digest=await sourceDigest(file,current);
+    current();
     const dataset=d||await post("/datasets",{title,description,tags,rights});
-    const {data:draft}=await api("/datasets/"+dataset.id+"/drafts","POST",file,null,parent?.id);
-    if(fileInput.isConnected)await inspectDraft(dataset,draft,format,parent);
+    created=!d;
+    current();
+    const {data:draft}=await api("/datasets/"+dataset.id+"/drafts","POST",file,null,{parent:parent?.id,digest});
+    requireView(fileInput);
+    if(review!==revision){
+      consent.checked=false;
+      throw new Error("The original upload was already sent. Check the saved draft in Library before trying again.");
+    }
+    await inspectDraft(dataset,draft,format,parent);
   });
 }
 
