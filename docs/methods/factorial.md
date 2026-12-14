@@ -41,3 +41,39 @@ after correction. Reject nonfinite results. The remaining condition,
 rank and uncertainty rules stay unchanged. A new build must repeat
 the independent R and certified checks and the complete transfer.
 Independent review remains open.
+
+## Verifying underflow during an upgrade
+
+The balanced design has XᵀX = 120,000 I and residual sum of squares
+120,000. Set ν = 119,997. Each standard error is 1/√ν. For a coefficient
+b in (10, 2, −3), the two-sided Student probability is
+I_z(ν/2, 1/2), where z = 1/(1+b²). All three probabilities are too
+small for a positive binary64 result. Compare their natural logarithms
+directly with absolute error at most 10⁻⁶.
+
+[The R calculation](../../tests/science/factorial_tails.R) uses `pt`
+with the upper tail and log output. A [separate check](../../tests/science/factorial_tails.py)
+expands (1−x)⁻¹ᐟ² on [0,z] in positive terms. Successive integrated
+terms have ratio less than z, at most 1/5. For ν = 2m+1, the normalizing
+beta integral is π × choose(2m,m)/4ᵐ. The two references agree to
+10⁻⁹ on the log scale. Two offline Linux arm64 R 4.6.2 runs produced
+the [same six columns](../../tests/science/factorial_tails.tsv) of
+coefficient, standard error, t statistic, log probability and both
+interval endpoints. Recompute from a checkout with the pinned image
+already available.
+
+```sh
+sh tests/science/reference.sh factorial | cmp - tests/science/factorial_tails.tsv
+python3 -IB tests/science/factorial_tails.py
+```
+
+In the [macOS upgrade](../evidence/performance.md#coefficient-labels-during-recovery)
+from `3f9a751` to `8463f08`, `linear@1.0.2` reported “Below binary64
+resolution”. A new `linear@1.0.3` fit reported “Below normal binary64
+range”. Both returned null for p and a finite log probability. The
+largest absolute difference from the R log values was 1.22 × 10⁻⁸ or
+less. The migration check requires those three specific label changes
+and exact agreement on every other estimate field, plus an unchanged
+diagnostic digest. This applies to this design on the same machine.
+The [small-probability regression cases](log-tests.md) explain why
+other fits must be checked independently.

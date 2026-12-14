@@ -616,3 +616,29 @@ and the original A–C replays matched. The entire update and rollback
 drill with replays took 73.999 s. Sampled preparation peaks were
 339,886,080 bytes of process tree RSS, 151,031,808 bytes of scratch
 and 134,217,728 bytes of staging. Other synthetic tests ran concurrently.
+
+## Coefficient labels during recovery
+
+The first `8463f08` run stopped during the migrated Factorial check.
+The earlier harness compared every estimate field for exact equality.
+Comparing the two original fits separately identified three changed
+[tail descriptions](../methods/factorial.md#verifying-underflow-during-an-upgrade).
+Every numeric field and the diagnostic digest matched. The old result
+must stay intact. A new fit must use the revised label on each of the
+three coefficients. The revised harness rejects even a single representable
+step in one logarithm.
+
+The [repeat](admin-8463f08.json) used `3f9a751` and `8463f08` with the
+`a0d0526` harness on macOS arm64. The 1 GiB of synthetic uploads took
+43.268 s to prepare alongside the three example studies. The snapshot
+occupied 1,097,728,000 bytes. Backup took 5.121 s, built-in verification
+0.797 s and a separate read of every file 0.590 s. Together with other
+bookkeeping the checks took 6.516 s. The new service reached readiness
+in 13.782 s after shutdown. Migration took 5.833 s within this interval.
+Restore to the previous service took 9.387 s. The complete change and
+rollback with replay took 56.043 s. All eleven version identities,
+the post-backup access withdrawal and all three original studies checked
+out. During preparation sampled process tree RSS peaked at 330,235,904
+bytes, scratch at 135,270,400 bytes and staging at 134,217,728 bytes.
+These are elapsed times under concurrent test load. No human operator
+time was measured.

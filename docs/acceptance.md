@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Repeated large-library upgrade including probability descriptions | 8463f08 | passed | [1 GiB test](evidence/performance.md#coefficient-labels-during-recovery) with a0d0526. After two explicit replacements, three tail labels changed in C with identical estimates otherwise. Exact A–C on rollback. |
+| Independent balanced-design tail calculations | 8d8b5eb | passed | [Two R runs and a decimal series](methods/factorial.md#verifying-underflow-during-an-upgrade) agree within 1e-9 on all three logarithms. Ten damaged cases rejected, including a one-step shift. |
+| Five validation groups and aggregate | 8463f08 | passed | [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49194428970) and two draft runs ([synchronization](https://github.com/sezeryavuz/lite-compute/actions/runs/49194432414), [edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49194440973)). All 18 jobs passed including three disconnected container rehearsals and three complete aggregates. |
+| Guest study and contract regression | 8463f08 | passed | Disconnected Linux arm64. `count_replay`, `normal_offsets`, `small_shapes`, `tiny_f`, `scaled_inputs`, `upload_crash`, `slow_upload`, `stages`, `interface`, `recovery`, `provider_late`, `provider_access`. |
 | Mac startup and process counters | 8463f08 | passed | `native_cold.py` at d083b71, installation from local clone. 20 readiness checks, no workers in 301 samples, idle 0.033% CPU and 102,400 allocated bytes for an empty library. |
 | Earlier 1 GiB migration comparison | 8463f08 | failed | `admin.py` from 3f9a751 on macOS stopped before rollback. Three coefficient tail labels changed. Separate synthetic comparison confirmed identical numbers and diagnostics. A strict check for these text changes is required. |
 | First offline dual-export comparison | 050a1eb | passed | `exchange.py` and `exchange_review.py`. First dual-export transfer between macOS and Linux arm64, all 97 estimate fields and 840,035 diagnostic fields independently checked. |

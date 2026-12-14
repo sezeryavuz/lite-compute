@@ -44,6 +44,7 @@ history to verify the revision references and count outcomes.
 | Tukey and Kramer | 27ba249 | failed | Twelve interval limits and two probabilities missed the R tolerance across both cases. [Withheld](methods/discrepancies.md). |
 | Games–Howell | 27ba249 | failed | Six interval limits and two probabilities missed the R tolerance. [Withheld](methods/discrepancies.md). |
 | Least squares | 88ceb69 | passed | `models` and `thresholds` on macOS. 120,000 rows, last row change, scaling, Norris and Longley. Separate Linux arm64 thresholds at c7b7d03. |
+| Factorial log probabilities | 8463f08 | passed | [Three coefficients](methods/factorial.md#verifying-underflow-during-an-upgrade) on macOS, harness a0d0526. Independent R 4.6.2 and beta series. Only three text labels changed between the earlier and replacement fits. |
 | Numerical projection | 0e7c184 | passed | `projection_upgrade` and `row_streams.py`. Verified membership and every diagnostic byte for two models, with the sampling key retained only in the data stage. |
 | HC3 intervals | 960241c | passed | `secondary` and `thresholds`. Two designs, leverage rejection and [independent references](methods/secondary.md). |
 | Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
@@ -93,8 +94,8 @@ history to verify the revision references and count outcomes.
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
 | Native Apple silicon | 4cfe54a | passed | Two clean installations and complete local suites on the 16 GiB M1 Pro. Served study and disposable client from the remote clone. Reference hardware remains separate. |
-| Native Linux amd64 | 050a1eb | passed | [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49190803239) and both [draft](https://github.com/sezeryavuz/lite-compute/actions/runs/49190805823) [runs](https://github.com/sezeryavuz/lite-compute/actions/runs/49190815740) on GitHub. All 15 jobs succeeded, including three disconnected container rehearsals. Reference hardware remains unverified. |
-| Linux arm64 guest | c7b7d03 | passed | Disconnected Docker, one core, one GiB. Twelve contracts including numerical cancellation, ordinal tests, scaling, per-unit differences and condition thresholds. |
+| Native Linux amd64 | 8463f08 | passed | [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49194428970) and two draft runs ([synchronization](https://github.com/sezeryavuz/lite-compute/actions/runs/49194432414), [edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49194440973)). All 18 jobs passed including three disconnected container rehearsals and three complete aggregates. |
+| Linux arm64 guest | 8463f08 | passed | Disconnected Docker on one CPU with 1 GiB. Twelve study and API scripts. Scaled inputs, cutoffs, late file checks, upload interruption, rollback, all 64 REST operations. |
 | Shared macOS runtime in Docker | 1af6b65 | failed | The [worker probe](evidence/disconnected.md#runtime-location) failed on direct shared storage. Keep the runtime on native storage and recheck the image on the target. |
 | Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |
 | Startup record verification | d083b71 | passed | `guards.py` rejected malformed, incomplete and over-budget reports. Four historical guest series passed. |
@@ -105,7 +106,7 @@ history to verify the revision references and count outcomes.
 | Docker spill with test client | 403d624 | failed | [Buffered loop volume](evidence/performance.md#buffered-loop-storage-after-windowed-writes). A 1 GiB hard limit alone still allowed a 909,312-byte excess during upload including generator and file cache. |
 | Docker spill with direct I/O | 403d624 | passed | [Same loop volume](evidence/performance.md#direct-io-on-the-same-loop-volume). 31 fresh trials, all source and result hashes matched. Peak 1,073,741,824 bytes reached the limit. No measured headroom. |
 | Docker spill with earlier reclaim | 96218f9 | passed | [Separate test](evidence/performance.md#spill-with-earlier-reclaim). A parent threshold of 896 MiB and a 1 GiB child limit. Peak 952,246,272 bytes over 31 fresh trials. |
-| One GiB administration | 965604e | passed | [Two macOS binaries](evidence/performance.md#historical-mean-and-model-receipts). Eleven identities, withdrawn access and verified hashes. Backup with checks took 6.206 s, update and rollback 73.999 s. |
+| One GiB administration | 8463f08 | passed | [Upgrade from 3f9a751](evidence/performance.md#coefficient-labels-during-recovery) with harness a0d0526. All 11 identities and the withdrawal survived. Backup with checks took 6.516 s. Update and rollback with replay took 56.043 s. |
 | Reference machines | ebdd9ac | untested | Base M1 with 8 GiB, 8 GiB Intel laptop and four-core x86-64 workstation still needed. |
 | Physical media loss | ebdd9ac | untested | Software process interruptions do not establish durability under physical storage failure. |
 
