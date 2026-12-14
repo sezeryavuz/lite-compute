@@ -225,3 +225,15 @@ warning. The [analytic targets](../../testdata/rank-order.json) retain
 the rational square and 85-digit reference for each sample size.
 Reconstruct them with
 `python3 -IB tests/science/rank_order.py | cmp - testdata/rank-order.json`.
+
+### Earlier endpoint display
+
+On macOS arm64 at `57c1430`, `spearman@1.0.0` returned −1 for the
+correct reversal and ±1 for each of five imperfect pairs at N =
+1,000,000. All six coefficients met the numerical tolerance. None
+carried a rounding warning. The [matrix check](../../tests/contract/rank_order.py)
+uses an increasing sequence, its negative, the adjacent swap and
+the new tie as its four columns. Here both the swap and the tie affect
+the ranks of the first two rows. Looking at the printed coefficient
+alone loses that distinction. Keep the earlier export for inspection
+and check the full ranks before claiming perfect ordering.

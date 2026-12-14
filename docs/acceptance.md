@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Spearman endpoints at a million records | 57c1430 | failed | `rank_order.py` with the large profile on macOS arm64. All six coefficients met the numeric tolerance, but five imperfect orderings rounded to ±1 without a warning. [Analytic targets](methods/ranks.md#when-one-rank-changes) frozen in 708ac7d. |
 | Centred Kruskal–Wallis comparison | a1b68fc | passed | macOS arm64 `rank_balance`, `ordinal`, `comparisons` and `subnormal` with unchanged tolerances. Seven analytic cases, 1,164 exact comparisons, 20-group boundary and one million values in the [numerical helper](methods/ranks.md#centred-midranks-in-kruskal101). |
 | Earlier rank study and fresh review | a1b68fc | passed | `rank_balance_upgrade` from 57c1430. Preserved both receipts and byte-identical exports, blocked obsolete replay, explicitly reviewed by keyboard at 320 px, replayed both new results exactly. `result_browser` verified 43 replacement IDs and 28 rendered results. |
 | Missing unit in the recovery fixture | 57c1430 | failed | [First PR attempt](https://github.com/sezeryavuz/lite-compute/actions/runs/49269642878/job/151584283514) missed the expected queue state. Reproduced early UNIT refusal and a displaced queue locally. The old test did not verify row processing. |
