@@ -1466,3 +1466,71 @@ Verify the [three observations](dispatch-723be15.jsonl) using
 `python3 -IB tests/maintenance/dispatch_observations.py` at `bcdccb6`.
 The [solver comparison](exchange.md#one-target-across-three-more-runners)
 is separate from the browser and overall workflow results.
+
+## Ninety-seven contracts without external networking
+
+The [first offline arm64 image](rebuild.md#two-further-offline-builds-on-linux-arm64)
+at `723be15e57fd389b60b3c48611126fa7567ba9ed` ran the three
+non-browser groups of the [test dispatcher](../../tests/maintenance/studies.sh)
+in order. Each script had a fresh read-only container, one CPU and
+1 GiB for the application **and** test client. They shared no writable
+library or test directory. The Linux guest had no network interface
+except loopback and no route. It had no swap devices. Docker warned
+on every launch that separate swap control was unavailable.
+
+| Group | Passed | Failed | Skipped | Elapsed seconds |
+| --- | ---: | ---: | ---: | ---: |
+| REST and scientific studies | 63 | 0 | 0 | 880 |
+| Estimators | 23 | 0 | 0 | 1,149 |
+| Distributions | 11 | 0 | 0 | 620 |
+
+The full exercise took 2,649 s including container launches, measured
+by recording whole wall-clock seconds at each start and finish.
+These times describe the test suite. For application latency see
+[the measured workloads](performance.md#six-studies-in-a-disconnected-arm64-container).
+The longest script, `small_shapes`, took 187 s. The checks used
+independent numerical fixtures and included failure paths. They do
+not clear [withheld methods](../methods/discrepancies.md).
+
+### Repeat one script
+
+Use a clean copy of the tested revision. Follow the
+[offline image procedure](../operations/hosting.md#rebuild-a-container-without-network-access)
+in a disposable Linux guest after acquiring all inputs. Set `image`
+to the verified local image ID. Set `standards` to the absolute path
+of the four verified [reference files](../../tests/science/strd.json).
+Set `validator` to a separate absolute directory containing only
+the extracted, hash-verified `jsonschema-rs` wheel for this target
+from the [test tool lock](../../tests/maintenance/requirements.txt).
+This client dependency stays outside the application image. Use
+directories readable by UID 65532. Disconnect external networking
+before running.
+
+```sh
+set -eu
+test "$(ls /sys/class/net)" = lo
+test -z "$(ip route)"
+test "$(wc -l < /proc/swaps)" -eq 1
+test "$(docker image inspect -f '{{.Id}}' "$image")" = "$image"
+suite=interface
+set -- --rm --pull=never --read-only --network=none --cpus=1 \
+  --user=65532:65532 --memory=1g --pids-limit=72 --cap-drop=ALL \
+  --security-opt=no-new-privileges --name "lite-compute-dev-$suite" \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=3500m,mode=1777 \
+  --workdir=/trial --entrypoint=/app/python/bin/python3
+for part in tests workers packaging testdata web examples
+do
+  set -- "$@" --mount "type=bind,src=$PWD/$part,dst=/trial/$part,readonly"
+done
+docker run "$@" --env LC_OFFLINE=1 --env LC_STRD=/standards \
+  --env PYTHONPATH=/validator \
+  --mount "type=bind,src=$standards,dst=/standards,readonly" \
+  --mount "type=bind,src=$validator,dst=/validator,readonly" \
+  "$image" -B "tests/contract/$suite.py" /app/litecompute
+```
+
+For the full comparison, repeat with each literal script name in
+`contracts rest`, `contracts estimators` and `contracts distributions`
+from the dispatcher. Record the exit status and elapsed time for each.
+Preserve failures and keep individual test logs private. A missing
+script or a partial group leaves this check incomplete.
