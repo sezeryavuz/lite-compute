@@ -213,6 +213,33 @@ including the final newline, and compare with the receipt. For Assay
 and Factorial, hash the actual diagnostic file. Keep this check separate
 from hashing the estimates.
 
+### Comparing the same estimates after the method change
+
+At `e48b687`, the [push client](https://github.com/sezeryavuz/lite-compute/actions/runs/49212219788/job/151394318203),
+[draft update client](https://github.com/sezeryavuz/lite-compute/actions/runs/49212223488/job/151394329191)
+and [draft edit client](https://github.com/sezeryavuz/lite-compute/actions/runs/49212229998/job/151394350764)
+all recorded the same estimate bits and diagnostic digests for the three
+studies. All three reported OpenBLAS on Linux amd64 with AVX2, AVX-512F
+and FMA available. The three [container jobs](disconnected.md#recovery-on-the-new-regression-implementation)
+agreed on all three core digests. Only the clients recorded diagnostic
+digests and the individual changes.
+
+The [recorded differences](comparison-e48b687.json) from the Apple silicon
+sample have the same absolute sizes and counts as the prior observations
+for the same core digests. The Factorial discrepancy between the solvers
+was 1.5986507754322764 × 10⁻¹⁷. The other earlier value did not recur
+in this group. These jobs cannot identify the cause of the earlier
+variation. The method digest changed for Assay and Factorial and the
+recipe digest changed for Factorial, as [expected](#expected-version-changes).
+
+Run `python3 -IB tests/maintenance/runner_observations.py`. The
+[check](../../tests/maintenance/runner_observations.py) decodes each of
+the twelve changed estimates, compares its difference and numerical
+limits, rechecks the analytic and R targets and computes each core
+digest. It then compares the earlier observations and the checkout,
+job and installed file records. Eleven alterations must fail. The full
+diagnostic rows remain necessary to verify their individual values.
+
 ## Reproduce
 
 Build the same revision on each host. On the source host, use a new path.

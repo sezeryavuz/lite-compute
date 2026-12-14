@@ -632,3 +632,34 @@ rollback totalled 23,342,520 and 23,043,761 bytes. The browser and driver
 had separate summed RSS peaks of 1,079,246,848 and 1,095,917,568 bytes.
 These client measurements include possible shared memory. The figures
 exclude network overhead and provide no live hosting evidence.
+
+## Recovery on the new regression implementation
+
+These [three amd64 trials](runner-e48b687.jsonl) used one CPU and a 1 GiB
+memory cap per disconnected service. They ran on standard GitHub-hosted
+Ubuntu runners. The first built `e48b687`. The two draft events built the
+test merge `d76355c` with the same tree. The underlying disk had more than
+80 GiB free. The separate constrained arm64 measurements above still apply
+only to their own builds.
+
+| Job | Ready s | Assay s | Factorial fit s | Replacements s | Rollback s | Cgroup peak bytes | Sample mean bytes | CPU s / sampled s |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49212219788/job/151394318188) | 0.705 | 2.702 | 3.706 | 0.834, 2.686 | 2.725 | 220,151,808 | 89,163,614 | 58.006 / 63.792 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49212223488/job/151394329518) | 1.116 | 3.026 | 3.938 | 1.250, 2.940 | 3.452 | 220,684,288 | 88,122,156 | 62.184 / 71.260 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49212229998/job/151394350541) | 0.898 | 3.779 | 5.160 | 1.070, 3.243 | 3.330 | 220,909,568 | 90,044,883 | 81.031 / 88.289 |
+
+Each trial covered four service lifetimes. Counters before sampling
+accounted for an additional 0.266 to 0.343 CPU seconds per trial.
+Service totals exclude the client, backup process and Docker daemon.
+Every trial checked the width and design limits, 20 duplicates, one
+active and four queued jobs, four revalidated jobs and all three replays.
+The longest cancellation took 14.07 ms to acknowledge and 32.85 ms to
+stop. Saved bytes rose from 21,640,234 after the three studies to
+157,808,070 after the capacity and recovery tests. The 138,304,359-byte
+backup took at most 1.507 s. At the final read scratch, staging and
+reservations were empty. These are individual runs, outside the
+repeated workload series.
+
+Run `python3 -IB tests/maintenance/evidence.py` to review the archived
+counters. See [cross-system estimates](exchange.md#comparing-the-same-estimates-after-the-method-change)
+for the comparison with independent expectations.

@@ -239,3 +239,38 @@ Gzip sizes include Docker metadata, configuration and layer packaging
 and can differ even with identical installed files. They do not measure
 registry transfer, running memory or cloud storage. No images were
 published. See the [disconnected recovery tests](disconnected.md#building-and-running-without-an-external-network).
+
+## Matching installed files for the updated regression build
+
+For `e48b68791fed65665018c062c3781e2d9d5a16a9`, an independent local clone
+and a fresh clone of the public branch each built and rebuilt the unsigned
+package on a 16 GiB Apple M1 Pro. All four builds
+agreed on the following identifiers. The installed files totalled
+175,049,372 bytes and the archive occupied 57,572,931 bytes.
+
+| Output | SHA-256 |
+| --- | --- |
+| `litecompute` | `9ee83a920465c082304a4e430cfd2e27b3cc3d346a6e57ed94a735b6946dd858` |
+| `litecompute-darwin-arm64.tar.gz` | `843155df261d7e2e8fc4ae0eabe699c9bc1af98b44bd663ec1d2d3c3f8953584` |
+| `sbom.spdx.json` | `4eab4eccdca286accb5bf439028c15988773ba1ee9cc65dea4cf6dfeb9939e30` |
+| `provenance.json` | `5890c7f5e8863fc91507c40b1b23fffcc44c70fa9f22ce8e225b71981ed8475c` |
+
+On Linux amd64, [each job](disconnected.md#recovery-on-the-new-regression-implementation)
+also built an image using verified local inputs with network access
+disabled for build steps. The [inventory](comparison-e48b687.json)
+contains the image, executable and installed file digests for all six
+builds. The installed 2,225 entries agreed within each pair and between
+the two jobs at `d76355c`. The executable embeds its commit ID. The
+draft builds and branch build used the same tree with different IDs.
+
+| Checkout | Ordinary compressed save bytes | Offline compressed save bytes | Installed bytes |
+| --- | ---: | ---: | ---: |
+| `e48b687` | 100,233,027 | 100,232,626 | 302,333,483 |
+| `d76355c`, first | 100,222,762 | 100,219,934 | 302,333,483 |
+| `d76355c`, second | 100,232,392 | 100,232,711 | 302,333,483 |
+
+The two save streams have different sizes within each job. No compressed
+image identity or publication follows from the file comparison. To check a
+local pair, run `sh tests/maintenance/rebuild_image.sh` after the ordinary
+image build and native install. To review these observations, see the
+[offline verifier](exchange.md#comparing-the-same-estimates-after-the-method-change).
