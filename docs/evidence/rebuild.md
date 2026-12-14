@@ -274,3 +274,16 @@ image identity or publication follows from the file comparison. To check a
 local pair, run `sh tests/maintenance/rebuild_image.sh` after the ordinary
 image build and native install. To review these observations, see the
 [offline verifier](exchange.md#comparing-the-same-estimates-after-the-method-change).
+
+## Paired installations on the solver test build
+
+The [container jobs](disconnected.md#recovery-with-the-paired-solver-test)
+at `c98e63b` compared three ordinary and offline image pairs. Each
+installation contained 2,225 entries totalling 302,382,635 bytes.
+Compressed saves ranged from 100,237,107 to 100,251,105 bytes. Both
+forms produced identical executable and installed file hashes within
+each job. Both draft jobs used `be05657` and matched each other.
+The branch executable differed because its build identifies the
+checkout commit. The image hashes themselves differed. For the full
+hashes see the [measurements](solver-c98e63b.json). Check them with
+`python3 -IB tests/maintenance/solver_observations.py`.

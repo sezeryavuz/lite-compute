@@ -22,12 +22,10 @@ from observations import (
 directory = Path("docs/evidence")
 
 
-def verify_numbers(name, row, previous, earlier):
-    # These observations all came from one numerical configuration. The jobs
-    # compared full diagnostics. Only counts, digests and maxima survive here.
-    assert row["configuration"] == dict(
-        target="linux-amd64", blas="OpenBLAS", enabled=["avx2", "avx512f", "fma"]
-    )
+def verify_numbers(name, row, previous, earlier, *, wide=True):
+    # The jobs compared full diagnostics. Only counts, digests and maxima survive here.
+    enabled = ["avx2", "avx512f", "fma"] if wide else ["avx2", "fma"]
+    assert row["configuration"] == dict(target="linux-amd64", blas="OpenBLAS", enabled=enabled)
     assert re.fullmatch(r"[a-f0-9]{64}", row["diagnosticsSHA256"])
     changed = row["diagnosticsSHA256"] != previous["hashes"]["diagnostics"]
     assert changed == (row["diagnostics"]["changed"] > 0)
@@ -63,7 +61,7 @@ def verify_numbers(name, row, previous, earlier):
     assert row["layers"] == sorted(old["layers"] + extra)
 
 
-def verify_jobs(report, series):
+def verify_jobs(report, series, *, installed=302333483):
     jobs = report["jobs"]
     assert len(jobs) == len(series) == 3
     assert len({r[k] for r in jobs for k in ("client", "container")}) == 6
@@ -84,7 +82,7 @@ def verify_jobs(report, series):
             assert all(
                 re.fullmatch("[0-9a-f]{64}", data[k]) for k in ("image", "executable", "inventory")
             )
-            assert data["entries"] == 2225 and data["installedBytes"] == 302333483
+            assert data["entries"] == 2225 and data["installedBytes"] == installed
             assert 0 < data["compressedSaveBytes"] <= 300 << 20
             pair = data["executable"], data["inventory"]
             assert by_checkout.setdefault(job["checkout"], pair) == pair

@@ -156,3 +156,32 @@ Keep the original diagnostic and both results. The example illustrates
 rounding in this orthogonal design. It does not justify discarding
 discrepancies, changing the correction count, or relaxing the checks for
 other models.
+
+### Changing only the library target on a native runner
+
+Two standard Linux amd64 jobs at `c98e63b` repeated the same synthetic
+calculation with a second kernel in the same job. Both OpenBLAS
+libraries reported SkylakeX automatically. Both reported Haswell in
+the second process. A third job reported Haswell without an override.
+The [five observations](../evidence/solver-c98e63b.json) include the
+initial values for both solvers.
+
+| Reported target | Corrected GELSD intercept (mV) | Corrected QR intercept (mV) | Difference (mV) |
+| --- | ---: | ---: | ---: |
+| SkylakeX | −1.992589619923539e−33 | −1.5986507754322768e−17 | 1.5986507754322764e−17 |
+| Haswell | −1.850261789929001e−33 | 3.255014963930512e−19 | 3.2550149639305303e−19 |
+
+Both [push](https://github.com/sezeryavuz/lite-compute/actions/runs/49218440902/job/151414231911)
+and [draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49218443902/job/151414240210)
+reproduced the two earlier diagnostic values exactly. The
+[draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49218461166/job/151414295564)
+reproduced the smaller value. Both centered intercepts remained within
+the interval above in all five trials. All final coefficients and R²
+agreed with the algebraic solution.
+
+This experiment shows that changing the library target alone was
+sufficient here. Quality checks and API tests ran on separate hosts.
+The earlier client runs did not record kernel names. They cannot be
+assigned a kernel from their instruction flags or results alone.
+[Two distinct core digests](../evidence/exchange.md#checking-the-two-amd64-clients)
+remain a failure of bitwise identity. Neither core is a numerical oracle.

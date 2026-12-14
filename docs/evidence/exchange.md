@@ -260,3 +260,45 @@ python3 -B tests/performance/exchange.py lite-compute-dev:arm64 read build/lite-
 The script exits unsuccessfully for unknown, incomplete or out-of-tolerance
 results. Keep all failed observations and both environment files locally.
 Do not upload any data from private studies.
+
+### Checking the two amd64 clients
+
+The [three new jobs](solver-c98e63b.json) at `c98e63b` produced two
+client configurations. The [push client](https://github.com/sezeryavuz/lite-compute/actions/runs/49218440902/job/151414231883)
+recorded AVX2 and FMA. The [draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49218443902/job/151414240293)
+and [draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49218461166/job/151414295435)
+clients also recorded AVX-512F. All three agreed on the diagnostic file
+digests and on every changed estimate bit except `qrDifference` in
+Factorial. That field is in the estimates. The push client returned the
+`ff7058fc` core. Both draft clients and all three [container runs](runner-c98e63b.jsonl)
+returned `a9cdddb5`. The two binary64 values agree exactly with the
+[paired solver experiment](../methods/factorial.md#changing-only-the-library-target-on-a-native-runner).
+
+Run `python3 -IB tests/maintenance/solver_observations.py`. It checks
+the job assignments, validates the changed estimates against independent
+references, reconstructs the digests and compares all five traces.
+It rejects 16 deliberate changes. The archived data contain synthetic
+measurements and job identifiers. They cannot substitute for a signed
+attestation or recover the complete diagnostics from a digest.
+
+### Checking an update to preparation
+
+The [old preparation comparison](../../tests/performance/study_identity.py)
+stopped after the [shared-label correction](../methods/units.md). The
+[Assay source](../../web/examples/assay.csv) has a single numeric field.
+Its values, including the two missing observations, do not change.
+Record 005 converts from 12000 µg/L to 12.000 mg/L. Record 006 loses
+a trailing space in the group name. Reconstruct the ten rows in input
+order, their schema, both operations and their single parent. Hash the
+12 preparation sources and the runtime lock separately from the analysis
+implementation. The preparation digest must change from
+`755ae67861750d7f46c19938bf04354265dbace458c48730ac48bb43d84cd2d1`
+to `ab9f9ab2b9933923c000761b7b447b0e0a73f4c9b6b5c7e8d883a6047d6d201e`.
+The typed digest must remain
+`5ed32877cecdf20704733fda4d69e912a1f2f22ca82069d3afbaea3c451b3594`.
+
+At `eed86ee` the independent check rejected 32 substitutions. On macOS
+arm64, `exchange_check.py` against `3938a6b` identified changes to method
+and preparation for Assay relative to `8463f08`. All 120,007 diagnostic
+records were checked. It also rejected a last-record change. This
+single-column result does not clear earlier multi-column preparations.

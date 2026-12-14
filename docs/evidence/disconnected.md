@@ -717,3 +717,29 @@ and the [changed final record](../api.md#inspect-a-possible-recording-error).
 Those tests had their own clients and temporary libraries. The end-to-end
 browser traces above used the unmodified examples. Neither trial contacted
 a hosted platform.
+
+## Recovery with the paired solver test
+
+The [three Ubuntu amd64 runs](runner-c98e63b.jsonl) tested `c98e63b`
+and the draft test merge `be05657` with the same tree. Each disconnected
+service used one CPU and a 1 GiB cap. The underlying disks had more than
+80 GiB available. The rates below use the observed sampling interval
+across four service lifetimes per job, excluding the test client, Docker
+daemon and separate backup process.
+
+| Job | Ready s | Assay s | Factorial fit s | Replacements s | Rollback s | Cgroup peak bytes | Sample mean bytes | CPU s / sampled s |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49218440902/job/151414231611) | 0.675 | 2.860 | 3.698 | 0.829, 1.830 | 1.888 | 219,643,904 | 90,458,012 | 61.107 / 65.563 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49218443902/job/151414240301) | 0.667 | 2.606 | 3.242 | 0.824, 2.483 | 2.756 | 220,180,480 | 88,982,309 | 52.909 / 58.273 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49218461166/job/151414295496) | 0.668 | 2.790 | 3.645 | 0.797, 1.829 | 1.904 | 221,655,040 | 90,548,009 | 59.874 / 64.271 |
+
+Each job recorded a further 0.250 to 0.288 CPU seconds before sampling.
+Worker high water reached 196,845,568 bytes. Each trial tested the design
+and input limits, saturation with four waiting jobs, 20 duplicate submissions
+and recovery with four revalidated jobs. The longest cancellation took
+3.70 ms to acknowledge and 16.53 ms to stop. Saved data rose from 21,640,234
+to 157,808,070 bytes. The 138,304,359-byte backup took at most 1.116 s.
+All three replays passed in each job and final scratch, staging and
+reservation usage was zero. Separate [client measurements](exchange.md#checking-the-two-amd64-clients)
+show why exact replay on one host does not guarantee identical results
+on another.
