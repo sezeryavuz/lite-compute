@@ -1,0 +1,140 @@
+"""Access to measured rows does not grant access to a file's catalogue record."""
+
+# SPDX-License-Identifier: Apache-2.0
+import json
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+from client import rights, service
+from interface import Checked
+from provider_access import online, preview, profile, transfer, zen
+from validation import cancel, submit, version_path, wait_for
+
+spec = dict(
+    format="csv",
+    columns=[
+        dict(id="key", name="key", type="id"),
+        dict(id="reading", name="reading", type="int64", unit="1"),
+    ],
+)
+
+
+def wait(c, op):
+    budget = c.get(profile)
+    pause = budget["earliestMs"][op] - budget["nowMs"]
+    assert pause <= 3000
+    if pause > 0:
+        time.sleep(pause / 1000 + 0.04)
+
+
+def acquire(owner, client, dataset):
+    lookup = client.post(preview, dict(operation="lookup", recordId="1"))
+    client.headers["X-Confirmation"] = lookup["confirmation"]
+    wait(owner, "lookup")
+    record = client.get(online + "/records/1")["record"]
+    del client.headers["X-Confirmation"]
+    proposal = dict(
+        operation="file",
+        recordId=record["recordId"],
+        dataset=dataset,
+        file=record["files"][0],
+        versionDoi=record["versionDoi"],
+        metadataDigest=record["metadataDigest"],
+    )
+    reviewed = client.post(preview, proposal)
+    proposal["confirmation"] = reviewed["confirmation"]
+    wait(owner, "file")
+    path = "/datasets/" + dataset + "/fetches"
+    key = uuid.uuid4().hex
+    draft, first = client.call("POST", path, proposal, key=key, expected=202)
+    retry, second = client.call("POST", path, proposal, key=key, expected=202)
+    assert second["Idempotency-Replayed"] == "true"
+    assert first["ETag"] == second["ETag"]
+    assert retry == draft
+    origin = owner.get("/drafts/" + draft["id"])["origin"]
+    assert origin["metadataDigest"] == record["metadataDigest"]
+    return draft, origin
+
+
+def check(host, owner, metadata):
+    grant = dict(rights, source="Zenodo", fetch=True, version="10.0000/example.1", metadata=metadata)
+    dataset = owner.dataset("Destination", grant)
+
+    def issue(grants, status=201):
+        body = dict(grants=grants, datasets=[dataset], expires=int(time.time()) + 180)
+        item = owner.post("/clients", body, expected=status)
+        if status == 201:
+            return Checked(host, bearer=item["token"])
+
+    writer = issue(transfer)
+    rows = issue(["data:read", "data:write"])
+    reader = issue(["data:read", "catalog:read"], 201 if metadata else 403)
+    draft, origin = acquire(owner, writer, dataset)
+
+    def private(data):
+        assert "origin" not in data
+        content = json.dumps(data)
+        for term in ("example.csv", grant["version"], "metadataDigest", origin["metadataDigest"]):
+            assert term not in content
+
+    private(draft)
+    path = "/drafts/" + draft["id"]
+    private(rows.get(path))
+    private(rows.get("/datasets/" + dataset + "/drafts"))
+    assert rows.get(path) == draft
+    if reader:
+        assert reader.get(path)["origin"] == origin
+    checked, _ = rows.call("PUT", path + "/schema", spec)
+    private(checked)
+    key = uuid.uuid4().hex
+    job, _ = submit(rows, draft, spec, key=key)
+    private(job)
+    reviewed, headers = wait_for(rows, job, "succeeded")
+    private(reviewed)
+    again, repeated = submit(rows, draft, spec, key=key)
+    assert repeated["Idempotency-Replayed"] == "true"
+    assert again == reviewed == cancel(rows, job)
+    assert reviewed["table"]["sample"] == [["001", "8"], ["002", "9"]]
+    saved, privileged = owner.call("GET", path)
+    assert saved.pop("origin") == origin and saved == reviewed
+    assert privileged["ETag"] != headers["ETag"]
+    values = dict(draft=draft["id"])
+    versions = version_path(dataset)
+    rows.post(versions, values, match=privileged["ETag"], expected=412)
+    key = uuid.uuid4().hex
+    frozen = rows.post(versions, values, match=headers["ETag"], key=key)
+    private(frozen)
+    assert rows.post(versions, values, match=headers["ETag"], key=key) == frozen
+    version = "/versions/" + frozen["id"]
+    assert rows.get(version) == frozen
+    private(rows.get(versions + "?view=summary"))
+    for query in ("", "?view=full"):
+        assert rows.get(versions + query)["items"] == [frozen]
+        assert owner.get(versions + query)["items"][0]["origin"] == origin
+    assert owner.get(version)["origin"] == origin
+    if reader:
+        assert reader.get(version)["origin"] == origin
+        assert reader.get(versions + "?view=full")["items"][0]["origin"] == origin
+    return version, origin
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="lite-compute-dev-file-origin-") as tmp:
+        library = Path(tmp) / "library"
+        with service(library, extra=("--simulate-providers",)) as (host, code, _):
+            owner = Checked(host, code)
+            owner.post(zen + "/connect", dict(confirm=True))
+            originals = [check(host, owner, metadata) for metadata in (False, True)]
+            totals = owner.get(profile)["usage"]
+            assert totals["metadata"] == 4 and totals["transfers"] == 2
+        with service(library, fresh=False) as (host, code, _):
+            owner = Checked(host, code)
+            for version, origin in originals:
+                assert owner.get(version)["origin"] == origin
+        print("Row grants, scoped validators, retries and retained transfer evidence passed")
+
+
+if __name__ == "__main__":
+    main()
