@@ -47,17 +47,10 @@ function lineDifference(before,after,usedChanged){
     (usedChanged?"The used positions changed.":"The same row positions were used.")+"</p>"+
     (collision?"<p>Exact fractions distinguish estimates that round to the same value at six decimal places.</p>":"");
 }
-// The comparison is an exact interpolation of two saved lines. The slider
-// never fits a model or extrapolates. Only SVG coordinates use binary64.
-function attachFitComparison(container,diff){
-  const box=container.querySelector(".fitChange");
-  if(!box||!diff)return;
-  const {before:a,after:b,recipes}=diff;
-  if(!recipes.every(r=>r.method==="ols1@1.0.0")||
-    a.xUnit!==b.xUnit||a.unit!==b.unit||[a,b].some(e=>previousQuantityWarning(e,"ols1")))return;
+// Retain a fraction whenever the result needs more than six decimal
+// places. An edit at the input resolution can move a mean by much less.
+const exactMath=(()=>{
   const valid=s=>typeof s==="string"&&/^-?\d{1,128}\/[1-9]\d{0,127}$/.test(s);
-  if([a,b].some(e=>!Array.isArray(e.xRange)||e.xRange.length!==2||
-    ![...e.xRange,e.slope.value,e.intercept.value].every(valid)))return;
   const abs=n=>n<0n?-n:n;
   function reduce(n,d){
     let u=abs(n),v=d;
@@ -77,6 +70,46 @@ function attachFitComparison(container,diff){
     const suffix=String(digits%1000000n).padStart(6,"0").replace(/0+$/,"");
     return (n<0n?"-":"")+String(digits/1000000n)+(suffix?"."+suffix:"");
   }
+  return {valid,read,add,sub,multiply,low,high,print};
+})();
+
+function exactSummaryComparison(diff){
+  if(!comparableSummaries(diff,["summary@1.0.0"]))return "";
+  const {valid,read,sub,multiply,print}=exactMath;
+  const units=diff.schemas[0].columns.find(c=>c.id===diff.recipes[0].y)?.unit;
+  const fields=[["Minimum","min"],["Maximum","max"],["Sum","sum"],["Mean","mean"]];
+  const both=[diff.before,diff.after];
+  for(const [i,e] of both.entries()){
+    const {total,selected,used}=diff.counts[i];
+    if(!units||units!==e.unit||previousQuantityWarning(e,"summary")||
+       ![total,selected,used].every(naturalCount)||used===0||selected>total||used>selected||
+       used!==e.n||e.missing!==selected-used||!fields.every(([,k])=>valid(e[k])))return "";
+    const mean=read(e.mean),sum=multiply([BigInt(used),1n],mean);
+    if(sub(sum,read(e.sum))[0]!==0n||sub(read(e.min),mean)[0]>0n||sub(mean,read(e.max))[0]>0n)return "";
+  }
+  const rows=fields.map(([label,key])=>{
+    const [a,b]=both.map(e=>read(e[key]));
+    return [label,print(a),print(b),print(sub(b,a))];
+  });
+  const same=rows.every(row=>row[3]==="0");
+  return '<h3>Exact changes in '+esc(units)+'</h3>'+
+    countPair("Values in each summary",[countField(both,"Used","n"),countField(both,"Selected but missing","missing")])+
+    '<p>'+(same?"All four summary values agree. Check the selection and contributing records.":
+      "Change is current minus reference. Fractions preserve changes smaller than one millionth.")+'</p>'+
+    responsiveTable("Exact differences",["Quantity","Reference","Current","Change"],rows);
+}
+
+// The comparison is an exact interpolation of two saved lines. The slider
+// never fits a model or extrapolates. Only SVG coordinates use binary64.
+function attachFitComparison(container,diff){
+  const box=container.querySelector(".fitChange");
+  if(!box||!diff)return;
+  const {before:a,after:b,recipes}=diff;
+  if(!recipes.every(r=>r.method==="ols1@1.0.0")||
+    a.xUnit!==b.xUnit||a.unit!==b.unit||[a,b].some(e=>previousQuantityWarning(e,"ols1")))return;
+  const {valid,read,add,sub,multiply,low,high,print}=exactMath;
+  if([a,b].some(e=>!Array.isArray(e.xRange)||e.xRange.length!==2||
+    ![...e.xRange,e.slope.value,e.intercept.value].every(valid)))return;
   const left=high(read(a.xRange[0]),read(b.xRange[0]));
   const right=low(read(a.xRange[1]),read(b.xRange[1]));
   const span=sub(right,left);
@@ -464,6 +497,8 @@ function explainDifference(diff,tables=[]){
       evidence+=associationComparison(diff,tables)||'<p class="notice">Check both sets of axes, complete records and settings before comparing associations.</p>';
     if(["kruskal","anova","welch_anova"].includes(method))
       evidence+=omnibusComparison(diff)||'<p class="notice">Check each set of groups, definitions and tests separately before comparing the results.</p>';
+    if(method==="summary")
+      evidence+=exactSummaryComparison(diff)||'<p class="notice">Check the selections, units and exact values separately before comparing the summaries.</p>';
     if(contrastMethod)
       evidence+=contrast||'<p class="notice">Review the two effects separately. Check the test versions, sampling units and measurement rules.</p>';
     if(["welch","student"].includes(method))evidence+=compareContrast(before,after,diff.recipes[0]);

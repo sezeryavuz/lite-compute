@@ -376,7 +376,7 @@ function profileView(e,recipe){
 function estimateView(e,recipe,rows){
   const k=recipe.method.split("@")[0];
   if(k==="summary")return '<h2>Exact summary</h2><p>'+e.n+' used · '+e.missing+' missing</p>'+
-    table(["Quantity","Exact value",e.unit],[["Minimum",e.min,fmt(e.min)],["Maximum",e.max,fmt(e.max)],["Sum",e.sum,fmt(e.sum)],["Mean",e.mean,fmt(e.mean)]]);
+    responsiveTable("Exact values in "+e.unit,["Quantity","Exact value · "+e.unit,"Rounded · "+e.unit],[["Minimum",e.min,fmt(e.min)],["Maximum",e.max,fmt(e.max)],["Sum",e.sum,fmt(e.sum)],["Mean",e.mean,fmt(e.mean)]]);
   if(k==="profile")return profileView(e,recipe);
   if(["frequency","wilson","chi_square","fisher"].includes(k))return categoricalView(e,k,recipe);
   if(k==="moments"||k==="describe")return descriptiveView(e,rows,recipe.method);
