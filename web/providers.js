@@ -228,6 +228,84 @@ function discardRemote(){
   return current;
 }
 
+// Check the arithmetic in the same snapshot that supplies the review.
+// Settings may have refreshed since the preview was requested.
+function consistentCapacity(caps){
+  const upper={metadata:40,transfers:2,bytes:128*2**20,concurrency:1,pageSize:10,searchAttempts:4,cacheMiB:0,cacheHours:6};
+  if(!exactFields(caps,Object.keys(poolNames)))return false;
+  const base=["requested","operator","effective","binding"];
+  const fields=[...base,"used","reserved","remaining","nextReleaseMs"];
+  return Object.entries(caps).every(([key,value])=>{
+    const pace=key==="paceMs",cache=key==="cacheMiB"||key==="cacheHours";
+    if(!exactFields(value,pace?base:fields)||
+       !Object.entries(value).every(([k,n])=>k==="binding"||studyNumber(n)))return false;
+    const {requested,operator,effective,binding,used,reserved,remaining}=value;
+    if(pace)return requested<=86400000&&operator>=1000&&operator<=86400000&&
+      effective===Math.max(1250,operator,requested)&&
+      binding===(effective<=requested?"requested":effective>operator?"provider":"operator");
+    const reason=cache?"cache disabled":key==="searchAttempts"?"per search":operator<requested?"operator":"requested";
+    return binding===reason&&operator<=upper[key]&&effective===(cache?0:Math.min(requested,operator))&&
+      value.nextReleaseMs<=8640000000000000&&Number.isSafeInteger(used+reserved)&&
+      remaining===Math.max(0,effective-used-reserved);
+  });
+}
+
+function reviewBudget(preview,action){
+  const fields=["confirmation","action","contactIncluded","destination","path","access","capacity",
+    "earliestMs","metadataAttempts","fileTransfers","deadlineSeconds","expires"];
+  if(!consistentCapacity(preview?.capacity))return false;
+  const search=preview.capacity.searchAttempts.remaining;
+  if(Object.hasOwn(preview,"searchRemaining")){
+    if(preview.searchRemaining!==search||action.operation==="test"||
+       action.operation==="search"&&action.page===1)return false;
+    fields.push("searchRemaining");
+  }else if(action.searchId)return false;
+  return exactFields(preview,fields)&&studyNumber(preview.earliestMs)&&preview.earliestMs<=8640000000000000&&
+    studyNumber(preview.deadlineSeconds)&&preview.deadlineSeconds>0&&preview.deadlineSeconds<=600&&
+    studyNumber(preview.expires)&&preview.expires>0&&preview.expires<=8640000000000;
+}
+
+function publicFile(file){
+  return exactFields(file,["key","size","checksum"])&&typeof file.key==="string"&&
+    /^[A-Za-z0-9_][A-Za-z0-9 ._-]{0,199}$/.test(file.key)&&!file.key.includes("..")&&
+    Boolean(receiptFormat({fileKey:file.key}))&&studyNumber(file.size)&&file.size>0&&file.size<=128*2**20&&
+    typeof file.checksum==="string"&&/^(md5:[a-f0-9]{32}|sha256:[a-f0-9]{64})$/.test(file.checksum);
+}
+
+async function reviewedRecord(record){
+  if(!exactFields(record,["recordId","versionDoi","title","license","files","metadataDigest"]))return false;
+  const {recordId,versionDoi,title,license,files,metadataDigest}=record;
+  if(![recordId,versionDoi,title,license,metadataDigest].every(x=>typeof x==="string")||
+     !/^[1-9][0-9]{0,17}$/.test(recordId)||!/^10[.][0-9]{4,9}\/[a-zA-Z0-9_.-]{1,128}$/.test(versionDoi)||
+     !/^[A-Za-z0-9_][A-Za-z0-9 ._-]{0,199}$/.test(license)||!/^[a-f0-9]{64}$/.test(metadataDigest)||
+     !title.trim()||/[@\p{Cc}]/u.test(title)||isolatedSurrogate.test(title)||encoder.encode(title).length>512||
+     !Array.isArray(files)||!files.length||files.length>100||!files.every(publicFile)||
+     new Set(files.map(file=>file.key)).size!==files.length)return false;
+  // The digest field is empty while hashing the exact public projection.
+  return metadataDigest===await hash(encoder.encode(canonicalJSON({...record,metadataDigest:""})));
+}
+
+async function providerReplyMatches(reply,action){
+  const data=reply?.data,budget=data?.budget;
+  if(reply?.status!==200||budget?.provider!=="zenodo"||budget.usageKnown!==true||
+     budget.currency!=="USD"||budget.payable!==0)return false;
+  if(action.operation==="test")return exactFields(data,["reachable","credentialVerified","budget"])&&
+    data.reachable===true&&data.credentialVerified===false;
+  if(action.operation==="lookup")return exactFields(data,["record","budget"])&&
+    data.record?.recordId===action.recordId&&reviewedRecord(data.record);
+  const fields=["page","searchId","results","budget","providerRemaining","cacheAgeSeconds"];
+  if(Object.hasOwn(data,"nextPage")){
+    if(data.nextPage!==action.page+1||data.nextPage>100)return false;
+    fields.push("nextPage");
+  }
+  if(action.operation!=="search"||!exactFields(data,fields)||data.providerRemaining!=="unknown"||
+     data.cacheAgeSeconds!==0||data.page!==action.page||!studyNumber(data.page)||data.page<1||data.page>100||
+     !studyID(data.searchId)||(action.page>1&&action.searchId!==data.searchId)||
+     !Array.isArray(data.results)||data.results.length>Math.min(10,action.size)||
+     new Set(data.results.map(r=>r?.recordId)).size!==data.results.length)return false;
+  return (await Promise.all(data.results.map(reviewedRecord))).every(Boolean);
+}
+
 // Compare the projected operation to the owner’s current choice before
 // showing any confirmation. The contact itself must never come back.
 function reviewMatches(preview,action,panel){
@@ -243,7 +321,7 @@ function reviewMatches(preview,action,panel){
   }else if(op==="lookup"){
     path=base+"/"+intent.recordId;
   }else if(op!=="test")return false;
-  return studyID(preview?.confirmation)&&canonicalJSON(preview.action)===canonicalJSON(intent)&&
+  return reviewBudget(preview,action)&&studyID(preview.confirmation)&&canonicalJSON(preview.action)===canonicalJSON(intent)&&
     preview.path===path&&preview.destination===panel.dataset.destination&&
     preview.access===panel.dataset.access&&preview.contactIncluded===Boolean(action.identify)&&
     preview.metadataAttempts===1&&preview.fileTransfers===(op==="file"?1:0);
@@ -316,6 +394,8 @@ async function previewRemote(action,dataset){
       const reply=op==="lookup"?await api(path,"GET",undefined,null,{lookup:{confirmation,searchId:action.searchId}}):
         await api(path,"POST",{...action,confirmation});
       if(file&&!transferMatches(reply,action))throw new Error("File receipt unavailable.");
+      if(!file&&!(await providerReplyMatches(reply,action)))
+        throw new Error("The reply does not match the confirmed operation. Check usage before retrying.");
       response=reply.data;
     }catch(err){
       if(!panel.isConnected)return;
