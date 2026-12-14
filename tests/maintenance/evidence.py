@@ -626,25 +626,32 @@ def reserve_trial(records, repaired):
 
 
 def check_reserve(directory):
-    versions = ["4ed61ad", "aa13a37"]
-    for i, version in enumerate(versions):
+    versions = {
+        "4ed61ad": "2a04f479146e1ea7aec23265ebef66727a7cf5119b4783141ca43f01eb8afe07",
+        "aa13a37": "21c0422d5b900186f4eb5b7cb8779f26eb5448b183a6980b9706daaa58ec93e0",
+        "06b8831": "c29695b146ff7b3ef93dbfd758e4c6f2421d670b0a593ea3d32295fc94b068be",
+    }
+    assert {p.stem for p in directory.glob("reserve-*.jsonl")} == {"reserve-" + v for v in versions}
+    for version, expected in versions.items():
         payload = (directory / f"reserve-{version}.jsonl").read_bytes()
+        assert hashlib.sha256(payload).hexdigest() == expected
+        repaired = version != "4ed61ad"
         rows = [json.loads(line) for line in payload.splitlines()]
         assert payload == b"".join(
             json.dumps(r, sort_keys=True, separators=(",", ":")).encode() + b"\n" for r in rows
         )
-        reserve_trial(rows, i == 1)
+        reserve_trial(rows, repaired)
         for n, item in enumerate(rows):
             altered = deepcopy(rows)
             key = next(k for k in item if k not in {"initialFree", "free"})
             altered[n][key] = None
             try:
-                reserve_trial(altered, i == 1)
+                reserve_trial(altered, repaired)
             except AssertionError:
                 continue
             raise AssertionError("Changed disk record accepted")
         print(version, "reserve boundary checked and", len(rows), "changes rejected")
-    return versions[-1]
+    return next(reversed(versions))
 
 
 def check_admin(directory):

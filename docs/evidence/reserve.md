@@ -91,3 +91,23 @@ SHA-256 `21c0422d5b900186f4eb5b7cb8779f26eb5448b183a6980b9706daaa58ec93e0`
 in all three runs. These are process and capacity tests. A power loss,
 a malicious administrator racing path resolution, a failed device and
 the target host's filesystem remain outside this measurement.
+
+## Repeating the boundary on the field annotation build
+
+The [first Linux arm64 image](rebuild.md#offline-builds-with-field-annotations)
+at `06b88314580e01d53b50bef65be5450a18350af2` passed three repetitions
+of the procedure above. Use its image in place of `lite-compute-dev:aa13a37`
+and the corresponding test files. We used a dedicated ext4 disk,
+UID 65532, one CPU and a 1 GiB service limit. As before, swap was
+absent even though Docker could not enforce a separate swap limit.
+
+The [14 readings](reserve-06b8831.jsonl) matched byte for byte on all
+three runs. SHA-256 was
+`c29695b146ff7b3ef93dbfd758e4c6f2421d670b0a593ea3d32295fc94b068be`.
+Only the initial and final free space differed from the earlier
+successful build. The new readings were 3,360,718,848 and
+3,360,722,944 bytes. Readiness, liveness, the 25 rejected uploads,
+all four maintenance refusals, reads, receipt and replay checks
+behaved as in the table. Each run released its temporary allocation.
+The offline verifier checks all three files by SHA-256, retains the
+earlier failed controls case and rejects 36 altered records.
