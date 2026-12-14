@@ -112,7 +112,7 @@ func verify(ref Reference, r Run, diagnostics Map) Map {
 			report["reason"] = "Supply full reference diagnostics for a numerical comparison."
 			return report
 		}
-		if diagnostics["failed"] != float64(0) || diagnostics["changed"] == float64(0) {
+		if !verification.ValidDiagnostics(diagnostics, r.Recipe, r.Result.Counts.Total) || diagnostics["failed"] != float64(0) {
 			return report
 		}
 	} else if comparison.Changed == 0 {

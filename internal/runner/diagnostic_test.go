@@ -20,7 +20,7 @@ func TestDiagnosticReport(t *testing.T) {
 	}
 	for index, edit := range []Map{
 		{"path": "estimates/0/residual"}, {"path": "diagnostics/500000/residual"},
-		{"path": "diagnostics/00/residual"}, {"path": "diagnostics/0/record"},
+		{"path": "diagnostics/0/estimate"}, {"path": "diagnostics/00/residual"}, {"path": "diagnostics/0/record"},
 		{"path": "diagnostics/0/residual/more"}, {"path": "diagnostics/0/value~"},
 		{"within": false}, {"rule": "unrecognized"}, {"observed": 1.},
 		{"reference": 1e-13}, {"observed": "text"}, {"unexpected": true},

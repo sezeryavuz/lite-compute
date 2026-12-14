@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
+	"github.com/sezeryavuz/lite-compute/internal/verification"
 )
 
 var code = regexp.MustCompile("^[A-Z][A-Z0-9_]{0,80}$")
@@ -90,11 +91,7 @@ func validOutput(q Request, o Output) bool {
 		return false
 	}
 	if q.Action == "compare-diagnostics" {
-		r := o.Comparison
-		n, nOK := r["changed"].(float64)
-		f, fOK := r["failed"].(float64)
-		sample, sOK := r["sample"].([]any)
-		return len(r) == 3 && o.Table == nil && o.Result == nil && o.Error == nil && nOK && fOK && n >= f && f >= 0 && n == math.Trunc(n) && f == math.Trunc(f) && sOK && len(sample) == min(64, int(n))
+		return o.Table == nil && o.Result == nil && o.Error == nil && verification.ValidDiagnostics(o.Comparison, q.Recipe, q.Limits.Rows)
 	}
 	if o.Comparison != nil {
 		return false

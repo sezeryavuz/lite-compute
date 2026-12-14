@@ -11,7 +11,7 @@ import (
 func TestVerificationRequiresCompleteEvidence(t *testing.T) {
 	e := Map{"estimate": 2., "groups": Map{"A": Map{"n": 3.}}, "p": 1e-20}
 	h := map[string]string{"core": Digest("bits"), "estimates": Digest(e), "diagnostics": Digest("rows")}
-	run := Run{Environment: Map{"os": "alpha"}, Recipe: Map{"method": "welch@1.0.1"}, Result: Result{Estimates: e, Hashes: h}}
+	run := Run{Environment: Map{"os": "alpha"}, Recipe: Map{"method": "welch@1.0.1"}, Result: Result{Estimates: e, Hashes: h, Counts: Counts{Total: 3, Selected: 3, Used: 3}}}
 	reference := func() Reference {
 		return Reference{Hashes: maps.Clone(h), Environment: Digest(Map{"os": "beta"}), Estimates: maps.Clone(e)}
 	}
@@ -34,7 +34,13 @@ func TestVerificationRequiresCompleteEvidence(t *testing.T) {
 	ref.Summary = false
 	ref.Hashes["diagnostics"] = Digest("other rows")
 	check(ref, nil, "different")
-	rows := Map{"changed": 1., "failed": 0.}
+	check(ref, Map{"failed": 0.}, "different")
+	check(ref, Map{"changed": 1., "failed": 0.}, "different")
+	example := Map{"path": "diagnostics/2/normalQuantile", "within": true, "rule": "absolute plus relative", "reference": 0., "observed": 1e-13}
+	rows := Map{"changed": 1., "failed": 0., "sample": []any{example}}
+	example["path"] = "diagnostics/3/normalQuantile"
+	check(ref, rows, "different")
+	example["path"] = "diagnostics/2/normalQuantile"
 	check(ref, rows, "within tolerance")
 	check(ref, Map{"changed": 1., "failed": 1.}, "different")
 	for _, key := range []string{"units", "recipe", "sourceValues", "used", "design", "warnings"} {
