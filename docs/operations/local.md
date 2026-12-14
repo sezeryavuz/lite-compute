@@ -22,6 +22,16 @@ support. Each worker has to pass the runtime checks. If `probe` fails, stop
 on that host and check the platform and [containment tests](../../internal/runner).
 There is no unconfined execution mode.
 
+Run the workers from local storage on the target system. Put the runtime
+in the built image for Docker. A [Mac-shared directory
+trial](../evidence/disconnected.md#runtime-location) failed to read part
+of the Python standard library after worker confinement. Check the exact
+installed tree, the scratch filesystem and the kernel on the actual
+target. Reinstall a verified copy in private storage if needed and rerun
+`./litecompute probe` before opening a study. Keep the lock file, worker
+files and runtime independent of other installations. Hard links, extra
+directories and a replaced lock can prevent startup.
+
 ### Check the catalogue build
 
 Run `./litecompute sqlite-info` without a library. It prints the linked

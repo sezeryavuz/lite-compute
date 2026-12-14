@@ -78,13 +78,17 @@ history to verify the revision references and count outcomes.
 | Worker budget | 96218f9 | passed | `allocation` on macOS, both worker types after reopen on small, laptop and large. Preview and execution limits agree. Operator reductions, 64 REST operations and the A–C browser flow also passed. |
 | HP6 small service | 965604e | passed | [Four Docker trials](evidence/disconnected.md#reviewing-changed-tests-during-replacement). A–C, two replacements, retries, cancellation and migration. Earlier Welch and regression receipts reproduced after rollback. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
+| Interrupted source intake | 1af6b65 | passed | Linux arm64 `upload_crash` using tmpfs. [Two cuts](evidence/disconnected.md#interrupted-source-intake), one uncertain retry per cut, fresh upload and exact replay. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
-| Repeated software builds | ca36f57 | passed | Separate clean macOS arm64 checkouts from local and public Git. Matching 57,531,929-byte archive, inventory, provenance and checksums. |
+| Repeated software builds | 4cfe54a | passed | Clean macOS arm64 checkouts from local and public Git produced a matching 57,539,754-byte [archive](evidence/rebuild.md#a-reproducible-bundle-can-still-include-the-wrong-files), inventory, provenance and checksums. |
+| Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
+| Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
-| Native Apple silicon | ca36f57 | passed | Two clean macOS builds on the 16 GiB M1 Pro. Installation, startup, replay, disposable client and complete validation suites. Hardware targets remain separate. |
+| Native Apple silicon | 4cfe54a | passed | Two clean installations and complete local suites on the 16 GiB M1 Pro. Served study and disposable client from the remote clone. Reference hardware remains separate. |
 | Native Linux amd64 | 4cfe54a | passed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49179105399) and [draft checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49179359921) with the disconnected container rehearsal. Reference hardware remains unverified. |
 | Linux arm64 guest | c7b7d03 | passed | Disconnected Docker, one core, one GiB. Twelve contracts including numerical cancellation, ordinal tests, scaling, per-unit differences and condition thresholds. |
+| Shared macOS runtime in Docker | 1af6b65 | failed | The [worker probe](evidence/disconnected.md#runtime-location) failed on direct shared storage. Keep the runtime on native storage and recheck the image on the target. |
 | Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |
 | Repeated A to C | 96218f9 | failed | [Timings](evidence/performance.md#measured-worker-limits). Laptop C fit exceeded 6 s at p95. All six Linux groups within bounds. |
 | Capacity estimates | 96218f9 | passed | Six cases with a warm-up and 30 timed journeys per case on each platform. [Worker, cgroup and scratch comparison](evidence/performance.md#measured-worker-limits). |

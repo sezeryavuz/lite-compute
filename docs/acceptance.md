@@ -7,6 +7,15 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Startup file inventory | 75c6f78 | passed | macOS arm64. `installed.py`, `motion`, `upload_crash`, `components`, `supervision` and `stages`. All 16 installation mutations refused. Both interrupted upload prefixes recovered. Parent loss to worker exit 0.002391 s. |
+| Additional links and directories | 37388cc | failed | `installed.py` from 75c6f78 found five accepted changes out of 15 macOS trials. [Altered files](evidence/rebuild.md#installed-files). The test stopped before the named pipe. |
+| Candidate file and directory membership | 975d7ce | passed | `package_inputs.py` on a copied macOS tree with the earlier runtime and 37388cc executable. All 22 changes rejected. Interrupted assembly, identical repeat, conflicting and linked output checked. |
+| Extra bundle content | 4cfe54a | failed | Five [disposable changes](evidence/rebuild.md#a-reproducible-bundle-can-still-include-the-wrong-files) reached the test archive. Two additions and three changed files. No distribution. |
+| Standalone package after projection change | 4cfe54a | passed | Local and public Git clones on macOS arm64. Both full suites passed. Archive, executable, SPDX and provenance matched. Downloaded source installed and ran the disposable study. [Checksums](evidence/rebuild.md#a-reproducible-bundle-can-still-include-the-wrong-files). |
+| Linux memory-backed runtime | 1af6b65 | passed | Docker Desktop arm64, private tmpfs. [Five contracts](evidence/disconnected.md#runtime-location) with the ordinary probe, including `slow_upload` and `upload_crash`. |
+| Linux runtime on a shared Mac folder | 1af6b65 | failed | Stock `probe` failed before input. Diagnostic worker reported denied reads. A separate volume copy failed on space before execution. |
+| Linux staging windows | 37388cc | passed | LinuxKit arm64. 19 catalogue cases on each of two limits. Separate 3,500 MiB tmpfs. `go test -count=1 -race ./...` on macOS, `go vet` there and for Linux amd64. |
+| Linux staging with insufficient test storage | 37388cc | failed | 220 MiB tmpfs. Three hosted profile tests stopped at the initial disk requirement. The boundary tests ran. Repeated with sufficient storage. |
 | Current calculator history | 0e7b95f | passed | Tests from b297cc9. Four reviewed replacements using 4cfe54a, 08612c0, 184f487 and ea834f9 on macOS. At 320 px `result_browser` verified 28 result views and 38 old-to-current method mappings. |
 | Outdated history test | 0e7b95f | failed | The original `result_browser` expected 37 mappings and version 1.0.3. At b297cc9 the test lists each replacement independently and checks for duplicates. |
 | Scaled continuous distributions | 0e7b95f | passed | `tiny_f`, `scaled_inputs`, `stages`, `interface`, `math_checks`, `inversion`, `tails`, `quantiles`, `tiny_t`, `wide_t` and `count_limits`. Excluded a preliminary mixed-source trial where worker identities changed before the test. |

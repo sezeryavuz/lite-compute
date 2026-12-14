@@ -24,6 +24,12 @@ keys or grant a test job publication authority.
   The quality script includes a [second offline build](../evidence/rebuild.md)
   and an intentional rejection of a mismatched executable. Repeat on
   independent hosts before release. A matching build ID is insufficient.
+* Check the [altered input tests](../evidence/rebuild.md#installed-files)
+  in `sh tests/maintenance/package.sh` after `make bundle`. The tests use
+  disposable copies to change notices, locks, worker code and runtime
+  files. Confirm that a failed build leaves no new candidate and a
+  conflicting repeat preserves the first output. Build on a trusted local
+  filesystem with no concurrent writers. A probe failure blocks that target.
 * On a dedicated Docker host, run `sh tests/maintenance/container.sh`.
   Test prior-version input, denial, cancellation, failure during writes,
   repeated startup, replacement, rollback, withdrawal and replay from

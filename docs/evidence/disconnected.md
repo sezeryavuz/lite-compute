@@ -365,3 +365,48 @@ Each observation here is a single disconnected Linux arm64 trial. No
 deployed service, paid provider or external ingress was involved. The
 [one-sample and paired calculation issue](../methods/centering.md#a-unit-left-out-of-the-total)
 on this intermediate build affects separate methods from A, B and C.
+
+## Runtime location
+
+A Linux arm64 build of `1af6b65` could not complete `probe` when the
+installed runtime came directly from a read-only macOS directory shared
+with Docker Desktop. This trial used Docker 29.4.3, LinuxKit 6.12.76
+and Landlock ABI 6. The diagnostic worker reported denied reads for
+standard library files including `uuid.py`. The service refused startup.
+The observation does not isolate a particular kernel or filesystem bug.
+An earlier manual test directory had a stray build source and the
+inventory correctly refused it. An attempted volume copy then ran out
+of space before startup. Neither attempt exercised an import.
+
+With the same build and a separate Linux tmpfs copy of the runtime,
+the ordinary probe succeeded. These are local tests on one CPU with
+1 GiB of memory, no network, no added capabilities, a read-only base
+filesystem and an unprivileged process. The Linux executable SHA-256
+was `4c8df3799199ba3fe8283e5fe1cbedc4d252418241bfa526e8c9015103bbd011`.
+The two motion runs including same-key retries took 0.137 and 0.073 s.
+Fresh replays took 0.044 and 0.046 s. A stalled upload stopped on expiry
+in 2.155 s and service shutdown during an upload took 0.613 s. The
+distribution checks matched all 463 values in `scaled_inputs` and all
+seven cutoffs and two refusals in `tiny_f`. Use the built image and
+validate the service again on the actual host.
+
+## Interrupted source intake
+
+On Linux, `37388cc` synchronizes private staging writes after each full
+32 MiB window. The kernel can reclaim the completed ranges. Advice to
+release them can be ignored, so neither admission nor publication relies
+on a specific memory saving. The final file and directory syncs remain
+required. On Linux arm64, each of two catalogue test runs passed 19
+cases with a 512 MiB or 1 GiB cgroup and a 3,500 MiB tmpfs. These include
+a failed write-back and an unaligned 65 MiB plus 17 byte input with a
+separately computed SHA-256. A preliminary 220 MiB tmpfs was too small
+to initialize the hosted profile. Three tests stopped at admission.
+
+Run `python3 -B tests/contract/upload_crash.py ./litecompute` in a
+disposable environment. It kills a stock coordinator after 33 or 65 MiB
+of a 66 MiB upload, checks the surviving prefix, expects HTTP 409 for
+the same uncertain request and verifies cleanup after expiry. A new
+request must save all 66 MiB. The earlier study must still replay and
+export byte for byte. Both cut points passed on Linux arm64 at `1af6b65`
+and on macOS arm64 at `75c6f78`. This checks process loss only. A power
+interruption or physical disk failure requires separate testing.

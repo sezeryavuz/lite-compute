@@ -33,8 +33,10 @@ target. The top-level licenses do not cover every linked component.
 | Linux linear algebra | OpenBLAS, LAPACK and compiler runtime terms in the wheels | NumPy and SciPy notices under `python/lib/python3.13/site-packages` |
 | Container system files | Debian package terms including GNU runtime licenses | Dockerfile base digests, `licenses/system/versions`, package copyright and common license files |
 
-The module notice digests and target-specific wheel notice sets in
-`packaging/licenses.json` are checked during packaging. Keep the full
+Packaging checks `packaging/licenses.json` against the installed Go and
+module licenses, supplemental notices, standalone interpreter licenses
+and target-specific wheel notice sets. It also compares the project's
+three attribution files to the checked-out sources. Keep the full
 notices, including copyright holders, license exceptions and disclaimer
 text, when copying a binary. The Linux wheels include notices for the GCC
 runtime exception and LGPL libquadmath. Before distributing binaries,
