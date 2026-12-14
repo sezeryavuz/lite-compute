@@ -507,6 +507,26 @@ def journey_guards():
     print(count, "invalid journey records and two performance limits checked")
 
 
+def historical_journeys():
+    """Recognize only the exact captures made before numeric records."""
+    from journey_integrity import digest
+
+    root = Path(__file__).resolve().parents[2]
+    saved = json.loads(Path(__file__).with_name("journey_history.json").read_bytes())
+    archive = root / "docs/evidence"
+    observed = {}
+    for path in sorted([*archive.glob("run-*.jsonl"), *archive.glob("exceeded-mac-*.jsonl")]):
+        rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+        if "binary" in rows[0]:
+            continue
+        revision = rows[0]["revision"]
+        profile = rows[0]["profile"]
+        assert profile not in observed.setdefault(revision, {})
+        observed[revision][profile] = digest(rows)
+    assert saved == observed, "Historical series must include the original failed observations"
+    print(sum(len(v) for v in observed.values()), "historical studies identified by content")
+
+
 def numerical_journeys():
     """In-memory test mutations. These copies are never exported as trial results."""
     from estimate_digest import exported
@@ -610,6 +630,7 @@ def numerical_journeys():
 
 def run():
     journey_guards()
+    historical_journeys()
     numerical_journeys()
     cold_guards()
     charges()
