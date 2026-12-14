@@ -12,6 +12,16 @@ MIB = 2**20
 root = Path(__file__).resolve().parents[2] / "testdata"
 
 
+def number(value, minimum=0):
+    assert type(value) in (int, float) and math.isfinite(value) and value >= minimum
+    return value
+
+
+def size(value, minimum=1):
+    assert type(value) is int and value >= minimum
+    return value
+
+
 def aggregate(values):
     samples = sorted(values)
     assert all(math.isfinite(x) and x >= 0 for x in samples)
@@ -97,6 +107,12 @@ def summarize(name, records):
         failures.append("cgroup")
     if peaks["steady"] > MIB * {"legacy": 32, "C": 100, "C64": 100}.get(name, 204800):
         failures.append("steady")
+    if name != "D" and "ready" in records[0]:
+        result["readiness"] = aggregate(r["ready"] for r in timed)
+        if result["readiness"]["p95"] > 5:
+            failures.append("readiness")
+        if max(r["empty"] for r in records) > 10 * MIB:
+            failures.append("empty")
     if name == "legacy":
         transient = max(
             max(
@@ -250,14 +266,6 @@ def cold(records):
     resources = [row["resources"] for row in meters]
     idle = records[39]["idle"]
 
-    def number(value, minimum=0):
-        assert type(value) in (int, float) and math.isfinite(value) and value >= minimum
-        return value
-
-    def size(value, minimum=1):
-        assert type(value) is int and value >= minimum
-        return value
-
     assert all(number(row["seconds"]) > 0 for row in launches)
     results = aggregate(row["seconds"] for row in launches)
     assert records[-1] == dict(p95=results["p95"], max=results["maximum"])
@@ -325,6 +333,66 @@ def cold(records):
     )
 
 
+def validate_journeys(rows):
+    expected = json.loads((root / "study-bytes.json").read_bytes())
+    names = ("A", "B", "legacy", "near-limit", "C", "C64")
+    assert [r["workload"] for r in rows] == list(names) * 31
+    revision = rows[0]["revision"]
+    profile = rows[0]["profile"]
+    assert profile in ("laptop", "small") and re.fullmatch("[0-9a-f]{40}", revision)
+    # Only the first two historical series predate admission and worker
+    # measurements. Dropping those columns must not turn into a pass.
+    earlier = revision in {
+        "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604",
+        "f301b41f1f4ad2143fdd5fef9c0ff40bbffa3f5a",
+    }
+    host = profile == "small"
+    for i, row in enumerate(rows):
+        name = row["workload"]
+        assert row["revision"] == revision and row["profile"] == profile
+        assert type(row["trial"]) is int and row["trial"] == i // len(names)
+        assert row["warmup"] is (i < len(names)) and "failed" not in row
+        assert type(row["size"]) is int and expected[name] == dict(size=row["size"], source=row["source"])
+        if name == "C64":
+            assert row["core"] == rows[i - 1]["core"]
+        for k in ("empty", "steady"):
+            size(row[k])
+        assert number(row["ready"]) > 0
+        time = row["seconds"]
+        assert set(time) == {"freeze", "fit", "answer", "export", "replay", "roundTrip"}
+        assert all(number(t) > 0 for t in time.values())
+        # Six places per interval. The sum of two rounded times can
+        # differ from the rounded total by at most one microsecond.
+        us = {k: round(t * 1e6) for k, t in time.items()}
+        assert abs(us["answer"] - us["freeze"] - us["fit"]) <= 1
+        assert abs(us["roundTrip"] - us["export"] - us["replay"]) <= 1
+        assert ("admission" in row) == (not earlier)
+        if not earlier:
+            assert all(type(v) is int for v in row["admission"].values())
+        if not earlier or not host:
+            size(row["free"])
+        peak = row["peak"]
+        for k in ("scratch", "staging"):
+            size(peak[k], 0)
+        size(peak["rss"])
+        if not earlier or not host:
+            assert size(peak["worker"]) <= peak["rss"]
+        if host:
+            if not earlier:
+                assert size(peak["workerHighWater"]) >= peak["worker"]
+            assert size(peak["memory"]) <= size(peak["cgroupPeak"])
+            assert size(peak["meanMemory"]) <= peak["cgroupPeak"]
+            assert number(peak["duration"]) > 0 and number(peak["meanCPU"]) > 0
+            size(peak["cpuUs"])
+            assert size(peak["processes"]) >= 2
+            for k in ("objects", "catalog.sqlite", "catalog.sqlite-journal"):
+                size(peak[k], 0)
+        else:
+            assert number(row["cpuSeconds"]) > 0 and size(row["processHighWater"])
+            assert size(peak["spill"], 0) <= peak["scratch"] <= size(peak["total"])
+    return names
+
+
 def report(path):
     rows = [json.loads(line) for line in path.read_bytes().splitlines()]
     if "launch" in rows[0]:
@@ -332,9 +400,7 @@ def report(path):
     elif "events" in rows[0]:
         yield spill(rows)
     else:
-        names = ["A", "B", "legacy", "near-limit", "C", "C64"]
-        assert len(rows) == 31 * len(names)
-        for name in names:
+        for name in validate_journeys(rows):
             yield summarize(name, [row for row in rows if row["workload"] == name])
 
 

@@ -5,7 +5,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from report import MIB, check_charge, cold, spill, summarize
+from report import MIB, check_charge, cold, spill, summarize, validate_journeys
 
 
 def fixture():
@@ -239,7 +239,72 @@ def cold_guards():
         raise AssertionError("Invalid native launch accepted")
 
 
+def journey_guards():
+    directory = Path(__file__).resolve().parents[2] / "docs/evidence"
+
+    def read(platform):
+        p = directory / ("run-" + platform + "-4cfe54a.jsonl")
+        return [json.loads(line) for line in p.read_bytes().splitlines()]
+
+    rows = read("linux")
+    names = validate_journeys(rows)
+
+    def reject(records, mutations):
+        for mutate in mutations:
+            damaged = deepcopy(records)
+            mutate(damaged)
+            try:
+                validate_journeys(damaged)
+            except (KeyError, AssertionError):
+                continue
+            raise AssertionError("Invalid journey evidence accepted")
+        return len(mutations)
+
+    count = reject(
+        rows,
+        (
+            lambda seq: [r.update(revision="a" * 40) for r in seq if r["workload"] == "A"],
+            lambda seq: [r.update(source="1" * 64) for r in seq if r["workload"] == "B"],
+            lambda seq: seq[1].update(size=9),
+            lambda seq: [r.pop("admission") for r in seq],
+            lambda seq: seq[0]["peak"].update(cpuUs=-1),
+            lambda seq: seq[0].update(ready=float("nan")),
+            lambda seq: seq[1]["peak"].update(scratch=-5),
+            lambda seq: seq[1]["seconds"].update(answer=0.001),
+            lambda seq: [r["seconds"].pop("export") for r in seq],
+            lambda seq: seq[0].update(warmup=1),
+            lambda seq: seq[0].update(trial=False),
+            lambda seq: seq.insert(0, seq.pop(1)),
+            lambda seq: seq[-1]["seconds"].update(replay=0),
+            lambda seq: seq[-1]["peak"].update(workerHighWater=2),
+            lambda seq: seq[-1]["peak"].update(processes=1),
+            lambda seq: seq[-1].update(core="0" * 64),
+            lambda seq: seq[4].update(free=False),
+        ),
+    )
+    native = read("mac")
+    assert validate_journeys(native) == names
+    count += reject(
+        native,
+        (
+            lambda seq: seq[0].update(processHighWater=0),
+            lambda seq: seq[1].update(cpuSeconds=float("inf")),
+            lambda seq: seq[2]["peak"].update(total=-1),
+            lambda seq: seq[3]["peak"].update(spill=2**30),
+        ),
+    )
+    a = [r for r in rows if r["workload"] == "A"]
+    a[0]["empty"] = 10 * MIB
+    a[-1]["ready"] = 6
+    assert summarize("A", a)["exceeded"] == []
+    a[0]["empty"] += 1
+    a[-2]["ready"] = 5.000001
+    assert summarize("A", a)["exceeded"] == ["readiness", "empty"]
+    print(count, "invalid journey records and two performance limits checked")
+
+
 def run():
+    journey_guards()
     cold_guards()
     charges()
     spill_guards()

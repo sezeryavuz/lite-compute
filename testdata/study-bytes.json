@@ -1,0 +1,26 @@
+{
+  "A": {
+    "size": 42,
+    "source": "37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3"
+  },
+  "B": {
+    "size": 263,
+    "source": "145a705ace34566f54c65894f79a61f74e6dfd21bd4160f5ff16068e5e3fbbe4"
+  },
+  "legacy": {
+    "size": 2316731,
+    "source": "82fc89925570a6bf5c44bc98135098953841cecf5ab7fd4c7087d3fb3d3f0bc3"
+  },
+  "near-limit": {
+    "size": 8300119,
+    "source": "42cee11cfd20da75413460db9bf4cc9f2ad1c3de66e488043bbe7a7de8144436"
+  },
+  "C": {
+    "size": 1643908,
+    "source": "84f62681ec79d040beb414578fcc10311ead966ba3994a5d1d8985b7fc053162"
+  },
+  "C64": {
+    "size": 16044262,
+    "source": "f43ec5fe471eca7666bd244d9e478b015c31e3d52f9add58338c355e633e0c9f"
+  }
+}

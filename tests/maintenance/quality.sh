@@ -26,6 +26,7 @@ case "$target" in
     linux-*) "build/$target/python/bin/python3" -I -B tests/maintenance/cgroups.py --worker ;;
 esac
 python3 tests/maintenance/apispec.py
+python3 -IB tests/science/study_bytes.py | cmp - testdata/study-bytes.json
 python3 -IB tests/science/range_grid.py
 python3 tests/science/range_reference.py | cmp - tests/science/range.json
 python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-unequal.json

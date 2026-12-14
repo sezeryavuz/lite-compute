@@ -72,6 +72,27 @@ python3 -IB tests/science/spill_bytes.py --large | cmp - testdata/spill-bytes-la
 python3 -B tests/performance/guards.py
 ```
 
+### Check the six input sizes and the timing records
+
+```sh
+python3 -IB tests/science/study_bytes.py | cmp - testdata/study-bytes.json
+python3 -B tests/performance/guards.py
+python3 -B tests/performance/exceeded.py
+```
+
+The independent [generator](../../tests/science/study_bytes.py) reads the
+two small published CSVs. It constructs the two 50,000-row layouts and
+both widths of the full calibration design separately from the timed
+client. Each recorded observation must match its size and SHA-256. The
+reporter also checks one profile and build across all groups, exact and
+projected model consistency, the recorded trial sequence, nonnegative
+resource counters and all six timing components. Interval totals may
+differ by one microsecond because the client rounds each duration
+separately. Readiness has a five-second p95 target. One start for Assay
+in `run-linux-4cfe54a.jsonl` reached 5.74534 s. The nearest-rank p95
+remained within the target. Empty storage must fit 10 MiB every time.
+Only the historical `f301b41` and `a365502` series lack admission records.
+
 ### Capture a new spill series
 
 Use a build stamped with its full Git revision. The runner checks the
