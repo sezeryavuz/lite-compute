@@ -108,14 +108,42 @@ def unchanged(c, items, version, newer, original, binary):
     return evidence
 
 
-def run(folder, old, new, stable):
+def changed(c, items, result):
+    """For the Apple silicon test pair, bind both sets of results to the frozen layers."""
+    from study_identity import checksum, mac_layers
+    from update_pair import check_layers
+
+    recorded = {}
+
+    def compare(case, earlier, now):
+        assert case not in recorded and earlier["version"] == now["version"]
+        assert earlier["result"]["counts"] == now["result"]["counts"]
+        digests = []
+        for i, run in enumerate((earlier, now)):
+            environment = run["environment"]
+            assert environment["build"] == result[("prior", "candidate")[i]]
+            assert environment["binary"] == result["binaries"][i]
+            hashes = run["result"]["hashes"]
+            assert hashes == mac_layers(case, prior_lines=i == 0)
+            digests.append(checksum(hashes))
+        recorded[case] = digests
+
+    reports = migrated(c, items, inspect_layers=compare)
+    assert set(recorded) == set("ABC")
+    check_layers(reports)
+    result["layers"] = recorded
+    return reports
+
+
+def run(folder, old, new, stable, same_recipes=False):
     primary_dir = folder / "library"
     saved = folder / "snapshot"
     latest = folder / "controls"
     restored = folder / "rollback"
     assert shutil.disk_usage(folder).free >= 6 * gib
     result = {"free": shutil.disk_usage(folder).free}
-    if stable:
+    assert not (stable and same_recipes)
+    if stable or same_recipes:
         result["binaries"] = [sha(Path(path).read_bytes()) for path in (old, new)]
         assert result["binaries"][0] != result["binaries"][1]
     seconds = {}
@@ -135,7 +163,7 @@ def run(folder, old, new, stable):
     with service(primary_dir, profile="laptop", executable=old) as (host, code, proc):
         with Sample(proc.pid, primary_dir) as s:
             c = Client(host, code)
-            refs = primary(c, historical=not stable)
+            refs = primary(c, historical=not (stable or same_recipes))
             sources = padding(c)
             recording = c.get("/storage")
             result["prior"] = c.get("/runs/" + refs["A"]["run"])["environment"]["build"]
@@ -177,7 +205,9 @@ def run(folder, old, new, stable):
         for vid, original, typed in sources:
             v = c.get("/versions/" + vid)
             assert v["raw"]["sha256"] == original and v["table"]["typed"] == typed
-        if stable:
+        if same_recipes and newer:
+            return changed(c, refs, result)
+        if stable or same_recipes:
             binaries = result["binaries"]
             return unchanged(
                 c,
@@ -192,6 +222,9 @@ def run(folder, old, new, stable):
     start = now()
     change = json.loads(cmd(new, "migrate", "--data", primary_dir, "--out", folder / "migration"))
     assert change["schema"] == 2
+    if same_recipes:
+        assert change == dict(schema=2, applied=False, previous=2)
+        assert not (folder / "migration").exists()
     result["migrated"] = change["applied"]
     seconds["migration"] = now() - start
     with service(primary_dir, False, executable=new) as (host, code, _):
@@ -241,12 +274,18 @@ if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Assertions must be enabled")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    pair = parser.add_mutually_exclusive_group()
+    pair.add_argument(
         "--same-methods", action="store_true", help="Use two builds with identical study implementations"
+    )
+    pair.add_argument(
+        "--same-recipes",
+        action="store_true",
+        help="Verify the reviewed Apple silicon pair with changed implementations and the same recipes",
     )
     parser.add_argument("builds", nargs=2, metavar="EXECUTABLE")
     options = parser.parse_args()
     old, new = [str(Path(s).resolve(strict=True)) for s in options.builds]
     assert not os.path.samefile(old, new)
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-admin-") as path:
-        run(Path(path), old, new, options.same_methods)
+        run(Path(path), old, new, options.same_methods, options.same_recipes)

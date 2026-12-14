@@ -68,7 +68,7 @@ def check(c, items, replay=False):
     return timings
 
 
-def migrated(c, items):
+def migrated(c, items, *, inspect_layers=None):
     """Changing code may change its identifier. All data and result hashes must survive."""
 
     def replay(run):
@@ -131,6 +131,9 @@ def migrated(c, items):
             # The text for three unrepresentable probabilities is more precise.
             # Their logarithms and every other field must be unchanged.
             expected.update({"core", "estimates"})
+        if inspect_layers is not None:
+            assert same_methods
+            inspect_layers(case, r, fresh)
         different = {k for k in before if before[k] != after[k]}
         assert expected == different, (case, expected, different)
         report = fresh["verification"]
