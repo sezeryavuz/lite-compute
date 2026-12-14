@@ -628,6 +628,10 @@ def check_admin(directory):
 # A current-to-current update and an older format migration have
 # different invariants. Never infer which one to check from a test result.
 unchanged_schema = {
+    "8a89290": (
+        "224f3528a73b0d36e4c8c5027309529be50dabd9174b449325d7f97c551b7a95",
+        "836cc81a73754003d2dba1c5549ae091f60b3f4da0f5a4b75559eafa803eb239",
+    ),
     "723be15": (
         "7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7",
         "224f3528a73b0d36e4c8c5027309529be50dabd9174b449325d7f97c551b7a95",
@@ -646,6 +650,16 @@ unchanged_schema = {
 # Pair the transfer and rollback observations with the numerical cores
 # checked in a separate timed study on this target.
 def guest_receipts(directory):
+    check_guest(
+        directory,
+        "8a89290",
+        {
+            "browser-current": "b0427d444dca5c834c9e384ad2a8b0324cf6b1642df12b6750ae7f0e0cfc6432",
+            "browser-upgrade": "3dab147f681d1665abd8a54d65c90c6674fca9fc221c691f074ac9f2ce4c09f1",
+            "hosted": "140ee7940af236505d6905c76f502b3661ab04831e75ebb611cf64a8a03d922f",
+            "hosted-current": "01049c952ed428520555761967e1addda74c6df7e2757d69045b142875a605b4",
+        },
+    )
     check_guest(
         directory,
         "6cd644f",
@@ -701,13 +715,17 @@ def check_guest(directory, revision, expected):
         assert batch["C"]["numerics"]["solverBits"] == "3c52ae2b782ae29a"
 
 
-# This pair changes the coordinator and browser, with identical worker
-# sources. Bind that expectation to both image IDs before reading the report.
+# These pairs change the coordinator or browser with identical worker
+# sources. Bind each expectation to both image IDs before reading the report.
 same_implementation_pairs = {
+    unchanged_schema["8a89290"]: (
+        "723be15e57fd389b60b3c48611126fa7567ba9ed",
+        "8a8929075b0b022dc390ef0e37a1f3bcb488c44c",
+    ),
     unchanged_schema["723be15"]: (
         "6cd644f6d76a1027c7f0c9386d07f4c232369ea8",
         "723be15e57fd389b60b3c48611126fa7567ba9ed",
-    )
+    ),
 }
 
 

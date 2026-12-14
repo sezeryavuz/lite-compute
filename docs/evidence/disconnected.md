@@ -1625,3 +1625,39 @@ separate. The two browser files omit the null replay field on initial
 visits. They retain every replay verdict. Run
 `python3 -IB tests/maintenance/evidence.py` on the complete history to review these
 records and the 16 deliberately altered update cases.
+
+## Recovery with the diagnostic reader
+
+The first [offline build](rebuild.md#offline-builds-with-diagnostic-pages)
+of `8a89290` ran on Linux arm64 with one CPU, 1 GiB, no swap and no
+external route. The test volume had 3,281,964 KiB free. In the two
+upgrade trials we started from `723be15`. Each upgrade retained the
+database format. A, B and C first differed at the environment, retained
+all 27 result hashes and matched on repeat. Recovery from backup gave
+exact matches on the original build.
+
+Times are seconds. The two REST replacement measurements cover recovery
+from interruption and an update including backup. Chromium runs outside
+the service limit. Its update starts after backup.
+
+| Trial | Ready | Recovery | Update | Rollback | Peak service bytes | Browser study / replay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-8a89290.jsonl) | 0.672 | 0.923 | 1.967 | 2.116 | 232,243,200 | — |
+| [REST upgrade](hosted-8a89290.jsonl) | 0.613 | 0.731 | 1.994 | 2.491 | 245,161,984 | — |
+| [Chromium](browser-current-8a89290.jsonl) | 0.876 | — | 0.651 | 0.808 | 178,188,288 | 12.019 / 11.204 |
+| [Chromium upgrade](browser-upgrade-8a89290.jsonl) | 0.802 | — | 0.832 | 0.856 | 180,162,560 | 11.905 / 11.541 |
+
+On a fresh library, REST took 0.076, 2.925 and 4.889 s for A, B and
+C, including 0.033, 2.278 and 3.906 s for the fits. Before export,
+the browser workflows took 0.872, 3.558 and 5.602 s. The client and
+driver together peaked at 1,091,653,632 RSS bytes across both trials.
+
+The 14 service lifetimes yielded 6,695 readings in 199.063 s with
+165.782 CPU s. The weighted mean memory charge was 88,482,290 bytes.
+Worker RSS peaked at 195,502,080 bytes. Maximum tracked storage was
+192,958,464 bytes, with separate peaks of 26,116,096 scratch,
+20,545,536 staging and 57,344 journal bytes. The REST snapshots
+were 140,398,726 bytes in 0.761 s and 101,677,068 bytes in 0.577 s.
+Both trials exercised the input limits, 20 duplicate submissions
+and four queued jobs. The slower cancellation took 7.86 ms for
+acknowledgment and 11.40 ms to stop.
