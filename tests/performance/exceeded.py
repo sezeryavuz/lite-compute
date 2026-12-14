@@ -13,7 +13,8 @@ root = Path(__file__).resolve().parents[2]
 archive = root / "docs/evidence"
 record = archive / "exceeded-mac-96218f9.jsonl"
 spill = archive / "exceeded-spill-96218f9.jsonl"
-assert set(archive.glob("exceeded-*.jsonl")) == {record, spill}
+windowed = archive / "exceeded-spill-403d624.jsonl"
+assert set(archive.glob("exceeded-*.jsonl")) == {record, spill, windowed}
 assert hashlib.sha256(record.read_bytes()).hexdigest() == (
     "5ba95a7aec72da3d90b07b7a404d756a4b00b5ce12a0c6c7940160bd5790e094"
 )
@@ -54,3 +55,32 @@ except AssertionError:
 else:
     raise AssertionError("A high-water failure was accepted")
 print("Interrupted spill series and separate instrumented upload failure retained")
+
+assert hashlib.sha256(windowed.read_bytes()).hexdigest() == (
+    "aed451325f35f93c4ac04f1132f0e237ee81027d36bd217bff3927227f048456"
+)
+warm, missed = [json.loads(line) for line in windowed.read_bytes().splitlines()]
+assert warm["warmup"] and warm["trial"] == 0 and not missed["warmup"] and missed["trial"] == 1
+check_charge(warm)
+for row in (warm, missed):
+    assert row["revision"] == "403d624c750201aca18ebd0e73b352e655b686fe"
+    assert row["image"] == warm["image"] and row["binary"] == warm["binary"]
+    assert row["raw"] == json.loads((root / "testdata/spill-bytes-laptop.json").read_bytes())["raw"]
+    assert row["clean"] and row["peak"]["spill"] > 0
+    stages = {item["stage"]: item for item in row["events"]}
+    assert stages["designLimit"]["code"] == "DESIGN_LIMIT"
+    for name, values in expected.items():
+        assert all(stages[name][k] == v for k, v in values.items())
+assert missed["failed"] and missed["charges"]["source"]["peak"] < 2**30
+sample = missed["charges"]["upload"]
+assert sample["limit"] == 2**30
+assert sample["peak"] == missed["peak"]["cgroupPeak"] == sample["limit"] + 909312
+assert sample["memory"]["file"] == 1028587520
+assert all(v["events"]["oom"] == v["events"]["oom_kill"] == 0 for v in missed["charges"].values())
+try:
+    check_charge(missed)
+except AssertionError:
+    pass
+else:
+    raise AssertionError("Windowed staging must still meet the whole-container ceiling")
+print("Upload with page advice on a buffered loop device exceeded the limit by 909,312 bytes")

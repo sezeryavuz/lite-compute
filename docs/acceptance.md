@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Linux staging with buffered loop storage | 403d624 | failed | [One warm-up and one timed trial](evidence/performance.md#buffered-loop-storage-after-windowed-writes). Input and result digests agreed, scratch empty. Peak 1,074,651,136 bytes during upload, 909,312 above the ceiling. |
 | Full transfer after the projection change | 4cfe54a | passed | [Synthetic exports](evidence/exchange-4cfe54a.json) from macOS to a new disconnected Linux arm64 service. Equal A and B core hashes. C within tolerance. Peak 189,403,136 bytes, 56.688 s. |
 | Eleven extra Linux arm64 contracts | 4cfe54a | passed | One CPU, 1 GiB memory and no swap in a disconnected Docker guest. `tiny_t`, `inversion`, `wide_t`, `quantiles`, `count_limits`, `tails`, `affine_limits`, `nearly_affine`, `stages`, `math_checks` and `design_rules`. |
 | Translated normal cutoffs | 403d624 | passed | `normal_offsets` on macOS matched 45 signed offsets and three medians. All 34 injected faults and two range failures in `scaled_fault.py` stopped the calculation. [Method and checks](methods/precision.md). |

@@ -348,6 +348,25 @@ workload below the measured ceiling. The resource check applies to every
 trial, including warm-up, even when the results are correct. Inspect the
 experiment with `python3 -B tests/performance/exceeded.py`.
 
+### Buffered loop storage after windowed writes
+
+The [two trials at 403d624](exceeded-spill-403d624.jsonl) used the same
+7 GiB ext4 loop volume backed by a file on virtiofs. The loop device used
+buffered I/O. The service synchronized completed 32 MiB windows and
+requested that the kernel release them. The warm-up peaked at 846,012,416
+bytes. The first timed run reached **1,074,651,136 bytes** by the end of
+upload, 909,312 bytes above the ceiling. Both matched the independent
+input digest and all four result digests, rejected the dense design,
+spilled to disk and left staging and scratch empty.
+
+The post-upload sample charged 1,028,587,520 bytes to file cache and
+32,047,104 bytes to anonymous memory. These are point measurements,
+not a breakdown at the instant of maximum use. The kernel reported 553
+limit events by that point and no out-of-memory kill. Page advice on a
+staging file cannot bound the memory charged for a backing file or a
+separate client. This storage configuration still fails the ceiling.
+The failure check above covers both revisions.
+
 ## Spill with earlier reclaim
 
 At `96218f9` we repeated the laptop study with a fresh library and client
