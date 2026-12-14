@@ -32,6 +32,7 @@ history to verify the revision references and count outcomes.
 | Example downloads | 1aa9fe1 | passed | `samples_browser` downloaded Motion, corrected Motion, Assay and Factorial. Byte checks, six refusals and [keyboard use](../README.md#save-the-example-files) at 320 px. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | File and permission confirmation | 3f331f1 | passed | [Local import](api.md#resume-or-cancel-an-import) in Chromium on macOS. Thirteen changes across storage review, hashing and metadata creation stopped upload. A dispatched draft retained its parent without automatic inspection. |
+| Switching studies during review | c54528e | passed | `navigation_browser`. Nine delayed responses preserved a new import. Five studies named Motion differed by permissions, units, recipe or bytes. Only the matching example offered the correction. |
 | Binary input limits | 322808c | passed | `binary_edges` on macOS and Linux arm64. 2,055 values per text format and nine invalid cases, including rounding collisions. |
 | Preparation and lineage | 3938a6b | passed | `changes`, `ancestry`, `transform` and `stages`. Complete membership for casts, joins, movement and exclusions. Active source hashes and first differences verified. |
 | Shared source units | 3938a6b | passed | [Eight records](methods/units.md#check-an-earlier-preparation), six complete pairs, both conversion orders, exact typed digest, 320 and 1180 px keyboard controls. `unit_labels_upgrade` at c98e63b → 3938a6b held the earlier sum and rechecked the new result. |
@@ -75,7 +76,7 @@ history to verify the revision references and count outcomes.
 | Statistical worker digest | 6cb0e20 | passed | [Coordinator checks](operations/local.md#verify-a-numerical-result). Eight frozen examples, 64 combinations and 15 malformed or altered frames on macOS. Both arm64 platforms passed the 64-operation REST check. |
 | Recomputation between systems | 3f331f1 | passed | [macOS to disconnected Linux arm64](evidence/exchange.md#a-separate-digest-for-each-execution). Every field and both environment hashes verified. Exact Motion and Assay. All 13 estimate and 240,006 diagnostic differences in Factorial met the fixed limits. |
 | Client isolation | 3bb1b33 | passed | [Distinct scoped receipts](api.md#compare-two-exact-line-receipts) on macOS and disconnected Linux arm64. Four local refusals, 38 response faults, both frozen hashes, a unit change, denied, incompatible and unavailable endpoints. |
-| Browser exchange | 1aa9fe1 | passed | `browser`, `replay_browser` and `component_browser` on macOS. Four complete replays in a fresh library, restricted inputs, malformed frames and retained summaries at 320 px. |
+| Browser exchange | c54528e | passed | 23 browser contracts at 6fb1db2 on macOS. Fresh replay, changed environments, restricted inputs, malformed bundles, pending grants, earlier results, 28 result displays and narrow screens. |
 | Separate transfer storage | 15bdf02 | passed | A two-library comparison passed in Docker with a separate 64 MiB tmpfs for client exports. The earlier shared-volume attempt stopped below 3 GiB free. |
 | REST and operator policy | 3bb1b33 | passed | `interface` validated 65 REST operations. `components` and `reduced_limits` checked component removal, 15 invalid startup lists and an installation without a wait queue. |
 
@@ -84,6 +85,7 @@ history to verify the revision references and count outcomes.
 | Area | Revision | Status | Evidence |
 | --- | --- | --- | --- |
 | HP1 local isolation | 3f331f1 | passed | `canary`, `access` and `aggregate_grants` in disconnected Linux arm64 containers. Worker, response, receipt, persisted state, control, backup, restore, scope and withdrawal checks. |
+| Client grant confirmation | c54528e | passed | `navigation_browser` and `owner_browser` with 6fb1db2. Five changed reviews caused revocation. A simulated connection loss prompted manual revocation. The issued token identified its dataset and stayed masked. |
 | Provider address limits | 4f264dc | passed | Provider address and connected peer tests with synthetic inputs. No live provider check. |
 | HP1 external surfaces | ebdd9ac | untested | No live bridge, remote log service, provider secret or deployed service. |
 | HP2 session lifecycle | 960241c | passed | `providers` and `provider_access`. Rotation, expiry, withdrawal, restart. Simulated credentials only. |
@@ -98,6 +100,7 @@ history to verify the revision references and count outcomes.
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
 | Worker budget | 96218f9 | passed | `allocation` on macOS, both worker types after reopen on small, laptop and large. Preview and execution limits agree. Operator reductions, 64 REST operations and the A–C browser flow also passed. |
 | HP6 small service | 3f331f1 | passed | [Four disconnected trials](evidence/disconnected.md#recovery-with-two-recorded-execution-environments) on Linux arm64. Current browser and REST, migration from 559e6dc, rollback, boundaries, cancellation and replay. Service peak 272,211,968 bytes. Client measured separately. |
+| Browser recovery records | 88773a4 | passed | [Independent checks](evidence/disconnected.md#verify-the-browser-observations) on 24 archived browser trials. 22 altered records refused, including an insufficient byte count for replay. |
 | Service measurement integrity | 29a47f6 | passed | `meter.py` on macOS and Linux arm64. 96 invalid inputs refused. All [70 diagnostic launches](evidence/performance.md#paired-worker-memory-readings) returned paired readings. The original cold interruption is retained. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Interrupted source intake | 1af6b65 | passed | Linux arm64 `upload_crash` using tmpfs. [Two cuts](evidence/disconnected.md#interrupted-source-intake), one uncertain retry per cut, fresh upload and exact replay. |
