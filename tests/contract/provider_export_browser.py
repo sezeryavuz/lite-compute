@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 
 from client import Client, service, sha
@@ -13,6 +14,36 @@ from provider_sharing import policy, recipe, sample
 from provider_transfer_browser import at, press, receipt_on_screen, sends
 from replay import encode
 from replay_browser import choose, enter, local, narrow
+
+
+def changed_review(page, origin):
+    entry = dict(source=1, bytes=len(sample), sha256=sha(sample), origin=origin)
+    changes = (
+        lambda m: m.update(fileReceipts=[entry]),
+        lambda m: m.pop("fileReceipts"),
+        lambda m: m.update(fileReceipts=[dict(entry, bytes=len(sample) + 1)]),
+        lambda m: m["fileReceipts"][0]["origin"].update(recordId="778"),
+        lambda m: m["fileReceipts"][0]["origin"].update(fileKey="../another.csv"),
+        lambda m: m.update(mode="full"),
+        lambda m: m.update(audience="unreviewed"),
+        lambda m: m.update(format="incompatible"),
+    )
+    for i, change in enumerate(changes):
+        at(page, "includeReceipts").set_checked(i != 0)
+
+        def alter(route):
+            response = route.fetch(max_redirects=0)
+            assert response.status == 200
+            value = response.json()
+            change(value)
+            route.fulfill(response=response, json=value)
+
+        page.route("**/exports/preview", alter, times=1)
+        press(page, "examine")
+        expect(page.get_by_role("alert")).to_contain_text("differs from your sharing options")
+        expect(at(page, "save")).to_have_count(0)
+        expect(at(page, "receiptList")).to_have_count(0)
+    print(len(changes), "altered sharing previews refused")
 
 
 def transfer(browser, root):
@@ -52,7 +83,8 @@ def transfer(browser, root):
         mode.select_option("receipt")
         expect(opt).not_to_be_visible()
         mode.select_option("recipe")
-        opt.check()
+        changed_review(page, origin)
+        expect(opt).to_be_checked()
         press(page, "examine")
         expect(at(page, "receiptList")).to_contain_text(origin["versionDoi"])
         digest = at(page, "manifestDigest").inner_text()
@@ -76,8 +108,9 @@ def transfer(browser, root):
         return data, digest, m, body[int(n) :], run["result"]["hashes"]
 
 
-def changed_size(m, rest, old):
-    m["fileReceipts"][0]["bytes"] += 1
+def repacked(manifest, rest, old, change):
+    m = deepcopy(manifest)
+    change(m["fileReceipts"])
     raw = encode(m)
     new = sha(raw)
     assert len(new) == len(old) and rest.count(old.encode()) == 1
@@ -104,7 +137,31 @@ def receive(browser, root, blob, digest, manifest, rest, hashes):
             at(page, "permit").check()
             press(page, "recompute")
 
-        inspect(*changed_size(manifest, rest, digest))
+        changes = (
+            lambda rows: rows.clear(),
+            lambda rows: rows.append(rows[0]),
+            lambda rows: rows[0].update(source=0),
+            lambda rows: rows[0].update(bytes=0),
+            lambda rows: rows[0].update(bytes=128 * 2**20 + 1),
+            lambda rows: rows[0].update(extra="undeclared"),
+            lambda rows: rows[0]["origin"].update(recordId="0"),
+            lambda rows: rows[0]["origin"].update(versionDoi=""),
+            lambda rows: rows[0]["origin"].update(metadataDigest=None),
+            lambda rows: rows[0]["origin"].update(fileKey="../example.csv"),
+            lambda rows: rows[0]["origin"].update(fileKey="example.sql"),
+            lambda rows: rows[0]["origin"].update(checksum="sha256:" + "0" * 64),
+        )
+        for change in changes:
+            data, new = repacked(manifest, rest, digest, change)
+            choose(at(page, "bundle"), "altered.lcr", data)
+            at(page, "trusted").fill(new)
+            press(page, "inspect")
+            expect(page.get_by_role("alert")).to_contain_text("Invalid file receipt list")
+            expect(at(page, "receiptList")).to_have_count(0)
+            expect(at(page, "recompute")).to_have_count(0)
+        assert all(verb == "GET" for verb, _ in seen)
+        print(len(changes), "repacked file receipts refused before any POST")
+        inspect(*repacked(manifest, rest, digest, lambda rows: rows[0].update(bytes=len(sample) + 1)))
         expect(page.get_by_role("alert")).to_contain_text("DIFFERENT")
         assert ("POST", "/api/v1/datasets") not in seen
         assert not c.get("/datasets")["items"]

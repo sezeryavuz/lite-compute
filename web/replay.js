@@ -12,6 +12,39 @@ function canonicalJSON(value,depth=0) {
   if(typeof value==="number"&&!Number.isFinite(value))throw new Error("Invalid numeric metadata.");
   return JSON.stringify(value);
 }
+function reviewableReceipts(m){
+  if(!Object.hasOwn(m,"fileReceipts"))return true;
+  const entries=m.fileReceipts;
+  if(!["recipe","full"].includes(m.mode)||!Array.isArray(entries)||!entries.length||entries.length>64)return false;
+  let last=0;
+  for(const item of entries){
+    if(!exactFields(item,["source","bytes","sha256","origin"]))return false;
+    const {source,bytes,sha256,origin:o}=item;
+    if(!Number.isSafeInteger(source)||source<=last||source>64||!Number.isSafeInteger(bytes)||bytes<=0||bytes>128*2**20||
+      typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256)||
+      !exactFields(o,["recordId","versionDoi","fileKey","checksum","metadataDigest"])||
+      !Object.values(o).every(value=>typeof value==="string")||
+      !/^[1-9][0-9]{0,17}$/.test(o.recordId)||!/^10[.][0-9]{4,9}\/[a-zA-Z0-9_.-]{1,128}$/.test(o.versionDoi)||
+      !/^[A-Za-z0-9_][A-Za-z0-9 ._-]{0,199}$/.test(o.fileKey)||o.fileKey.includes("..")||!receiptFormat(o)||
+      !/^[a-f0-9]{64}$/.test(o.metadataDigest)||
+      (o.checksum!=="sha256:"+sha256&&!/^md5:[a-f0-9]{32}$/.test(o.checksum)))return false;
+    last=source;
+  }
+  return true;
+}
+
+function listedReceipts(m,fromSender){
+  if(!m.fileReceipts)return "";
+  const info=fromSender?"These receipts are the sender’s record of acquisition. Replay checks the original bytes locally. It makes no provider request and records no new acquisition.":
+    "These acquisition details will be visible to the recipient. Older readers may require a new export with this option off.";
+  return '<section id="receiptList"><h3>File receipts</h3><p>'+info+'</p>'+
+    m.fileReceipts.map(({source,bytes,sha256,origin})=>
+      '<h4>Source '+esc(source)+' · '+esc(reviewText(origin.fileKey))+' · '+esc(humanBytes(bytes))+'</h4>'+
+      responsiveTable("File receipt for source "+source,["Evidence","Declaration"],[["Record",origin.recordId],["Version DOI",origin.versionDoi],
+        ["Declared checksum",origin.checksum],["Source SHA-256",sha256],["Metadata SHA-256",origin.metadataDigest]]))
+      .join("")+'</section>';
+}
+
 async function exportsFor(r,d,v){
   const modes=[],rights=d.rights;
   if(rights.results){
@@ -26,25 +59,45 @@ async function exportsFor(r,d,v){
     table(["Mode","Includes","Replay"],[["Receipt","Approved summaries","No"],["Recipe","Recipe, hashes, environment","Bring matching inputs"],["Full","All original rows, even excluded ones, and available diagnostic records","From supplied files"]])+
     '<p>Original files may contain spreadsheet formulas. Open only in a safe viewer. Verify checksums through a trusted channel.</p>'+
     (modes.length?'<p>Available modes depend on all contributing sources. Review files to check their current permissions.</p>'+
-      select("mode","Export mode",modes)+button("examine","Review files"):
+      select("mode","Export mode",modes)+
+      (rights.metadata&&(v.origin||v.inputs?.length)?
+        '<div id="receiptOption" hidden>'+check("includeReceipts","Include available provider records, file names and checksums.")+'</div>':"")+
+      button("examine","Review files"):
       '<p class="notice">No sharing permission. You can still replay this study in the library.</p>')+
     '<div id="package"></div>')+button("back","Back to run"));
   bind("#back",()=>result(r,d,v));
   if(!modes.length)return;
   const choice=$("#mode"),target=$("#package"),path="/runs/"+r.id+"/exports";
   let selection=0;
-  choice.onchange=()=>{selection++;target.replaceChildren()};
+  const opt=$("#includeReceipts");
+  const clearReview=()=>{selection++;target.replaceChildren()};
+  if(opt)opt.onchange=clearReview;
+  choice.onchange=()=>{
+    if(opt){
+      opt.checked=false;
+      $("#receiptOption").hidden=choice.value==="receipt";
+    }
+    clearReview();
+  };
   bind("#examine",async()=>{
     const mode=choice.value,intent={mode,audience:rights.audience},ticket=++selection;
+    if(mode!=="receipt"&&opt?.checked)intent.fileReceipts=true;
     target.replaceChildren();
     const preview=await api(path+"/preview","POST",intent);
     const digest=await hash(encoder.encode(canonicalJSON(preview.data)));
     if(!target.isConnected||ticket!==selection)return;
+    const m=preview.data;
+    if(m.mode!==mode||m.audience!==intent.audience||m.format!=="litecompute@1"||!reviewableReceipts(m)||
+       (m.fileReceipts&&!intent.fileReceipts)||
+       (intent.fileReceipts&&v.origin&&(!Array.isArray(m.fileReceipts)||m.fileReceipts.length!==1||
+        canonicalJSON(m.fileReceipts[0])!==canonicalJSON({source:1,bytes:v.raw.bytes,sha256:v.raw.sha256,origin:v.origin}))))
+      throw new Error("This preview differs from your sharing options. Review the study and permissions.");
     const payload=preview.data.parts.reduce((n,p)=>n+p.bytes,0);
     target.innerHTML='<h2>Review '+esc(mode)+' · '+humanBytes(payload)+' of payloads</h2>'+
       (mode==="full"?'<p class="notice">This includes every permitted original, including unselected and excluded rows.</p>':"")+
+      (intent.fileReceipts&&!m.fileReceipts?"<p>No provider file receipts are available for this study.</p>":listedReceipts(m,false))+
       table(["File","Bytes"],preview.data.parts.map(p=>[p.label,p.bytes]))+
-      '<p>Send the manifest SHA-256 separately through a trusted channel.</p><code>'+digest+'</code>'+
+      '<p>Send the manifest SHA-256 separately through a trusted channel.</p><code id="manifestDigest">'+digest+'</code>'+
       details("Manifest and individual SHA-256 digests",preview.data)+button("save","Confirm and save",true)+
       '<p id="downloadState" role="status"></p>';
     bind("#save",async()=>{
@@ -128,7 +181,12 @@ async function inspectBundle(file,trusted,limits,current){
   const digest=await hash(bytes);
   if(trusted&&digest!==trusted)damaged("The manifest differs from the supplied SHA-256.");
   const m=readControl(bytes);
-  if(!exactFields(m,["format","mode","audience","parts"])||typeof m.audience!=="string"||!m.audience.trim()||
+  const fields=["format","mode","audience","parts"];
+  if(m&&Object.hasOwn(m,"fileReceipts")){
+    if(!reviewableReceipts(m))damaged("Invalid file receipt list.");
+    fields.push("fileReceipts");
+  }
+  if(!exactFields(m,fields)||typeof m.audience!=="string"||!m.audience.trim()||
     !Array.isArray(m.parts)||m.parts.length!==files.size-2)damaged("Invalid manifest.");
   if(m.format!=="litecompute@1"||!["full","recipe","receipt"].includes(m.mode))replayCapacity("Use a compatible bundle reader.");
   const expected=m.mode==="receipt"?["result.json"]:["recipe.json","result.json","environment.json"];
@@ -205,7 +263,7 @@ function bundleSummary(bundle,trusted){
   return intro+'<p>'+esc(plan.recipe.method)+' · '+sources.length+' original files · '+plan.sources.length+' versions</p>'+
     '<p>'+environment+'</p>'+libraryPreview(review)+libraryReport(bundle.req.environment.blasTargets)+
     (stage?'<p>Replay will store '+humanBytes(stage)+' of reference diagnostics as a temporary draft to compare any changed values.</p>':"")+
-    details("Source rights and recipe",plan)+details("Reference environment",bundle.req.environment)+
+    listedReceipts(m,true)+details("Source rights and recipe",plan)+details("Reference environment",bundle.req.environment)+
     (m.mode==="recipe"?'<p>Obtain all originals independently. Select each matching file before authorizing a new import. No source bytes are included.</p>'+
       sources.map(([i,item])=>filePicker(i,item)).join(""):'<p>Originals · '+humanBytes(review.originalBytes)+' including any reference diagnostics.</p>')+
     '<p>Replay creates new datasets and rebuilds every preparation step. If a later step fails, check the library for saved inputs and drafts before retrying.</p>'+
@@ -226,6 +284,8 @@ async function matchingFiles(bundle,current){
     const name=sourceName(i,item);
     const blob=m.mode==="recipe"?$("#match"+i).files[0]:files.get(name);
     if(!blob)throw new Error("INCOMPLETE · Supply "+name+" before replay.");
+    const receipt=m.fileReceipts?.find(row=>row.source===i+1);
+    if(receipt&&blob.size!==receipt.bytes)throw new Error("DIFFERENT · Check the file length for source "+(i+1)+".");
     total+=blob.size;
     if(!blob.size||blob.size>limits.source||total>limits.saved)replayCapacity();
     originals.set(i,blob);
