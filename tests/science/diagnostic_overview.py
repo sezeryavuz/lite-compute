@@ -42,6 +42,25 @@ def factorial_end():
     return last, leverage, cook(last)
 
 
+def both_flags():
+    # A final unit pulse projects onto the final column of the hat matrix.
+    # Dropping it leaves an identically zero fit. Its Cook's distance
+    # therefore equals the squared fitted length h / (2 * residual variance).
+    x = (0, 0, 0, 1, 2, 4)
+    n = len(x)
+    mean = Q(sum(x), n)
+    ss = sum((z - mean) ** 2 for z in x)
+    projection = [Q(1, n) + (z - mean) * (x[-1] - mean) / ss for z in x]
+    h = projection[-1]
+    assert h == sum(v * v for v in projection) == Q(61, 77)
+    sse = 1 - h
+    assert sse == sum(v * v for v in projection[:-1]) + (1 - h) ** 2
+    cook = h / (2 * sse / (n - 2))
+    assert cook == Q(61, 8) and cook > h > Q(4, n)
+    data = "sample,x,y\n" + "".join(f"s{i},{z},{int(i == n)}\n" for i, z in enumerate(x, 1))
+    return data.encode(), h, cook
+
+
 def intervals(n):
     # Start a new interval whenever ceil(position * k/n) changes.
     k = min(24, n)
@@ -53,6 +72,7 @@ def intervals(n):
 
 
 def run():
+    print("Final leverage and distance", both_flags()[1:])
     raw, rows = grouped_pairs()
     assert len(raw.splitlines()) == 69 and len(rows) == 66
     assert rows[-1] == (68, "32/1")
