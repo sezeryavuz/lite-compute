@@ -224,6 +224,75 @@ def operations(c):
     )
 
 
+def altered_provider_replies(test, preview, page):
+    record = page["results"][0]
+    file = record["files"][0]
+    attempts = 0
+
+    def refuse(name, actual, *variants):
+        nonlocal attempts
+        rule = compile_rule(json.dumps(doc["components"]["schemas"][name]))
+        assert rule.is_valid(actual), name
+        for changed in variants:
+            assert not rule.is_valid(changed), (name, attempts)
+            attempts += 1
+
+    refuse(
+        "Reachable",
+        test,
+        dict(test, reachable=False),
+        dict(test, credentialVerified=True),
+        {k: v for k, v in test.items() if k != "budget"},
+    )
+    refuse(
+        "NetworkPreview",
+        preview,
+        *(
+            {k: v for k, v in preview.items() if k != field}
+            for field in ("path", "contactIncluded", "earliestMs")
+        ),
+        dict(preview, action=dict(preview["action"], contact="example@example.invalid")),
+        dict(preview, metadataAttempts=2),
+        dict(preview, fileTransfers=2),
+        dict(preview, searchRemaining=5),
+        dict(preview, deadlineSeconds=0),
+        dict(preview, capacity=dict(preview["capacity"], metadata={})),
+    )
+    refuse(
+        "SearchPage",
+        page,
+        dict(page, page=0),
+        dict(page, nextPage=101),
+        dict(page, searchId="x"),
+        dict(page, providerRemaining="unlimited"),
+        dict(page, cacheAgeSeconds=1),
+        dict(page, link="external"),
+    )
+    refuse(
+        "Record",
+        record,
+        {k: v for k, v in record.items() if k != "license"},
+        dict(record, license=""),
+        dict(record, recordId="001"),
+        dict(record, versionDoi="unverified"),
+        dict(record, title="a@b"),
+        dict(record, title="hidden\u0000"),
+        dict(record, files=[]),
+        dict(record, files=[file, file]),
+        dict(record, files=[dict(file, key=f"t{i}.csv") for i in range(101)]),
+    )
+    refuse(
+        "RemoteFile",
+        file,
+        dict(file, key="../sample.csv"),
+        dict(file, key="a.pdf"),
+        dict(file, size=0),
+        dict(file, size=128 * 2**20 + 1),
+        dict(file, checksum="md5:0"),
+    )
+    print(attempts, "invalid provider response shapes rejected by the public contract")
+
+
 def simulated(c):
     settings = "/settings/providers"
     prefix = settings + "/zenodo"
@@ -242,11 +311,12 @@ def simulated(c):
     del c.headers["Submission-Id"]
     c.post(prefix + "/connect", dict(confirm=True))
     test = c.post(prefix + "/tests/preview")
-    c.post(prefix + "/tests", dict(confirmation=test["confirmation"]))
+    reply = c.post(prefix + "/tests", dict(confirmation=test["confirmation"]))
     req = dict(operation="search", term="synthetic", page=1, size=10)
     preview = c.post(provider + "/previews", req)
     time.sleep(1.35)
     results = c.post(provider + "/searches", dict(req, confirmation=preview["confirmation"]))
+    altered_provider_replies(reply, preview, results)
     search = results["searchId"]
     record = results["results"][0]["recordId"]
     req = dict(operation="lookup", recordId=record, searchId=search)
