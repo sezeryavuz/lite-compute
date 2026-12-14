@@ -14,14 +14,16 @@ import (
 )
 
 type Principal struct {
-	ID            string   `json:"id"`
-	Owner         bool     `json:"owner"`
-	Grants        []string `json:"grants"`
-	Datasets      []string `json:"datasets"`
-	Expires       int64    `json:"expires"`
-	Recent        int64    `json:"-"`
-	CSRF          string   `json:"-"`
-	ProviderEpoch string   `json:"-"`
+	Budget        *ClientBudget `json:"budget,omitzero"`
+	Usage         *ClientUsage  `json:"usage,omitzero"`
+	ID            string        `json:"id"`
+	Owner         bool          `json:"owner"`
+	Grants        []string      `json:"grants"`
+	Datasets      []string      `json:"datasets"`
+	Expires       int64         `json:"expires"`
+	Recent        int64         `json:"-"`
+	CSRF          string        `json:"-"`
+	ProviderEpoch string        `json:"-"`
 }
 
 func (p Principal) has(want string) bool { return p.Owner || slices.Contains(p.Grants, want) }
@@ -187,7 +189,7 @@ func (s *Service) clients(c *call) answer {
 		return ok(Map{"revoked": true})
 	}
 	var p Principal
-	if !c.decode(&p) || p.Owner || p.ID != "" || p.Expires <= Now() || p.Expires > Now()+3600 || len(p.Datasets) > 50 || len(p.Grants) == 0 || len(p.Grants) > 12 {
+	if !c.decode(&p) || !p.bounds(c.body) || p.Owner || p.ID != "" || p.Expires <= Now() || p.Expires > Now()+3600 || len(p.Datasets) > 50 || len(p.Grants) == 0 || len(p.Grants) > 12 {
 		return invalid()
 	}
 	if p.has("data:write") && !p.has("data:read") || p.has("dataset:create") && !p.has("data:write") || p.has("run:cancel") && !p.has("run:read") {
@@ -216,6 +218,9 @@ func (s *Service) clients(c *call) answer {
 			return denied()
 		}
 		p.Expires = min(p.Expires, c.p.Expires)
+	}
+	if p.Budget != nil {
+		p.Usage = &ClientUsage{}
 	}
 	p.ID = ID()
 	return created(Map{"client": p, "token": s.auth.issue(p)})

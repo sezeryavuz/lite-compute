@@ -147,6 +147,7 @@ func (s *Service) methods(c *call) answer {
 			retired[patch] = d.key + "@1.0." + strconv.Itoa(patch)
 		}
 		m["retired"] = retired
+		m["resultSchema"] = "/api/v1/openapi.json#/components/schemas/Result"
 		for field, value := range d.guidance(s.store.Limits) {
 			m[field] = value
 		}

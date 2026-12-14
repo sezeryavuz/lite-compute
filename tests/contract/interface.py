@@ -247,6 +247,16 @@ def operations(c):
     reader = Checked(c.host, bearer=grant["token"])
     reader.get("/openapi.json", expected=403)
     assert reader.get(base)["reproducible"] is False
+    reader_info = reader.get("/session")
+    assert reader_info["api"] == "v1" and reader_info["client"] == grant["client"]
+    assert "readers" not in reader_info
+    budget = dict(requests=3, jobs=0, uploadBytes=0, recurring=False)
+    bounded = c.post("/clients", dict(spec, grants=["methods:read"], budget=budget))
+    scoped = Checked(c.host, bearer=bounded["token"])
+    assert scoped.get("/session")["readers"] == ["csv@1.0.0", "csv", "tsv", "json", "jsonl", "parquet"]
+    assert scoped.get("/methods?limit=1")["items"][0]["resultSchema"].endswith("/Result")
+    assert scoped.get("/session")["client"]["usage"]["requests"] == 1
+    c.call("DELETE", "/clients/" + bounded["client"]["id"])
     c.call("DELETE", "/clients/" + grant["client"]["id"])
     reader.get(base, expected=401)
     second = c.upload(c.dataset("Independent specimens"), assay, assay_schema())
