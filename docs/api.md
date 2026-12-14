@@ -1477,6 +1477,30 @@ guide](operations/providers.md#free-use-controls). Session disconnect
 and credential removal remain available. Offline imports and replays
 do not draw from a provider allowance.
 
+## Check a public record
+
+For a search, compare the returned page and search ID with the confirmed
+request. Page one supplies the ID. A next page must advance by one and
+stay within 100. Check record numbers for uniqueness and check a direct
+lookup against the requested number. Reject an ambiguous attachment key,
+an unexpected public field or an incompatible response. A test reports
+reachability only. A response cannot authenticate an account.
+
+For each `Record`, keep only the exact fields of the
+[public contract](../web/openapi.json). Reject extra fields before
+hashing. Preserve file order and the original Unicode characters.
+Copy the object, replace `metadataDigest` with the empty string and
+calculate SHA-256 over the UTF-8 canonical JSON of the copy. Compare
+lowercase hexadecimal digits. This detects changes to the projection.
+It cannot prove who sent it. Check the version DOI and license separately
+and obtain a new preview before any file transfer.
+
+`tests/contract/provider_transfer_browser.py` independently computes
+the digest with Python for the restricted record schema. It tests a
+replacement with a valid new digest and the wrong record number.
+`tests/contract/interface.py` checks valid simulated replies and rejects
+32 changes using the published schemas alone.
+
 ## Reconcile failures
 
 Keep the key, request bytes, confirmation headers and target together in

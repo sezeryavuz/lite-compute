@@ -12698,6 +12698,15 @@
           "revision": {
             "type": "string",
             "minLength": 1
+          },
+          "currency": {
+            "const": "USD"
+          },
+          "cache": {
+            "const": "off"
+          },
+          "capacity": {
+            "type": "object"
           }
         },
         "additionalProperties": true,
@@ -12711,8 +12720,41 @@
           "localRemaining",
           "payable",
           "persistence",
-          "revision"
-        ]
+          "revision",
+          "currency",
+          "cache",
+          "capacity",
+          "requested",
+          "operator",
+          "usage"
+        ],
+        "if": {
+          "properties": {
+            "usageKnown": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "capacity": {
+              "$ref": "#/components/schemas/ProviderCapacity"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "capacity": {
+              "maxProperties": 0
+            },
+            "usage": {
+              "maxProperties": 0
+            },
+            "localRemaining": {
+              "maxProperties": 0
+            }
+          }
+        }
       },
       "ClientBudget": {
         "type": "object",
@@ -12838,7 +12880,11 @@
         "properties": {
           "key": {
             "type": "string",
-            "minLength": 1
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9 ._-]*[.](csv|tsv|json|jsonl|parquet)$",
+            "not": {
+              "pattern": "[.][.]"
+            }
           },
           "size": {
             "type": "integer",
@@ -12847,7 +12893,7 @@
           },
           "checksum": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^(md5:[a-f0-9]{32}|sha256:[a-f0-9]{64})$"
           }
         },
         "additionalProperties": false,
@@ -12862,26 +12908,36 @@
         "properties": {
           "recordId": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[1-9][0-9]{0,17}$"
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^[^@\\u0000-\\u001F\\u007F-\\u009F]+$",
+            "description": "Nonblank. At most 512 UTF-8 bytes."
           },
           "versionDoi": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^10[.][0-9]{4,9}/[a-zA-Z0-9_.-]{1,128}$"
           },
           "files": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RemoteFile"
-            }
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "description": "Distinct file keys. Check uniqueness across all published attachments."
           },
           "metadataDigest": {
-            "$ref": "#/components/schemas/Digest"
+            "$ref": "#/components/schemas/Digest",
+            "description": "SHA-256 of this canonical JSON projection with metadataDigest set to the empty string. Check the exact projection before choosing a file."
           },
           "license": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9 ._-]{0,199}$"
           }
         },
         "additionalProperties": false,
@@ -12890,7 +12946,8 @@
           "title",
           "versionDoi",
           "files",
-          "metadataDigest"
+          "metadataDigest",
+          "license"
         ]
       },
       "PublicAction": {
@@ -12903,7 +12960,9 @@
               },
               "term": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "Plain words with letters, digits and spaces. The service quotes each word."
               },
               "page": {
                 "type": "integer",
@@ -12916,7 +12975,7 @@
                 "maximum": 10
               },
               "searchId": {
-                "type": "string"
+                "$ref": "#/components/schemas/Identifier"
               },
               "identify": {
                 "type": "boolean"
@@ -12935,7 +12994,26 @@
               "term",
               "page",
               "size"
-            ]
+            ],
+            "if": {
+              "properties": {
+                "page": {
+                  "const": 1
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "searchId"
+                ]
+              }
+            },
+            "else": {
+              "required": [
+                "searchId"
+              ]
+            }
           },
           {
             "type": "object",
@@ -12945,11 +13023,10 @@
               },
               "recordId": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[1-9][0-9]{0,17}$"
               },
               "searchId": {
-                "type": "string",
-                "minLength": 1
+                "$ref": "#/components/schemas/Identifier"
               }
             },
             "additionalProperties": false,
@@ -12969,11 +13046,11 @@
               },
               "recordId": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[1-9][0-9]{0,17}$"
               },
               "versionDoi": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^10[.][0-9]{4,9}/[a-zA-Z0-9_.-]{1,128}$"
               },
               "file": {
                 "$ref": "#/components/schemas/RemoteFile"
@@ -12982,7 +13059,7 @@
                 "$ref": "#/components/schemas/Digest"
               },
               "searchId": {
-                "type": "string"
+                "$ref": "#/components/schemas/Identifier"
               }
             },
             "additionalProperties": false,
@@ -13025,44 +13102,207 @@
           "confirmation"
         ]
       },
+      "ProviderPool": {
+        "type": "object",
+        "properties": {
+          "requested": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "operator": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "effective": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "binding": {
+            "enum": [
+              "requested",
+              "operator",
+              "per search",
+              "cache disabled"
+            ]
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reserved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nextReleaseMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000
+          }
+        },
+        "required": [
+          "requested",
+          "operator",
+          "effective",
+          "binding",
+          "used",
+          "reserved",
+          "remaining",
+          "nextReleaseMs"
+        ],
+        "additionalProperties": false
+      },
+      "ProviderCapacity": {
+        "type": "object",
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "transfers": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "bytes": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "concurrency": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "pageSize": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "searchAttempts": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "cacheMiB": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "cacheHours": {
+            "$ref": "#/components/schemas/ProviderPool"
+          },
+          "paceMs": {
+            "type": "object",
+            "properties": {
+              "requested": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400000
+              },
+              "operator": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 86400000
+              },
+              "effective": {
+                "type": "integer",
+                "minimum": 1250,
+                "maximum": 86400000
+              },
+              "binding": {
+                "enum": [
+                  "requested",
+                  "operator",
+                  "provider"
+                ]
+              }
+            },
+            "required": [
+              "requested",
+              "operator",
+              "effective",
+              "binding"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "metadata",
+          "transfers",
+          "bytes",
+          "concurrency",
+          "pageSize",
+          "searchAttempts",
+          "cacheMiB",
+          "cacheHours",
+          "paceMs"
+        ],
+        "additionalProperties": false
+      },
       "NetworkPreview": {
         "type": "object",
         "properties": {
           "confirmation": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/components/schemas/Identifier"
           },
           "destination": {
-            "type": "string",
-            "minLength": 1
+            "enum": [
+              "zenodo.org",
+              "local fixture"
+            ]
           },
           "action": {
-            "$ref": "#/components/schemas/PublicAction"
+            "$ref": "#/components/schemas/PublicAction",
+            "not": {
+              "required": [
+                "contact"
+              ]
+            }
           },
           "contactIncluded": {
             "type": "boolean"
           },
           "access": {
-            "type": "string"
+            "enum": [
+              "anonymous",
+              "synthetic session token"
+            ]
           },
           "metadataAttempts": {
-            "type": "integer",
-            "minimum": 0
+            "const": 1
           },
           "fileTransfers": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 1
           },
           "deadlineSeconds": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 1,
+            "maximum": 600
           },
           "expires": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 1,
+            "maximum": 8640000000000
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/api/records(?:$|[/?])"
+          },
+          "earliestMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000
+          },
+          "searchRemaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/ProviderCapacity",
+            "description": "Only the owner receives installation-wide balances. Delegated previews omit this field."
           }
         },
-        "additionalProperties": true,
+        "additionalProperties": false,
         "required": [
           "confirmation",
           "destination",
@@ -13071,7 +13311,10 @@
           "metadataAttempts",
           "fileTransfers",
           "deadlineSeconds",
-          "expires"
+          "expires",
+          "contactIncluded",
+          "path",
+          "earliestMs"
         ]
       },
       "Search": {
@@ -13082,7 +13325,9 @@
           },
           "term": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Plain words with letters, digits and spaces. The service quotes each word."
           },
           "page": {
             "type": "integer",
@@ -13095,7 +13340,7 @@
             "maximum": 10
           },
           "searchId": {
-            "type": "string"
+            "$ref": "#/components/schemas/Identifier"
           },
           "identify": {
             "type": "boolean"
@@ -13108,8 +13353,7 @@
             "description": "Optional owner contact for this one page only. Requires identify=true. Sent only in the product User-Agent."
           },
           "confirmation": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/components/schemas/Identifier"
           }
         },
         "additionalProperties": false,
@@ -13118,7 +13362,26 @@
           "page",
           "size",
           "confirmation"
-        ]
+        ],
+        "if": {
+          "properties": {
+            "page": {
+              "const": 1
+            }
+          }
+        },
+        "then": {
+          "not": {
+            "required": [
+              "searchId"
+            ]
+          }
+        },
+        "else": {
+          "required": [
+            "searchId"
+          ]
+        }
       },
       "SearchPage": {
         "type": "object",
@@ -13128,38 +13391,56 @@
             "items": {
               "$ref": "#/components/schemas/Record"
             },
-            "maxItems": 10
+            "maxItems": 10,
+            "uniqueItems": true
           },
           "page": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 1,
+            "maximum": 100
           },
           "nextPage": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 2,
+            "maximum": 100
           },
           "searchId": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/components/schemas/Identifier"
           },
           "providerRemaining": {
-            "type": "string"
+            "const": "unknown"
           },
           "cacheAgeSeconds": {
-            "type": "integer",
-            "minimum": 0
+            "const": 0
           },
           "budget": {
             "$ref": "#/components/schemas/Budget"
           }
         },
-        "additionalProperties": true,
+        "additionalProperties": false,
         "required": [
           "results",
           "page",
           "searchId",
-          "budget"
-        ]
+          "budget",
+          "providerRemaining",
+          "cacheAgeSeconds"
+        ],
+        "description": "Public records only, with unique record IDs. The next page, when present, is exactly one greater. Submit a new preview and confirmation for it.",
+        "if": {
+          "properties": {
+            "page": {
+              "const": 100
+            }
+          }
+        },
+        "then": {
+          "not": {
+            "required": [
+              "nextPage"
+            ]
+          }
+        }
       },
       "Lookup": {
         "type": "object",
@@ -13188,11 +13469,11 @@
           },
           "recordId": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[1-9][0-9]{0,17}$"
           },
           "versionDoi": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^10[.][0-9]{4,9}/[a-zA-Z0-9_.-]{1,128}$"
           },
           "file": {
             "$ref": "#/components/schemas/RemoteFile"
@@ -13201,11 +13482,10 @@
             "$ref": "#/components/schemas/Digest"
           },
           "searchId": {
-            "type": "string"
+            "$ref": "#/components/schemas/Identifier"
           },
           "confirmation": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/components/schemas/Identifier"
           }
         },
         "additionalProperties": false,
@@ -13223,7 +13503,7 @@
         "type": "object",
         "properties": {
           "reachable": {
-            "type": "boolean"
+            "const": true
           },
           "credentialVerified": {
             "const": false
@@ -13232,10 +13512,11 @@
             "$ref": "#/components/schemas/Budget"
           }
         },
-        "additionalProperties": true,
+        "additionalProperties": false,
         "required": [
           "reachable",
-          "credentialVerified"
+          "credentialVerified",
+          "budget"
         ]
       },
       "Empty": {

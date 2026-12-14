@@ -60,6 +60,21 @@ The projection excludes hidden or restricted attachments, rejects duplicate
 file keys and honors stricter record and metadata flags. Any loss of access
 at the required metadata refresh stops the transfer.
 
+A search page must contain an explicit list, even for zero matches.
+Every entry needs a distinct positive record number, including hidden
+entries. Contradictory or missing identities invalidate the page. A valid
+empty list and a page containing only restricted files both show no
+eligible files. A next link is only a signal to offer another review. The
+service constructs the next numbered page itself and stops at page 100.
+
+The browser checks the preview's limits, debit units and deadline before
+showing a confirmation. It checks the returned record, file keys and
+[metadata digest](../api.md#check-a-public-record) before offering files.
+If the session or preferences change while a search completes, review
+current usage before starting again. A sent request can count even when
+its reply is unusable. A failed local status check leaves **Disconnect**
+and **Refresh local usage** available. Neither sends a public request.
+
 The coordinator reserves the entire file, 64 KiB for its draft, reader
 capacity and scratch before the refresh. One file reservation stays live
 through the sandboxed inspection and catalogue write. The reservation
