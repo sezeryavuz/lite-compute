@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Whole-fit diagnostic navigation on macOS | 4a08381 | passed | `overview_browser` used the keyboard at 320 and 1180 pixels, found input records 68 and 120000, and rejected mismatched hashes and positions. `interface`, `overview` and five related browser scripts passed. |
+| Keyboard use in the first scan prototype | 58f48f4 | failed | Development client 5c2d2c55 on that service base stayed at block one when Arrow Down was pressed on a select control. Replaced with a labelled slider in 4a08381. |
+| Fitted diagnostics with access restrictions | 58f48f4 | passed | `overview`, `interface`, `aggregate_grants`, `access`, `motion` on macOS. All 65 REST operations, exact reduced fractions, HC3 and complete 120,000-row checks. The read refused withdrawn and out-of-scope inputs. |
+| Independent diagnostic positions and extrema | 872a77d | passed | [Analytic checks](../tests/science/diagnostic_overview.py) cover 11 layouts, two exact fits, the excluded records, final leverage, residual and Cook’s distance. |
 | Historical method and recipe transitions on Linux arm64 | 796909d | passed | [Independent client](evidence/exchange.md#expected-version-changes) at 3a5bcb2. Twenty-one source bindings verified separately. The container checked 120,007 rows and refused a changed last record. |
 | Cross-system replay after the regression scale correction | 796909d | passed | [macOS to Linux arm64](evidence/exchange-796909d.json). Motion and Assay exact. Factorial had 13 changed estimate fields and 240,006 changed diagnostic fields within the fixed rules. Service cgroup peak 182,525,952 bytes. |
 | Two disconnected REST paths after regression scaling | 796909d | passed | [Same format and migration](evidence/disconnected.md#replacement-after-the-regression-scale-correction) from 559e6dc. Eight service lifetimes. Peak 260,988,928 bytes. All A–C replays, capacity, interruption and cancellation checks passed. |

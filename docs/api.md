@@ -180,6 +180,22 @@ For corrected Motion the peak residual is −2/5 m at position 4.
 Position 5 ties it in magnitude with +2/5 m. In the [two-level test](../tests/science/diagnostic_overview.py)
 the greatest residual is at position 66, which came from record 68.
 
+### Inspect a possible recording error
+
+The [Factorial test](../tests/contract/overview_browser.py) raises the last
+reading from 10 to 18 mV. Open the saved run and choose **Scan all fitted
+rows**. The residual chart includes the final block, positions 115001 through
+120000. Move the **Diagnostic block** slider with the arrow keys or press
+End. Choose **First flag** and then **Inspect input record 120000** to see
+the value 18. **Back to overview** returns focus to the chosen marker.
+
+The fitted value also moves, so the last residual increases by slightly
+less than 8 mV. Its new value is 8.9998 mV. The leverage is still 1/40000.
+For the derivation and the exact Cook's distance, see
+[the projection calculation](../tests/science/diagnostic_overview.py).
+Consult the measurement record before making a correction. A large residual
+alone provides no reason to exclude that observation.
+
 ## Browse large collections
 
 `GET /datasets/{id}/versions?view=summary&limit=20` returns identifiers,
