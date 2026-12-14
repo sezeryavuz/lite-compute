@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Two lines at a shared time | 9e150b2 | passed | `line_browser` verified 2,828 displayed quantities over 707 positions against 62e7b28, plus five negative cases. `browser` and `owner_browser` checked keyboard access through the automatic comparison and a selected reference. |
+| Fitted comparison capture | bcfd606 | passed | [Synthetic correction](assets/correction.png), source 9e150b2. Seven captures, diagrams and hero variants passed the offline artwork check on macOS. |
+| Disconnected service telemetry before validating a complete sample | bcfd606 | failed | The rehearsal accepted five malformed resource reports, including an absent peak, in a stubbed stop test. This did not change the earlier measured values. |
 | Normal extremes with a separate chi-square calculation | 81af4e8 | passed | `extrema.py` reproduced 18 finite-df settings and 24 contrast cases at both frozen orders on macOS arm64. Largest difference in 96 endpoint checks below 8e-15. |
 | Direct simultaneous inference diagnosis after freezing the extreme-value checks | 5ed298d | failed | `posthoc.py` still reports nine original and 13 unequal-size differences. `range_grid.py --diagnose` reports seven SciPy probabilities and four cutoffs outside tolerance. |
 | Diagnostic hash of a missing exact file | 6cb0e20 | failed | During test development a comparison of this executable used the empty file digest for Motion. The exact export omits this file but retains the digest of the five calculated rows. |
