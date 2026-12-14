@@ -76,6 +76,59 @@ def review(c, page, *, direct=True):
         at(page, name).check()
 
 
+def receipt_on_screen(page, digest=None):
+    receipt = at(page, "transferEvidence")
+    heading = receipt.locator("summary")
+    expect(heading).to_have_text("File receipt · example.csv")
+    heading.press("Enter")
+    expect(receipt.locator("dl")).to_be_visible()
+    values = receipt.locator("dd").all_text_contents()
+    assert values[:5] == ["1", "10.0000/example.1", "example.csv", "sha256:" + sha(sample), sha(sample)]
+    if digest:
+        assert values[5] == digest
+    assert len(values) == 6 and len(values[5]) == 64
+    assert receipt.locator("a").count() == 0
+    narrow(page)
+    heading.press("Enter")
+    expect(receipt.locator("dl")).not_to_be_visible()
+
+
+def optional_contact(browser):
+    with simulation(browser) as (c, page, seen):
+        marker = "public-check@example.invalid"
+        requests = []
+        page.on("request", lambda r: requests.append((r.url, r.post_data or "")))
+        at(page, "term").fill("Café  sample 12")
+        page.get_by_text("Optional public contact", exact=True).press("Enter")
+        at(page, "contact").fill(marker)
+        at(page, "identify").check()
+        press(page, "find")
+        expect(at(page, "confirmRemote")).to_contain_text("public contact you approved")
+        expect(at(page, "contact")).to_have_value("")
+        expect(at(page, "identify")).not_to_be_checked()
+        assert not sends(seen) and marker not in page.content()
+        path = at(page, "confirmRemote").locator("code").text_content()
+        assert (
+            path
+            == "/api/records?access_right=open&page=1&q=%22Caf%C3%A9%22+%22sample%22+%2212%22&size=10"
+        )
+        send(c, page, "search")
+        expect(at(page, "hits")).to_contain_text("Page 1")
+        press(page, "next")
+        expect(at(page, "send")).to_have_text("Confirm search")
+        expect(at(page, "confirmRemote")).not_to_contain_text("public contact you approved")
+        send(c, page, "search")
+        expect(at(page, "hits")).to_contain_text("Page 2")
+        assert len(sends(seen)) == 2 and marker not in page.content()
+        assert all(marker not in url for url, _ in requests)
+        for operation in ("previews", "searches"):
+            bodies = [body for url, body in requests if url.endswith("/" + operation)]
+            assert len(bodies) == 2 and marker in bodies[0] and marker not in bodies[1]
+        assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+        assert c.get(profile)["usage"]["metadata"] == 2
+        print("Multiword search and a page-specific public contact stayed out of URLs and storage")
+
+
 def journey(browser):
     with simulation(browser) as (c, page, seen):
         at(page, "term").fill("synthetic")
@@ -99,14 +152,20 @@ def journey(browser):
         narrow(page)
         send(c, page, "file")
         expect(at(page, "col0-type")).to_have_value("id", timeout=16000)
+        receipt_on_screen(page)
         at(page, "col1-unit").fill("1")
         at(page, "acceptSchema").check()
         press(page, "fullCheck")
+        expect(at(page, "freeze")).to_be_visible(timeout=16000)
+        receipt_on_screen(page)
         press(page, "freeze")
         expect(at(page, "method")).to_have_value("profile@1.0.1")
         expect(at(page, "population")).to_contain_text("001")
+        receipt_on_screen(page)
         press(page, "preview")
         press(page, "run")
+        expect(at(page, "verify")).to_be_visible(timeout=30000)
+        receipt_on_screen(page)
         press(page, "verify")
         press(page, "localReplay")
         expect(page.locator("main")).to_contain_text("Fresh replay · exact match", timeout=30000)
@@ -122,6 +181,7 @@ def journey(browser):
         origin = v["origin"]
         assert origin["checksum"] == "sha256:" + sha(sample)
         assert (origin["recordId"], origin["versionDoi"]) == ("1", "10.0000/example.1")
+        receipt_on_screen(page, origin["metadataDigest"])
         assert len(c.get("/runs?dataset=" + dataset)["items"]) == 2
         ledger = c.get(profile)
         assert ledger["usage"]["metadata"] == 4 and ledger["usage"]["transfers"] == 1
@@ -300,6 +360,17 @@ def changed_receipt(browser):
         )
         assert rejected == 12
         assert len(c.get("/datasets")["items"]) == 1
+        debits = c.get(profile)["usage"]
+        press(page, "transferHistory")
+        press(page, "draft0")
+        expect(at(page, "resumeReader")).to_have_value("csv")
+        receipt_on_screen(page, draft["origin"]["metadataDigest"])
+        press(page, "inspectAgain")
+        expect(at(page, "col0-type")).to_have_value("id", timeout=16000)
+        receipt_on_screen(page, draft["origin"]["metadataDigest"])
+        assert len(sends(seen)) == 2 and sum(p.endswith("/fetches") for _, p in seen) == 1
+        assert c.get(profile)["usage"] == debits
+        print("Recovered the saved record with no new dispatch")
         print("Changed file response withheld.", rejected, "receipt substitutions refused")
 
 
@@ -309,6 +380,7 @@ if __name__ == "__main__":
             channel="chrome", headless=True, args=["--disable-background-networking"]
         )
         try:
+            optional_contact(chromium)
             journey(chromium)
             edits(chromium)
             overlap(chromium)
