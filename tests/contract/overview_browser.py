@@ -1,13 +1,14 @@
 """Navigate from the complete diagnostic overview to the original observation."""
 
 # SPDX-License-Identifier: Apache-2.0
+import json
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import models
 import motion
-from client import Client, service
+from client import Client, service, sha
 from overview import targets
 from playwright.sync_api import expect, sync_playwright
 
@@ -40,6 +41,39 @@ def visit(browser, path, exact):
             if url.netloc != host or url.scheme != "http":
                 errors.append("unexpected request")
                 return route.abort()
+            if url.path.endswith("/diagnostics") and fault:
+                assert url.path == "/api/v1/runs/" + rid + "/diagnostics"
+                response = route.fetch(max_redirects=0)
+                assert response.status == 200
+                info = response.json()
+                if "pageSha256" not in info:
+                    return route.fulfill(json=info)
+                if fault in {"run", "version"}:
+                    info[fault] = "A" * 26
+                elif fault == "method":
+                    info[fault] = "other@1.0.0"
+                elif fault == "sha256":
+                    info[fault] = "b" * 64
+                elif fault in {"total", "offset"}:
+                    info[fault] += 1
+                elif fault == "nextOffset":
+                    info[fault] = 0
+                elif fault == "items":
+                    info[fault].clear()
+                elif fault == "residual":
+                    info["items"][0][fault] = "15/1"
+                elif fault == "record":
+                    info["items"][0][fault] = 67
+                elif fault == "preview":
+                    info["items"][0]["leverage"] = "7/8"
+                if fault == "pageSha256":
+                    info[fault] = "0" * 64
+                else:
+                    # The response checksum alone cannot establish which page was requested.
+                    del info["pageSha256"]
+                    encoded = json.dumps(info, sort_keys=True, separators=(",", ":")).encode("ascii")
+                    info["pageSha256"] = sha(encoded)
+                return route.fulfill(json=info)
             if url.path.endswith("/diagnostics/overview"):
                 assert url.path == "/api/v1/runs/" + rid + "/diagnostics/overview" and not url.query
                 scans.append(True)
@@ -123,6 +157,44 @@ def visit(browser, path, exact):
             expect(page.locator("#jumpFlag")).to_contain_text("record 120000")
             page.set_viewport_size({"width": 320, "height": 740})
             assert fitted()
+        if exact:
+            for fault in (
+                "run",
+                "version",
+                "method",
+                "sha256",
+                "offset",
+                "total",
+                "nextOffset",
+                "items",
+                "residual",
+                "record",
+                "pageSha256",
+            ):
+                key("jumpHigh")
+                area = page.locator("#diagnosticRows")
+                expect(area.get_by_role("alert")).to_contain_text("does not match")
+                expect(area.locator("table")).to_have_count(0)
+                expect(area.locator("#inspectInput")).to_have_count(0)
+            fault = ""
+            # A different valid row in the 40-row preview is not the one requested.
+            fault = "preview"
+            key("readPage")
+            expect(page.locator("#diagnosticRows [role=alert]")).to_contain_text("does not match")
+            fault = ""
+            key("readPage")
+            expect(page.locator("#diagnosticRows")).to_contain_text("Showing 40 diagnostic rows")
+            key("detailsNext")
+            expect(page.locator("#diagnosticRows")).to_contain_text("Showing 26 diagnostic rows")
+            expect(page.locator("#detailsNext")).to_have_count(0)
+            page.locator("#detailRecord").select_option("68")
+            key("detailSource")
+            expect(page.locator("#recordHeading")).to_contain_text("68–68 of 68")
+            key("inspectRecords>summary")
+            key("detailsBack")
+            expect(page.locator("#diagnosticRows")).to_contain_text("Showing 40 diagnostic rows")
+            assert fitted()
+            print("Twelve substituted diagnostic pages refused. Page and record navigation passed.")
         target = "jumpHigh" if exact else "jumpFlag"
         key(target)
         row = page.locator("#locatedRow")
@@ -132,7 +204,7 @@ def visit(browser, path, exact):
             if exact
             else "Record 120000 · diagnostic position 120000"
         )
-        expect(page.locator("#diagnosticRows")).to_contain_text("Showing 1 diagnostic rows")
+        expect(page.locator("#diagnosticRows")).to_contain_text("Showing 1 diagnostic row from position")
         key("backToOverview")
         expect(page.locator("#" + target)).to_be_focused()
         key("peakError")
