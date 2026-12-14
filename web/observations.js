@@ -8,6 +8,33 @@ function observationControl(v){
     '<div id="observationWindow"></div></details>';
 }
 
+// Record numbers are one-based in a frozen version. Offsets are
+// zero-based. Never use a reply for a different page to follow a link.
+function recordPageMatches(page,v,start,limit){
+  const inputs=v.inputs||[],table=v.table,expected=table.rows,exact=table.schema.format==="csv@1.0.0";
+  const lineage=inputs.length?(table.quality?.lineage==="version-ordinals@1"?"version-ordinals@1":"unavailable"):"source";
+  if(page?.version!==v.id||page.total!==expected||page.offset!==start-1||page.lineage!==lineage||
+     !Array.isArray(page.inputs)||!page.inputs.every(studyID)||canonicalJSON(page.inputs)!==canonicalJSON(inputs)||
+     !Array.isArray(page.items)||!page.items.length||page.items.length>limit)return false;
+  const end=page.offset+page.items.length;
+  if(end>expected||page.nextOffset!==(end===expected?undefined:end))return false;
+  return page.items.every((row,i)=>{
+    if(row?.ordinal!==start+i||!Array.isArray(row.values)||row.values.length!==table.schema.columns.length)return false;
+    if(inputs.length)return !row.span;
+    const span=row.span;
+    return Array.isArray(span)&&span.length===2&&span.every(studyNumber)&&span[0]>0&&span[1]>=span[0]&&
+      (!exact||span[0]===row.ordinal+1&&span[0]===span[1]);
+  });
+}
+
+function matchesPlottedPair(v,run,point,row){
+  if(run?.version!==v.id||v.table.schema.format!=="csv@1.0.0"||row.ordinal!==point.record)return false;
+  return ["x","y"].every(key=>{
+    const index=v.table.schema.columns.findIndex(c=>c.id===run.recipe[key]);
+    return index!==-1&&exactMath.valid(point[key])&&row.values[index]===exactMath.print(exactMath.read(point[key]));
+  });
+}
+
 function attachObservations(version,run=null){
   const box=$("#observationWindow"),toggle=$("#inspectRecords");
   if(!box||!toggle){
@@ -17,20 +44,23 @@ function attachObservations(version,run=null){
   const path=[];
   let request=0;
   const count=8;
-  const draw=async(id,start=1,focus=true)=>{
+  const draw=async(id,start=1,focus=true,point=null)=>{
     if(!Number.isSafeInteger(start)||start<1)throw new Error("Choose a positive record number.");
     const ticket=++request;
     box.innerHTML='<p role="status">Reading this version…</p>';
     let v,page;
     try{
       v=id===version.id?version:await get("/versions/"+id);
+      if(v?.id!==id)throw new Error("The source version does not match this request.");
       if(start>v.table.rows)throw new Error("This version ends at record "+v.table.rows+".");
       page=await get("/versions/"+id+"/records?offset="+(start-1)+"&limit="+count);
       if(!box.isConnected||request!==ticket)return;
-      if(page.version!==v.id||!page.items?.length)throw new Error("No current records. Reopen the version.");
+      if(!recordPageMatches(page,v,start,count)||point&&!matchesPlottedPair(v,run,point,page.items[0]))
+        throw new Error("The source page does not match this request. Check the version and replay before interpreting this row.");
     }catch(err){
       if(!box.isConnected||request!==ticket)return;
-      box.innerHTML='<p class="notice">'+esc(err.message)+'</p>'+button("reloadRecords","Return to first record");
+      box.innerHTML='<p class="notice" role="alert" tabindex="-1">'+esc(err.message)+'</p>'+button("reloadRecords","Return to first record");
+      if(focus)box.querySelector("p").focus();
       bind("#reloadRecords",()=>{path.length=0;return draw(version.id)});
       return;
     }
@@ -108,10 +138,10 @@ function attachObservations(version,run=null){
     }
     if(focus)$("#recordHeading").focus();
   };
-  const openRecord=ordinal=>{
+  const openRecord=(ordinal,point=null)=>{
     path.length=0;
     toggle.open=true;
-    return draw(version.id,ordinal);
+    return draw(version.id,ordinal,true,point);
   };
   if(run&&$("#membership"))attachMembership(run,version,openRecord);
   toggle.ontoggle=()=>{
@@ -153,7 +183,7 @@ function ordinalList(box,route,version,name,go){
           (go?'<div class="actions">'+select(name+"Number","Inspect record",rows.map(i=>[i,"Record "+i]))+
             button(name+"Visit","Open record")+'</div>':""):"")+
         pager(name,offset,!!page.nextOffset);
-      if(rows.length&&go)bind("#"+name+"Visit",()=>go(Number($("#"+name+"Number").value),page));
+      if(rows.length&&go)bind("#"+name+"Visit",()=>go(Number($("#"+name+"Number").value)));
       turnPage(name,offset,n,next=>display(next,true));
       if(focus)$("#"+name+"Page").focus();
     }catch(err){

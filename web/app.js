@@ -417,6 +417,7 @@ function linePlot(r){
     '<circle r="11" stroke="var(--teal)" stroke-width="3"/><rect x="-5" y="-5" width="10" height="10" fill="var(--accent)" stroke="var(--paper)" stroke-width="2"/></g>'+
     '</svg><figcaption>Observed pairs in teal. '+(line?'The fitted line is orange.':'This page has one predictor value.')+
     ' Showing '+points.length+' of '+r.result.counts.used+' used rows in source order. Repeated points overlap.'+
+    (points.length<r.result.counts.used?" Open Inspect diagnostic rows for other observations.":"")+
     '<br>Horizontal · '+esc(e.xUnit)+' from '+esc(horizontal.extent)+
     '<br>Vertical · '+esc(e.unit)+' from '+esc(vertical.extent)+'.</figcaption></figure>'+
     '<details id="pointReview"><summary>Inspect a plotted record</summary>'+
@@ -437,7 +438,7 @@ function attachPointReview(r,openRecord){
   const e=r.result.estimates,unit=e.unit,delta=intervalUnit(unit);
   if(openRecord){
     box.querySelector(".pointSource").innerHTML=button("pointSource","Inspect record");
-    bind("#pointSource",()=>openRecord(Number(control.value)));
+    bind("#pointSource",()=>openRecord(Number(control.value),r.result.diagnostics[control.selectedIndex]));
   }
   function render(){
     const i=control.selectedIndex,p=r.result.diagnostics[i],dot=dots[i];
