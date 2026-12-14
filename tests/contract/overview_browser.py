@@ -42,7 +42,12 @@ overview_faults = (
     "reorder",
     "spurious",
     "flag",
+    "hidden_flag",
+    "hidden_leverage",
+    "hidden_limit",
+    "undercount",
 )
+numeric_faults = ("erase_flag", "move_flag", "masked_cook", "counted_twice")
 
 
 def substitute(info, case):
@@ -80,6 +85,24 @@ def substitute(info, case):
     elif case == "flag":
         first.update(flagged=1, firstFlag=dict(position=1, record=2))
         info["flagged"] = 1
+    elif case == "hidden_flag":
+        last.update(flagged=1, firstFlag=dict(position=66, record=68))
+        info["flagged"] = 1
+    elif case in {"hidden_leverage", "hidden_limit"}:
+        value = "1/12" if case == "hidden_leverage" else "2/1"
+        info["peakLeverage"].update(record=68, position=66, ties=1, value=value)
+    elif case == "undercount":
+        info["peakLeverage"]["ties"] = 1
+    elif case == "erase_flag":
+        last.update(flagged=0, firstFlag=None)
+        info["flagged"] = 0
+    elif case == "move_flag":
+        last["firstFlag"].update(position=119999, record=119999)
+    elif case == "masked_cook":
+        info.update(peakCook=None, cookRows=0)
+    elif case == "counted_twice":
+        last.update(flagged=2, firstFlag=dict(position=119999, record=119999))
+        info["flagged"] = 2
     else:
         raise AssertionError(case)
 
@@ -124,6 +147,14 @@ def visit(browser, path, exact):
                     info["items"][0][fault] = 67
                 elif fault == "preview":
                     info["items"][0]["leverage"] = "7/8"
+                elif fault == "switched":
+                    info["items"][0]["influential"] = True
+                elif fault == "past_limit":
+                    info["items"][0]["leverage"] = "1/15"
+                elif fault == "under_mean":
+                    info["items"][0]["leverage"] = "1/99"
+                elif fault == "invented_distance":
+                    info["items"][0]["cook"] = None
                 if fault == "pageSha256":
                     info[fault] = "0" * 64
                 else:
@@ -168,20 +199,22 @@ def visit(browser, path, exact):
         key("run0")
         key("diagnose > summary")
         assert not scans
-        if exact:
-            for fault in overview_faults:
-                key("scanFit")
-                expect(page.locator("#fitOverview [role=alert]")).to_contain_text("does not match")
-                expect(page.locator("#fitOverview svg")).to_have_count(0)
-            print(len(overview_faults), "substituted overviews rejected")
-            fault = ""
+        faults = overview_faults if exact else numeric_faults
+        for fault in faults:
+            key("scanFit")
+            expect(page.locator("#fitOverview [role=alert]")).to_contain_text(
+                "does not match", timeout=30000
+            )
+            expect(page.locator("#fitOverview svg")).to_have_count(0)
+        print(len(faults), "substituted overviews rejected")
+        fault = ""
         key("scanFit")
         heading = page.locator("#fitSummaryHeading")
         expect(heading).to_have_text(
             "All 66 fitted rows" if exact else "All 120,000 fitted rows", timeout=30000
         )
         expect(heading).to_be_focused()
-        assert len(scans) == (len(overview_faults) + 1 if exact else 1)
+        assert len(scans) == len(faults) + 1
         chart = page.locator("#fitOverview svg[role=img]")
         expect(chart).to_have_count(1)
         expect(chart.locator("g")).to_have_count(24)
@@ -226,6 +259,10 @@ def visit(browser, path, exact):
                 "residual",
                 "record",
                 "pageSha256",
+                "switched",
+                "past_limit",
+                "under_mean",
+                "invented_distance",
             ):
                 key("jumpHigh")
                 area = page.locator("#diagnosticRows")
@@ -255,7 +292,7 @@ def visit(browser, path, exact):
             expect(page.locator("#diagnosticPosition")).to_be_focused()
             expect(page.locator("#diagnosticRows")).to_contain_text("Showing 40 diagnostic rows")
             assert fitted()
-            print("Twelve substituted diagnostic pages refused. Page and record navigation passed.")
+            print("Sixteen substituted diagnostic pages refused. Page and record navigation passed.")
         for name in ["peakHat"] if exact else ["peakHat", "peakDistance"]:
             key(name)
             expect(page.locator("#locatedRow")).to_be_focused()
@@ -271,6 +308,14 @@ def visit(browser, path, exact):
             else "Record 120000 · diagnostic position 120000"
         )
         expect(page.locator("#diagnosticRows")).to_contain_text("Showing 1 diagnostic row from position")
+        area = page.locator("#diagnosticRows")
+        if exact:
+            expect(area).to_contain_text("Leverage above 4/66")
+            expect(area.locator("table")).not_to_contain_text("Yes")
+        else:
+            expect(area).to_contain_text("Leverage above 6/120000")
+            expect(area).to_contain_text("Cook’s distance above 4/120000")
+            expect(area.locator("table")).to_contain_text("Yes · Cook’s distance")
         key("backToOverview")
         expect(page.locator("#" + target)).to_be_focused()
         key("peakError")
@@ -290,12 +335,71 @@ def visit(browser, path, exact):
         print("Keyboard inspection reached input record", 68 if exact else 120000)
 
 
+def flag_reasons(browser, root):
+    from domain import close
+    from edge_lines import answers
+
+    known = answers()
+    for i, (name, want) in enumerate(
+        [
+            ("at threshold", "No"),
+            ("above threshold", "Yes · leverage"),
+            ("both criteria", "Yes · leverage and Cook’s distance"),
+        ]
+    ):
+        path = root / str(i)
+        with service(path) as (host, code, _):
+            c = Client(host, code)
+            d = c.dataset("Six records")
+            if name in known:
+                sample = known[name]
+                run = c.fit(c.upload(d, sample["source"].encode(), motion.schema), motion.recipe)
+                assert run["result"]["diagnostics"] == sample["diagnostics"]
+            else:
+                data, hat, cook = targets.both_flags()
+                columns = models.schema["columns"]
+                version = c.upload(d, data, dict(models.schema, columns=[columns[j] for j in (0, 1, 3)]))
+                run = c.fit(version, dict(models.recipe, predictors=["x"]))
+                row = run["result"]["diagnostics"][-1]
+                close(row["leverage"], hat)
+                close(row["cook"], cook)
+                assert row["influential"] is True
+            overview = c.get("/runs/" + run["id"] + "/diagnostics/overview")
+            assert overview["peakLeverage"]["record"] == 6
+            assert overview["flagged"] == int(i != 0)
+        with service(path, False) as (host, code, _):
+            page = browser.new_page(viewport={"width": 320, "height": 760})
+            errors = []
+
+            def local(route):
+                if urlsplit(route.request.url).netloc != host:
+                    errors.append("unexpected request")
+                    return route.abort()
+                route.continue_()
+
+            page.route("**/*", local)
+            page.on("pageerror", lambda err: errors.append(err.name))
+            page.goto("http://" + host + "/")
+            page.get_by_label("Owner code").fill(code)
+            page.keyboard.press("Enter")
+            for key in ["dataset0", "run0", "diagnose > summary", "scanFit", "peakHat"]:
+                page.locator("#" + key).press("Enter")
+            expect(page.locator("#locatedRow")).to_have_text("Record 6 · diagnostic position 6")
+            expect(page.locator("#diagnosticRows table").get_by_text(want, exact=True)).to_have_count(1)
+            expect(page.locator("#diagnosticRows")).to_contain_text("Leverage above 4/6")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert not errors
+            page.close()
+            print(name, "on record 6", want)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-overview-") as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch(
             channel="chrome", headless=True, args=["--disable-background-networking"]
         )
         try:
+            flag_reasons(browser, Path(tmp))
             visit(browser, Path(tmp) / "motion", True)
             visit(browser, Path(tmp) / "factorial", False)
         finally:

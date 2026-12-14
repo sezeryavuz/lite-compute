@@ -689,6 +689,8 @@ async function diagnosticPageMatches(run,data,offset,limit,mark){
   const fit=["ols1","linear","hc3"].includes(kind);
   const evaluated=run.recipe.method==="distribution@1.0.5";
   const counts=run.result.counts;
+  const limits=fit?reviewLimits(run):null;
+  if(fit&&!limits)return false;
   if(total<preview.length||total>counts.total||(fit||evaluated)&&total!==counts.used)return false;
   const seen=new Set();
   const valid=n=>studyNumber(n)&&n>0&&n<=counts.total&&!seen.has(n);
@@ -703,6 +705,7 @@ async function diagnosticPageMatches(run,data,offset,limit,mark){
     }
     if(offset+i<preview.length&&canonicalJSON(row)!==canonicalJSON(preview[offset+i]))return false;
     if(evaluated&&!validEvaluation(row,row.record,run.recipe))return false;
+    if(fit&&reviewFlag(limits,row)===null)return false;
     if((fit||evaluated)&&(row.record<offset+i+1||row.record>counts.total-total+offset+i+1||
        i>0&&row.record<=items[i-1].record))return false;
   }
@@ -758,7 +761,11 @@ function diagnosticTable(run,rows,offset){
   const keys=Object.keys(names).filter(k=>present.has(k));
   for(const k of present)if(!Object.hasOwn(names,k))keys.push(k);
   const evaluated=run.recipe.method==="distribution@1.0.5";
-  const cells=rows.map(row=>keys.map(k=>evaluated&&k==="value"?evaluationAmount(row):row[k]));
+  const limits=reviewLimits(run);
+  const cells=rows.map(row=>keys.map(k=>{
+    if(k==="influential"&&limits)return reviewFlag(limits,row);
+    return evaluated&&k==="value"?evaluationAmount(row):row[k];
+  }));
   const logarithmic=evaluated&&rows.some(row=>row.reason===evaluationRange&&Number.isFinite(row.logValue));
   const unresolved=evaluated&&rows.some(row=>row.reason===unresolvedEvaluation);
   const note=(logarithmic?"<p>Read the natural log for positive values below the normal range. These values are omitted from the linear plot.</p>":"")+
@@ -770,7 +777,7 @@ function diagnosticTable(run,rows,offset){
     if(typeof value==="object")return JSON.stringify(value);
     return reviewText(value);
   }
-  return note+whitespaceNote(cells)+responsiveTable("Diagnostic positions and records",
+  return note+(limits?reviewNote(limits):"")+whitespaceNote(cells)+responsiveTable("Diagnostic positions and records",
     ["Position",...keys.map(k=>Object.hasOwn(names,k)?names[k]:k)],
     cells.map((row,i)=>[offset+i+1,...row.map(text)]));
 }

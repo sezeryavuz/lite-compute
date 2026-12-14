@@ -53,6 +53,89 @@ function overviewOrder(a,b,magnitude=false){
   return exactMath.sub(exactMath.read(a),exactMath.read(b))[0]>0n?1:-1;
 }
 
+// A saved flag is a prompt to inspect the observation. Validate it in
+// the precision of the fit before naming the reason in the table.
+function reviewLimits(run){
+  const n=run.result.counts.used,method=run.recipe.method.split("@")[0];
+  if(!Number.isSafeInteger(n)||n<3)return null;
+  if(method==="ols1")return {exact:true,n,p:2};
+  if(!["linear","hc3"].includes(method))return null;
+  const {rank:p,coefficients,residualDf,influences}=run.result.estimates;
+  if(!Number.isSafeInteger(p)||p<2||p>=n||residualDf!==n-p||
+     !Array.isArray(coefficients)||coefficients.length!==p||
+     !Number.isSafeInteger(influences)||influences<0||influences>n)return null;
+  return {exact:false,n,p,influences};
+}
+
+function aboveLeverage(limits,h){
+  const {exact,n,p}=limits;
+  if(!overviewNumber(h,exact))return null;
+  if(!exact)return h<0?null:h>2*p/n;
+  const [a,b]=exactMath.read(h),scaled=a*BigInt(n);
+  if(scaled<b||a>b)return null;
+  return scaled>4n*b;
+}
+
+function reviewFlag(limits,row){
+  const high=aboveLeverage(limits,row.leverage);
+  if(high===null||limits.exact===Object.hasOwn(row,"cook"))return null;
+  const cook=row.cook;
+  if(!limits.exact&&cook!==null&&(!Number.isFinite(cook)||cook<0))return null;
+  const distance=!limits.exact&&cook!==null&&cook>4/limits.n;
+  if(row.influential!==(high||distance))return null;
+  if(high&&distance)return "Yes · leverage and Cook’s distance";
+  return high?"Yes · leverage":distance?"Yes · Cook’s distance":"No";
+}
+
+function reviewNote({exact,n,p}){
+  return "<p>Leverage above "+(2*p)+"/"+n+(exact?"":" or Cook’s distance above 4/"+n)+
+    " prompts review. Equality alone does not. Check the measurement and design before considering an exclusion.</p>";
+}
+
+function reviewOverview(run,data){
+  const limits=reviewLimits(run);
+  if(!limits)return false;
+  const {n,exact,influences}=limits;
+  const high=aboveLeverage(limits,data.peakLeverage.value);
+  const distant=!!data.peakCook&&data.peakCook.value>4/n;
+  if(high===null||(!exact&&data.flagged!==influences)||
+    (high||distant)!==(data.flagged>0))return false;
+  // Every tied value above the cutoff is a flag, even when both
+  // criteria hold. The first such value must be in a flagged block.
+  function marked(peak){
+    const block=data.blocks.find(b=>peak.position<=b.last);
+    const first=block?.firstFlag?.position;
+    return peak.ties<=data.flagged&&(first===peak.position||first<peak.position&&block.flagged>1);
+  }
+  if(high&&!marked(data.peakLeverage)||distant&&!marked(data.peakCook))return false;
+  const preview=run.result.diagnostics||[];
+  if(!Array.isArray(preview)||preview.length>n)return false;
+  let defined=0;
+  for(const row of preview){
+    if(!row||reviewFlag(limits,row)===null)return false;
+    if(row.cook!=null)defined++;
+  }
+  if(defined>data.cookRows||data.cookRows-defined>n-preview.length)return false;
+  for(const block of data.blocks){
+    const seen=preview.slice(block.first-1,block.last);
+    const count=seen.filter(row=>row.influential).length;
+    if(count>block.flagged||block.flagged-count>block.last-block.first+1-seen.length||
+       count&&block.firstFlag.position!==block.first+seen.findIndex(row=>row.influential))return false;
+  }
+  function matches(peak,key){
+    if(!peak)return true;
+    let ties=0;
+    for(const [i,row] of preview.entries()){
+      if(row[key]==null)continue;
+      const cmp=overviewOrder(row[key],peak.value);
+      if(cmp>0||cmp===0&&i+1<peak.position)return false;
+      if(cmp===0)ties++;
+    }
+    return ties<=peak.ties&&peak.ties-ties<=n-preview.length;
+  }
+  return matches(data.peakLeverage,"leverage")&&matches(data.peakCook,"cook");
+}
+
 function checkOverview(run,data){
   const {total,used:n}=run.result.counts,k=Math.min(24,n);
   const exact=run.recipe.method==="ols1@1.0.0";
@@ -104,7 +187,7 @@ function checkOverview(run,data){
     if(record-position<gap)return false;
     gap=record-position;
   }
-  return flags===data.flagged&&peak!==null&&["value","position","record","ties"]
+  return flags===data.flagged&&reviewOverview(run,data)&&peak!==null&&["value","position","record","ties"]
     .every(key=>peak[key]===data.peakResidual[key]);
 }
 

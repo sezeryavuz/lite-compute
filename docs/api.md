@@ -371,6 +371,17 @@ the value 18. **Back to overview** returns focus to the chosen marker.
 
 The fitted value also moves, so the last residual increases by slightly
 less than 8 mV. Its new value is 8.9998 mV. The leverage is still 1/40000.
+The **Flagged** cell says **Yes · Cook’s distance**. Its leverage is below
+6/120000. The distance exceeds 4/120000.
+
+A six-row comparison illustrates why the two checks matter. Fit an
+intercept and slope with x = (0, 0, 0, 1, 2, 4) and y = (0, 0, 0, 0, 0, 1).
+Row 6 has leverage 61/77. Removing the last observation would give a zero
+line. The sum of squared changes in fitted values is therefore 61/77.
+Divide by twice the residual variance to get a Cook’s distance of 61/8.
+Both exceed 4/6. The page reports both reasons and the overview counts
+the observation once.
+
 For the derivation and the exact Cook's distance, see
 [the projection calculation](../tests/science/diagnostic_overview.py).
 Consult the measurement record before making a correction. A large residual
