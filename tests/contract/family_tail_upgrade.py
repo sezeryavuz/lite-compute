@@ -8,6 +8,7 @@ from pathlib import Path
 from client import Client, service
 from family_probabilities import compare, specs, study
 from review_record import review_record, review_screen
+from stages import versions
 
 previous = "bh@1.0.0"
 replacement = "bh@1.0.1"
@@ -24,6 +25,31 @@ def archive(root, old):
         return data, run, c.export(run)
 
 
+def verify_sources(older, latest):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
+    import study_identity as pins
+
+    # The first build predates both corrections. The second already
+    # contains the corrected preparation. Neither study grouped any rows.
+    earlier = {
+        pins.before_spread: pins.previous_spread,
+        pins.before_adjustment: pins.new_preparation,
+    }
+    start = older["environment"]["implementations"]
+    assert start == dict(
+        parser=pins.reader, transform=earlier[start["analysis"]], analysis=start["analysis"]
+    )
+    end = latest["environment"]["implementations"]
+    assert (
+        end
+        == versions()
+        == dict(parser=pins.reader, transform=pins.new_preparation, analysis=pins.current)
+    )
+    for name in ["parser", "transform"]:
+        assert older["result"]["hashes"][name] == latest["result"]["hashes"][name]
+    assert older["result"]["hashes"]["method"] != latest["result"]["hashes"]["method"]
+
+
 def check(base, old, new):
     folder = base / "rest"
     data, run, export = archive(folder, old)
@@ -32,12 +58,7 @@ def check(base, old, new):
         fresh = review_record(c, data, run, export, replacement)
         assert fresh["recipe"] == dict(run["recipe"], method=replacement)
         assert compare(fresh, "bh", "half") == []
-        for name in ["parser", "transform"]:
-            assert (
-                run["environment"]["implementations"][name]
-                == fresh["environment"]["implementations"][name]
-            )
-        assert run["result"]["hashes"]["method"] != fresh["result"]["hashes"]["method"]
+        verify_sources(run, fresh)
         prior = run["result"]["estimates"]
         updated = fresh["result"]["estimates"]
         assert prior["ids"] == updated["ids"] and prior["raw"] == updated["raw"]
