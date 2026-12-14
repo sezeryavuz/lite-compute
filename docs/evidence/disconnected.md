@@ -609,7 +609,7 @@ The host also ran other tests.
 | [Browser, same format](browser-current-796909d.jsonl) | 3 | 1,065 | 27.462 | 15.868 | 0.167 | 50,704,438 | 157,360,128 | 15,389,660 | 66,965,504 |
 | [Browser, migration](browser-upgrade-796909d.jsonl) | 3 | 1,070 | 27.381 | 16.683 | 0.169 | 53,906,411 | 167,149,568 | 16,151,385 | 48,402,432 |
 
-Run `python3 -B tests/performance/report.py docs/evidence/*796909d.jsonl`
+Run `python3 -B tests/performance/report.py docs/evidence/browser*-796909d.jsonl docs/evidence/hosted*-796909d.jsonl`
 on these four records. The longest interval between samples was 78.96 ms
 or less. The largest worker reading was 194,019,328 bytes. Scratch reached
 26,116,096 bytes, staging 20,545,536 bytes and journal 57,344 bytes.

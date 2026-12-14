@@ -501,6 +501,57 @@ seconds. Peaks in MiB include the warm-up. Regenerate the summaries with
 | laptop | C | 4.796 / 6.329 | 3.806 / 4.796 | 4.182 / 5.408 | 284.06 | 195.81 | 165.58 | — | 39.77 | 22.26 |
 | laptop | C64 | 6.360 / 7.940 | 3.656 / 4.339 | 5.826 / 7.682 | 382.57 | 195.36 | 163.27 | — | 53.69 | 34.09 |
 
+## Repeated studies after the regression scale correction
+
+`796909d8874fddd2b8def3e0997e92bf4c6712b6` ran 372 fresh libraries
+across two platforms. Each study had a warm-up and 30 timed repeats.
+All six workload checks passed on both platforms. The [transfer](exchange.md)
+and repeats agreed on all 186 A–C core digests for the corresponding
+platforms. Both Factorial widths returned the same core on a given platform
+on every trial. The environmental differences between the two operating
+systems remain visible.
+
+* [Linux arm64](run-linux-796909d.jsonl) ran in the disconnected guest with
+  Docker image `f7c57a63b2de688db3d84b3e08dda93d7f72a42dab674c4a15afd5e1c0b347db`,
+  one CPU, a 1 GiB cap and no swap. The minimum free space reading was
+  3,168,825,344 bytes. The largest readiness p95 was 1.396 s.
+  Cgroup memory peaked at 265,895,936 bytes.
+* [Native macOS arm64](run-mac-796909d.jsonl) used the laptop profile
+  on the 16 GiB M1 Pro with executable
+  `1e4563f86985d711e6ad9e0e8ca06c1c006d6fb0141df45c989583236c563ea6`.
+  At least 10,827,952,128 bytes were free. The highest readiness p95
+  was 0.801 s. The service and client used loopback. Host networking
+  remained available. There is no cgroup measurement on macOS.
+
+The trials overlapped other checks. Filesystem caches and power settings
+were left in place. The near-limit exact input accounted for at most
+70.14% of admitted worker memory on Linux and 73.91% on macOS. For the
+two Factorial studies the respective upper bounds were 20.70% and 23.67%.
+These fractions compare the highest observed worker usage in each
+journey with the reserved limit. They give no assurance about other data.
+
+Answer (import through fit), fit (including preview) and round trip
+(export plus uncached replay) give median / nearest-rank p95 seconds. CPU gives the sum
+of measured CPU seconds over the 30 timed journeys. Peak readings in MiB
+include the warm-up. The raw records give separate times for freezing,
+export and replay. See [how the sampler works](../../tests/performance/workloads.py).
+Recompute with `python3 -B tests/performance/report.py docs/evidence/run-*-796909d.jsonl`.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Worker | Cgroup | Steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.065 / 0.142 | 0.031 / 0.083 | 0.055 / 0.098 | 21.31 | 98.72 | 68.81 | 48.25 | 0.02 | 0.00 |
+| small | B | 2.729 / 3.419 | 2.118 / 2.548 | 2.396 / 2.901 | 171.76 | 136.76 | 107.68 | 97.91 | 0.04 | 0.02 |
+| small | legacy | 1.342 / 1.586 | 1.004 / 1.166 | 1.047 / 1.185 | 87.71 | 167.25 | 137.71 | 185.52 | 18.53 | 8.15 |
+| small | near-limit | 2.093 / 2.445 | 1.485 / 1.723 | 1.558 / 1.743 | 127.09 | 254.19 | 224.43 | 253.58 | 24.24 | 8.15 |
+| small | C | 4.951 / 5.721 | 3.964 / 4.476 | 4.803 / 5.195 | 310.67 | 177.02 | 145.59 | 174.71 | 39.90 | 21.83 |
+| small | C64 | 6.685 / 7.585 | 4.001 / 4.921 | 6.640 / 8.188 | 423.79 | 179.00 | 145.68 | 191.35 | 53.83 | 33.28 |
+| laptop | A | 0.125 / 0.161 | 0.065 / 0.099 | 0.086 / 0.107 | 20.86 | 53.95 | 22.48 | — | 0.03 | 0.00 |
+| laptop | B | 2.973 / 4.020 | 2.218 / 3.224 | 2.416 / 3.623 | 184.13 | 156.77 | 125.66 | — | 0.09 | 0.02 |
+| laptop | legacy | 1.275 / 1.605 | 0.951 / 1.231 | 0.959 / 1.146 | 83.33 | 200.67 | 168.02 | — | 18.57 | 8.15 |
+| laptop | near-limit | 2.026 / 2.524 | 1.441 / 1.674 | 1.467 / 1.729 | 122.41 | 267.19 | 236.48 | — | 24.28 | 8.69 |
+| laptop | C | 4.363 / 5.341 | 3.424 / 4.333 | 3.944 / 4.700 | 272.03 | 196.23 | 166.62 | — | 39.77 | 21.74 |
+| laptop | C64 | 6.026 / 7.154 | 3.452 / 4.305 | 5.658 / 6.453 | 372.70 | 194.81 | 165.06 | — | 53.69 | 34.09 |
+
 ## Out-of-core operations
 
 At `f301b41`, every import, filter, 100-key group and sort agreed with
