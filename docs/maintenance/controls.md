@@ -3,12 +3,12 @@
 ## Validation on a branch
 
 [Validation](../../.github/workflows/checks.yml) runs on development pushes,
-main pushes, pull requests and reusable calls. The four mandatory jobs
+main pushes, pull requests and reusable calls. The five mandatory jobs
 use standard ephemeral Ubuntu runners. No path filters exempt workflow or
 dependency changes. Checkout actions are pinned to a reviewed full commit,
 with credential persistence off. No secret, cache, upload, release key,
 self-hosted runner or privileged PR event is needed. The result
-`LiteCompute required` checks all four outcomes including missing,
+`LiteCompute required` checks all five outcomes including missing,
 cancelled and skipped jobs. See
 [GitHub workflow dependencies](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)
 and [secure use](https://docs.github.com/en/actions/reference/security/secure-use).
@@ -30,8 +30,22 @@ The three-job evidence above predates the split of the numerical suite.
 The longest study job on [this development revision](https://github.com/sezeryavuz/lite-compute/actions/runs/49174424820)
 ran for 25 minutes and 16 seconds. A separate **Numerical reference
 contracts** job now keeps those experiments on a fresh runner. All
-mandatory jobs retain their original time limits. Check the four prerequisites
-on the proposed head before relying on the aggregate.
+mandatory jobs retain their original time limits.
+
+At [050a1eb](https://github.com/sezeryavuz/lite-compute/actions/runs/49190803239/job/151325228951)
+that numerical job took 28 minutes and 42 seconds of its 30-minute
+allocation. **Distribution reference contracts** now runs the tail,
+cutoff and distribution replay cases separately. It reads its fixed
+reference tables from the checkout. The other numerical job uses the
+hash-checked external reference inputs for estimates and models.
+
+Use `sh tests/maintenance/studies.sh estimators` or
+`sh tests/maintenance/studies.sh distributions` after setup to repeat
+either group. The `numerics` argument still runs both and the default
+runs every group. The [dispatcher test](../../tests/maintenance/suites.py)
+checks complete coverage and propagates a deliberate failure in each group.
+Check all five prerequisites on the proposed head before relying on the
+aggregate. Confirm new names on GitHub before changing any rules.
 
 ## Administrator actions still required
 

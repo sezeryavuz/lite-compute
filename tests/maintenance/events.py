@@ -80,7 +80,14 @@ def require(doc):
     assert doc["permissions"] == {"contents": "read"}
     assert "paths" not in doc["on"]["pull_request"] and "paths-ignore" not in doc["on"]["pull_request"]
     assert {"opened", "edited", "synchronize", "reopened"} <= set(doc["on"]["pull_request"]["types"])
-    assert set(doc["jobs"]) == {"quality", "studies", "numerics", "container", "required"}
+    assert set(doc["jobs"]) == {
+        "quality",
+        "studies",
+        "numerics",
+        "distributions",
+        "container",
+        "required",
+    }
     for name, job in doc["jobs"].items():
         assert job["runs-on"] == "ubuntu-24.04" and int(job["timeout-minutes"]) <= 30
         assert job.get("permissions", {}) == {}
@@ -94,8 +101,12 @@ def require(doc):
             assert "continue-on-error" not in step and "if" not in step
             assert "secrets." not in str(step) and "github.event." not in str(step)
             assert "uses" not in step or step is job["steps"][0]
-    for part in ("numerics", "studies"):
-        last = doc["jobs"][part]["steps"][-1]
+    for name, part in {
+        "numerics": "estimators",
+        "studies": "studies",
+        "distributions": "distributions",
+    }.items():
+        last = doc["jobs"][name]["steps"][-1]
         assert last["run"] == "sh tests/maintenance/studies.sh " + part
     required = doc["jobs"]["required"]
     assert required["if"] == "always()" and set(required["needs"]) == set(doc["jobs"]) - {"required"}
@@ -128,7 +139,7 @@ def gates():
         for outcome in ("skipped", "cancelled", "failure", "unexpected", None):
             assert not accepted({**success, name: {"result": outcome}})
     # Deliberately damage a disposable copy. The source fixture must remain intact.
-    for name in ("persist", "filter", "permission", "skip", "duplicate"):
+    for name in ("persist", "filter", "permission", "skip", "duplicate", "distribution", "needs"):
         bad = copy.deepcopy(doc)
         if name == "persist":
             bad["jobs"]["quality"]["steps"][0]["with"]["persist-credentials"] = "true"
@@ -138,6 +149,10 @@ def gates():
             bad["permissions"]["contents"] = "write"
         if name == "duplicate":
             bad["jobs"]["numerics"]["steps"][-1] = bad["jobs"]["studies"]["steps"][-1]
+        if name == "distribution":
+            bad["jobs"]["distributions"]["steps"][-1] = bad["jobs"]["numerics"]["steps"][-1]
+        if name == "needs":
+            bad["jobs"]["required"]["needs"].remove("distributions")
         if name == "skip":
             bad["jobs"]["container"]["if"] = "false"
         try:

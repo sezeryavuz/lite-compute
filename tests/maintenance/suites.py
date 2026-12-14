@@ -57,7 +57,7 @@ def check():
         assert whole == dispatch(folder, "all")
         assert len(whole) == len(set(whole)) and set(whole) == inventory()
         combined = []
-        for mode in ("studies", "numerics"):
+        for mode in ("studies", "estimators", "distributions"):
             group = dispatch(folder, mode)
             assert len(group) > 1
             assert dispatch(folder, mode, fail=group[1], code=37) == group[:2]
@@ -65,7 +65,12 @@ def check():
             combined.extend(group)
             print(mode, len(group), "contracts, fail-fast and clean rerun checked")
         assert sorted(whole) == sorted(combined)
-        for args in [("missing",), ("",), ("all", "studies")]:
+        estimators = dispatch(folder, "estimators")
+        distributions = dispatch(folder, "distributions")
+        assert dispatch(folder, "numerics") == estimators + distributions
+        assert {"normal_offsets", "small_shapes", "tails", "inversion"} <= set(distributions)
+        assert {"models", "unit_scale", "affine_limits", "matrix"} <= set(estimators)
+        for args in [("missing",), ("",), ("all", "studies"), ("estimators", "distributions")]:
             assert not dispatch(folder, *args, code=2)
         assert (folder / "studies.sh").read_bytes() == source
 
