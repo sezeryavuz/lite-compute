@@ -442,3 +442,24 @@ Run `key_names_upgrade.py` and `matching_upgrade.py` in
 `931f417` followed by the new executable. For `unit_labels_upgrade.py`
 use `c98e63b` first. These three tests need a local browser and use
 separate disposable libraries.
+
+### Linux reports at ba396c7
+
+The three independent [GitHub clients](targets-ba396c7.json) all recorded
+SkylakeX for both numerical libraries in Assay and Factorial. Each client
+reported `3c726e625fd5b07f` as the binary64 encoding of Factorial’s
+`qrDifference`. Each of the three separate comparison jobs reproduced
+the same diagnostic in automatic mode and the earlier Haswell value in
+forced mode. This is still a reproducibility limit. The six
+[image installations](rebuild.md#linux-installations-at-ba396c7) passed
+their file checks. The first two service drills produced the previously
+observed Factorial core starting `ff7058fc` and the third produced
+`a9cdddb5`. The container report contains no CPU dispatch label.
+A matching digest cannot identify the hardware.
+
+Recheck both sets with `python3 -IB tests/maintenance/target_observations.py`.
+The calculation starts with the independent solver study, reconstructs
+the expected changed layers for the updated reader and Assay preparation,
+and verifies each client's full comparison digest. A job listed as a
+client, package check or container test must match the expected role,
+revision and run. Preserve both sets for independent review.

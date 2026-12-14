@@ -386,3 +386,25 @@ with 175,186,497 bytes of regular files before compression.
 | `sbom.spdx.json` | `2b99658c1e6a667dfba5896caed7d43d48c3fc55d03f24cdd8c9aff2930bdd00` |
 | `provenance.json` | `a7cfa7b41f4ce7690c51b1f0db18024cc375e684bae0b0bd6173ba088d10cdfd` |
 | Executable | `ccaf16d5f64d5bc409ef09df8d00643a1981bcc7903c08ec644968d56d5fe7b5` |
+
+## Linux installations at ba396c7
+
+Each Linux amd64 [container job](../../tests/maintenance/rebuild_image.sh)
+built an image, then rebuilt it without external network access.
+The three pairs of [installation reports](targets-ba396c7.json) each
+cover 2,225 entries and 302,498,144 installed bytes per image. Every pair
+matched on executable and installed inventory. All six image IDs differed.
+The sizes below are compressed Docker saves in bytes.
+
+| GitHub run | Tested commit | First | Disconnected |
+| --- | --- | ---: | ---: |
+| [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49244726722) | `ba396c7` | 100,280,023 | 100,280,682 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49244735641) | `3d82e8c` | 100,287,876 | 100,281,397 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49244753483) | `3d82e8c` | 100,290,462 | 100,288,899 |
+
+Both synthetic merge tests used the branch tree. The test commit and
+branch commit have different build IDs. Each run passed all six jobs,
+including the aggregate. The [evidence check](../../tests/maintenance/target_observations.py)
+rejects 24 alterations to this record, including substitution of
+earlier client reports and installation sizes. The results establish
+neither signatures nor byte-identical compressed images.
