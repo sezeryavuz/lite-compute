@@ -254,6 +254,15 @@ def spill(records):
     return result
 
 
+def service_window(records):
+    # Older recorded trials predate the nanosecond sampling window.
+    if any("elapsedNs" in r or "samples" in r for r in records):
+        from service_meter import validate
+
+        for record in records:
+            validate(record)
+
+
 def cold(records):
     # Order matters. The idle measurement belongs to the last running service.
     assert len(records) == 42
@@ -297,6 +306,7 @@ def cold(records):
         assert resources[-1]["cpuSeconds"] >= idle["cpuSeconds"]
     else:
         assert all(set(row) == {"launch", "seconds"} for row in launches)
+        service_window(resources)
         disk = ("catalog.sqlite", "catalog.sqlite-journal", "objects", "scratch", "staging")
         for row in resources:
             assert size(row["catalog.sqlite"])
@@ -347,6 +357,8 @@ def validate_journeys(rows):
         "f301b41f1f4ad2143fdd5fef9c0ff40bbffa3f5a",
     }
     host = profile == "small"
+    if host:
+        service_window([x["peak"] for x in rows])
     for i, row in enumerate(rows):
         name = row["workload"]
         assert row["revision"] == revision and row["profile"] == profile

@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 from exchange_review import review
+from service_meter import validate as validate_usage
 
 
 def register(data):
@@ -44,6 +45,9 @@ def summarize(label, rows, browser=False):
     assert len(usage) == expected and all(0 < t["cgroupPeak"] <= 2**30 for t in usage)
     assert all(math.isfinite(t["duration"]) and t["duration"] > 0 for t in usage)
     assert all(0 < t["meanMemory"] <= t["cgroupPeak"] and t["cpuUs"] > 0 for t in usage)
+    if any("elapsedNs" in t or "samples" in t for t in usage):
+        for reading in usage:
+            validate_usage(reading)
     total = sum(t["duration"] for t in usage)
     print(
         label,

@@ -13,6 +13,11 @@ import threading
 import time
 from pathlib import Path
 
+from service_meter import blocks, controls, disk, group_of, summarize, validate
+
+if not __debug__:
+    raise SystemExit("Assertions must be enabled")
+
 root = Path(__file__).resolve().parents[2]
 prefix = "lite-compute-dev-" + secrets.token_hex(5)
 image = sys.argv[1] if len(sys.argv) > 1 else "lite-compute-dev:arm64"
@@ -137,73 +142,62 @@ def trial(step, prior=None):
     return json.loads(result)
 
 
-def metrics(pid, folder):
-    p = Path("/proc") / pid / "cgroup"
-    if not p.is_file():
-        return
-    relative = p.read_text().strip().split("0::")[-1].lstrip("/")
-    if not relative or ".." in relative:
-        return
-    cg = Path("/sys/fs/cgroup") / relative
-    if not (cg / "memory.current").is_file():
-        return
-    stats.clear()
+def monitor(pid, folder, cg, container):
     samples = []
 
     def snapshot():
-        stamp = now()
+        stamp = time.monotonic_ns()
         cur = int((cg / "memory.current").read_text())
         peak = int((cg / "memory.peak").read_text())
         cpu = int((cg / "cpu.stat").read_text().split("usage_usec ")[1].split()[0])
         pids = (cg / "cgroup.procs").read_text().split()
+        assert pid in pids
         rss = worker = high = 0
         for child in pids:
             proc = Path("/proc") / child
             try:
                 resident = int((proc / "statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
                 rss += resident
-                if child != str(pid):
+                if child != pid:
                     worker = max(worker, resident)
                     for line in (proc / "status").read_text().splitlines():
                         if line.startswith("VmHWM:"):
                             high = max(high, 1024 * int(line.split()[1]))
                             break
-            except (OSError, IndexError, ValueError):
-                pass
+            except (FileNotFoundError, ProcessLookupError):
+                # A worker can exit between reads. The coordinator must
+                # remain alive until the final cgroup sample is recorded.
+                if child == pid:
+                    raise
         hit = dict(
-            rss=rss, memory=cur, cpuUs=cpu, processes=len(pids), worker=worker, workerHighWater=high
+            rss=rss,
+            memory=cur,
+            cgroupPeak=peak,
+            cpuUs=cpu,
+            processes=len(pids),
+            worker=worker,
+            workerHighWater=high,
         )
         if folder:
-            for key in ("objects", "staging", "scratch", "catalog.sqlite", "catalog.sqlite-journal"):
-                path = folder / key
-                try:
-                    hit[key] = (
-                        sum(f.stat().st_blocks * 512 for f in path.rglob("*") if f.is_file())
-                        if path.is_dir()
-                        else path.stat().st_blocks * 512
-                    )
-                except OSError:
-                    hit[key] = 0
+            hit.update({key: blocks(folder / key) for key in disk})
         samples.append((stamp, hit))
-        for k, v in hit.items():
-            stats[k] = max(stats.get(k, 0), v)
-        stats["cgroupPeak"] = peak
 
-    while not state.is_set():
-        try:
-            snapshot()
-        except (OSError, ValueError, IndexError):
-            break
-        # Sample frequently enough to see the short exact worker. Peak
-        # cgroup memory is still obtained from the kernel.
-        state.wait(0.01 if len(samples) < 300 else 0.05)
-    if len(samples) > 1:
-        duration = samples[-1][0] - samples[0][0]
-        stats["duration"] = round(duration, 5)
-        stats["meanMemory"] = round(
-            sum((b[0] - a[0]) * a[1]["memory"] for a, b in zip(samples, samples[1:])) / duration
-        )
-        stats["meanCPU"] = round((samples[-1][1]["cpuUs"] - samples[0][1]["cpuUs"]) / (1e6 * duration), 5)
+    snapshot()
+    while not state.wait(0.01 if len(samples) < 300 else 0.05):
+        snapshot()
+    snapshot()
+    controls(cg, container)
+    # Publish only after measuring through the stop signal. A partial
+    # observation can never be accepted as a successful rehearsal.
+    return summarize(samples)
+
+
+def metrics(pid, folder, cg, container):
+    try:
+        report = monitor(pid, folder, cg, container)
+    except (AssertionError, IndexError, KeyError, ArithmeticError, OSError, TypeError, ValueError):
+        return
+    stats.update(report)
 
 
 def start(volume, initial=False):
@@ -229,6 +223,10 @@ def start(volume, initial=False):
     pid = docker("inspect", "-f", "{{.State.Pid}}", service)
     assert pid.isdigit() and int(pid) > 1
     assert docker("inspect", "-f", "{{.HostConfig.NetworkMode}}", service) == "none"
+    container = docker("inspect", "-f", "{{.Id}}", service)
+    assert len(container) == 64 and set(container) <= set("0123456789abcdef")
+    cg = group_of((Path("/proc") / pid / "cgroup").read_text())
+    controls(cg, container)
     state.clear()
     stats.clear()
     folder = Path(volume.split("src=")[1]) if "type=bind" in volume else None
@@ -238,7 +236,7 @@ def start(volume, initial=False):
         owned = Path(docker("volume", "inspect", "--format", "{{.Mountpoint}}", name))
         if owned.is_absolute() and owned.is_dir():
             folder = owned
-    listener = threading.Thread(target=metrics, args=(pid, folder), daemon=True)
+    listener = threading.Thread(target=metrics, args=(pid, folder, cg, container), daemon=True)
     listener.start()
     assert trial("ready")["ready"]
     return round(now() - t, 5)
@@ -255,10 +253,11 @@ def stop(crash=False):
     assert docker("inspect", "-f", "{{.State.OOMKilled}}", service) == "false"
     docker("rm", service)
     containers.discard(service)
+    assert not listener.is_alive(), "Service measurement did not finish"
     report = dict(stats)
+    validate(report)
     reports.append(report)
     emit({"resources": report})
-    assert report.get("cgroupPeak", 0) <= 2**30
 
 
 def size(volume, *, with_free=False):
@@ -428,6 +427,7 @@ def run():
         }
     )
     stop()
+    assert len(reports) == 4 and all(r["workerHighWater"] > 0 for r in reports)
     emit(
         {
             "status": "verified",

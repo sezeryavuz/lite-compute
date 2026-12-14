@@ -13,7 +13,7 @@ def cpu_idle():
     proc = h.Path("/proc") / pid / "cgroup"
     if not proc.exists():
         raise RuntimeError("Run the idle measurement on the Linux Docker host")
-    cg = h.Path("/sys/fs/cgroup") / proc.read_text().strip().split("0::")[-1].lstrip("/")
+    cg = h.group_of(proc.read_text())
 
     def counters():
         processes = (cg / "cgroup.procs").read_text().split()
