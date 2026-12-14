@@ -55,5 +55,20 @@ def unit(c):
     return c.get("unit", "")
 
 
+def unknown_unit(ident, column):
+    unknown = ident + " IS NULL"
+    if column["type"] in ("text", "id", "category", "ordered"):
+        # Match Python's whitespace-only test without trimming or
+        # normalizing any nonblank ID. The column is positional and
+        # the bounded pattern is constant, independent of the data.
+        unknown += " OR regexp_full_match(" + ident + r", '[\x09-\x0d\x1c-\x20\x{85}\p{Z}]*')"
+    return unknown
+
+
+def identified_unit(field, column):
+    """A missing identity contributes no distinct unit, even when text is present."""
+    return "CASE WHEN " + unknown_unit(field, column) + " THEN NULL ELSE " + field + " END"
+
+
 def identifier(s):
     return isinstance(s, str) and re.fullmatch("[A-Za-z][A-Za-z0-9_]{0,63}", s)

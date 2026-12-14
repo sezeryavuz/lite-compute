@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Check the [basis for a comparison](docs/methods/interpretation.md#which-fields-identify-the-same-observation). Earlier comparisons could match blank or rounded keys. Uncertain cases now show the positions compared and explain why a match cannot be established.
+
 * Verify [record matching](docs/api.md#matching-records-across-files-and-visits) before using an earlier join or pivot. New checks stop matches on blank identifiers, mixed units and values with a history of binary rounding. Some prior preparations remain available for inspection only.
 * Inspect [blank sampling keys](docs/methods/population.md#present-text-and-unknown-identities) in older studies. Profile 1.0.1 separates unidentified records from duplicates. A selected blank key stops inference even if the response would later be excluded. Historical estimates stay visible with a review notice.
 

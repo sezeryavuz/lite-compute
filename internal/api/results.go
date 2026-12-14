@@ -160,11 +160,11 @@ func (s *Service) compare(c *call) answer {
 	}
 	defer s.queue.release(v.Table.Schema.Format, "")
 	checked := map[string]Object{}
-	g, source1, err := s.compareGraph(c.p, a, checked)
+	g, source1, unsafeLeft, err := s.compareGraph(c.p, a, checked)
 	if err != nil {
 		return problem(err)
 	}
-	h, source2, err := s.compareGraph(c.p, b, checked)
+	h, source2, unsafeRight, err := s.compareGraph(c.p, b, checked)
 	if err != nil {
 		return problem(err)
 	}
@@ -228,7 +228,7 @@ func (s *Service) compare(c *call) answer {
 		if key != right["unitKey"] {
 			key = ""
 		}
-		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key, "leftRows": v.Table.Rows, "rightRows": w.Table.Rows}}
+		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key, "unsafeKey": unsafeLeft || unsafeRight, "leftRows": v.Table.Rows, "rightRows": w.Table.Rows}}
 		return s.requestWork(c, []string{a.ID, b.ID}, q, s.store.Path(v.Input()), s.store.Path(w.Input()), func(out Output, _ string) answer {
 			if !s.auth.valid(c.p) || !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
 				return hidden()
@@ -238,7 +238,9 @@ func (s *Service) compare(c *call) answer {
 			case "unique":
 				response["basis"] = "Matched rows by the complete, unique sampling key. Each added, removed or moved row counts once, plus edits to shared values."
 			case "non_unique":
-				response["basis"] = "A sampling key was missing or repeated. Compared positions only. A different row may occupy the same position."
+				response["basis"] = "A sampling key was missing, blank or repeated. Compared positions only. A different row may occupy the same position."
+			case "unverified":
+				response["basis"] = "The sampling key lacks a verified exact identity. Check for rounding, censoring or mixed units. Compared positions only. A different row may occupy the same position."
 			case "incompatible":
 				response["basis"] = "The key definitions differ. Compared positions only. A different row may occupy the same position."
 			default:

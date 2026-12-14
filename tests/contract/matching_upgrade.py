@@ -14,7 +14,7 @@ from matching import link, pair, spread, visits
 from matching_browser import stop
 from playwright.sync_api import expect, sync_playwright
 from unit_labels_browser import fit, open_page
-from upgrade import again
+from upgrade import again, recheck_reader
 
 
 def withheld(response):
@@ -117,7 +117,7 @@ def journey(root, older, current):
         assert rows(c, updated)["items"][0]["left"] == [3, 4]
         new = c.fit(updated, request)
         assert new["result"]["estimates"]["groups"]["all"]["sum"] == 1
-        assert again(c, new)["verification"]["state"] == "exact match"
+        recheck_reader(c, v, new)
         diff = c.get(rp + "/compare?with=" + new["id"])
         assert diff["reviewKeys"] and diff["lineage"][0][-1]["reviewKeys"]
         assert (

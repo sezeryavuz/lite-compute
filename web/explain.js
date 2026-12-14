@@ -322,6 +322,8 @@ function explainDifference(diff){
     evidence+="<p>Each pair lists the two library reports in arrival order. Check other environment settings before attributing a numerical change.</p>";
   }
   if(bytesOnly)evidence+='<p>The ordered typed values match despite different source bytes.</p>';
+  const byPosition=["incompatible","unverified","non_unique"].includes(diff.rowChanges?.alignment);
+  if(byPosition)evidence+='<p class="notice">'+esc(diff.basis)+'</p>';
   if(record?.operation){
     const description={
       added:"Current row "+record.otherRecord+" was added.",
@@ -330,9 +332,9 @@ function explainDifference(diff){
     };
     evidence+='<p class="edit">'+esc(description[record.operation])+'</p>';
   }else if(record&&!bytesOnly&&(record.beforeClipped||record.afterClipped)){
-    evidence+='<p class="edit">Record '+esc(record.record)+' · '+esc(measureName(diff,record.column))+' changed. Review the full text in the source files.</p>';
+    evidence+='<p class="edit">'+(byPosition?"Position ":"Record ")+esc(record.record)+' · '+esc(measureName(diff,record.column))+' changed. Review the full text in the source files.</p>';
   }else if(record&&!bytesOnly){
-    evidence+='<p class="edit">Record '+esc(record.record??record.otherRecord)+' · '+esc(measureName(diff,record.column))+
+    evidence+='<p class="edit">'+(byPosition?"Position ":"Record ")+esc(record.record??record.otherRecord)+' · '+esc(measureName(diff,record.column))+
       ' changed from <b>'+esc(written(record.before))+'</b> to <b>'+esc(written(record.after))+'</b>.</p>';
   }
   if(unitChanges.length)evidence+=responsiveTable("Measurement units",["Measure","Reference unit","Current unit"],unitChanges);
@@ -376,7 +378,7 @@ function explainDifference(diff){
         r.record==null?"—":editValue(r,"before"),r.otherRecord===null?"—":editValue(r,"after")
       ]))+
       (diff.rowChanges?.truncated?"<p>Showing the first 64 edits, in reference order followed by new rows.</p>":"")+'</details>';
-    evidence+='<p>'+esc(diff.basis)+'</p>';
+    if(!byPosition)evidence+='<p>'+esc(diff.basis)+'</p>';
     if((["raw","units","mapping","method","predicate","missing","design","formula","contrast"].filter(has).length>1)||edits.length>1){
       evidence+='<p class="notice">Several decisions or values changed. Rerun with one change at a time to check its contribution.</p>';
     }

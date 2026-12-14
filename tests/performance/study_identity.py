@@ -9,7 +9,11 @@ from pathlib import Path
 # An edit to the reviewed source list or its contents needs a fresh review.
 previous = "cc4bf8b0d4ea22fd968aae97ef7aa742d48b6cbf38e2403bc8ee896d3add06ff"
 before_keys = "25204cf82df5eb9f53f136461fd656bb54903be936fba8e0cfa2c29979804f93"
-current = "d81f3f45e2a1e4e5d434c2c923ab01146c51e2fb82e2c4e3a8604477555b1992"
+before_alignment = "d81f3f45e2a1e4e5d434c2c923ab01146c51e2fb82e2c4e3a8604477555b1992"
+current = "7d253b22800c6a6fdc8c0f2f9bd84d75877adade20988d3a1a95a459912829ef"
+earlier_reader = "4ba106756cf2111609b91da2c67d65b98d9e38ccb416a95331d2ff3e8349cb32"
+reader = "9e1ea2068c0cc45fd14b3f7ed053d3f594f7aebb8654075bb8be24593f03d00b"
+reader_sources = "common main parquet_guard precision readers units data_worker inspection".split()
 names = """
 centering common data_worker discrete inference linear main normal_cutoff
 options population precision readers reductions row_io scaled statistics_worker
@@ -29,7 +33,8 @@ def checksum(value):
 old_preparation = "94b03758b79e104e498f88953b6862a96a5cc143fad86f482d94729915702172"
 shared_labels = "1cc34b5f6268cdfc8176a6cc21c8de1585aa1d557731ad98e05bfedb4feb49a2"
 first_keys = "01d9bb0c9c863c4f8fd0493a5d50ada976e70c963ea89092cefcb65c3e0567ca"
-new_preparation = "009b76ddb9e7cbde4c9159549566111866fd25d0277ce73bef171f204193a118"
+prepared_keys = "009b76ddb9e7cbde4c9159549566111866fd25d0277ce73bef171f204193a118"
+new_preparation = "2940a3b6d4039d7a681bcd486f7a727c016f8efd8fcbd6c7171e4fa280bb53ef"
 preparation_sources = """
 common main parquet_guard precision readers units data_worker expressions
 grouping provenance reductions transforms
@@ -67,6 +72,10 @@ def inspect_preparation(name, sources):
     # Verify the actual exported graph as well as the receipt hashes.
     assert len(sources) == (2 if name == "B" else 1)
     assert not {"transform", "inputs"} & set(sources[0])
+    if name == "A":
+        assert not sources[0].get("implementation")
+    else:
+        assert sources[0]["implementation"] == reader
     if name == "B":
         step = sources[1]
         assert step["inputs"] == [0] and step["implementation"] == new_preparation
@@ -80,25 +89,33 @@ def preparation_binding(name, version):
     return checksum([[[0], recipe, checksum(schema), typed, version]])
 
 
+def reader_binding(name, version):
+    return checksum(["csv@1.0.0"] if name == "A" else [["csv", version]])
+
+
 def binding(name, recipe, old=False):
     identity = {"method": recipe["method"]}
     if name != "A":
         identity["implementation"] = previous if old else current
     out = {"method": checksum(identity), "recipe": checksum(recipe)}
+    out["parser"] = reader_binding(name, earlier_reader if old else reader)
     out["transform"] = preparation_binding(name, old_preparation if old else new_preparation)
     if name == "B":
         out["typed"] = assay_preparation()[-1]
     return out
 
 
-def transition(name, before, after, recipe, implementation, preparation):
-    assert implementation == current and preparation == new_preparation
+def transition(name, before, after, recipe, implementation, preparation, parser):
+    assert implementation == current and preparation == new_preparation and parser == reader
     assert recipe["method"] == methods[name]
     original = dict(recipe, method="linear@1.0.3") if name == "C" else recipe
     for hashes, expected in ((before, binding(name, original, True)), (after, binding(name, recipe))):
         assert all(hashes[key] == value for key, value in expected.items())
-    changed = {key for key in ("method", "recipe", "transform") if before[key] != after[key]}
-    assert changed == dict(A=set(), B={"method", "transform"}, C={"method", "recipe"})[name]
+    changed = {key for key in ("method", "recipe", "transform", "parser") if before[key] != after[key]}
+    assert (
+        changed
+        == dict(A=set(), B={"parser", "method", "transform"}, C={"parser", "method", "recipe"})[name]
+    )
     return changed
 
 
@@ -110,6 +127,9 @@ def source_files():
     transforms = [root / "workers" / (name + ".py") for name in preparation_sources] + [files[-1]]
     assert len(transforms) == len({f.name for f in transforms}) == 13
     assert checksum({f.name: checksum(f.read_bytes()) for f in transforms}) == new_preparation
+    readers = [root / "workers" / (name + ".py") for name in reader_sources] + [files[-1]]
+    assert len(readers) == len({f.name for f in readers}) == 9
+    assert checksum({f.name: checksum(f.read_bytes()) for f in readers}) == reader
     return root
 
 
@@ -147,8 +167,9 @@ def mac_layers(name, *, prior_keys=False):
     recipe = study_recipes()[name]
     old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
     expected = {**old, **binding(name, recipe)}
-    transition(name, old, expected, recipe, current, new_preparation)
+    transition(name, old, expected, recipe, current, new_preparation, reader)
     if prior_keys:
+        expected["parser"] = reader_binding(name, earlier_reader)
         expected["transform"] = preparation_binding(name, shared_labels)
         if name != "A":
             expected["method"] = checksum(dict(method=recipe["method"], implementation=before_keys))
@@ -162,7 +183,7 @@ def check():
     for name, recipe in study_recipes().items():
         old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
         expected = binding(name, recipe)
-        transition(name, old, expected, recipe, current, new_preparation)
+        transition(name, old, expected, recipe, current, new_preparation, reader)
         flawed = [
             (old, expected, old_preparation),
             (dict(old, transform="0" * 64), expected, new_preparation),
@@ -173,7 +194,11 @@ def check():
             assert (
                 earlier["transform"] == "ab9f9ab2b9933923c000761b7b447b0e0a73f4c9b6b5c7e8d883a6047d6d201e"
             )
-            assert {k for k, v in expected.items() if earlier[k] != v} == {"transform", "method"}
+            assert {k for k, v in expected.items() if earlier[k] != v} == {
+                "parser",
+                "transform",
+                "method",
+            }
             flawed.extend(
                 [
                     (old, earlier, new_preparation),
@@ -182,6 +207,7 @@ def check():
                         dict(expected, transform=preparation_binding("B", first_keys)),
                         new_preparation,
                     ),
+                    (old, expected, prepared_keys),
                     (old, expected, first_keys),
                     (old, expected, shared_labels),
                     (dict(old, typed="a" * 64), expected, new_preparation),
@@ -191,7 +217,7 @@ def check():
         for incorrect in flawed:
             left, right, version = incorrect
             try:
-                transition(name, left, right, recipe, current, version)
+                transition(name, left, right, recipe, current, version, reader)
             except AssertionError:
                 rejected += 1
             else:
@@ -199,21 +225,32 @@ def check():
         for tampered in [
             (dict(old, method="0" * 64), expected, recipe, current),
             (dict(old, recipe="1" * 64), expected, recipe, current),
+            (dict(old, parser="2" * 64), expected, recipe, current),
+            (old, dict(expected, parser="3" * 64), recipe, current),
             (old, dict(expected, method=expected["recipe"]), recipe, current),
             (old, dict(expected, recipe=expected["method"]), recipe, current),
             (old, expected, dict(recipe, missing="silent"), current),
             (old, expected, dict(recipe, method="retired"), current),
             (old, expected, recipe, previous),
             (old, expected, recipe, before_keys),
+            (old, expected, recipe, before_alignment),
         ]:
             try:
-                transition(name, *tampered, new_preparation)
+                transition(name, *tampered, new_preparation, reader)
             except AssertionError:
                 rejected += 1
             else:
                 raise AssertionError("Unexpected study method or recipe accepted")
-    assert rejected == 39
-    print("Analysis and preparation source sets, three study transitions and 39 counterexamples checked")
+        try:
+            transition(name, old, expected, recipe, current, new_preparation, earlier_reader)
+        except AssertionError:
+            rejected += 1
+        else:
+            raise AssertionError("Unexpected reader accepted")
+    assert rejected == 52
+    print(
+        "Reader, analysis and preparation source sets, three study transitions and 52 counterexamples checked"
+    )
 
 
 if __name__ == "__main__":

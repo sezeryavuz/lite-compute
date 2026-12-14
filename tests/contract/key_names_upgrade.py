@@ -16,7 +16,7 @@ from key_names import check_counts, named, profile, request
 from matching import link
 from playwright.sync_api import expect, sync_playwright
 from unit_labels_browser import fit, open_page
-from upgrade import again
+from upgrade import again, recheck_reader
 
 
 def make(c):
@@ -103,8 +103,7 @@ def check(host, code, v, old, original, repeated, prior, bundle):
     assert "reviewSampling" not in selected
     diff = c.get("/runs/" + original["id"] + "/compare?with=" + selected["id"])
     assert diff["reviewSampling"] and diff["before"]["estimate"] == 2 and diff["after"]["estimate"] == 2.5
-    fresh = again(c, selected)
-    assert fresh["verification"]["state"] == "exact match"
+    recheck_reader(c, v, selected)
     assert c.get("/runs/" + original["id"]) == dict(original, reviewSampling=True)
     return selected
 

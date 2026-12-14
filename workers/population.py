@@ -6,7 +6,7 @@ import json
 from collections import Counter, defaultdict
 from decimal import Decimal
 
-from common import canonical, fields, identifier, need, unit
+from common import canonical, fields, identifier, need, unit, unknown_unit
 from data_worker import sql_cols, string
 from options import (
     ASSOCIATIONS,
@@ -23,7 +23,7 @@ from options import (
 from precision import projected
 from readers import NUMBERS, censored, convert
 from row_io import BUFFER, line
-from tallies import Frequencies, Profile, level_text, unknown_unit
+from tallies import Frequencies, Profile, level_text
 from units import multiplicative
 
 

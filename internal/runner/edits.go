@@ -78,10 +78,20 @@ func validChanges(q Request, r *Result) bool {
 	if !slices.Equal(omitted, c.Skipped) || c.Changed > int64(left+right)+int64(min(left, right))*int64(len(allowed)) {
 		return false
 	}
-	_, usable := allowed[key]
+	col, usable := allowed[key]
+	// Both endpoints independently enforce exact key eligibility. Unknown
+	// or repeated values within a file are checked by the bounded worker.
+	unverified := q.Recipe["unsafeKey"] == true || col.Type == "float64" || col.Unit == "mixed"
+	for _, field := range []Column{col, others[key]} {
+		for _, reason := range field.NullReasons {
+			if reason == "left_censored" || reason == "right_censored" {
+				unverified = true
+			}
+		}
+	}
 	switch c.Alignment {
 	case "unique":
-		if key == "" || !usable || c.Key == nil || *c.Key != key {
+		if key == "" || !usable || unverified || c.Key == nil || *c.Key != key {
 			return false
 		}
 	case "ordinal":
@@ -92,8 +102,8 @@ func validChanges(q Request, r *Result) bool {
 		if key == "" || usable || c.Key != nil {
 			return false
 		}
-	case "non_unique":
-		if key == "" || !usable || c.Key != nil {
+	case "non_unique", "unverified":
+		if key == "" || !usable || unverified != (c.Alignment == "unverified") || c.Key != nil {
 			return false
 		}
 	default:

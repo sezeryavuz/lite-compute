@@ -3,7 +3,7 @@
 
 from collections import Counter, defaultdict
 
-from common import MIB, canonical, need, unit
+from common import MIB, canonical, identified_unit, need, unit
 
 
 def level_text(value):
@@ -23,16 +23,6 @@ def declared(cols, key):
     if c["type"] == "bool":
         return ["false", "true"]
     return c.get("levels", [])
-
-
-def unknown_unit(ident, column):
-    unknown = ident + " IS NULL"
-    if column["type"] in ("text", "id", "category", "ordered"):
-        # Match Python's whitespace-only test without trimming or
-        # normalizing any nonblank ID. The column is positional and
-        # the bounded pattern is constant, independent of the data.
-        unknown += " OR regexp_full_match(" + ident + r", '[\x09-\x0d\x1c-\x20\x{85}\p{Z}]*')"
-    return unknown
 
 
 class Profile:
@@ -81,8 +71,7 @@ class Profile:
         # Count distinct keys in the spillable engine. Units represented in
         # several groups count once in the total and once within each group.
         def keys(grouped):
-            field = names[self.key]
-            f = "CASE WHEN " + unknown_unit(field, self.key_column) + " THEN NULL ELSE " + field + " END"
+            f = identified_unit(names[self.key], self.key_column)
             g = names[self.group] if grouped else "NULL"
             sql = (
                 "SELECT "

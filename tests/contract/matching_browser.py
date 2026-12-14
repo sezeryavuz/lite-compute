@@ -6,7 +6,9 @@ from pathlib import Path
 
 from ancestry import rows
 from client import Client, service
-from matching import unknown, visits
+from formats import col
+from interface import Checked
+from matching import decimal_cast, unknown, visits
 from playwright.sync_api import expect, sync_playwright
 from unit_labels_browser import fit, open_page
 
@@ -31,6 +33,55 @@ def stop(page):
     expect(page.locator("#alert")).to_be_focused()
     expect(page.locator("#derive")).to_have_count(0)
     fit(page)
+
+
+def comparison(browser, folder):
+    recipe = dict(
+        method="profile@1.0.1", columns=["subject"], design=dict(kind="unknown", unitKey="subject")
+    )
+    with service(folder) as (host, code, _):
+        c = Checked(host, code)
+        series = []
+        for kind, keys in [("id", [" ", " "]), ("float64", [2**53 + 1, 2**53])]:
+            d = c.dataset("Comparison " + kind)
+            name = col("subject", kind, **({} if kind == "id" else dict(unit="1")))
+            spec = dict(format="csv", columns=[name, col("label", "text")], floatReview=kind == "float64")
+            results = []
+            for i, k in enumerate(keys):
+                raw = ("subject,label\n" + str(k) + "," + ("R" if i else "L") + "\n").encode()
+                v = c.upload(d, raw, spec)
+                if kind == "float64":
+                    v = c.transform(v, [decimal_cast])
+                results.append(c.fit(v, recipe))
+            detail = c.get("/runs/" + results[0]["id"] + "/compare?with=" + results[1]["id"])
+            assert detail["rowChanges"]["alignment"] == ("non_unique" if kind == "id" else "unverified")
+            series.append((kind, results[0]["id"], detail["basis"]))
+    for width in (320, 1180):
+        for kind, first, basis in series:
+            # Each isolated browser needs its own one-time owner code.
+            with service(folder, False) as (host, code, _):
+                page, errors = open_page(browser, host, code, width, "Comparison " + kind)
+                el = lambda name: page.locator("#" + name)
+                el("run0").press("Enter")
+                if kind == "id":
+                    expect(page.locator("main")).to_contain_text(
+                        "0 distinct units · 0 repeated · 1 unidentified"
+                    )
+                    expect(page.locator("main")).to_contain_text(
+                        "Missing and blank keys count as unidentified"
+                    )
+                el("compareRuns").press("Enter")
+                el("reference").select_option(first)
+                el("checkDifference").press("Enter")
+                box = el("difference")
+                expect(box).to_contain_text("Position 1", timeout=20000)
+                message = box.inner_text()
+                assert message.count(basis) == 1 and message.index(basis) < message.index("Position 1")
+                assert "positions only" in message and "matched by" not in message
+                fit(page)
+                assert not errors
+                page.close()
+        print("Blank ID and recast adjacent integers identified as positional comparisons at", width)
 
 
 def journey(browser, folder, width):
@@ -76,5 +127,6 @@ if __name__ == "__main__":
         try:
             for width in (320, 1180):
                 journey(browser, Path(tmp) / str(width), width)
+            comparison(browser, Path(tmp) / "comparison")
         finally:
             browser.close()

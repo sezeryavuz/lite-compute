@@ -14,7 +14,7 @@ from interface import Checked
 from playwright.sync_api import expect, sync_playwright
 from unit_labels import check, keep, original, request, source
 from unit_labels_browser import convert, fit, open_page
-from upgrade import again
+from upgrade import again, recheck_reader
 
 
 def withheld(response):
@@ -112,7 +112,7 @@ def journey(library, older, current):
         assert replacement["table"]["typed"] == repaired["table"]["typed"]
         new = c.fit(repaired, request)
         close(total(new), 26.42)
-        assert again(c, new)["verification"]["state"] == "exact match"
+        recheck_reader(c, v, new)
         change = checked.get(rp + "/compare?with=" + new["id"])
         assert change["reviewUnits"] and change["lineage"][0][-1]["reviewUnits"]
         assert (

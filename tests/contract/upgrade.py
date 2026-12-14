@@ -54,6 +54,37 @@ def again(c, r):
     return c.wait(c.post(path, match=header["ETag"]))
 
 
+def recheck_reader(c, original, run):
+    """Only the CSV reader and disclosure of input reconstruction may change."""
+    from client import sha
+    from stages import versions
+
+    current = versions()
+    saved = original["table"]["quality"]["implementation"]
+    assert saved != current["parser"]
+
+    def binding(reader):
+        return sha(json.dumps([["csv", reader]], separators=(",", ":")).encode())
+
+    before = run["result"]["hashes"]
+    assert len(before) == 27 and before["parser"] == binding(saved)
+    fresh = again(c, run)
+    report = fresh["verification"]
+    assert report["cache"] is False and report["state"] == "different"
+    assert report["first"] == "parser" and report["differences"] == ["parser", "environment"], report[
+        "differences"
+    ]
+    assert fresh["environment"] == dict(run["environment"], recomputedInputs=True)
+    assert fresh["result"]["hashes"] == dict(before, parser=binding(current["parser"]))
+    assert fresh["result"]["estimates"] == run["result"]["estimates"]
+    assert c.get("/runs/" + run["id"]) == run
+    same = again(c, fresh)
+    assert same["verification"]["state"] == "exact match" and same["verification"]["cache"] is False
+    assert same["result"]["hashes"] == fresh["result"]["hashes"]
+    print("Prior CSV binding, parser first, 26 other digests intact, then exact reconstruction")
+    return fresh
+
+
 def check(c, runs, versions, *, review=False):
     for v in versions:
         assert c.get("/versions/" + v["id"]) == v

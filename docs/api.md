@@ -322,9 +322,22 @@ at the same position. It cannot establish whether a record was corrected.
 When typed digests differ within compatible file families, `rowChanges`
 compares the full inputs. The exact reader compares source positions.
 The ordinary reader attempts the same declared sampling key only when
-both definitions agree and each side is complete and unique. Otherwise
-`alignment` explains the positional comparison. A reused position could
-belong to a different observation.
+both definitions agree and each side is complete, unique and exact.
+The `alignment` field explains the evidence.
+
+| Value | Basis for comparison |
+| --- | --- |
+| `unique` | Matched by the named key. Compare both source positions on each edit |
+| `ordinal` | No shared key chosen. Compare positions only |
+| `non_unique` | A key is missing, blank or repeated |
+| `incompatible` | The two key definitions differ |
+| `unverified` | The key may have been rounded, uses mixed units or a censoring convention, or belongs to a flagged preparation |
+
+Only `unique` can establish a movement across positions. Every other
+mode compares positions. The same position can refer to different
+observations. Inspect the records before describing a correction. The
+[matching rules](#matching-records-across-files-and-visits) explain why
+a decimal cast alone cannot establish identity.
 
 * `changed` counts each addition, removal and move once and each changed
   cell in a matched pair once. A row that moved and has two new values

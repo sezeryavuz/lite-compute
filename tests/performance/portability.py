@@ -139,7 +139,7 @@ def audit(name, past, current):
     inspect_preparation(name, plan["sources"])
     recipe = plan["recipe"]
     impl = env["implementations"]
-    expected = transition(name, h, g, recipe, impl["analysis"], impl["transform"])
+    expected = transition(name, h, g, recipe, impl["analysis"], impl["transform"], impl["parser"])
     numerical = set() if name == "A" else {"core", "summary", "estimates", "diagnostics"}
     assert expected <= changed <= expected | numerical, (name, expected, changed)
     estimates = Differences()

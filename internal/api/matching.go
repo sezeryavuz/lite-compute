@@ -194,9 +194,14 @@ type preparationReview struct {
 	ReviewKeys  bool `json:"reviewKeys,omitzero"`
 }
 
+func (g graph) matchingHistory() (preparationReview, roundedFields) {
+	rounded, ok := g.keyState()
+	return preparationReview{ReviewUnits: g.checkLabels() != nil, ReviewKeys: !ok}, rounded
+}
+
 func (g graph) review() preparationReview {
-	_, ok := g.keyState()
-	return preparationReview{ReviewUnits: g.checkLabels() != nil, ReviewKeys: !ok}
+	review, _ := g.matchingHistory()
+	return review
 }
 
 func (h preparationReview) fault() *Fault {

@@ -362,3 +362,29 @@ It tests 21 alterations, including moving the client reports between jobs,
 forging a target, substituting a container result and omitting a trace.
 Job numbers link the reduced records to their public source logs.
 The checks cannot authenticate an unsigned observation.
+
+### Identifying changes in the reader
+
+The comparison fix shares reader code with import, preparation and
+analysis. Reconstruct the three implementation IDs before running a
+transfer with `python3 -IB tests/performance/study_identity.py`. The
+script builds each hash from the source bytes and the runtime lock.
+For the exact Motion file, the parser hash covers the list containing
+only `csv@1.0.0`. For Assay and Factorial it covers the list containing
+one pair of `csv` and the new reader ID. The script rejects 52 changes
+including substitution of the earlier parser and a recast study key's
+preparation implementation.
+
+The [upgrade helper](../../tests/contract/upgrade.py) independently
+derives the old and current CSV hashes for one-source studies. With
+an earlier imported table and a new calculation, it expects `parser`
+as the first difference and `environment` as the only other differing
+layer. It checks all 26 other digests and the entire estimate object.
+The next no-cache replay of the reconstructed result must match exactly.
+An older table and the original calculation remain intact.
+
+Run `key_names_upgrade.py` and `matching_upgrade.py` in
+[the contract directory](../../tests/contract) with the executable at
+`931f417` followed by the new executable. For `unit_labels_upgrade.py`
+use `c98e63b` first. These three tests need a local browser and use
+separate disposable libraries.

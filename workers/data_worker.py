@@ -14,8 +14,8 @@ from decimal import Decimal
 import inspection
 import precision
 import provenance
-from common import MIB, Reject, canonical, digest, exact_bits, need
-from readers import MISSING, convert, records, schema_check
+from common import MIB, Reject, canonical, digest, exact_bits, identified_unit, need, unit
+from readers import MISSING, censored, convert, records, schema_check
 
 TYPES = {
     "int64": "BIGINT",
@@ -366,11 +366,23 @@ def compare(q, db, source, right):
     if key and key not in shared:
         key = None
         alignment = "incompatible"
+    if key and (
+        q["recipe"].get("unsafeKey")
+        or a[key]["type"] == "float64"
+        or unit(a[key]) == "mixed"
+        or censored(a[key])
+        or censored(b[key])
+    ):
+        key = None
+        alignment = "unverified"
     if key:
         alignment = "unique"
         for col, path in [(left[key], source), (rhs[key], right)]:
             if not db.execute(
-                "SELECT count(*)=count(DISTINCT " + col + ") FROM read_parquet(?)", [path]
+                "SELECT count(*)=count(DISTINCT "
+                + identified_unit(col, a[key])
+                + ") FROM read_parquet(?)",
+                [path],
             ).fetchone()[0]:
                 key = None
                 alignment = "non_unique"

@@ -109,6 +109,17 @@ Run the [synthetic checks](../../tests/contract/interpretation.py) with
 python3 -B tests/contract/interpretation.py ./litecompute
 ```
 
+## Which fields identify the same observation?
+
+When two files use the same sampling key, a unique value in each one
+can still be ambiguous across files. Choose an ID or another exact
+field. Review leading zeros, [blank keys](population.md#present-text-and-unknown-identities)
+and changes of type. The [run comparison](../api.md#matching-records-across-files-and-visits)
+checks both input histories. When the key cannot identify a record,
+**Position 1** in a comparison means the first row in each version.
+Reordering rows could change both the measurement and the participant
+at that position.
+
 ## Read flat text safely
 
 For CSV, TSV and JSONL use UTF-8 with LF or CRLF line endings. Quote

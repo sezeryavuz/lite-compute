@@ -20,6 +20,37 @@ func TestEditReport(t *testing.T) {
 	if !valid(good) {
 		t.Fatal("refused edit")
 	}
+	unverified, _ := makeResult()
+	unverified.Estimates["alignment"], unverified.Estimates["key"] = "unverified", nil
+	nonUnique, _ := makeResult()
+	nonUnique.Estimates["alignment"], nonUnique.Estimates["key"] = "non_unique", nil
+	if valid(unverified) || !valid(nonUnique) {
+		t.Fatal("unverified requires a reason apart from completeness and uniqueness")
+	}
+	for _, cause := range []string{"ancestor", "binary64", "mixed", "left", "right"} {
+		left, right := table, table
+		left.Columns = append([]Column(nil), table.Columns...)
+		right.Columns = append([]Column(nil), table.Columns...)
+		q.Schema, q.Right = left, &right
+		switch cause {
+		case "ancestor":
+			q.Recipe["unsafeKey"] = true
+		case "binary64":
+			left.Columns[0].Type, right.Columns[0].Type = "float64", "float64"
+		case "mixed":
+			left.Columns[0].Unit, right.Columns[0].Unit = "mixed", "mixed"
+			left.Columns[0].Type, right.Columns[0].Type = "int64", "int64"
+		case "left":
+			left.Columns[0].NullReasons = map[string]string{"ND": "left_censored"}
+		case "right":
+			right.Columns[0].NullReasons = map[string]string{"ND": "right_censored"}
+		}
+		if valid(good) || valid(nonUnique) || !valid(unverified) {
+			t.Fatal("incorrect key proof", cause)
+		}
+		delete(q.Recipe, "unsafeKey")
+	}
+	q.Schema, q.Right = table, &table
 	cell["before"] = strings.Repeat("Ø", 256)
 	cell["beforeClipped"] = true
 	if !valid(good) {

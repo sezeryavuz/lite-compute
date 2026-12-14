@@ -3,6 +3,7 @@
 
 from client import lab
 from formats import col
+from matching import decimal_cast
 
 BASE = [(f"{i:03}", i, "A") for i in range(1, 6)]
 CHANGED = [("003", 30, "A"), ("002", 2, "A"), ("001", 1, "A"), ("004", 4, "A"), ("006", 6, "A")]
@@ -54,6 +55,16 @@ def study(c):
     assert different["key"] is None and different["alignment"] == "incompatible"
     assert different["skipped"] == [dict(column="sample", reason="type"), dict(column="y", reason="unit")]
     assert different["changed"] == 5 and all(e["column"] == "note" for e in different["edits"])
+    # Anonymous observations cannot be paired across files, even if the
+    # same blank occurs exactly once. Compare records at their positions.
+    for blank in ("", "  ", "\t", "\u2003", "\u00a0"):
+        previous = fit([(blank, 1, "A"), ("S", 2, "A")])
+        current = fit([("S", 2, "A"), (blank, 5, "A")])
+        diff = compare(previous, current)
+        assert diff["alignment"] == "non_unique" and diff["key"] is None
+        assert diff["changed"] == 4 and all(e["record"] == e["otherRecord"] for e in diff["edits"])
+    real = compare(fit([("1", 1, "A"), (" 1", 2, "A")]), fit([(" 1", 2, "A"), ("1", 1, "A")]))
+    assert real["alignment"] == "unique" and real["changed"] == 2
     # A Unicode prefix can hide the meaningful suffix. Compare the full value.
     prefix = "Ω" * 300
     past = fit([("001", 1, prefix + "L"), *BASE[1:]])
@@ -77,6 +88,44 @@ def study(c):
     )
 
 
+def numeric(c):
+    d = c.dataset("Adjacent specimen identifiers")
+
+    def pair(kind):
+        fields = [col("subject", kind, unit="1"), col("note", "text")]
+        return [
+            c.upload(
+                d,
+                f"subject,note\n{key},{value}\n".encode(),
+                dict(format="csv", columns=fields, floatReview=kind == "float64"),
+            )
+            for key, value in [(2**53 + 1, "U"), (2**53, "W")]
+        ]
+
+    def compare(left, right):
+        profile = dict(
+            method="profile@1.0.1", columns=["subject"], design=dict(kind="unknown", unitKey="subject")
+        )
+        a, b = [c.fit(v, profile) for v in (left, right)]
+        return c.get("/runs/" + a["id"] + "/compare?with=" + b["id"])
+
+    rounded = pair("float64")
+    cast = [c.transform(v, [decimal_cast]) for v in rounded]
+    exact = pair("decimal")
+    for a, b in (rounded, cast, [exact[0], cast[1]], [cast[0], exact[1]]):
+        result = compare(a, b)
+        diff = result["rowChanges"]
+        assert diff["alignment"] == "unverified" and diff["key"] is None
+        assert "positions only" in result["basis"]
+        assert all(e["record"] == e["otherRecord"] for e in diff["edits"])
+        assert diff["changed"] == (2 if a is exact[0] else 1)
+    diff = compare(*exact)["rowChanges"]
+    assert diff["alignment"] == "unique" and diff["changed"] == 2
+    assert [e["operation"] for e in diff["edits"]] == ["removed", "added"]
+    print("Rounded, recast, one-sided and two exact comparison keys checked")
+
+
 if __name__ == "__main__":
     with lab() as c:
         study(c)
+        numeric(c)
