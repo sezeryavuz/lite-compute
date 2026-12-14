@@ -3,21 +3,21 @@
 
 // These comparisons read the stored estimates. They never re-form a family
 // or recompute a statistic from a sample of the displayed observations.
-function summaryComparison(diff){
+function comparableSummaries(diff,filtered,fixed=[]){
   const {methods,recipes,counts,schemas,differences}=diff;
   if(![methods,recipes,counts,schemas].every(v=>Array.isArray(v)&&v.length===2)||
       methods[0]!==methods[1]||recipes.some((r,i)=>r.method!==methods[i])||
       canonicalJSON(schemas[0])!==canonicalJSON(schemas[1])||
       diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||diff.reviewSpread)
-    return "";
-  const grouped=["moments@1.0.0","describe@1.0.2"].includes(methods[0]);
-  if(!grouped&&!["holm@1.0.0","bh@1.0.1"].includes(methods[0]))return "";
+    return false;
+  const grouped=filtered.includes(methods[0]);
+  if(!grouped&&!fixed.includes(methods[0]))return false;
   const allowed=new Set(["raw","sourceValues","typed","core","estimates","summary","diagnostics","warnings"]);
   if(grouped){
     for(const k of ["predicate","missing","selected","used","counts","exclusions","recipe"])allowed.add(k);
     if(changedIntent(recipes))allowed.add("uncertainty");
   }
-  if(differences.some(key=>!allowed.has(key)))return "";
+  if(differences.some(key=>!allowed.has(key)))return false;
   const settings=recipes.map(r=>{
     const copy={...r};
     if(grouped){
@@ -27,8 +27,13 @@ function summaryComparison(diff){
     }
     return canonicalJSON(copy);
   });
-  if(settings[0]!==settings[1])return "";
-  return grouped?groupSummary(diff):familySummary(diff);
+  return settings[0]===settings[1];
+}
+
+function summaryComparison(diff){
+  const grouped=["moments@1.0.0","describe@1.0.2"];
+  if(!comparableSummaries(diff,grouped,["holm@1.0.0","bh@1.0.1"]))return "";
+  return grouped.includes(diff.methods[0])?groupSummary(diff):familySummary(diff);
 }
 
 function groupSummary({before,after,recipes,counts}){

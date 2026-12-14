@@ -420,10 +420,11 @@ async function result(r,d,v,fresh=false){
   const outcome=inputHold?preparationNotice(r,v):historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
     match&&!held&&!levelHold?'<p class="'+(match.state==="exact match"&&!match.environmentChanged?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
+  const comparisonTables=[];
   let change="",comparison;
   if(previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
     comparison=await get("/runs/"+previous.id+"/compare?with="+r.id);
-    change=explainDifference(comparison);
+    change=explainDifference(comparison,comparisonTables);
   }
   const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
   const available=selectedMethods.has(r.recipe.method);
@@ -458,7 +459,7 @@ async function result(r,d,v,fresh=false){
   const openRecord=attachObservations(v,r);
   attachDiagnosticOverview(r,openRecord);
   attachAssociation(r);
-  attachCountTables(r);
+  attachCountTables([...countTables(e,r.recipe),...comparisonTables]);
   attachCoefficientFocus(e);
   bind("#compareRuns",()=>selectReference(r));
   bind("#reopen",()=>versions(d));

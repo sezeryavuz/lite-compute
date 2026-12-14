@@ -23,7 +23,12 @@ def table(box, name):
 def pairs(page, data, before, after):
     enter(page, "Library")
     enter(page, data)
-    enter(page, "Inspect " + after["id"][:8])
+    action = "Inspect " + after["id"][:8]
+    # Seven saved runs put the earliest case on the next history page.
+    expect(page.locator("#run0")).to_be_visible()
+    if not page.get_by_role("button", name=action, exact=True).count():
+        page.locator("#runsNext").press("Enter")
+    enter(page, action)
     enter(page, "Compare runs")
     page.locator("#reference").select_option(before["id"])
     enter(page, "Compare with current")

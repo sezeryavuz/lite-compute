@@ -93,8 +93,7 @@ function countResults(e,recipe){
   return countTables(e,recipe).map(countSection).join("");
 }
 
-function attachCountTables(run){
-  const tables=countTables(run.result.estimates,run.recipe);
+function attachCountTables(tables){
   for(const spec of tables){
     const el=suffix=>$("#"+spec.id+suffix);
     if(!el("View"))continue;

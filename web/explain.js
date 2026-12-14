@@ -158,7 +158,10 @@ function choiceComparison(diff){
   const variance=new Map([["welch","Welch"],["student","Pooled variance"],
     ["linear","Classical"],["hc3","HC3"],["welch_anova","Welch"],["anova","Pooled variance"]]);
   if(kind(left)!==kind(right))add("Variance assumption",variance.get(kind(left)),variance.get(kind(right)));
-  add("Direction",diff.before.direction,diff.after.direction);
+  add("Direction",reviewText(diff.before.direction),reviewText(diff.after.direction));
+  add("Event",reviewText(left.event),reviewText(right.event));
+  if(kind(left)==="fisher"&&kind(right)==="fisher")
+    add("Other outcome",reviewText(diff.before.reference),reviewText(diff.after.reference));
   add("Hypothesis family",reviewText(left.family),reviewText(right.family));
   add("Dependence assumption",left.dependence,right.dependence);
   if(["describe","moments"].includes(kind(left))&&kind(left)===kind(right)){
@@ -367,7 +370,7 @@ function replayReview(report){
   }
   return panel(text);
 }
-function explainDifference(diff){
+function explainDifference(diff,tables=[]){
   const {before,after,differences:layers,first}=diff;
   const has=key=>layers.includes(key);
   const intentOnly=has("uncertainty")&&changedIntent(diff.recipes);
@@ -380,6 +383,7 @@ function explainDifference(diff){
   const incompatible=diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||diff.reviewSpread||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
     (has("uncertainty")&&!intentOnly)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
+  const countMethod=["profile","frequency","wilson","chi_square","fisher"].includes(diff.recipes[0].method.split("@")[0]);
   const point=["norm","dot"].includes(diff.recipes[0].method.split("@")[0])?"value":"estimate";
   const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
   const changes=edits.length?edits:bytesOnly?diff.sampleEdits:[];
@@ -433,7 +437,7 @@ function explainDifference(diff){
     evidence+=lineDifference(before,after,has("used"));
     if(before.slope.value!==after.slope.value||before.intercept.value!==after.intercept.value)
       evidence+='<div class="fitChange"></div>';
-  }else if(has("estimates")&&typeof before[point]==="number"&&typeof after[point]==="number"){
+  }else if(!countMethod&&has("estimates")&&typeof before[point]==="number"&&typeof after[point]==="number"){
     const a=before[point],b=after[point],unit=after.unit&&after.unit!=="1"?" "+esc(after.unit):"";
     if(a===b)evidence+='<p>Estimate stayed at '+fmt(a)+unit+'.</p>';
     else if(fmt(a)===fmt(b))evidence+='<p>Estimate changed from '+esc(a)+' to '+esc(b)+unit+'. The two values round to the same value at display precision.</p>';
@@ -441,6 +445,8 @@ function explainDifference(diff){
   }
   if(!incompatible&&(has("estimates")||has("typed")||has("used"))){
     const method=diff.recipes[0].method.split("@")[0];
+    if(countMethod)
+      evidence+=pairedCounts(diff,tables)||'<p class="notice">Inspect the two counting rules and results separately. The saved counts or definitions prevent a direct comparison.</p>';
     if(["welch","student"].includes(method))evidence+=compareContrast(before,after,diff.recipes[0]);
     if(["linear","hc3"].includes(method))evidence+=compareFit(before,after);
     if(["moments","describe","bh","holm"].includes(method))
@@ -486,7 +492,9 @@ async function selectReference(r,offset=0){
     const id=reference.value;
     const diff=await get("/runs/"+id+"/compare?with="+r.id);
     if(!target.isConnected||reference.value!==id)return;
-    target.innerHTML=explainDifference(diff);
+    const tables=[];
+    target.innerHTML=explainDifference(diff,tables);
+    attachCountTables(tables);
     attachFitComparison(target,diff);
     target.scrollIntoView({block:"nearest"});
   });
