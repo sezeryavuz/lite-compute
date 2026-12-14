@@ -673,6 +673,10 @@ def check_admin(directory):
 # A current-to-current update and an older format migration have
 # different invariants. Never infer which one to check from a test result.
 unchanged_schema = {
+    "06b8831": (
+        "aae2e8aa02b98ad15bb1598fba00647e01822b25b1ad58f7355f2522629c23e2",
+        "a888edc4c0a01b88cda99b88da6f768b63468bf5aa0ec2a694a1c07719a12960",
+    ),
     "5cd8243": (
         "836cc81a73754003d2dba1c5549ae091f60b3f4da0f5a4b75559eafa803eb239",
         "aae2e8aa02b98ad15bb1598fba00647e01822b25b1ad58f7355f2522629c23e2",
@@ -699,6 +703,16 @@ unchanged_schema = {
 # Pair the transfer and rollback observations with the numerical cores
 # checked in a separate timed study on this target.
 def guest_receipts(directory):
+    check_guest(
+        directory,
+        "06b8831",
+        {
+            "browser-current": "fa10b2bc5e00992329efdab89dad78012c643dfdd5837f2214a50bcbc389790b",
+            "browser-upgrade": "5c5aa6959adeb9010d446602c1e5e1d9bed909e7e83a898333005074fdcc5942",
+            "hosted": "9361331de7c57a91ebc585aab342d510e28945c5df0c339c8d3044718d064090",
+            "hosted-current": "f85ea2077423e42409e302f82d232a42004bb02fba884d23a6d8208fe3aeda88",
+        },
+    )
     check_guest(
         directory,
         "5cd8243",
@@ -788,26 +802,45 @@ same_implementation_pairs = {
 }
 
 
+# Only direct copies and conversions change. Match the serialized implementation
+# difference in the preparation study, and the environment on all three runs.
+preparation_pairs = {
+    unchanged_schema["06b8831"]: (
+        "5cd82433b4cb29a7850dba7eaaffa7173e0f55e5",
+        "06b88314580e01d53b50bef65be5450a18350af2",
+    ),
+}
+
+
 def confirm_workers():
     if subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() != b"false":
         return
-    for previous, current in same_implementation_pairs.values():
-        subprocess.run(
-            [
-                "git",
-                "diff",
-                "--quiet",
-                "--no-ext-diff",
-                previous,
-                current,
-                "--",
-                "workers",
-                "internal/exact",
-                "packaging/runtime.lock.json",
-                "internal/runner/implementation.go",
-            ],
-            check=True,
-        )
+    scopes = (
+        "workers",
+        "internal/exact",
+        "packaging/runtime.lock.json",
+        "internal/runner/implementation.go",
+    )
+    assert not same_implementation_pairs.keys() & preparation_pairs.keys()
+    for group, expected in (
+        (same_implementation_pairs, []),
+        (preparation_pairs, [b"workers/transforms.py"]),
+    ):
+        for previous, current in group.values():
+            paths = subprocess.check_output(
+                [
+                    "git",
+                    "diff",
+                    "--name-only",
+                    "--no-ext-diff",
+                    "--no-renames",
+                    previous,
+                    current,
+                    "--",
+                    *scopes,
+                ]
+            )
+            assert paths.splitlines() == expected
 
 
 def same_format_trial(rows, images):
@@ -816,7 +849,11 @@ def same_format_trial(rows, images):
     assert set(rows[8]) == {"migration"}
     browser_records.retained_format(rows[8]["migration"])
     assert set(rows[11]) == {"migrationReplays"}
-    check_layers(rows[11]["migrationReplays"], same_implementation=images in same_implementation_pairs)
+    check_layers(
+        rows[11]["migrationReplays"],
+        same_implementation=images in same_implementation_pairs,
+        preparation_only=images in preparation_pairs,
+    )
     # Boundaries run on the new image, after checking the source records.
     runner_stages(rows[1:3] + rows[12:14] + rows[3:8] + rows[9:11] + rows[14:])
     assert rows[3].keys() == {"overload"} and rows[12].keys() == {"boundaries"}
@@ -850,8 +887,18 @@ def pair_faults(rows, images):
         lambda r: r.pop(13),
         lambda r: r.insert(4, r[4]),
     ]
-    if images in same_implementation_pairs:
-        # A one-item list cannot be reversed and an empty list has no last item.
+    if images in preparation_pairs:
+        changes.append(
+            lambda r: r[11]["migrationReplays"]["B"].update(
+                changedImplementations=[],
+                retained=27,
+                first="environment",
+                differences=["environment"],
+            )
+        )
+        changes.append(lambda r: r[11]["migrationReplays"]["B"]["differences"].reverse())
+    if images in same_implementation_pairs or images in preparation_pairs:
+        # These cases have no changed implementations on C.
         changes.append(lambda r: r[11]["migrationReplays"]["B"]["differences"].insert(0, "method"))
         changes.append(
             lambda r: r[11]["migrationReplays"]["C"]["changedImplementations"].append("parser")
@@ -947,7 +994,7 @@ if __name__ == "__main__":
     assert current["HP6 small service"][0] in observed
     assert current["HP5 physical reserve"][0] == check_reserve(Path("docs/evidence"))
     assert verify_pair(Path("docs/evidence"), administration) in observed
-    assert verify_pair(Path("docs/evidence"), administration, annotations=True) == "06b8831"
+    assert verify_pair(Path("docs/evidence"), administration, annotations=True) in observed
     assert current["One GiB administration"][0] in check_admin(Path("docs/evidence"))
     for area in (
         "Motion and exact summaries",

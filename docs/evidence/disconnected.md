@@ -1735,3 +1735,52 @@ backups were 140,398,726 bytes in 0.662 s and 101,677,068 bytes in
 20 duplicate submissions. The slower acknowledgment took 6.13 ms and
 the job stopped within 8.85 ms. Both trials checked the row, width
 and cell boundaries and revalidated four jobs on restart.
+
+## Recovering after a change to field annotations
+
+The [first corrected build](rebuild.md#offline-builds-with-field-annotations)
+at `06b8831` ran in the same Linux arm64 guest with only loopback
+and an empty swap list. The service had one CPU and 1 GiB including
+workers. We repeated both single-build trials and both upgrades from
+`5cd8243`. Intervals are seconds. Recovery covers the interruption
+and first replacement. Update covers the second replacement.
+
+| Trial | Ready | Recovery | Update | Rollback | Peak service bytes | Browser study / replay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-06b8831.jsonl) | 0.622 | 0.949 | 2.016 | 1.958 | 220,618,752 | — |
+| [REST upgrade](hosted-06b8831.jsonl) | 0.616 | 0.802 | 2.116 | 2.085 | 229,715,968 | — |
+| [Chromium](browser-current-06b8831.jsonl) | 0.690 | — | 0.779 | 0.760 | 178,659,328 | 11.577 / 11.102 |
+| [Chromium upgrade](browser-upgrade-06b8831.jsonl) | 0.767 | — | 0.806 | 0.986 | 179,077,120 | 11.556 / 10.915 |
+
+No migration was needed. The REST update kept all 27 result hashes
+on Motion and Factorial, and 26 on Assay. Only the preparation
+implementation changed in Assay. The recorded estimates matched.
+All three changed execution environments, and a second run on the
+updated build matched exactly. Replaying on the restored original
+also matched. See [which records need review](../api.md#reviewing-copied-fields-and-time-offsets)
+before reusing a direct copy or timestamp conversion.
+
+In the single-build trial, REST answers took 0.058, 2.645 and 4.767 s
+for Motion, Assay and Factorial. The corresponding browser results
+appeared in 0.802, 3.326 and 5.602 s per study. Chromium 159.0.8154.58
+and the client ran outside the service budget. Their peak RSS across
+the visits was 1,081,745,408 bytes.
+
+The service meter recorded 6,620 samples over 194.157 s across
+14 lifetimes, excluding downtime. The service used 161.366 CPU s
+during these windows, plus 0.856 s before sampling. Time-weighted
+memory averaged 86,352,323 bytes. One worker reached 193,847,296
+bytes RSS. The tracked files peaked at 187,420,672 bytes, with
+separate peaks of 26,116,096 for scratch, 19,857,408 for staging and
+57,344 for the journal. The single-build trial ended with 160,326,709
+saved bytes and zero reserved, scratch and staging bytes. The two REST
+backups were 140,398,726 and 101,677,068 bytes in 0.674 and 0.561 s.
+
+Both REST trials exercised 125,000 design rows, rejection of 125,001,
+the 128-column input, the 32-column design, the 16-column matrix,
+150,000 vector rows and the 1,000,000-cell boundary. With one active
+job and four waiting, 20 duplicate requests in each trial produced
+one job per key. The slower cancellation acknowledgment took 7.76 ms
+and the job stopped within 11.20 ms. Four waiting jobs were revalidated
+after interruption. These are local tests. They do not measure hosted
+capacity, downtime or network traffic.
