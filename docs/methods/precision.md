@@ -53,6 +53,25 @@ passed. The [two-build test](../../tests/contract/offset_upgrade.py)
 also verified the old export, three new values, a fresh replay and
 keyboard review at a width of 320 pixels.
 
+## Read a tail below the normal binary64 range
+
+Try standard normal survival at 40 and 40.0000001. Both direct
+probabilities fall below the normal binary64 range. Rounding the natural
+logarithms to seven significant digits shows −804.6084 for both. In
+[the browser test](../../tests/contract/digits_browser.py), the first
+value is compared to an R calculation. The difference is also checked
+using the normal tail bound. For a positive argument x the magnitude of
+the derivative of the log survival function is the ratio of density to
+survival. It lies between x and x + 1/x. Integrating these bounds across
+the two inputs gives a drop slightly larger than 0.000004.
+
+The result table now displays the stored logarithms at round-trip
+precision. It does the same when an [association test](centering.md#beyond-a-finite-squared-statistic)
+has no representable test statistic or ordinary p-value. A logarithm of
+a small positive number is distinct from an exact boundary zero. Extra
+printed digits describe the numerical result. They cannot improve the
+precision of the original observations.
+
 ## Small degrees of freedom
 
 For F with degrees of freedom 2a and 2b, transform x to z = ax/(ax+b).

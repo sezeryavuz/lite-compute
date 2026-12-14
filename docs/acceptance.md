@@ -7,6 +7,18 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| First keyboard rerun with the flag change | 68c20a7 | failed | `choices_browser` exceeded its 20 s wait for the first Welch heading on a shared macOS machine. No verification of the second run in that trial. |
+| Exploratory exclusion by keyboard | 68c20a7 | passed | Original `choices_browser` repeated on macOS, same timeouts. The filter and exploratory flag were the only recipe changes. Eight selected, six used and both differences shown. A separate instrumented run reached the first result 3.85 s after job acceptance. |
+| Narrow results after comparison changes | 209bc44 | passed | `choices_browser`, `digits_browser`, `owner_browser` and `result_browser` on macOS. All 28 result views, including escaped text and changes near a large origin. |
+| After inventory checks | 050a1eb | passed | [Local and public clones](evidence/rebuild.md#after-tightening-the-file-checks) on one macOS arm64 machine and one rebuild for each. Same five outputs. 22 packaging and 15 installed changes rejected in each checkout. |
+| Assay and Factorial comparison panels | 050a1eb | failed | An early `effects_browser` check needed eight choices, summaries and diagnostic changes. They required inspecting the full records manually. |
+| Comparing estimates on macOS | 20ddced | passed | `effects_browser`, `compare_keys`, `choices_browser`, `digits_browser`, `owner_browser`, `prepare_browser`, `browser` and `differences` passed. Intervals, group means, conditional direction and all three final-row effects. |
+| Narrow comparison columns | 20ddced | failed | `effects_browser` at 209bc44 required horizontal scrolling for five changes at 320 px. Row headers missing. |
+| Responsive comparison columns | 209bc44 | passed | `effects_browser` checked 320 px, column and row semantics, expanded model intervals and row edits. Inspected dark and light captures at 320 and 1180 px. |
+| Changing one filter with a recorded intent | 209bc44 | passed | `choices_browser` at b61a12f changed the Assay selection from nine to eight, keeping both analyses exploratory. Six used. |
+| Changing the exploratory flag with the filter | 209bc44 | failed | The follow-up test in `choices_browser` at 68c20a7 found a warning about incompatible estimates with one exploratory flag and no estimator change. |
+| Rounded log values | 209bc44 | failed | `digits_browser` at 72fd197 found collisions in two log survival values and rounding in a log probability and log absolute test statistic. Stored values matched the references. |
+| Log values preserved | 42c7906 | passed | `digits_browser` at 320 px on macOS. Two adjacent log survival values and both logarithms for a near-perfect correlation remained readable at stored precision. |
 | Independent dual export and late change | 4d8184f | passed | `exchange_check` at b41db31 with two fresh macOS libraries. All three exact locally. [120,007 diagnostic rows](evidence/exchange.md#independent-checks) checked. Recomputed checksum did not hide the last residual edit. |
 | Transfer archive consistency | d2525c6 | passed | `tests/maintenance/evidence.py` matched 372 digests and independently rechecked 396 sampled decisions in five [recorded transfers](evidence/exchange.md#independent-checks). Seven malformed reports refused. |
 | Whole-service replay race checks | d2525c6 | passed | `go test -count=1 -race ./...` and `go vet ./...` on macOS arm64. Eight test packages, three resource packages without Go tests. |

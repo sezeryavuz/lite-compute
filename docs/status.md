@@ -20,7 +20,9 @@ history to verify the revision references and count outcomes.
 | Motion and exact summaries | 960241c | passed | `motion` and `independent.py`. Both sets of rational values and all seven stable record positions. |
 | Unit and interval labels | 28b1187 | passed | `temperature`, `temperature_upgrade` and `result_browser`. Grouped denominators, temperature differences and historical warnings after upgrade. |
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
-| Visible precision | 0e7b95f | passed | `digits_browser` and `result_browser` at 320 px on macOS. Adjacent probabilities, intervals, skew and near-perfect associations. Renderer checks from b297cc9. |
+| Assay and model comparisons | 209bc44 | passed | `effects_browser` with a one-record exclusion, variance change, contrast reversal, unit conversion, exact repeat and row 120,000. No horizontal scrolling in the comparison panels at 320 px. |
+| Exploratory exclusions | 68c20a7 | passed | `choices_browser` changed one selection and its [exploratory declaration](api.md#account-for-a-changed-measurement) by keyboard. Original test passed on retry after one timeout. |
+| Visible precision | 42c7906 | passed | `digits_browser` and `result_browser` on macOS. Adjacent probabilities, [log tails](methods/precision.md#read-a-tail-below-the-normal-binary64-range), extreme log statistics, intervals, skew and near-perfect associations. |
 | Historical calculations | d4360f4 | passed | Seven numerical two-build checks, library upgrade and historical browser review on macOS. Pearson 1.0.4 has a separate comparison. |
 | Calculator history | 403d624 | passed | Five historical browser and REST comparisons with 75c6f78, 4cfe54a, 08612c0, 184f487 and ea834f9. Explicit keyboard review of previous calculations and preserved exports. |
 | Walkthrough images | 42f3144 | passed | `artwork.py` verified seven [captures](assets/README.md), four responsive variants and invalid files. New Assay and Factorial results and selection limits. |
@@ -85,7 +87,7 @@ history to verify the revision references and count outcomes.
 | Interrupted source intake | 1af6b65 | passed | Linux arm64 `upload_crash` using tmpfs. [Two cuts](evidence/disconnected.md#interrupted-source-intake), one uncertain retry per cut, fresh upload and exact replay. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
-| Repeated software builds | 4cfe54a | passed | Clean macOS arm64 checkouts from local and public Git produced a matching 57,539,754-byte [archive](evidence/rebuild.md#a-reproducible-bundle-can-still-include-the-wrong-files), inventory, provenance and checksums. |
+| Repeated software builds | 050a1eb | passed | Two clean macOS arm64 checkouts and their rebuilds produced a matching 57,552,419-byte [archive](evidence/rebuild.md#after-tightening-the-file-checks), executable, inventory, provenance and checksums. |
 | Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |

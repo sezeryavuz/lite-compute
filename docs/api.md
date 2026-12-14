@@ -180,6 +180,24 @@ comparisons on a narrow screen. For floating-point comparisons,
 `result_browser.py` checks a quarter-unit shift near one million, equal
 means with different variances and a column name containing markup.
 
+For Assay, keep the two-sided Welch method and append
+`{"column":"sample","op":"ne","value":"008"}` to `where`. This removes
+one 15 mg/L measurement from group B. The mean in A stays at 11 mg/L and
+the mean in B falls from 13 to 37/3 mg/L. Compare the difference, standard
+error, 95% interval, degrees of freedom (5 to 3.2) and two-sided p-value.
+The selection changed after looking at the data. Mark this as exploratory.
+Changing to a pooled variance, reversing the contrast or changing the
+measurement unit calls for a separate interpretation.
+
+For Factorial, increase only the final reading from 10 to 18 mV. In this
+balanced design the final design row is (1, 1, 1) and each column has
+squared length 120,000. All three coefficients rise by 8/120,000 mV. The
+negative coefficient moves closer to zero. Open **Intervals and fit
+diagnostics** to compare R², RMSE, residual degrees of freedom and the
+number of flagged observations. A direction describes the estimate alone.
+It does not establish a statistically detectable change. Review detailed
+examples in the [browser test](../tests/contract/effects_browser.py).
+
 `sampleEdits` contains at most 64 preview spelling or value differences
 at the same position. It cannot establish whether a record was corrected.
 When typed digests differ within compatible file families, `rowChanges`

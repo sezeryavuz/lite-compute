@@ -61,6 +61,8 @@ In **Assay**, review the category correction and the conversion from µg/L to mg
 
 ![Group means of 11 and 13 mg/L with their difference, interval, standard error and excluded records](docs/assets/assay.png)
 
+Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep the specimen rule and add **sample** → **Different from** → `008`. Mark the choice as exploratory, review the design, then preview and run. The selection drops to eight and the analysis to six. **What changed?** shows group B losing one observation and the difference falling to **1.333333 mg/L**. Compare both intervals before interpreting the shift.
+
 ### Check a model at full size
 
 **Factorial** fits all **120,000 observations**. The intercept and two coefficients are **10, 2 and −3**. R² is **13/14**. Open the table for the narrow intervals and use the diagnostic position control to inspect the last observation.

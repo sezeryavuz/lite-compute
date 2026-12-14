@@ -65,6 +65,23 @@ inputs private and stable during the build. These checks cannot establish
 the trustworthiness of an operator who can also modify the compiler or
 the expected inventory.
 
+## After tightening the file checks
+
+For `050a1ebea268d8aa17aac8541291d786016d8eff`, one local clone and one
+clean clone from public Git on the same macOS arm64 machine built the
+same 175,013,330 installed bytes. Each build was repeated from another
+fresh local clone. Both comparisons passed, including the checksum
+lists, and the first two outputs also matched each other. The checks
+rejected all 22 invalid packaging inputs and all 15 changes to the
+installed runtime. The package remains unsigned.
+
+| File | SHA-256 |
+| --- | --- |
+| `litecompute` | `9ff2ee36acf05161c80c20333d2cdf24d61c5148964ae596065df81c2cb67ac2` |
+| `litecompute-darwin-arm64.tar.gz` (57,552,419 bytes) | `9e98014d7822dfecf1939345d22d354b76151468f20dc0043c306ca00921380c` |
+| `sbom.spdx.json` | `e7dfbcf0f2eae2cff686c817b9e620309772c1b103946ec4f731a302384802c9` |
+| `provenance.json` | `3182d39166990036b7130b16d9ff4a84b596072898affc29d486be77c7009f94` |
+
 ## Installed files
 
 With the `37388cc` launcher on macOS, five out of 15 alterations escaped
