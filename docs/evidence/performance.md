@@ -1325,3 +1325,56 @@ These measurements used native worker isolation without a cgroup.
 ```sh
 python3 -B tests/performance/report.py docs/evidence/spill-mac-2223e1e.jsonl
 ```
+
+## One GiB across a change to the reader
+
+The [Apple silicon measurement](upgrade-6b939a1.json) covers a local
+update from `ba396c77571297cdbe33b1dfb0bee87b22c7e379` to
+`6b939a1c30a74189d03590ba34ca4bcf08934467` and a rollback
+to the earlier executable with its own snapshot. Both builds use
+format 2. A separate [migration](#one-gib-with-block-checks) uses a
+format 1 library. The [administration client](../../tests/performance/admin.py)
+at `403342a` used the laptop profile, eight 128 MiB uploads, and
+the three synthetic studies. Other tests were active on this 16 GiB
+M1 Pro. These timings exclude human review.
+
+| Phase | Seconds |
+| --- | ---: |
+| Prepare studies and 1 GiB of additional records | 36.912 |
+| Write snapshot | 3.348 |
+| Verify snapshot with new executable | 0.808 |
+| Rehash every saved file independently | 0.586 |
+| Stop through completed backup checks | 4.751 |
+| Check for migrations | 0.767 |
+| Stop through update readiness | 7.098 |
+| Stop through rollback readiness | 6.078 |
+| Entire update through rollback including replay | 40.393 |
+| CPU including preparation | 69.200 |
+
+Several phases overlap in this table. The initial free space was
+41,710,510,080 bytes. The snapshot contained 1,097,714,456 verified
+payload bytes and occupied 1,097,785,344 bytes on disk.
+During preparation the sampled peaks were 337,444,864 bytes of RSS
+including workers, 303,398,912 bytes of worker RSS and 151,068,672
+bytes in scratch. The trial checked 11 versions and kept a subsequent
+withdrawal in force after rollback.
+
+The update retained 27 of 27 Motion hashes, 24 Assay hashes and 25
+Factorial hashes. The [verification program](../../tests/performance/admin_records.py)
+derives the expected changes from the two sets of reader, preparation
+and analysis fingerprints. A second replay of each updated study
+matched exactly. The restored version of each study also reproduced
+the original 27 digests via local and file replay. The tests reject
+26 damaged reports. They preserve the distinction between a change
+to how a result was calculated and a change to its value.
+
+To repeat, set `old` and `new` to the absolute paths of the two
+verified executables on Apple silicon. Use a private temporary
+directory with at least 6 GiB free. The two command options for
+identical implementations and for changed implementations are
+mutually exclusive.
+
+```sh
+python3 -B tests/performance/admin.py --same-recipes "$old" "$new"
+python3 -IB tests/maintenance/evidence.py
+```

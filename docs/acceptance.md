@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Current reader update on one GiB | 6b939a1 | passed | Apple silicon pair with ba396c7 and harness 403342a. Verified 1,097,714,456 payload bytes and recovered all 81 original study digests. |
+| Incompatible update options | 403342a | passed | The administration client rejected simultaneous requests for unchanged and changed implementations before starting either build. |
+| Numerical observation integrity with the new reader | e12c349 | passed | Verified the three GitHub clients, six Linux image inventories and six solver traces. Rejected all 27 changes to the new record. |
 | Same schema evidence corruption | 9e3aa19 | passed | 36 browser trials. Rejected all 181 changed records across recent trials and 15 alterations to the new paired service report. |
 | Unsigned macOS archives with the zero correction | 6b939a1 | passed | Two builds in each of two independent source clones. Identical checksums, software inventory and provenance. See [rebuild](evidence/rebuild.md#rebuilding-6b939a1-on-apple-silicon). |
 | Branch checks with corrected levels | 6b939a1 | passed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49254682744) ran six jobs on this exact commit. |

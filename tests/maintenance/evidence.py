@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 import browser_records
+from admin_records import verify_pair
 from exchange_review import review
 from service_meter import period
 from study_identity import mac_layers
@@ -213,7 +214,7 @@ def check_replacements(replays, revision):
     assert replays["C"]["differentHashes"] == ["core", "estimates", "method", "parser", "recipe"]
 
 
-def continuity(record):
+def administration(record):
     old, new = record["prior"], record["candidate"]
     assert old != new and all(re.fullmatch("[a-f0-9]{40}", s) for s in (old, new))
     assert record["migrated"] is False and record["withdrawalPreserved"] is True
@@ -235,16 +236,19 @@ def continuity(record):
     }
     assert times.keys() == fields
 
-    def positive(v):
-        return type(v) in (int, float) and math.isfinite(v) and v > 0
-
-    assert all(map(positive, times.values()))
+    for value in times.values():
+        browser_records.positive(value)
     assert (
         sum(times[k] for k in ("backup", "verify", "independentRead")) <= times["backupAndChecks"] + 2e-6
     )
     assert times["backupAndChecks"] <= 600 and times["updateAndRollback"] <= 1800
     assert times["backupAndChecks"] + times["migration"] <= times["updateToReady"]
     observed = times["updateToReady"] + times["rollbackToReady"]
+    return old, new, times, observed
+
+
+def continuity(record):
+    old, new, times, observed = administration(record)
     legacy = new == "9e150b2d5a31d88525d713787df441c1d926d162"
     earlier_keys = new == "c54528e8f39872e04e43e89604eeba87a9264a22"
     assert ("binaries" in record) == (not legacy)
@@ -312,8 +316,7 @@ def continuity(record):
             encoded = json.dumps(h, sort_keys=True, separators=(",", ":")).encode()
             assert r["digest"] == hashlib.sha256(encoded).hexdigest()
             for key in ("transferSeconds", "localSeconds"):
-                assert positive(r[key])
-                observed += r[key]
+                observed += browser_records.positive(r[key])
     assert observed <= times["updateAndRollback"] + 8e-6
     return old, new
 
@@ -596,6 +599,7 @@ if __name__ == "__main__":
     assert current["Recomputation between systems"][0] in transfers
     assert current["HP6 small service"][0] in observed
     assert current["HP5 physical reserve"][0] == check_reserve(Path("docs/evidence"))
+    assert verify_pair(Path("docs/evidence"), administration) in observed
     assert current["One GiB administration"][0] in check_admin(Path("docs/evidence"))
     for area in (
         "Motion and exact summaries",
