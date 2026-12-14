@@ -1471,3 +1471,49 @@ a brief peak. See the [build checks](rebuild.md) for the same source.
 python3 -B tests/performance/report.py docs/evidence/run-*-6b939a1.jsonl docs/evidence/cold*-6b939a1.jsonl
 python3 -B tests/performance/guards.py
 ```
+
+## Spill on a dedicated virtual disk
+
+The [31 Linux observations](spill-raw-linux-6b939a1.jsonl) at
+`6b939a1c30a74189d03590ba34ca4bcf08934467` used the laptop profile. The
+disconnected Linux arm64 guest had three virtual CPUs, 4 GiB of memory
+and no swap. Each trial put the generator, client, coordinator and
+workers in one new Docker container with two CPUs and a 1 GiB hard
+memory limit. We used ext4 directly on a virtual block device, with
+no loop mount or custom reclaim threshold. The host was a 16 GiB M1
+Pro with low power mode off. Other tests ran concurrently and filesystem
+caches could be warm. Free space before each trial was at least
+10,291,335,168 bytes.
+
+Image ID `f448e330f0d6f58ec1b5ff4b06a1e333352027609a79a8137451a2bdf0e00311`.
+The [timing script](../../tests/performance/spill_series.py) at that
+revision used a fresh private directory for each import of 1,500,000
+records with 20 fields. The query buffer was 192 MiB. The first trial
+was the warm-up. Time in seconds for the next 30 was as follows.
+
+| Stage | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Upload | 0.504 | 1.140 | 1.212 |
+| Validate | 19.426 | 20.322 | 21.482 |
+| Filter | 7.191 | 7.748 | 7.773 |
+| Group | 2.278 | 2.450 | 3.121 |
+| Sort | 15.197 | 16.301 | 17.434 |
+
+Across all 31 launches the slowest stage took 21.577 s and each dense
+design refusal took less than 0.257 s. The source, validation, selection,
+100 group totals and sorted table matched independent digests. The
+scratch directories emptied after each trial. The timed trials used
+1,373.280 CPU seconds after source generation. Service and worker RSS
+together reached 523,714,560 bytes. Peak worker RSS was 494,809,088
+bytes. The library used at most 722,341,888 bytes during processing
+and 423,485,440 bytes at rest. Scratch reached 309,280,768 bytes,
+including up to 64,196,608 spill bytes.
+
+In 29 trials the cgroup high-water mark first reached exactly
+1,073,741,824 bytes at the sort check. The kernel recorded 16,138
+`max` events and no OOM events or kills across the 31 containers.
+The Docker engine warned that separate swap limits were unavailable.
+The guest had no active swap devices. This result has **no measured
+memory headroom** and does not clear the earlier [buffered loop
+failure](#buffered-loop-storage-after-windowed-writes).
+Recompute with `python3 -B tests/performance/report.py docs/evidence/spill-raw-linux-6b939a1.jsonl`.
