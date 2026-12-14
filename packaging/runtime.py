@@ -25,6 +25,8 @@ def sha(file):
 
 
 def tree(root):
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("Expected physical runtime directory")
     digest = hashlib.sha256()
     for path in sorted(root.rglob("*"), key=lambda p: p.relative_to(root).as_posix()):
         if path.is_symlink():
@@ -32,9 +34,9 @@ def tree(root):
             if "/" in target or target in {".", ".."}:
                 raise ValueError("unexpected symlink")
             value = "L" + target
-        elif path.is_file():
+        elif path.is_file() and path.stat().st_nlink == 1:
             value = "F" + sha(path)
-        elif path.is_dir():
+        elif path.is_dir() and next(path.iterdir(), None) is not None:
             continue
         else:
             raise ValueError("unexpected file")

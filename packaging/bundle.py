@@ -1,6 +1,7 @@
 """Build deterministic unsigned candidate artifacts from a reviewed source tree."""
 
 # SPDX-License-Identifier: Apache-2.0
+import contextlib
 import datetime
 import gzip
 import json
@@ -8,9 +9,10 @@ import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
-from attribution import inventory, verify_go, verify_wheels
+from attribution import exact_tree, inventory, regular_digest, verify_go, verify_wheels
 from runtime import sha, tree
 
 
@@ -22,16 +24,61 @@ def output(*cmd):
     return subprocess.check_output(cmd).decode().strip()
 
 
+def verify_inputs(root, target):
+    for directory in (root.parent, root):
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError("Expected physical build directory")
+    if regular_digest(root / "runtime.lock.json") != regular_digest(Path("packaging/runtime.lock.json")):
+        raise ValueError("Installed dependency lock changed")
+    files = output("git", "ls-files", "-z", "--", "workers/*.py").rstrip("\0").split("\0")
+    if not files or any(Path(f).parent != Path("workers") for f in files):
+        raise ValueError("Unexpected worker inventory")
+    exact_tree(root / "workers", {Path(f).name: regular_digest(Path(f)) for f in files})
+    verify_go(root, target)
+    if tree(root / "python") != json.loads(Path("packaging/runtime.tree.json").read_text())[target]:
+        raise ValueError("Installed runtime changed")
+    verify_wheels(root, target)
+    return regular_digest(root / "litecompute")
+
+
 def main(target, rev):
+    if target not in inventory["wheels"]:
+        sys.exit("Unrecognized build target")
     if not re.fullmatch("[0-9a-f]{40}", rev) or rev != output("git", "rev-parse", "HEAD"):
         sys.exit("Use the exact checked out commit")
     if output("git", "status", "--porcelain", "--untracked-files=normal"):
         sys.exit("Create release evidence from a clean checkout")
+    root = Path("build") / target
+    binary_hash = verify_inputs(root, target)
+    destination = Path("dist") / rev / target
+    with output_directory(destination) as staging:
+        counts = assemble(root, target, rev, binary_hash, staging)
+        if verify_inputs(root, target) != binary_hash:
+            raise ValueError("Binary changed during assembly")
+    print(destination, counts)
+
+
+@contextlib.contextmanager
+def output_directory(destination):
+    for directory in (destination.parent.parent, destination.parent):
+        if directory.is_symlink():
+            sys.exit("Unexpected link in output path")
+        directory.mkdir(exist_ok=True)
+    # Discard incomplete assemblies. A previous set may be compared,
+    # never overwritten or extended with stale files.
+    with tempfile.TemporaryDirectory(prefix=".lite-compute-dev-", dir=destination.parent) as work:
+        staging = Path(work) / destination.name
+        staging.mkdir()
+        yield staging
+        if destination.exists() or destination.is_symlink():
+            exact_tree(destination, {p.name: regular_digest(p) for p in staging.iterdir()})
+        else:
+            staging.rename(destination)
+
+
+def assemble(root, target, rev, binary_hash, dist):
     epoch = int(output("git", "show", "-s", "--format=%ct", rev))
     stamp = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    root = Path("build") / target
-    dist = Path("dist") / rev / target
-    dist.mkdir(parents=True, exist_ok=True)
     binary = root / "litecompute"
     info = json.loads(output("go", "version", "-m", "-json", binary))
     build_id = output("go", "tool", "buildid", binary)
@@ -48,15 +95,6 @@ def main(target, rev):
     ):
         sys.exit("Unexpected binary identity, target or build settings")
     runtime = json.loads(Path("packaging/runtime.lock.json").read_text())[target]
-    if tree(root / "python") != json.loads(Path("packaging/runtime.tree.json").read_text())[target]:
-        sys.exit("Installed runtime changed")
-    if not (root / "licenses/standalone/LICENSE.cpython.txt").is_file():
-        sys.exit("Missing runtime license")
-    verify_go(root, target)
-    verify_wheels(root, target)
-    for item in Path("workers").glob("*.py"):
-        if sha(item) != sha(root / "workers" / item.name):
-            sys.exit("Worker changed")
     sbom = dict(
         spdxVersion="SPDX-2.3",
         dataLicense="CC0-1.0",
@@ -96,7 +134,7 @@ def main(target, rev):
         "LiteCompute",
         rev,
         "https://github.com/sezeryavuz/lite-compute/tree/" + rev,
-        sha(binary),
+        binary_hash,
         "Apache-2.0",
     )
     package("Go", info["GoVersion"], "https://go.dev/dl/", declared="BSD-3-Clause")
@@ -212,7 +250,7 @@ def main(target, rev):
     (dist / "SHA256SUMS").write_text(
         "".join(f"{sha(p)}  {p.name}\n" for p in [archive, sbom_path, report])
     )
-    print(dist, provenance["bytes"])
+    return provenance["bytes"]
 
 
 if __name__ == "__main__":

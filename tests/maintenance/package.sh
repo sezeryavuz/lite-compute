@@ -10,6 +10,7 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 tar -xzf "$root/litecompute-$target.tar.gz" -C "$tmp"
 test "$(go tool buildid "$tmp/litecompute/litecompute")" = "$target-$(git rev-parse HEAD)"
 cmp "$exe" "$tmp/litecompute/litecompute"
+python3 -IB tests/maintenance/package_inputs.py "build/$target"
 "$tmp/litecompute/litecompute" probe
 case "$target" in
     darwin-arm64) inventory=packaging/sqlite-darwin-arm64.txt ;;
