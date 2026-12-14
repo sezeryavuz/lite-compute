@@ -1378,3 +1378,79 @@ mutually exclusive.
 python3 -B tests/performance/admin.py --same-recipes "$old" "$new"
 python3 -IB tests/maintenance/evidence.py
 ```
+
+## Clean starts and idle cost on arm64
+
+We ran `6b939a1c30a74189d03590ba34ca4bcf08934467` from two clean build
+outputs. The [small Linux service](cold-6b939a1.jsonl) ran in Docker on
+dedicated ext4, with no NIC in the guest, no swap, one CPU and 1 GiB total
+memory. The image ID was `f448e330f0d6f58ec1b5ff4b06a1e333352027609a79a8137451a2bdf0e00311`.
+The [native laptop](cold-mac-6b939a1.jsonl) executable was
+`3563dea8d645ee98ae04d58bc77ca8ee42a6e1b09a2db43ec69eaeda6bdbc3a3`.
+We used loopback and local-only settings on macOS. Both ran on the same
+16 GiB M1 Pro alongside other tests, without clearing filesystem caches.
+Each system started 20 fresh libraries. Readiness includes the worker
+probe. The last process stayed available for five idle minutes.
+
+| Measurement | Small Linux arm64 | macOS arm64 |
+| --- | ---: | ---: |
+| Readiness median / p95 / maximum in seconds | 0.612 / 0.678 / 0.709 | 0.548 / 0.575 / 0.919 |
+| Largest empty library in bytes | 110,592 | 102,400 |
+| Total CPU seconds including idle | 10.045 | 10.984 |
+| Idle seconds | 300.006 | 300.623 |
+| Idle CPU seconds | 0.10800 | 0.09301 |
+| Idle share of one CPU | 0.0360% | 0.0309% |
+| Final RSS in bytes | 27,713,536 | 12,566,528 |
+
+Linux charged a maximum of 53,399,552 bytes to a service cgroup across
+the launches. The last one ended at 19,058,688 bytes. Only the coordinator
+remained at both Linux idle checks and at all 300 macOS idle samples.
+The largest idle RSS on macOS was 32,194,560 bytes. The highest native
+process reading over all launches was 63,897,600 bytes.
+
+## Fresh libraries at both widths
+
+At the same revision we ran each study in 31 new libraries per system.
+Both the [small Linux](run-linux-6b939a1.jsonl) and
+[native laptop](run-mac-6b939a1.jsonl) results include the warm-up and
+30 timed trials. All 372 journeys completed with zero reported errors
+or threshold crossings. Readiness p95 was at most 0.898 s on Linux
+and 0.794 s on macOS. Minimum observed free space was 3,166,412,800
+and 41,834,770,432 bytes respectively. The near-limit case reached
+69.78% and 73.40% of its 320 MiB worker reservations. Both Factorial
+widths stayed below 20.94% and 23.41% of their 704 MiB reservations.
+These measurements cover these inputs and machines only.
+
+Times show the median and nearest-rank p95 in seconds, excluding warm-up.
+Answer spans import through fit, fit includes preview, and round trip
+includes export and fresh replay. CPU sums the timed trials in seconds.
+The last five columns show maxima in MiB, including warm-up. RSS sums
+processes with shared pages. The Linux cgroup includes file cache and
+counts shared pages differently. The overall cgroup peak was 274,890,752
+bytes during the near-limit case.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Worker | Cgroup | Steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.068 / 0.111 | 0.032 / 0.047 | 0.057 / 0.081 | 20.14 | 101.13 | 71.45 | 51.08 | 0.02 | 0.00 |
+| small | B | 2.761 / 2.933 | 2.131 / 2.316 | 2.355 / 2.534 | 168.34 | 138.24 | 109.04 | 96.65 | 0.04 | 0.02 |
+| small | legacy | 1.369 / 1.700 | 1.023 / 1.361 | 1.040 / 1.222 | 87.82 | 184.05 | 154.09 | 194.41 | 18.53 | 8.15 |
+| small | near-limit | 2.071 / 2.474 | 1.476 / 1.689 | 1.549 / 1.949 | 124.72 | 257.23 | 223.27 | 262.16 | 24.24 | 8.15 |
+| small | C | 5.031 / 5.239 | 4.015 / 4.227 | 4.712 / 5.071 | 306.89 | 176.36 | 147.36 | 174.79 | 39.90 | 21.83 |
+| small | C64 | 6.651 / 7.271 | 3.949 / 4.399 | 6.513 / 7.096 | 414.18 | 179.04 | 146.39 | 192.00 | 53.83 | 33.29 |
+| laptop | A | 0.127 / 0.164 | 0.071 / 0.086 | 0.088 / 0.114 | 21.01 | 55.23 | 23.02 | — | 0.03 | 0.00 |
+| laptop | B | 2.984 / 3.093 | 2.224 / 2.351 | 2.439 / 2.691 | 180.88 | 156.94 | 124.91 | — | 0.09 | 0.02 |
+| laptop | legacy | 1.328 / 1.427 | 0.993 / 1.106 | 0.996 / 1.118 | 83.46 | 220.38 | 187.58 | — | 18.57 | 8.15 |
+| laptop | near-limit | 2.054 / 2.173 | 1.457 / 1.510 | 1.489 / 1.733 | 121.01 | 268.86 | 234.89 | — | 24.28 | 8.88 |
+| laptop | C | 4.361 / 4.736 | 3.455 / 3.553 | 4.023 / 4.304 | 270.74 | 196.00 | 164.22 | — | 39.77 | 21.74 |
+| laptop | C64 | 6.064 / 6.535 | 3.471 / 3.815 | 5.718 / 6.163 | 370.83 | 196.53 | 164.75 | — | 53.69 | 34.09 |
+
+On Linux, the p95 times to freeze C and C64 were 1.096 and 2.917 s.
+Replay took 5.007 and 6.937 s. On macOS, freeze took 1.023 and
+2.839 s and replay took 4.232 and 6.073 s. Worker peaks on Linux
+include the kernel high-water readings. The Mac sampler may miss
+a brief peak. See the [build checks](rebuild.md) for the same source.
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/run-*-6b939a1.jsonl docs/evidence/cold*-6b939a1.jsonl
+python3 -B tests/performance/guards.py
+```

@@ -7,6 +7,11 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Native Apple silicon at 6b939a1 | 6b939a1 | passed | Two clean clones passed all 114 contract suites on a 16 GiB M1 Pro. The GitHub clone also passed install, start, restart, Motion, the independent client and offline packaging. |
+| Cold and idle measurements at 6b939a1 | 6b939a1 | passed | [20 launches](evidence/performance.md#clean-starts-and-idle-cost-on-arm64) on disconnected Linux arm64. Readiness p95 0.678 s, final RSS 27,713,536 bytes and 0.0360% idle CPU. No workers at either idle check. |
+| Apple silicon startup at 6b939a1 | 6b939a1 | passed | [20 launches](evidence/performance.md#clean-starts-and-idle-cost-on-arm64) on M1 Pro. Readiness p95 0.575 s, final RSS 12,566,528 bytes and 0.0309% idle CPU. No workers in 300 idle samples. |
+| Repeated A to C at 6b939a1 | 6b939a1 | passed | [372 fresh journeys](evidence/performance.md#fresh-libraries-at-both-widths) across six workloads. The wider Factorial fit had p95 4.40 s on Linux and 3.82 s on macOS. |
+| Capacity estimates at 6b939a1 | 6b939a1 | passed | [Memory and reservations](evidence/performance.md#fresh-libraries-at-both-widths). Under 73.41% of worker reservations. Linux cgroup peak 274,890,752 bytes. |
 | Apple silicon suites before the numeric zero change | f8fdd9e | passed | Clean source install, offline controls, build, verification and 112 contracts on a 16 GiB M1 Pro. |
 | Reusing a shared chart scale for different coefficient units | 6b939a1 | failed | The original overview placed metres and metres per second on one scale. No individual view was available. |
 | Numbered coefficient selector on macOS | 4ac8f15 | passed | The native select left its value unchanged on Home and End. Numbered typeahead followed by Tab selected the requested terms. |
