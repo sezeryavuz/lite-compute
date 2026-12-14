@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Laptop sort after quoted reader change | 2223e1e | passed | [31 launches](evidence/performance.md#laptop-sort-after-the-reader-update). Source, filtered, grouped and sorted digests verified on all trials. Peak process tree 569,311,232 bytes. No stage exceeded 21 seconds. |
 | Split numeric zero in a contrast | ba396c7 | failed | `numeric_levels` on macOS. Filter selected four zeros. Grouping separated them by sign. The resulting Welch estimate of −2.5 m was spurious, even on an exact replay. |
 | Numeric levels and the event count | 4a6847f | passed | `numeric_levels` and `numeric_levels_browser` on macOS. Single four-record group, 3.75 m, variance 35/12 m². Four events, one level, duplicate-visit refusal, real contrast −3.25 m, separate text names, exact replay and both 320 and 1180 px. |
 | Prior numeric levels held | 4a6847f | passed | `numeric_levels_upgrade` from ba396c7. Saved split preserved at rest, old downloads and new exports denied, scoped receipts withheld, uncertain job stopped. New job recovered, labels retained, comparison marked. Parser first on reconstruction, exact after restart. |

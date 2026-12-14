@@ -1292,3 +1292,36 @@ python3 -B tests/science/spill_bytes.py --large | cmp - testdata/spill-bytes-lar
 python3 -B tests/science/spill_reference.py --large | cmp - testdata/spill-large.json
 python3 -B tests/performance/report.py docs/evidence/spill-large-mac-a14a4dd.jsonl
 ```
+
+## Laptop sort after the reader update
+
+The [31 native launches](spill-mac-2223e1e.jsonl) used
+`2223e1e68e4f31485d070b44830fa98feedb4140` on the 16 GiB M1 Pro while
+other tests ran. Each new library received 390,000,070 bytes, 1.5 million
+rows and 20 columns. Free space before each trial was at least
+48,063,606,784 bytes. The executable SHA-256 was
+`70530ec3e4200bb92d8533577b1b8e2ae0288bb6fa8ce60d753f6df92600c8b8`.
+The first launch is the warm-up. Times in seconds cover the next 30.
+
+| Stage | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Upload | 0.548 | 0.943 | 0.957 |
+| Validate | 18.501 | 19.908 | 20.837 |
+| Filter | 5.814 | 6.161 | 6.244 |
+| Group | 1.951 | 2.018 | 2.030 |
+| Sort | 14.435 | 16.315 | 17.245 |
+
+All 31 dense fits stopped before allocation in under 0.309 s each.
+The source, filtered records, 100 group sums and sorted table matched
+the independent digests. Scratch cleanup passed after every launch.
+
+The timed runs used 1,225.228 CPU seconds. Across all 31 trials, the
+service and workers together reached 569,311,232 bytes RSS. Workers
+reached 535,216,128 bytes. Scratch peaked at 320,020,480 bytes,
+including up to 33,521,664 bytes of spill. Library allocation peaked
+at 727,027,712 bytes and steady storage at 423,534,592 bytes.
+These measurements used native worker isolation without a cgroup.
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/spill-mac-2223e1e.jsonl
+```
