@@ -87,6 +87,8 @@ Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep
 
 For categorical data, [inspect the full table](docs/methods/population.md#inspect-a-long-result) or [follow a corrected response](docs/api.md#one-corrected-response). One correction can change percentages in groups whose counts stayed the same.
 
+[Compare correlations across versions](docs/api.md#compare-associations-after-one-correction). Correcting one temperature changes 15 pairs in a 16-column study. Find the variable and see why one tie moves two ranks.
+
 For a descriptive study, [compare the groups side by side](docs/api.md#one-changed-temperature). Changing one reading can raise the mean and leave the median unchanged. With a family of tests, [inspect each adjusted probability](docs/api.md#one-changed-test). One changed input can affect other hypotheses.
 
 ### Check a model at full size

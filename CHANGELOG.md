@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Trace one measurement across a covariance or correlation matrix](docs/api.md#compare-associations-after-one-correction). Compare complete records, units, tied ranks and the uncertainty available for a single Pearson coefficient.
+
 * [Compare counts by group and outcome](docs/api.md#compare-counts-and-outcomes). See which denominators changed and whether a category was absent. Earlier comparisons could describe a Fisher odds ratio as unchanged after its other outcome changed. Check both labels before interpreting the comparison.
 
 * [Search and page through full count tables](docs/methods/population.md#inspect-a-long-result), retained missing patterns and Pearson residuals. Import now shows the active column limit and returns `WIDTH` when a known schema exceeds it.

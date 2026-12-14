@@ -53,6 +53,7 @@ history to verify the revision references and count outcomes.
 | Centre and spread | 960241c | passed | `domain`, `reductions` and `translation`. Grouped results, NumAcc4, shifted inputs. |
 | Mixed-range quartiles | 9b60b27 | passed | [Fourteen groups](methods/translation.md#measurements-after-the-correction) on both paths, three source types, both orders, six exact replays and the upgrade from cc56008. Each profile stopped one record and one cell above its limit. |
 | Covariance and ranks | 960241c | passed | `matrix` and `ordinal`. Common rows, ties, Fisher intervals and constant columns. |
+| Association comparisons | 1ed5d98 | passed | [One changed temperature](api.md#compare-associations-after-one-correction) with eight scripts on macOS arm64. All 360 pairs in both directions, changed eligibility, withheld inference, a finite log tail and 128 refused alterations. |
 | Spearman order at the endpoints | a987bc1 | passed | [Three vector limits](methods/ranks.md#observations-on-apple-silicon) checked. Five rounded associations distinguished from one exact reversal. All 18 pairs replayed exactly, including the million-row case. |
 | Nearly perfect associations | 8bb6e19 | passed | `nearly_affine`, `affine_limits` and three historical upgrades on macOS. [Pearson 1.0.4](methods/centering.md#beyond-a-finite-squared-statistic) retains six formerly refused estimates and checks 45 log tails. |
 | Mean contrasts | 88ceb69 | passed | `comparisons`, `centres` and `contrast_bounds`. One-sample, Welch, pooled and paired. Assay uses seven of ten observations. |

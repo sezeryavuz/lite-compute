@@ -414,6 +414,48 @@ Check `before.reference` and `after.reference` as well as `event`,
 `rows`, `columns` and the two recipes. A summary receipt omits those
 labels and cannot establish comparability.
 
+## Compare associations after one correction
+
+With a saved covariance, Pearson or Spearman run open, choose **Compare
+runs**. Select a reference calculated with the same method and axes.
+First check the number of complete records in each run. A missing value
+in any chosen column removes the row from every pair if you confirm
+complete cases. The table reads the two saved matrices. Changing pages
+or finding a variable leaves the underlying records alone.
+
+Consider four measurements in seconds, (1, 2, 3, 4), and corresponding
+temperatures in °C, (1, 2, 3, 4). Correct the last temperature to 3.
+
+| Quantity | Reference | Current |
+| --- | ---: | ---: |
+| Sample covariance in seconds × temperature differences | 5/3 | 7/6 |
+| Pearson r | 1 | 7/√55 |
+| Spearman ρ | 1 | √0.9 |
+| Ties beyond the first, by column | 0, 0 | 0, 1 |
+| Unequal ranks | 0 | 2 |
+
+The last two temperatures share rank 3.5. In the
+[16-variable study](../tests/contract/association_changes.py) the same
+edit changes 15 of 120 estimates. Search for `m15` to see all 15.
+For negative rank correlations read the differences after reversing
+the second ranking. Check the directions and scatter plots before
+interpreting a coefficient.
+
+A two-variable Pearson calculation can include inference when the
+design meets the sampling assumptions. The perfect line has no
+interval. In the corrected example the two-sided test against zero
+has two degrees of freedom and p = 1 − 7/√55. These are separate
+estimates. Comparing their values provides no test of change.
+A coefficient can also [round to one](methods/centering.md#beyond-a-finite-squared-statistic)
+without perfect alignment. Check the rounding label and log probability.
+
+To inspect the evidence with the API, compare `before.pairs` and
+`after.pairs` in `GET /api/v1/runs/{id}/compare?with={other}`.
+Read `variables`, `axisUnits` and `mask` on both sides. The
+[browser test](../tests/contract/association_changes_browser.py)
+reads every pair in both directions and checks the effect of removing
+the fourth observation.
+
 ## Compare grouped measurements and adjusted probabilities
 
 Open a saved run, choose **Compare runs**, select the reference, then
