@@ -40,5 +40,5 @@ contracts distributions tails quantiles count_limits count_replay inversion wide
     scaled_inputs tiny_f small_shapes normal_offsets
 
 contracts studies browser samples_browser replay_browser verification_browser provider_browser record_browser provider_edits \
-    owner_browser effects_browser component_browser import_browser consent_browser choices_browser matrix_browser family_browser \
+    owner_browser effects_browser component_browser import_browser consent_browser navigation_browser choices_browser matrix_browser family_browser \
     member_browser result_browser digits_browser prepare_browser unit_labels_browser line_browser overview_browser

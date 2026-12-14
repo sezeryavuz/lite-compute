@@ -121,13 +121,13 @@ async function deletionReview(d){
   bind("#withdrawRights",async()=>{
     if(!$("#consentWithdrawal").checked)throw new Error("Confirm the consequences of withdrawal.");
     await post(path+"/revoke");
-    previous=activeVersion=activeDataset=undefined;
+    previous=undefined;
     await library();
   });
   bind("#deleteDataset",async()=>{
     if($("#typedConfirmation").value!==phrase)throw new Error("Enter the exact deletion confirmation.");
     await api(path,"DELETE",{revision:r.revision,confirmation:phrase},tag);
-    previous=activeVersion=activeDataset=undefined;
+    previous=undefined;
     await library();
   });
 }
@@ -151,11 +151,13 @@ async function showClients(offset=0){
     await api("/clients/"+item.id,"DELETE");
     await showClients();
   }));
+  let search=0;
   const find=async (term,start=0)=>{
-    const matches=$("#grantMatches");
+    const matches=$("#grantMatches"),request=++search;
+    $("#grantReview").replaceChildren();
+    matches.textContent="Searching…";
     const {items:list}=await get("/datasets?limit=7&offset="+start+"&q="+encodeURIComponent(term));
-    if(!matches.isConnected)return;
-    $("#grantReview").textContent="";
+    if(!matches.isConnected||request!==search)return;
     matches.innerHTML=(list.length?list.slice(0,6).map((d,i)=>'<p>'+button("pick"+i,d.title+" · "+d.id.slice(0,8))+'</p>').join(""):"<p>No matching datasets.</p>")+
       (start?button("priorDatasets","Previous datasets"):"")+(list.length>6?button("nextDatasets","Next datasets"):"");
     if(start)bind("#priorDatasets",()=>find(term,start-6));
@@ -176,17 +178,31 @@ function reviewGrant(d){
       check("approveGrant","I authorize this client to read results for this dataset.")+
       button("issueGrant","Issue token",true):'<p class="notice">Sharing metadata or results is restricted.</p>');
   if(!eligible)return;
+  const approve=$("#approveGrant"),minutes=$("#minutes");
+  let revision=0;
+  approve.onchange=()=>revision++;
+  minutes.onchange=()=>{revision++;approve.checked=false};
   bind("#issueGrant",async()=>{
-    if(!$("#approveGrant").checked)throw new Error("Confirm that this client may read these results.");
-    const expires=Math.floor(Date.now()/1000)+Number($("#minutes").value)*60;
-    const issued=await post("/clients",{grants,datasets:[d.id],expires});
-    if(!node.isConnected){await api("/clients/"+issued.client.id,"DELETE");return}
-    displayToken(issued);
+    if(!approve.checked)throw new Error("Confirm that this client may read these results.");
+    const review=revision,expires=Math.floor(Date.now()/1000)+Number(minutes.value)*60;
+    const {data:issued}=await api("/clients","POST",{grants,datasets:[d.id],expires},null,{settle:true});
+    if(!approve.isConnected||!approve.checked||review!==revision){
+      issued.token="";
+      approve.checked=false;
+      try{
+        await api("/clients/"+issued.client.id,"DELETE",undefined,null,{settle:true});
+      }catch{
+        throw new Error("Revocation could not be confirmed. Review active grants in Settings and revoke the pending client.");
+      }
+      if(approve.isConnected)throw new Error("Approval changed. The pending grant was revoked.");
+      return;
+    }
+    displayToken(issued,d);
   });
 }
-function displayToken(issued){
+function displayToken(issued,d){
   show(heading("Issued once","Client "+issued.client.id.slice(0,8))+
-    panel('<p>Supply this token to the intended client privately. Keep it out of URLs, logs and command histories. It will disappear here after one minute.</p>'+
+    panel('<h2>'+esc(d.title)+' · '+esc(smallID(d.id))+'</h2><p>Supply this token to the intended client privately. Keep it out of URLs, logs and command histories. It will disappear here after one minute.</p>'+
       label("Temporary token",'<input id="grantToken" readonly type="password" autocomplete="off" spellcheck="false">')+
       '<p>Expires '+utcTime(issued.client.expires)+'</p><div class="actions">'+
       button("revealToken","Reveal token")+button("doneToken","Done",true)+'</div>'));

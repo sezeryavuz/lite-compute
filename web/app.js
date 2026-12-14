@@ -40,7 +40,8 @@ function responsiveTable(name,headers,rows){
     '</tr></thead><tbody role="rowgroup">'+
     rows.map(row=>'<tr role="row">'+row.map(cell).join("")+'</tr>').join("")+'</tbody></table></div>';
 }
-let csrf = "", previous, activeDataset, activeVersion;
+let csrf = "", previous;
+let viewNumber=0, statusOwner;
 let components = new Set(), selectedMethods = new Set();
 const hasColumnar = () => components.has("columnar");
 const canRead = format => format==="csv@1.0.0"||hasColumnar();
@@ -50,6 +51,7 @@ const decoder = new TextDecoder("utf-8",{fatal:true});
 const hash = async data => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),
   n=>n.toString(16).padStart(2,"0")).join("");
 function show(html) {
+  viewNumber++;
   if(typeof clearFields==="function")clearFields();
   main.innerHTML=html;
   main.focus({preventScroll:true});
@@ -67,10 +69,11 @@ function bind(selector,fn,event="click") {
     if(el.disabled)return;
     notify("");
     if(event==="click")el.disabled=true;
+    const ticket=statusOwner=Symbol();
     $("#status").textContent="Working…";
     try{await fn(e)}
     catch(err){if(!err.abandoned)notify(err.message || "The operation failed. Review your inputs.")}
-    finally{el.disabled=false;$("#status").textContent=""}
+    finally{el.disabled=false;if(statusOwner===ticket)$("#status").textContent=""}
   });
 }
 function requireView(element){
@@ -86,7 +89,8 @@ async function sourceDigest(body,current){
   current();
   return digest;
 }
-async function api(path,method="GET",body,etag,{parent="",lookup=null,digest=""}={}) {
+async function api(path,method="GET",body,etag,{parent="",lookup=null,digest="",settle=false}={}) {
+  const view=viewNumber;
   const headers={};
   if(method!=="GET"||lookup) {
     headers["X-CSRF-Token"]=csrf;
@@ -107,8 +111,15 @@ async function api(path,method="GET",body,etag,{parent="",lookup=null,digest=""}
     if(body instanceof Blob)body=body.slice(0,body.size,"application/octet-stream");
     $("#status").textContent="Uploading to this library…";
   }else if(body!==undefined){headers["Content-Type"]="application/json";body=JSON.stringify(body)}
-  const response=await fetch("/api/v1"+path,{method,body,headers,cache:"no-store",redirect:"error"});
-  const data=await response.json().catch(()=>({}));
+  // A response belongs to the review that sent it. Grant cleanup and
+  // sign-out must still finish if the owner navigates during the request.
+  let response,data;
+  try{
+    response=await fetch("/api/v1"+path,{method,body,headers,cache:"no-store",redirect:"error"});
+    data=await response.json().catch(()=>({}));
+  }finally{
+    if(view!==viewNumber&&!settle)throw Object.assign(new Error("Review changed."),{abandoned:true});
+  }
   if(!response.ok){
     const f=data.error;
     const text=f? f.code+" · "+f.message+(f.records?" Records "+f.records.join(", "):"")+(f.column?" · "+f.column:""):
@@ -137,10 +148,10 @@ async function enter(){
   await library();
 }
 bind("#home",()=>library());
-bind("#exit",async()=>{await api("/session","DELETE");location.reload()});
+bind("#exit",async()=>{await api("/session","DELETE",undefined,null,{settle:true});location.reload()});
 bind("#replay",()=>receive());
 bind("#settings",()=>settings());
-window.addEventListener("DOMContentLoaded",()=>enter().catch(err=>{if(err.status!==401)notify(err.message)}));
+window.addEventListener("DOMContentLoaded",()=>enter().catch(err=>{if(!err.abandoned&&err.status!==401)notify(err.message)}));
 
 const sampleRights={
   creator:"LiteCompute contributors",citation:"LiteCompute synthetic examples",retrieved:"2026-12-13",
@@ -206,7 +217,8 @@ function enableSampleDownload(name,raw){
     }finally{setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
   });
 }
-async function motion(correction=false){
+async function motion(dataset=null,parent=null){
+  const correction=Boolean(dataset&&parent);
   const screen=main.firstElementChild;
   const name=correction?"motion-corrected":"motion";
   const raw=await verifiedSample(name);
@@ -216,7 +228,7 @@ async function motion(correction=false){
     panel('<h2>Review before import</h2><p>'+(correction?"Only record 5 changes from 8 to 9 m. The original stays available.":"The example permits local processing, retention and sharing with the lab.")+'</p>'+
      details("Rights and source",sampleRights)+button("review","Confirm rights and validate",true))+'</div>');
   enableSampleDownload(name,raw);
-  bind("#review",()=>ingest("Motion",raw,motionSchema,sampleRights,correction?activeDataset:null,correction?activeVersion:null));
+  bind("#review",()=>ingest("Motion",raw,motionSchema,sampleRights,dataset,parent));
 }
 function sourceUnitNote(t){
   const kept=(t.quality?.history||[]).filter(h=>h.unitLabels==="source");
@@ -254,7 +266,6 @@ function sharedUnitNotice(){
   return '<p role="alert" class="notice"><b>Review shared unit labels.</b> A previous conversion may have relabelled another measurement without converting it. Keep this version for inspection only. Start from the original file or version and keep the input labels when converting each measurement.</p>';
 }
 async function prepare(d,v,initial){
-  activeDataset=d;activeVersion=v;
   if(v.reviewUnits){
     show(heading("Version "+v.id.slice(0,8),d.title)+sharedUnitNotice()+
       button("showEarlier","Review source versions",true)+panel('<h2>Recorded values</h2>'+sample(v.table)+
@@ -312,22 +323,26 @@ async function prepare(d,v,initial){
       details("Planned computation",data.recipe)+'<div class="actions">'+button("run","Run analysis",true)+button("editSelection","Edit selection")+"</div>";
     main.focus({preventScroll:true});window.scrollTo(0,0);
     bind("#editSelection",()=>{revoke();$("#method").focus()});
-    bind("#run",async()=>wait(await post(path+"/jobs",r,tag),d,v));
+    bind("#run",async event=>{
+      const confirm=event.currentTarget;
+      const job=await post(path+"/jobs",r,tag);
+      requireView(confirm);
+      await wait(job,d,v);
+    });
   });
 }
 async function wait(job,d,v){
   show(heading("Job","Calculating…")+panel('<p id="jobs">Queued</p>'+button("cancel","Cancel job")));
-  const path="/jobs/"+job.id;
+  const path="/jobs/"+job.id,status=$("#jobs");
   bind("#cancel",()=>post(path+"/cancel"));
-  for(;;){
+  while(status.isConnected){
     const j=await get(path);
     if(j.state==="succeeded")return result(await get("/runs/"+j.run),d,v,true);
     if(["failed","cancelled"].includes(j.state)){
       await prepare(d,v,j.recipe);
       throw new Error(j.error?j.error.code+" · "+j.error.message:"Job cancelled.");
     }
-    if(!$("#jobs"))return;
-    $("#jobs").textContent=j.state;
+    status.textContent=j.state;
     await new Promise(resolve=>setTimeout(resolve,100));
   }
 }
@@ -365,7 +380,6 @@ function linePlot(r){
     '<br>Vertical · '+esc(e.unit)+' from '+esc(bottom)+' to '+esc(top)+'.</figcaption></figure>';
 }
 async function result(r,d,v,fresh=false){
-  activeDataset=d;activeVersion=v;
   const a=r.result, e=a.estimates, fit=r.recipe.method==="ols1@1.0.0";
   const match=r.verification;
   const historyWarning=earlierReplayWarning(r);
@@ -381,7 +395,10 @@ async function result(r,d,v,fresh=false){
   }
   const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
   const available=selectedMethods.has(r.recipe.method);
-  const canCorrect=available&&fit&&d.title==="Motion"&&v.raw.sha256==="37dd978a208109234606000ef9075fee5631fc7d41a73bc9d9b071e9dc596fb3";
+  const canCorrect=available&&fit&&d.title==="Motion"&&v.raw?.sha256===sampleFiles.motion[1]&&
+    canonicalJSON(d.rights)===canonicalJSON(sampleRights)&&
+    canonicalJSON(v.table.schema)===canonicalJSON(motionSchema)&&
+    canonicalJSON(r.recipe)===canonicalJSON({...motionRecipe,missing:"complete_pairs"});
   const quantityNotice=previousQuantityWarning(e,r.recipe.method.split("@")[0]);
   const actions=unitHold?"":button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
     (canCorrect?button("correct","Correct record 5"):"");
@@ -431,5 +448,5 @@ async function result(r,d,v,fresh=false){
     bind("#cancelReplay",()=>result(r,d,v));
     bind("#localReplay",async()=>wait(await post(path,{},tag),d,v));
   });
-  if($("#correct"))bind("#correct",()=>motion(true));
+  if($("#correct"))bind("#correct",()=>motion(d,v));
 }

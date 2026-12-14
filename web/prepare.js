@@ -356,7 +356,7 @@ function transformView(d,v,initial=[],after=null){
     $("#derive").focus();
     bind("#derive",async()=>{
       const w=await post(path,req,tag);
-      if(changed.isConnected)await prepare(d,w,after);
+      if(changed.isConnected&&generation===revision)await prepare(d,w,after);
     });
     bind("#extend",()=>{
       steps=req.steps;cols=data.table.schema.columns;active=null;

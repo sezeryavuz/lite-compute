@@ -122,6 +122,7 @@ def run(browser, root):
         expect(page.get_by_role("alert")).to_contain_text("Confirm")
         page.locator("#approveGrant").check()
         press("Issue token")
+        expect(page.locator("main h2")).to_have_text("Motion · " + ds[:8])
         input_field = page.locator("#grantToken")
         expect(input_field).to_have_attribute("type", "password")
         token = input_field.input_value()

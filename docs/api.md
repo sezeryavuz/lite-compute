@@ -61,6 +61,14 @@ in a header. End the grant in the same panel. Timeouts are at most one hour.
 A client can see only objects within its scope. Current restrictions on
 every contributing source apply each time it reads, computes or exports.
 
+Check the dataset title and short ID on the token page before using it.
+Changing duration requires a new confirmation. If you change the review,
+start another search or leave that page before the reply arrives, the
+browser discards the token and requests revocation. If the connection
+breaks or you close the tab, check the active grants before issuing
+another one. Revoke any unused grant. Stopping the service also
+invalidates all temporary grants.
+
 | Example | Grants | Information exposed |
 | --- | --- | --- |
 | Read a permitted result | `run:read` | A filtered receipt |
@@ -121,6 +129,13 @@ response exits unsuccessfully with an empty standard output stream. Run
 controlled fault cases, then `consumer.py` as above against the service.
 
 ## Fit the Motion example
+
+**Correct record 5** is a shortcut for the worked example. It requires
+the sample permissions, original bytes, schema with seconds and metres,
+and the reviewed recipe with complete pairs. For your own measurements
+use **Study history → New version** to preserve the parent and review
+the replacement. The [browser tests](../tests/contract/navigation_browser.py)
+use five identically titled studies to check this distinction.
 
 All paths below are relative to `/api/v1`. Preserve opaque identifiers as
 received. For ordinary lists use `offset` from zero and `limit` from 1 to 200
@@ -341,6 +356,11 @@ has already saved it, review the draft in **Library** before starting
 another import. A replacement keeps its original parent and permissions.
 The [timing checks](../tests/contract/consent_browser.py) pause each
 step using a disposable local service.
+
+Leaving a page does not cancel a submitted job. Its result stays in
+that study. Inspect **Run history** and **Inspect jobs** before repeating
+the submission. A late response cannot start a new step in a different
+view. Use **Cancel job** on the running calculation to request a stop.
 
 Use `GET /datasets/{id}/drafts` to page through unexpired uploads. The list
 contains source digests, sizes, expiry times and review status. Open **Library**

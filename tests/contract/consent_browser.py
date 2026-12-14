@@ -21,7 +21,10 @@ def hold(page, method, suffix):
       window.fetch=async (...args)=>{
         const response=await original(...args);
         const target=new URL(args[0],location.origin);
-        if(args[1]?.method===method&&target.pathname.endsWith(suffix)){
+        const matches=suffix.endsWith("/*") ?
+          target.pathname.startsWith("/api/v1"+suffix.slice(0,-1)) :
+          target.pathname.endsWith(suffix);
+        if(args[1]?.method===method&&matches){
           window.fetch=original;
           document.body.dataset.paused="yes";
           await ready;
@@ -59,7 +62,7 @@ def submit(page, selector):
     expect(node).to_be_enabled()
     node.evaluate("el=>window.submitted=el")
     node.press("Enter")
-    expect(node).to_be_disabled()
+    assert page.evaluate("window.submitted.disabled")
 
 
 def fill(page):
