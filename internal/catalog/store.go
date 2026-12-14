@@ -305,26 +305,64 @@ func (s *Store) Valid(o Object) bool {
 	if s.valid(o) {
 		return true
 	}
+	s.checkMissing(o)
+	return false
+}
+
+// BeginSourceRead verifies the original before a reader starts. Finish
+// with the returned function on every outcome. A nil result means the
+// source is unavailable. Keep the verified descriptor private to the
+// coordinator so any cache hint applies to that file, even after removal.
+func (s *Store) BeginSourceRead(o Object) func() {
+	f := s.verifiedFile(o)
+	if f == nil {
+		s.checkMissing(o)
+		return nil
+	}
+	return sync.OnceFunc(func() {
+		releaseSourcePages(f, o.Bytes)
+		f.Close()
+	})
+}
+
+func (s *Store) checkMissing(o Object) {
 	var n int
 	// A concurrent deletion is expected. A corrupt referenced file is not.
 	if s.DB.QueryRow("SELECT count(*) FROM parts WHERE object=?", o.ID).Scan(&n) != nil || n > 0 {
 		s.quarantine.Store(true)
 	}
-	return false
 }
+
 func (s *Store) valid(o Object) bool {
+	f := s.verifiedFile(o)
+	if f == nil {
+		return false
+	}
+	f.Close()
+	return true
+}
+
+func (s *Store) verifiedFile(o Object) *os.File {
 	p := s.Path(o)
 	st, e := os.Lstat(p)
 	if e != nil || !singleFile(st) || st.Size() != o.Bytes {
-		return false
+		return nil
 	}
-	f, e := os.Open(p)
+	f, e := os.OpenFile(p, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if e != nil {
-		return false
+		return nil
 	}
-	defer f.Close()
+	info, e := f.Stat()
+	if e != nil || !singleFile(info) || !os.SameFile(info, st) || info.Size() != o.Bytes {
+		f.Close()
+		return nil
+	}
 	sum, n, e := Hash(f)
-	return e == nil && sum == o.SHA && n == o.Bytes
+	if e != nil || sum != o.SHA || n != o.Bytes {
+		f.Close()
+		return nil
+	}
+	return f
 }
 
 type Object struct {

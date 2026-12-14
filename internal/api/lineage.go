@@ -209,8 +209,10 @@ func (s *Service) rebuild(ctx context.Context, p Principal, g graph, dir string,
 		}
 		q := Request{Action: "validate", Schema: n.Table.Schema, Limits: *limits}
 		input, right := "", ""
+		var finish func()
 		if n.Raw.ID != "" {
-			if !s.store.Valid(n.Raw) {
+			finish = s.store.BeginSourceRead(n.Raw)
+			if finish == nil {
 				return "", Fail("CORRUPT", "Original bytes failed the integrity check.")
 			}
 			input = s.store.Path(n.Raw)
@@ -226,7 +228,13 @@ func (s *Service) rebuild(ctx context.Context, p Principal, g graph, dir string,
 				q.Right = &g[k].Table.Schema
 			}
 		}
-		out := s.engine.Run(ctx, q, input, right, local)
+		// Release one original at a time, including on an interrupted replay.
+		out := func() Output {
+			if finish != nil {
+				defer finish()
+			}
+			return s.engine.Run(ctx, q, input, right, local)
+		}()
 		if out.Error != nil {
 			return "", out.Error
 		}

@@ -14,6 +14,16 @@ import (
 // are still required before the object can be referenced.
 const stageWindow int64 = 32 << 20
 
+// A full validation leaves the raw file cached even though subsequent
+// analysis reads the typed table. Offer the clean pages back before
+// joins and sorts compete with them. This is never an admission credit.
+func releaseSourcePages(f *os.File, size int64) {
+	if size >= stageWindow {
+		_ = unix.Fadvise(int(f.Fd()), 0, size, unix.FADV_DONTNEED)
+		runtime.KeepAlive(f)
+	}
+}
+
 type stagedPages struct {
 	size, through int64
 }

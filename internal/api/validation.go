@@ -26,9 +26,11 @@ func (s *Service) validationBytes(d Draft, schema Schema) int64 {
 // Synchronous and queued validation read the same immutable bytes in the
 // same confined worker. Material becomes visible only with the full table.
 func (s *Service) checkDraft(ctx context.Context, d Draft, schema Schema, projected int64, hold *Reservation) answer {
-	if !s.store.Valid(d.Raw) {
+	finish := s.store.BeginSourceRead(d.Raw)
+	if finish == nil {
 		return storage()
 	}
+	defer finish()
 	return s.work(ctx, hold, Request{Action: "validate", Schema: schema}, s.store.Path(d.Raw), "", func(o Output, dir string) answer {
 		d.Table = o.Table
 		if schema.Format != "csv@1.0.0" {
