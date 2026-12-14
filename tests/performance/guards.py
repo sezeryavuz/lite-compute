@@ -507,6 +507,35 @@ def journey_guards():
     print(count, "invalid journey records and two performance limits checked")
 
 
+def high_water_limits():
+    """Any single process can independently demonstrate excess tree RSS."""
+    directory = Path(__file__).resolve().parents[2] / "docs/evidence"
+    limits = {"A": 128, "B": 512, "legacy": 384, "near-limit": 1024, "C": 768, "C64": 768}
+    checked = 0
+    for platform in ("linux", "mac"):
+        path = directory / f"run-{platform}-6b939a1.jsonl"
+        rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+        for name, mib in limits.items():
+            data = [row for row in rows if row["workload"] == name]
+            for index in (0, 1, 30):
+                for sampled in (True, False):
+                    trials = deepcopy(data)
+                    altered = trials[index]
+                    peak = altered["peak"]
+                    if sampled:
+                        target, key = peak, "rss"
+                    elif platform == "linux":
+                        target, key = peak, "workerHighWater"
+                    else:
+                        target, key = altered, "processHighWater"
+                    target[key] = mib * MIB
+                    assert "rss" not in summarize(name, trials)["exceeded"]
+                    target[key] += 1
+                    assert "rss" in summarize(name, trials)["exceeded"], (name, index, key)
+                    checked += 1
+    print(checked, "RSS boundaries checked at sampled and process peaks on both profiles")
+
+
 def historical_journeys():
     """Recognize only the exact captures made before numeric records."""
     from journey_integrity import digest
@@ -630,6 +659,7 @@ def numerical_journeys():
 
 def run():
     journey_guards()
+    high_water_limits()
     historical_journeys()
     numerical_journeys()
     cold_guards()
@@ -645,8 +675,13 @@ def run():
     assert baseline["admission"]["cgroupFraction"]["maximum"] == 192 / 1024
     # Resource limits apply even to the warm-up. Exactly at the ceiling is valid.
     edge = deepcopy(records)
-    edge[0]["peak"].update(workerHighWater=704 * MIB, cgroupPeak=1024 * MIB, scratch=512 * MIB)
+    edge[0]["peak"].update(workerHighWater=512 * MIB, cgroupPeak=1024 * MIB, scratch=512 * MIB)
     assert not summarize("B", edge)["exceeded"]
+    # B has a tighter bound than the heavy worker reservation.
+    edge[0]["peak"]["workerHighWater"] = 704 * MIB
+    reserved = summarize("B", edge)
+    assert reserved["admission"]["workerFraction"]["maximum"] == 1
+    assert reserved["exceeded"] == ["rss"]
     require(records, "workerHighWater", 704 * MIB + 1, "worker")
     require(records, "cgroupPeak", 1024 * MIB + 1, "cgroup")
     require(records, "scratch", 512 * MIB + 1, "scratch")
