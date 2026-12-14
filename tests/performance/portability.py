@@ -11,7 +11,7 @@ from pathlib import Path
 
 from exchange_details import Layer, digest, reference
 from exchange_review import check_field, layout
-from study_identity import transition
+from study_identity import inspect_preparation, transition
 
 root = Path(__file__).resolve().parents[2] / "testdata/replay-8463f08"
 # These pin observations from the Apple silicon run. The scientific
@@ -124,10 +124,13 @@ def audit(name, past, current):
     changed = {k for k in h if h[k] != g[k]}
     env = json.loads(current["environment.json"])
     assert digest(current["environment.json"]) == b["environment"]
-    recipe = json.loads(current["recipe.json"])["recipe"]
-    expected = transition(name, h, g, recipe, env["implementations"]["analysis"])
+    plan = json.loads(current["recipe.json"])
+    inspect_preparation(name, plan["sources"])
+    recipe = plan["recipe"]
+    impl = env["implementations"]
+    expected = transition(name, h, g, recipe, impl["analysis"], impl["transform"])
     numerical = set() if name == "A" else {"core", "summary", "estimates", "diagnostics"}
-    assert expected <= changed <= expected | numerical
+    assert expected <= changed <= expected | numerical, (name, expected, changed)
     estimates = Differences()
     estimates.walk(a["estimates"], b["estimates"], "estimates")
     rows = Differences()

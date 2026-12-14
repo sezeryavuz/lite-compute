@@ -20,26 +20,82 @@ methods = {"A": "ols1@1.0.0", "B": "welch@1.0.2", "C": "linear@1.0.4"}
 def checksum(value):
     if not isinstance(value, bytes):
         # The three synthetic recipes contain only strings, lists,
-        # booleans and mappings. No float number formatting is needed.
+        # integers, booleans and mappings. No float formatting is needed.
         value = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     return hashlib.sha256(value).hexdigest()
+
+
+old_preparation = "94b03758b79e104e498f88953b6862a96a5cc143fad86f482d94729915702172"
+new_preparation = "1cc34b5f6268cdfc8176a6cc21c8de1585aa1d557731ad98e05bfedb4feb49a2"
+preparation_sources = """
+common main parquet_guard precision readers units data_worker expressions
+grouping provenance reductions transforms
+""".split()
+
+
+def assay_preparation():
+    # Independent materialization of the nine specimens and a control, including
+    # the two missing values. Record 005 is 12000 micrograms per litre.
+    levels = ["A", "B"]
+    units = "mg/L"
+    columns = [
+        dict(id="sample", name="sample", type="id"),
+        dict(id="arm", name="arm", type="category", levels=levels, reference="A"),
+        dict(id="level", name="level", type="decimal", unit=units, nulls=["", "NA"], scale=3),
+        dict(id="unit", name="unit", type="text"),
+        dict(id="role", name="role", type="text"),
+    ]
+    steps = [
+        dict(op="recode", column="arm", mapping={"B ": "B"}, levels=levels, reference="A"),
+        dict(op="convert", column="level", unitColumn="unit", scale=3, to=units),
+    ]
+    values = [10, 11, 12, None, 12, 12, 13, 15, None, 90]
+    records = []
+    for i, level in enumerate(values, 1):
+        response = None if level is None else f"{level}.000"
+        role = "control" if i == 10 else "specimen"
+        records.append([f"{i:03d}", "A" if i <= 4 else "B", response, units, role])
+    types = [c["type"] for c in columns]
+    typed = checksum(dict(types=types, chunks=[[0, 10, checksum(records)]], rows=10))
+    return dict(steps=steps), dict(format="parquet", columns=columns), typed
+
+
+def inspect_preparation(name, sources):
+    # Verify the actual exported graph as well as the receipt hashes.
+    assert len(sources) == (2 if name == "B" else 1)
+    assert not {"transform", "inputs"} & set(sources[0])
+    if name == "B":
+        step = sources[1]
+        assert step["inputs"] == [0] and step["implementation"] == new_preparation
+        assert (step["transform"], step["schema"], step["typed"]) == assay_preparation()
+
+
+def preparation_binding(name, version):
+    if name != "B":
+        return checksum([])
+    recipe, schema, typed = assay_preparation()
+    return checksum([[[0], recipe, checksum(schema), typed, version]])
 
 
 def binding(name, recipe, old=False):
     identity = {"method": recipe["method"]}
     if name != "A":
         identity["implementation"] = previous if old else current
-    return {"method": checksum(identity), "recipe": checksum(recipe)}
+    out = {"method": checksum(identity), "recipe": checksum(recipe)}
+    out["transform"] = preparation_binding(name, old_preparation if old else new_preparation)
+    if name == "B":
+        out["typed"] = assay_preparation()[-1]
+    return out
 
 
-def transition(name, before, after, recipe, implementation):
-    assert implementation == current
+def transition(name, before, after, recipe, implementation, preparation):
+    assert implementation == current and preparation == new_preparation
     assert recipe["method"] == methods[name]
     original = dict(recipe, method="linear@1.0.3") if name == "C" else recipe
     for hashes, expected in ((before, binding(name, original, True)), (after, binding(name, recipe))):
         assert all(hashes[key] == value for key, value in expected.items())
-    changed = {key for key in ("method", "recipe") if before[key] != after[key]}
-    assert changed == dict(A=set(), B={"method"}, C={"method", "recipe"})[name]
+    changed = {key for key in ("method", "recipe", "transform") if before[key] != after[key]}
+    assert changed == dict(A=set(), B={"method", "transform"}, C={"method", "recipe"})[name]
     return changed
 
 
@@ -48,6 +104,9 @@ def source_files():
     files = [root / "workers" / (name + ".py") for name in names] + [root / "packaging/runtime.lock.json"]
     assert len(files) == len({file.name for file in files}) == 21
     assert checksum({file.name: checksum(file.read_bytes()) for file in files}) == current
+    transforms = [root / "workers" / (name + ".py") for name in preparation_sources] + [files[-1]]
+    assert len(transforms) == len({f.name for f in transforms}) == 13
+    assert checksum({f.name: checksum(f.read_bytes()) for f in transforms}) == new_preparation
     return root
 
 
@@ -82,7 +141,27 @@ def check():
     for name, recipe in recipes.items():
         old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
         expected = binding(name, recipe)
-        transition(name, old, expected, recipe, current)
+        transition(name, old, expected, recipe, current, new_preparation)
+        flawed = [
+            (old, expected, old_preparation),
+            (dict(old, transform="0" * 64), expected, new_preparation),
+            (old, dict(expected, transform="1" * 64), new_preparation),
+        ]
+        if name == "B":
+            flawed.extend(
+                [
+                    (dict(old, typed="a" * 64), expected, new_preparation),
+                    (old, dict(expected, typed="b" * 64), new_preparation),
+                ]
+            )
+        for incorrect in flawed:
+            left, right, version = incorrect
+            try:
+                transition(name, left, right, recipe, current, version)
+            except AssertionError:
+                rejected += 1
+            else:
+                raise AssertionError("Unexpected preparation accepted")
         for tampered in [
             (dict(old, method="0" * 64), expected, recipe, current),
             (dict(old, recipe="1" * 64), expected, recipe, current),
@@ -93,13 +172,13 @@ def check():
             (old, expected, recipe, previous),
         ]:
             try:
-                transition(name, *tampered)
+                transition(name, *tampered, new_preparation)
             except AssertionError:
                 rejected += 1
             else:
                 raise AssertionError("Unexpected study method or recipe accepted")
-    assert rejected == 21
-    print("21 source files, three method and recipe transitions and 21 counterexamples checked")
+    assert rejected == 32
+    print("Analysis and preparation source sets, three study transitions and 32 counterexamples checked")
 
 
 if __name__ == "__main__":
