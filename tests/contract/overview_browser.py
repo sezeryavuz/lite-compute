@@ -26,6 +26,64 @@ def saved(path, exact):
         return run["id"]
 
 
+overview_faults = (
+    "binding",
+    "position",
+    "malformed",
+    "reduced",
+    "rounded",
+    "sign",
+    "type",
+    "ties",
+    "contradiction",
+    "inversion",
+    "duplicate",
+    "preview",
+    "reorder",
+    "spurious",
+    "flag",
+)
+
+
+def substitute(info, case):
+    peak = info["peakResidual"]
+    first, last = info["blocks"][0], info["blocks"][-1]
+    if case == "binding":
+        info["sha256"] = "0" * 64
+    elif case == "position":
+        last["maximum"]["position"] += info["count"]
+    elif case == "malformed":
+        last["minimum"]["value"] = "-1/1/1"
+    elif case == "reduced":
+        first["maximum"]["value"] = "0/2"
+    elif case == "rounded":
+        # This exceeds 32 but collapses to 32 in binary64.
+        peak["value"] = "32000000000000000001/1000000000000000000"
+    elif case == "sign":
+        peak["value"] = "-32/1"
+    elif case == "type":
+        peak["value"] = 32
+    elif case == "ties":
+        peak["ties"] += 1
+    elif case == "contradiction":
+        info["peakLeverage"]["value"] = "-1/33"
+    elif case == "inversion":
+        last["minimum"], last["maximum"] = last["maximum"], last["minimum"]
+    elif case == "duplicate":
+        last["minimum"].update(last["maximum"])
+    elif case == "preview":
+        first["minimum"]["value"] = "-2/1"
+    elif case == "reorder":
+        last["minimum"]["record"] = last["maximum"]["record"]
+    elif case == "spurious":
+        info.update(peakCook=dict(peak), cookRows=1)
+    elif case == "flag":
+        first.update(flagged=1, firstFlag=dict(position=1, record=2))
+        info["flagged"] = 1
+    else:
+        raise AssertionError(case)
+
+
 def visit(browser, path, exact):
     rid = saved(path, exact)
     with service(path, False) as (host, code, _):
@@ -81,10 +139,7 @@ def visit(browser, path, exact):
                     request = route.fetch(max_redirects=0)
                     assert request.ok
                     info = request.json()
-                    if fault == "binding":
-                        info["sha256"] = "0" * 64
-                    else:
-                        info["blocks"][-1]["maximum"]["position"] += info["count"]
+                    substitute(info, fault)
                     return route.fulfill(json=info)
             route.continue_()
 
@@ -114,10 +169,11 @@ def visit(browser, path, exact):
         key("diagnose > summary")
         assert not scans
         if exact:
-            for fault in ("binding", "position"):
+            for fault in overview_faults:
                 key("scanFit")
                 expect(page.locator("#fitOverview [role=alert]")).to_contain_text("does not match")
                 expect(page.locator("#fitOverview svg")).to_have_count(0)
+            print(len(overview_faults), "substituted overviews rejected")
             fault = ""
         key("scanFit")
         heading = page.locator("#fitSummaryHeading")
@@ -125,7 +181,7 @@ def visit(browser, path, exact):
             "All 66 fitted rows" if exact else "All 120,000 fitted rows", timeout=30000
         )
         expect(heading).to_be_focused()
-        assert len(scans) == (3 if exact else 1)
+        assert len(scans) == (len(overview_faults) + 1 if exact else 1)
         chart = page.locator("#fitOverview svg[role=img]")
         expect(chart).to_have_count(1)
         expect(chart.locator("g")).to_have_count(24)
@@ -197,6 +253,11 @@ def visit(browser, path, exact):
             expect(page.locator("#diagnosticRows")).to_contain_text("Showing 40 diagnostic rows")
             assert fitted()
             print("Twelve substituted diagnostic pages refused. Page and record navigation passed.")
+        for name in ["peakHat"] if exact else ["peakHat", "peakDistance"]:
+            key(name)
+            expect(page.locator("#locatedRow")).to_be_focused()
+            key("backToOverview")
+            expect(page.locator("#" + name)).to_be_focused()
         target = "jumpHigh" if exact else "jumpFlag"
         key(target)
         row = page.locator("#locatedRow")

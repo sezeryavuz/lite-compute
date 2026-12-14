@@ -33,26 +33,79 @@ function residualRanges(blocks,unit){
     '. Each bar spans the lowest and highest residual in one block. A dot marks overlapping endpoints. The dashed line is zero. A triangle marks a block with flagged rows.</figcaption></figure>';
 }
 
+// Rank saved fractions without rounding to binary64. Preserve the sign
+// when identifying the first observation tied in absolute magnitude.
+function overviewNumber(value,exact){
+  if(!exact)return Number.isFinite(value);
+  if(typeof value!=="string"||!/^[-]?(0|[1-9]\d{0,159})\/[1-9]\d{0,159}$/.test(value))return false;
+  const reduced=exactMath.add(exactMath.read(value),[0n,1n]);
+  return reduced.join("/")===value;
+}
+
+function overviewOrder(a,b,magnitude=false){
+  if(magnitude){
+    const absolute=v=>typeof v==="number"?Math.abs(v):v.replace(/^-/,"");
+    a=absolute(a);
+    b=absolute(b);
+  }
+  if(a===b)return 0;
+  if(typeof a==="number")return a>b?1:-1;
+  return exactMath.sub(exactMath.read(a),exactMath.read(b))[0]>0n?1:-1;
+}
+
 function checkOverview(run,data){
-  const n=run.result.counts.used, k=Math.min(24,n);
-  const valid=(mark,a,b)=>Number.isSafeInteger(mark?.position)&&mark.position>=a&&mark.position<=b&&
-    Number.isSafeInteger(mark.record)&&mark.record>=1&&mark.record<=run.result.counts.total;
-  const extreme=(m,a,b)=>valid(m,a,b)&&Number.isSafeInteger(m.ties)&&m.ties>0&&m.ties<=b-a+1&&
-    (typeof m.value==="number"||typeof m.value==="string")&&Number.isFinite(numeric(m.value));
+  const {total,used:n}=run.result.counts,k=Math.min(24,n);
+  const exact=run.recipe.method==="ols1@1.0.0";
+  const ordered=new Map();
+  function valid(mark,a,b,key){
+    const pos=mark?.position,record=mark?.record;
+    if(!Number.isSafeInteger(pos)||pos<a||pos>b||!Number.isSafeInteger(record)||
+       record<pos||record>total-n+pos||ordered.has(pos)&&ordered.get(pos)!==record)return false;
+    ordered.set(pos,record);
+    const row=run.result.diagnostics?.[pos-1];
+    return !row||row.record===record&&row[key]===(key==="influential"?true:mark.value);
+  }
+  function extreme(m,a,b,key="residual"){
+    return valid(m,a,b,key)&&Number.isSafeInteger(m.ties)&&m.ties>0&&m.ties<=b-m.position+1&&
+      overviewNumber(m.value,exact)&&(key==="residual"||numeric(m.value)>=0);
+  }
   if(data?.run!==run.id||data.version!==run.version||data.method!==run.recipe.method||
     data.sha256!==run.result.hashes.diagnostics||data.count!==n||!Number.isSafeInteger(data.cookRows)||
-    data.cookRows<0||data.cookRows>n||!extreme(data.peakResidual,1,n)||!extreme(data.peakLeverage,1,n)||
-    !(data.cookRows?extreme(data.peakCook,1,n):data.peakCook===null)||
+    data.cookRows<0||data.cookRows>n||exact&&data.cookRows!==0||
+    !extreme(data.peakResidual,1,n)||!extreme(data.peakLeverage,1,n,"leverage")||
+    !(data.cookRows?extreme(data.peakCook,1,n,"cook")&&data.peakCook.ties<=data.cookRows:data.peakCook===null)||
     !Array.isArray(data.blocks)||data.blocks.length!==k)return false;
-  let flags=0;
+  let flags=0,peak=null;
   for(const [i,m] of data.blocks.entries()){
     const a=Math.floor(i*n/k)+1,b=Math.floor((i+1)*n/k);
     if(m?.first!==a||m.last!==b||!extreme(m.minimum,a,b)||!extreme(m.maximum,a,b)||
       !Number.isSafeInteger(m.flagged)||m.flagged<0||m.flagged>b-a+1||
-      !(m.flagged?valid(m.firstFlag,a,b):m.firstFlag===null))return false;
+      !(m.flagged?valid(m.firstFlag,a,b-m.flagged+1,"influential"):m.firstFlag===null))return false;
     flags+=m.flagged;
+    const low=m.minimum,high=m.maximum,order=overviewOrder(low.value,high.value);
+    if(order>0)return false;
+    if(order===0){
+      if(low.ties!==b-a+1||high.ties!==low.ties)return false;
+    }else if(low.position===high.position||low.ties+high.ties>b-a+1)return false;
+    // An absolute maximum is a minimum or a maximum of its block.
+    // Include flat blocks just once, and merge opposite signs in order.
+    for(const point of order===0?[low]:[low,high]){
+      const cmp=peak?overviewOrder(point.value,peak.value,true):1;
+      if(cmp>0)peak={...point};
+      else if(cmp===0){
+        const first=point.position<peak.position?point:peak;
+        peak={...first,ties:peak.ties+point.ties};
+      }
+    }
   }
-  return flags===data.flagged;
+  // Positions count fitted rows. The gap to the input ordinal can only grow.
+  let gap=0;
+  for(const [position,record] of [...ordered].sort(([a],[b])=>a-b)){
+    if(record-position<gap)return false;
+    gap=record-position;
+  }
+  return flags===data.flagged&&peak!==null&&["value","position","record","ties"]
+    .every(key=>peak[key]===data.peakResidual[key]);
 }
 
 function attachDiagnosticOverview(run,openRecord){

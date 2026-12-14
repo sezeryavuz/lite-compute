@@ -92,6 +92,18 @@ def run(browser, root, attempt, bundle):
                 finally:
                     page.set_viewport_size(size)
 
+        def check_peak(position, value, ties):
+            press("Scan all fitted rows")
+            peaks = page.locator(".peakRows>div").first
+            expect(peaks.locator("strong")).to_have_text(value + " m")
+            expect(peaks.locator("p")).to_have_text(f"Position {position} · first of {ties} tied")
+            page.locator("#peakError").press("Enter")
+            expect(page.locator("#locatedRow")).to_have_text(
+                f"Record {position} · diagnostic position {position}"
+            )
+            page.locator("#backToOverview").press("Enter")
+            expect(page.locator("#peakError")).to_be_focused()
+
         def export(name):
             press("Export")
             page.get_by_label("Export mode").select_option("full")
@@ -149,6 +161,9 @@ def run(browser, root, attempt, bundle):
             expect(page.get_by_role("heading", name="2 m/s", exact=True)).to_be_visible()
             print("motion browser start to fit", round(time.monotonic() - start, 3))
             capture("motion")
+            page.locator("#diagnose>summary").press("Enter")
+            check_peak(1, "0", 5)
+            page.locator("#diagnose>summary").press("Enter")
             export("motion.lcr")
             press("Correct record 5")
             press("Confirm rights and validate")
@@ -211,6 +226,9 @@ def run(browser, root, attempt, bundle):
             page.locator("#inspectRecords>summary").press("Enter")
             point.locator("summary").press("Enter")
             page.locator("#diagnose summary").press("Enter")
+            # Positions 4 and 5 have the same magnitude with opposite signs.
+            check_peak(4, "-2/5", 2)
+            page.locator("#position").fill("1")
             press("Show rows")
             chart = page.locator("#diagnosticRows")
             expect(chart).to_contain_text("Residual by predictor")
