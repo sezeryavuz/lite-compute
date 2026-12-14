@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -183,24 +184,39 @@ func TestFinalDispatch(t *testing.T) {
 }
 
 type blockedBody struct {
-	ctx  context.Context
-	sent bool
+	ctx          context.Context
+	sent, closed bool
 }
 
-func (b *blockedBody) Close() error { return nil }
+func (b *blockedBody) Close() error { b.closed = true; return nil }
 func (b *blockedBody) Read(buf []byte) (int, error) {
 	if !b.sent {
+		if err := b.ctx.Err(); err != nil {
+			return 0, err
+		}
 		b.sent = true
 		return copy(buf, "a,b"), nil
 	}
 	<-b.ctx.Done()
 	return 0, b.ctx.Err()
 }
+
+// A slow catalogue write can outlast a request before it reaches the
+// transport. Use a real deadline on the test clock. Advance it at each
+// boundary separately so host I/O speed cannot choose the case.
 func TestPartialAndDeadline(t *testing.T) {
+	for _, phase := range []string{"before dispatch", "after three bytes"} {
+		t.Run(phase, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				transferDeadline(t, phase == "before dispatch")
+			})
+		})
+	}
+}
+
+func transferDeadline(t *testing.T, before bool) {
+	t.Helper()
 	p, now := setup(t)
-	p.wire = wireFunc(func(r *http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: 200, ContentLength: int64(len(sample)), Body: &blockedBody{ctx: r.Context()}}, nil
-	})
 	a := Action{Op: "file", Record: "1", Dataset: ID(), File: &File{Key: "a.csv", Size: int64(len(sample)), Checksum: "sha256:" + Sum([]byte(sample))}, Metadata: Sum(nil), DOI: ExampleDOI}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -212,21 +228,59 @@ func TestPartialAndDeadline(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer hold.Release()
-	_, o, f := p.send(ctx, p.current.generation, a, hold)
-	if f == nil || f.Code != "INTERRUPTED" || o != nil {
-		t.Fatal(f)
+
+	var body *blockedBody
+	calls := 0
+	p.wire = wireFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		body = &blockedBody{ctx: r.Context()}
+		return &http.Response{StatusCode: 200, ContentLength: a.File.Size, Body: body}, nil
+	})
+	var observed error
+	delayed := false
+	if before {
+		p.now = func() time.Time {
+			if !delayed && observed == nil {
+				var pending int
+				observed = p.st.DB.QueryRow("SELECT count(*) FROM ledger WHERE state='pending'").Scan(&pending)
+				if pending == 1 {
+					delayed = true
+					time.Sleep(125 * time.Millisecond)
+				}
+			}
+			return *now
+		}
 	}
-	u, _ := count(p.st.DB, "zenodo", "", now.UnixMilli())
-	if u.Bytes != 3 || u.Files != 1 || u.Pending != 0 || p.st.Space().Staging != 0 {
-		t.Fatal(u)
+	out, obj, f := p.send(ctx, p.current.generation, a, hold)
+	if observed != nil || delayed != before || ctx.Err() != context.DeadlineExceeded || f == nil || f.Code != "INTERRUPTED" || obj != nil || out != nil {
+		t.Fatalf("delayed=%t, observation=%v, deadline=%v, failure=%v", delayed, observed, ctx.Err(), f)
 	}
+	readUsage := func() usage {
+		u, err := count(p.st.DB, "zenodo", "", now.UnixMilli())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	u := readUsage()
+	if u.Metadata != 0 || u.Pending != 0 || u.Reserved != 0 || p.st.Space().Staging != 0 {
+		t.Fatal("failed transfer left metadata or storage charges", u)
+	}
+	if before {
+		if calls != 0 || u != (usage{}) {
+			t.Fatal("undispatched transfer affected ledger", calls, u)
+		}
+	} else if calls != 1 || !body.sent || !body.closed || u.Bytes != 3 || u.Files != 1 {
+		t.Fatal("partial response not charged exactly once", calls, u)
+	}
+
 	*now = now.Add(2 * time.Second)
-	ctx, cancel = context.WithCancel(context.Background())
-	cancel()
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
 	p.wire = wireFunc(func(r *http.Request) (*http.Response, error) { t.Fatal("cancelled dispatch"); return nil, io.EOF })
-	p.send(ctx, p.current.generation, a, hold)
-	if after, _ := count(p.st.DB, "zenodo", "", now.UnixMilli()); after != u {
-		t.Fatal("unsent charged")
+	_, _, f = p.send(stopped, p.current.generation, a, hold)
+	if f == nil || f.Code != "DISCONNECTED" || readUsage() != u {
+		t.Fatal("cancelled request affected ledger", f)
 	}
 	if strings.Contains(string(Canon(p.Status("owner"))), a.Dataset) {
 		t.Fatal("identifier leak")
