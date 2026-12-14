@@ -9,7 +9,7 @@ node tests/maintenance/upload.cjs
 make check
 ./litecompute probe
 python3 -B tests/contract/motion.py ./litecompute
-python3 -B tests/maintenance/client_workflow.py ./litecompute
+python3 -B tests/maintenance/client_workflow.py "$exe"
 go test ./internal/exact -run '^$' -fuzz '^FuzzParser$' -fuzztime=5s -parallel=2
 python3 -IB tests/maintenance/compiler.py
 python3 -IB tests/maintenance/transfers.py

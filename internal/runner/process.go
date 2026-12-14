@@ -42,6 +42,11 @@ func ExactChild() int {
 		return 72
 	}
 	if q.Action == "probe" {
+		// Exercise the runtime timer path inside confinement even on a tiny
+		// installation check that never triggers heap scavenging.
+		if runtime.GOOS == "linux" {
+			<-time.After(time.Millisecond)
+		}
 		_, e = os.Stdout.Write([]byte("{}"))
 		if e != nil {
 			return 73

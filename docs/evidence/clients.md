@@ -7,7 +7,7 @@ disclosure and removal.
 ## What ran
 
 * At `28745bc` on macOS arm64, use
-  `python3 -B tests/maintenance/client_workflow.py ./litecompute` after the
+  `python3 -B tests/maintenance/client_workflow.py build/darwin-arm64/litecompute` after the
   [regular install](../../README.md#run-your-first-study). The test starts
   an empty library and issues short-lived scoped grants. Each study runs
   from a private directory with only the two example files, a public
@@ -40,6 +40,23 @@ The [container job](../../tests/maintenance/container.sh) runs the HTTPS
 rehearsal alongside the existing recovery checks. Use `go test -race ./internal/api ./internal/client`
 after [development setup](../maintenance/implementation.md) for concurrent
 allowances, transport limits, redirection, malformed frames and unexpected origins.
+
+## Linux timer regression
+
+At `e4c1c33` Linux amd64 failed before the first requested cancellation
+in the source and Docker jobs. The same 40,000-row exact input had
+passed on arm64. In an offline x86-64 system emulator, the original
+worker exited with status 2 during validation, preview and fitting. The
+Go heap scavenger needed a timer. Its first attempt to initialize the
+runtime poller after confinement failed with `epollcreate failed with 1`.
+
+The Linux worker now initializes the runtime poller with a private pipe
+and closes both ends before installing the unchanged filter. No study
+input is read during setup. The installation probe waits for a timer
+inside confinement. The original synthetic input, worker limits and
+cancellation checks remain unchanged. The corrected development worker
+passed the probe, validation, preview and full fit in the emulator.
+The measurements below describe earlier successful arm64 trials.
 
 ## Client coverage
 

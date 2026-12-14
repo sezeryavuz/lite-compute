@@ -8,15 +8,31 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
 
+// Go can first initialize its poller when the heap scavenger schedules a
+// timer. On Linux this needs epoll_create1 and eventfd2, both deliberately
+// unavailable after confinement. Register a private pipe with the runtime
+// and close both ends before the filter or any request read.
+func prepareTimers() error {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	return errors.Join(r.SetReadDeadline(time.Time{}), r.Close(), w.Close())
+}
+
 // Exact workers need only inherited pipes and file descriptors. Install the
 // filter on all runtime threads before the first read of a request.
 func isolate() error {
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
+		return err
+	}
+	if err := prepareTimers(); err != nil {
 		return err
 	}
 	if err := unix.Setrlimit(unix.RLIMIT_DATA, &unix.Rlimit{Cur: 320 << 20, Max: 320 << 20}); err != nil {

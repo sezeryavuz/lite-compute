@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Exact worker timer initialization | e4c1c33 | failed | [Linux amd64 client trial](https://github.com/sezeryavuz/lite-compute/actions/runs/49407206379) stopped at validation or preview before cancellation. The isolated reproduction and correction are in [client evidence](evidence/clients.md#linux-timer-regression). |
 | Development merge and clean install | 75de669 | passed | [Seven main checks](https://github.com/sezeryavuz/lite-compute/actions/runs/49398398852), fresh macOS arm64 install, unauthorized read, numerical probe and two Motion replays. |
 | Scoped grants and descriptions | efcd879 | passed | API race tests, 66 REST operations and 166 component schemas. |
 | Owner client selection | c59b416 | passed | `owner_browser` with results only, recurring import, renewed consent, masked display and revocation. |
