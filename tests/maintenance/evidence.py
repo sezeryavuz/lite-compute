@@ -104,11 +104,45 @@ def runner_stages(rows):
         assert set(t) == set("ABC") and all(math.isfinite(v) and v > 0 for v in t.values())
 
 
+def runner_measurement(obs, *, historical=False):
+    """Check one experiment before comparing results across machines."""
+    rows = obs["observations"]
+    runner_stages(rows)
+    s = summarize(str(obs["job"]), rows, historical=historical)
+    assert s["executions"] == 4 and s["memoryMeasured"] is True
+    assert 0 < s["ready"] <= 5 and s["recovered"]["revalidated"] == 4
+    assert s["overload"]["capacity"] == {"active": 1, "queued": 4, "slotsUsed": 1}
+    assert s["overload"]["duplicates"] == 20
+    assert 0 < s["overload"]["ack"] <= 1 and 0 < s["overload"]["stopped"] <= 2
+    assert s["boundaries"] == {"designRows": 125000, "cells": 1000000, "sourceWidth": 128}
+    assert s["dimensions"] == dict(
+        designColumns=32, matrixColumns=16, vectorRows=150000, vectorCells=1000000
+    )
+    assert all(0 < s[k] <= 1800 for k in ("replacement1", "replacement2", "rollbackSeconds"))
+    assert 0 < s["backupSeconds"] <= 600 and s["backupBytes"] > 0
+    assert set(s["studies"]) == set(s["replays"]) == set("ABC")
+    assert s["usage"]["scratch"] == s["usage"]["staging"] == s["usage"]["reserved"] == 0
+    for k, entry in s["studies"].items():
+        assert re.fullmatch("[0-9a-f]{64}", entry["core"])
+        assert 0 < entry["fit"] <= entry["elapsed"] and s["replays"][k] > 0
+    return s
+
+
+def core_differences(summaries):
+    reference, *others = summaries
+    return {
+        (i, k)
+        for i, summary in enumerate(others, start=1)
+        for k, entry in summary["studies"].items()
+        if entry["core"] != reference["studies"][k]["core"]
+    }
+
+
 def runner_series(path, series):
     assert len(series) == len({s["run"] for s in series}) == len({s["job"] for s in series}) == 3
     revision = series[0]["revision"]
     assert path.stem == "runner-" + revision[:7] and re.fullmatch("[0-9a-f]{40}", revision)
-    previous = {}
+    summaries = []
     assert series[0]["checkout"] == revision
     assert series[1]["checkout"] == series[2]["checkout"] != revision
     assert len({obs["tree"] for obs in series}) == 1
@@ -116,27 +150,12 @@ def runner_series(path, series):
         assert all(re.fullmatch("[0-9a-f]{40}", obs[k]) for k in ("checkout", "tree"))
         assert obs["revision"] == revision and re.fullmatch("[0-9a-f]{64}", obs["image"])
         assert all(type(obs[k]) is int and obs[k] > 0 for k in ("run", "job"))
-        rows = obs["observations"]
-        runner_stages(rows)
-        s = summarize(str(obs["job"]), rows, historical=path.stem == "runner-8463f08")
-        assert s["executions"] == 4 and s["memoryMeasured"] is True
-        assert 0 < s["ready"] <= 5 and s["recovered"]["revalidated"] == 4
-        assert s["overload"]["capacity"] == {"active": 1, "queued": 4, "slotsUsed": 1}
-        assert s["overload"]["duplicates"] == 20
-        assert 0 < s["overload"]["ack"] <= 1 and 0 < s["overload"]["stopped"] <= 2
-        assert s["boundaries"] == {"designRows": 125000, "cells": 1000000, "sourceWidth": 128}
-        assert s["dimensions"] == dict(
-            designColumns=32, matrixColumns=16, vectorRows=150000, vectorCells=1000000
-        )
-        assert all(0 < s[k] <= 1800 for k in ("replacement1", "replacement2", "rollbackSeconds"))
-        assert 0 < s["backupSeconds"] <= 600 and s["backupBytes"] > 0
-        assert set(s["studies"]) == set(s["replays"]) == set("ABC")
-        assert s["usage"]["scratch"] == s["usage"]["staging"] == s["usage"]["reserved"] == 0
-        for k, entry in s["studies"].items():
-            assert re.fullmatch("[0-9a-f]{64}", entry["core"])
-            assert 0 < entry["fit"] <= entry["elapsed"] and s["replays"][k] > 0
-            assert entry["core"] == previous.setdefault(k, entry["core"])
-    assert previous["A"] == json.loads(Path("testdata/vectors.json").read_bytes())["core"][0]
+        summaries.append(runner_measurement(obs, historical=path.stem == "runner-8463f08"))
+    assert not core_differences(summaries)
+    assert (
+        summaries[0]["studies"]["A"]["core"]
+        == json.loads(Path("testdata/vectors.json").read_bytes())["core"][0]
+    )
     return revision
 
 
