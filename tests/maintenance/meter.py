@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 import hosted
-from service_meter import blocks, controls, disk, group_of, period, summarize, validate
+from service_meter import blocks, controls, disk, group_of, period, resident, summarize, validate
 
 rejected = 0
 
@@ -64,6 +64,36 @@ def groups(base):
     refuse(blocks, probe)
 
 
+def process(base):
+    # RSS and its high-water mark must come from the same status read.
+    status = base / "status"
+    statm = base / "statm"
+    statm.write_text("13 12 0 0 0 0 0\n")
+    status.write_bytes(b"Name:\tworker\xff\nVmHWM:\t 11 kB\nVmRSS:\t 9 kB\n")
+    assert resident(base) == (9216, 11264)
+    for invalid in (
+        b"",
+        b"VmRSS: 9 kB\n",
+        b"VmHWM: 11 kB\n",
+        b"VmRSS: 9 kB\nVmHWM: 8 kB\n",
+        b"VmRSS: 9.0 kB\nVmHWM: 11 kB\n",
+        b"VmRSS: 9 kB\nVmRSS: 8 kB\nVmHWM: 11 kB\n",
+        b"VmRSS: 9 kB\nVmHWM: 11 MB\n",
+        b"VmRSS: -1 kB\nVmHWM: 11 kB\n",
+        b"VmRSS: 1 kB\nVmHWM: 11 kB extra\n",
+    ):
+        status.write_bytes(invalid)
+        refuse(resident, base)
+    status.write_bytes(b"Name: worker\nState: Z (zombie)\n")
+    refuse(resident, base)
+    statm.write_text("0 0 0 0 0 0 0\n")
+    assert resident(base) == (0, 0)
+    status.write_text("VmRSS: 0 kB\n")
+    refuse(resident, base)
+    status.unlink()
+    refuse(resident, base)
+
+
 def windows():
     one = dict(
         memory=1024, cgroupPeak=2048, cpuUs=500000, rss=2048, processes=1, worker=0, workerHighWater=0
@@ -98,6 +128,7 @@ def windows():
         {"memory": 999999},
         {"cgroupPeak": 2**30 + 1},
         {"rss": False},
+        {"processes": 2, "worker": 256, "workerHighWater": 255},
         {"processes": 0},
         {"processes": 73},
         {"new": 1},
@@ -175,5 +206,6 @@ def windows():
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-meter-") as folder:
         groups(Path(folder))
+        process(Path(folder))
     windows()
     print("Two group layouts, weighted usage, shutdown and", rejected, "invalid measurements checked")

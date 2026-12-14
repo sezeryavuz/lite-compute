@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from service_meter import blocks, controls, disk, group_of, summarize, validate
+from service_meter import blocks, controls, disk, group_of, resident, summarize, validate
 
 if not __debug__:
     raise SystemExit("Assertions must be enabled")
@@ -150,20 +150,19 @@ def monitor(pid, folder, cg, container):
         cur = int((cg / "memory.current").read_text())
         peak = int((cg / "memory.peak").read_text())
         cpu = int((cg / "cpu.stat").read_text().split("usage_usec ")[1].split()[0])
-        pids = (cg / "cgroup.procs").read_text().split()
-        assert pid in pids
+        pids = set((cg / "cgroup.procs").read_text().split())
+        assert pid in pids and all(child.isdecimal() for child in pids)
         rss = worker = high = 0
         for child in pids:
             proc = Path("/proc") / child
             try:
-                resident = int((proc / "statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
-                rss += resident
-                if child != pid:
-                    worker = max(worker, resident)
-                    for line in (proc / "status").read_text().splitlines():
-                        if line.startswith("VmHWM:"):
-                            high = max(high, 1024 * int(line.split()[1]))
-                            break
+                current, maximum = resident(proc)
+                rss += current
+                if child == pid:
+                    assert current > 0
+                else:
+                    worker = max(worker, current)
+                    high = max(high, maximum)
             except (FileNotFoundError, ProcessLookupError):
                 # A worker can exit between reads. The coordinator must
                 # remain alive until the final cgroup sample is recorded.

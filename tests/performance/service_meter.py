@@ -37,6 +37,28 @@ def controls(cg, container):
         raise ValueError("Out of memory during service trial")
 
 
+def resident(proc):
+    # Keep the process RSS and its observed high water in the same
+    # /proc snapshot. A worker can exit between two separate reads.
+    values = {}
+    for line in (proc / "status").read_bytes().splitlines():
+        key, _, data = line.partition(b":")
+        if key not in (b"VmRSS", b"VmHWM"):
+            continue
+        value, unit = data.split()
+        if key in values or not value.isdigit() or unit != b"kB":
+            raise ValueError("Invalid resident measurement")
+        values[key] = int(value) * 1024
+    if not values:
+        # A process can still have an entry after releasing its address
+        # space. Only count zero if the kernel confirms zero pages.
+        if (proc / "statm").read_bytes().split() == [b"0"] * 7:
+            return 0, 0
+    if len(values) != 2 or values[b"VmHWM"] < values[b"VmRSS"]:
+        raise ValueError("Incomplete resident measurement")
+    return values[b"VmRSS"], values[b"VmHWM"]
+
+
 def blocks(path):
     # Restrict to regular files and tolerate a file that disappeared
     # while sampling. Report allocated blocks, separate from logical size.
@@ -104,6 +126,7 @@ def summarize(samples):
         assert 0 < hit["memory"] <= hit["cgroupPeak"] <= ceiling
         assert 0 < hit["processes"] <= 72 and hit["rss"] > 0
         assert hit["worker"] <= hit["rss"] and (hit["processes"] > 1 or hit["worker"] == 0)
+        assert hit["workerHighWater"] >= hit["worker"]
         if i:
             last, old = samples[i - 1]
             dt = stamp - last
