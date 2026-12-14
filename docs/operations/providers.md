@@ -117,10 +117,25 @@ allows two confirmed attempts and 128 MiB of payload per rolling day.
 Each page, refresh, lookup, test, preflight and deliberate retry consumes
 a metadata attempt. File attempts are charged separately. Preview,
 disconnected work and a repeat returning a prior status are free. A
-partial file consumes its received bytes. An unresolved reservation after
-interruption keeps its full debit for a new rolling day from recovery. If
-the recorded time is later, the service requires the clock to catch up.
-Pacing starts at dispatch, including when a database wait delays a request.
+partial file consumes its received bytes. Pacing and attempt windows
+start at dispatch, including when a database wait delays the request.
+Byte capacity returns a full day after the response ends. If a file arrives
+17 seconds after dispatch, the attempt becomes available 17 seconds before
+its bytes. Review both UTC release times before confirming a transfer.
+An interrupted response with no payload uses one attempt and zero bytes.
+
+The [rolling window tests](../../internal/provider/payload_test.go) use
+a controlled clock and a local response. A previous build used the start
+for both windows. The current build writes a separate start for each
+positive file debit and keeps the final time in the original ledger.
+The write is atomic. This also leaves an older reader with a conservative
+charge on rollback. For older entries without a separate start, the
+payload window includes an extra ten minutes to cover the longest service
+deadline. Some imported recovery controls also lack a separate start.
+A malformed start blocks new sends. An unresolved reservation after
+interruption keeps its full debit for a new rolling day from recovery.
+If a recorded time is later, the service requires the clock to catch up.
+
 Repeated headers and overlapping responses use the smallest allowance
 through the latest reset. If a response increases the limit or reports
 only a later reset during an active window, we cannot tell which shared

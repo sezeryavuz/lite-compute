@@ -54,6 +54,14 @@ rejects inconsistent examples. On `a365502` and `4cfe54a` it also
 compares the source and destination core digests with the warm-up and
 each of 30 timed repeats on each platform. That covers 372 digests.
 
+Starting with `90e1d95` the [offline review](../../tests/performance/exchange_review.py)
+also checks that each sampled field belongs to the corresponding study,
+that its position is in range and that reported totals fit the study.
+For new transfers it requires the field counts from both exports, the
+destination manifest digest and both diagnostic digests. The first five
+reports above predate dual export and cannot establish those counts.
+Keep the original files if a comparison might be disputed.
+
 The [complete comparison](../../tests/performance/exchange_details.py)
 introduced in `b41db31` reads both exports. It checks counts, units,
 directions, every estimate field and all 840,035 fields in the two
