@@ -125,9 +125,15 @@ def check(trial, prior):
     assert hashlib.sha256(data).hexdigest() == trial.sha
     records = [json.loads(line) for line in data.splitlines()]
     verify(records, prior, trial)
-    other = "alternate" if trial.jobs[2][3] == "observed" else "observed"
-    wrong = prior[other]["C"]
-    wrong_bits = prior["alternate"]["C"]["estimateBits"]["estimates/qrDifference"]
+
+    def mismatch(i):
+        label = trial.jobs[i][3]
+        assert label in {"alternate", "observed"}
+        return prior["alternate" if label == "observed" else "observed"]["C"]
+
+    wrong = mismatch(2)
+    wrong_bits = mismatch(0)["estimateBits"]["estimates/qrDifference"]
+    wrong_target = "SkylakeX" if trial.jobs[1][2] == "Haswell" else "Haswell"
 
     def obs(rows, position):
         return rows[position]["observations"]
@@ -159,7 +165,7 @@ def check(trial, prior):
         lambda r: studies(r, 2).update(C=changed_study(studies(r, 2)["C"], wrong)),
         lambda r: studies(r, 2)["C"].update(core=wrong["core"]),
         lambda r: studies(r, 0)["A"].update(numerics=number(r, 0)),
-        lambda r: studies(r, 1)["B"]["numerics"].update(targets=["Haswell"] * 2),
+        lambda r: studies(r, 1)["B"]["numerics"].update(targets=[wrong_target] * 2),
         lambda r: studies(r, 1)["B"].pop("numerics"),
         lambda r: number(r, 0).update(solverBits=wrong_bits),
         lambda r: number(r, 2).update(targets=[]),
