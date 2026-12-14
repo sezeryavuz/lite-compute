@@ -11,6 +11,7 @@ from pathlib import Path
 
 from exchange_details import Layer, digest, reference
 from exchange_review import check_field, layout
+from study_identity import transition
 
 root = Path(__file__).resolve().parents[2] / "testdata/replay-8463f08"
 # These pin observations from the Apple silicon run. The scientific
@@ -121,7 +122,12 @@ def audit(name, past, current):
     assert all(re.fullmatch("[0-9a-f]{64}", value) for value in g.values())
     assert digest(current["source-01.csv"]) == h["raw"]
     changed = {k for k in h if h[k] != g[k]}
-    assert changed <= (set() if name == "A" else {"core", "summary", "estimates", "diagnostics"})
+    env = json.loads(current["environment.json"])
+    assert digest(current["environment.json"]) == b["environment"]
+    recipe = json.loads(current["recipe.json"])["recipe"]
+    expected = transition(name, h, g, recipe, env["implementations"]["analysis"])
+    numerical = set() if name == "A" else {"core", "summary", "estimates", "diagnostics"}
+    assert expected <= changed <= expected | numerical
     estimates = Differences()
     estimates.walk(a["estimates"], b["estimates"], "estimates")
     rows = Differences()
@@ -135,7 +141,7 @@ def audit(name, past, current):
     return dict(
         core=g["core"],
         layers=sorted(changed),
-        configuration=configuration(json.loads(current["environment.json"])),
+        configuration=configuration(env),
         diagnosticsSHA256=g["diagnostics"],
         estimateBits=observed_bits(name, b["estimates"], estimates.metrics),
         estimates=estimates.review(fields),
