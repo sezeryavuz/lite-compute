@@ -68,10 +68,38 @@ def check_launches(path, host, revision, target, binary):
     assert stats["idle"]["samples"] == (301 if image else 300)
 
 
+def table_controls(path):
+    from study_table import read, render
+
+    runs = read(path / "run-mac-d0c93c5.jsonl")
+    starts = read(path / "cold-mac-d0c93c5.jsonl")
+    linux = read(path / "cold-d0c93c5.jsonl")
+    assert len(render(starts, runs).splitlines()) == 17
+    refusals = 0
+    for field, value in (
+        ("binary", "a" * 64),
+        ("revision", "b" * 40),
+        ("platform", "linux-arm64"),
+        ("profile", "small"),
+    ):
+        altered = [dict(row, **{field: value}) if "launch" in row else row for row in starts]
+        try:
+            render(altered, runs)
+        except AssertionError:
+            refusals += 1
+    # A valid launch trace from the other platform is still a mismatch.
+    try:
+        render(linux, runs)
+    except AssertionError:
+        refusals += 1
+    assert refusals == 5
+
+
 def check_captures(path, *, full):
     from journey_integrity import digest, sources
     from report import report
 
+    table_controls(path)
     known = set()
     for (revision, host), (target, binary, instruments, expected) in captures.items():
         assert re.fullmatch("[0-9a-f]{40}", revision)
