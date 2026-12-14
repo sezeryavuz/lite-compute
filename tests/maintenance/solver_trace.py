@@ -20,6 +20,7 @@ from refinement import cells, copies, edge, n, neighbors, projections
 # logging is exposed to the application, its workers or a study recipe.
 targets = {
     "Haswell",
+    "Katmai",
     "Cooperlake",
     "SkylakeX",
     "SapphireRapids",
@@ -37,6 +38,12 @@ targets = {
     "CortexA76",
     "ThunderX2T99",
 }
+
+
+def reported_targets(data):
+    lookup = {target.lower(): target for target in targets}
+    found = re.findall(r"^Core: ([0-9A-Za-z]{1,32})$", data, re.MULTILINE)
+    return [lookup.get(item.lower(), "unclassified") for item in found]
 
 
 def trial():
@@ -140,8 +147,7 @@ def run(target=""):
         env=env,
         timeout=120,
     )
-    reported = re.findall(r"^Core: ([0-9A-Za-z]+)$", proc.stderr, re.MULTILINE)
-    labels = [value if value in targets else "unclassified" for value in reported]
+    labels = reported_targets(proc.stderr)
     values = json.loads(proc.stdout)
     print(
         "Balanced regression",
@@ -159,6 +165,8 @@ def run(target=""):
 
 
 def check():
+    sample = "Core: neoversen1\nCore: SkylakeX\nCore: Unknown\nextra\nCore: not a target\n"
+    assert reported_targets(sample) == ["NeoverseN1", "SkylakeX", "unclassified"]
     labels = run()
     if sys.platform != "linux" or os.uname().machine != "x86_64":
         return
