@@ -11,9 +11,40 @@ from client import lab
 from exchange import generate, inspect
 from exchange_details import Layer, digest, reference
 from exchange_review import check_details
+from portability import Differences, audit, stored
+
+
+def check_portability():
+    # Exercise the comparison branch even on identical builds.
+    metrics = Differences()
+    metrics.walk(
+        {"p": 0.08, "logP": -276906.0}, {"p": 0.08 + 1e-15, "logP": -276906.0 + 1e-8}, "estimates"
+    )
+    for i in range(2):
+        metrics.walk({"leverage": 0.25}, {"leverage": 0.25 + (i + 1) * 1e-14}, "rows/" + str(i))
+    result = metrics.review(4)
+    assert result["changed"] == 4
+    assert result["differences"]["leverage"] == {"changed": 2, "maxAbsolute": (0.25 + 2e-14) - 0.25}
+    assert set(result["differences"]) == {"estimates/p", "estimates/logP", "leverage"}
+    for field, x, y in (
+        ("logP", -276906.0, -276906.0 + 2e-6),
+        ("p", 1e-12, 2e-12),
+        ("record", 119999, 120000),
+        ("leverage", 0.25, 0.251),
+        ("residual", 1.0, float("nan")),
+        ("influential", False, 0),
+    ):
+        try:
+            metric = Differences()
+            metric.walk({field: x}, {field: y}, "rows/119999")
+            metric.review(1)
+        except AssertionError:
+            continue
+        raise AssertionError("Invalid architecture comparison survived for " + field)
 
 
 def check(directory):
+    check_portability()
     generate(directory)
     with lab() as c:
         studies = inspect(c, directory)
@@ -25,6 +56,10 @@ def check(directory):
         assert independent["rows"] == dict(A=0, B=7, C=120000)[name]
         assert independent["diagnostics"] == dict(fields=dict(A=0, B=35, C=840000)[name], changed=0)
         assert independent["estimates"]["changed"] == 0
+        current = {p.name: p.read_bytes() for p in (directory / name).iterdir()}
+        metrics = audit(name, stored(name), current)
+        assert metrics["core"] == item["before"]
+        print("Synthetic comparison", name, json.dumps(metrics, sort_keys=True, allow_nan=False))
 
     # Keep the input intact. Only mutate the independent in-memory copy.
     parts = {p.name: p.read_bytes() for p in (directory / "C").iterdir()}

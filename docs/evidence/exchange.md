@@ -93,6 +93,40 @@ python3 -IB tests/maintenance/evidence.py
 python3 -B tests/contract/exchange_check.py ./litecompute
 ```
 
+## Compare a later build with Apple silicon
+
+The [historical sample](../../testdata/replay-8463f08) is a compact,
+lossless extract of the macOS results above at `8463f08`. These are
+observations, separate from the analytic, exact and R expectations.
+It contains three result files, seven Assay diagnostics and the values
+needed to reconstruct 120,000 Factorial records. It carries no runtime
+files or credentials. All inputs are synthetic. The [test client](../../tests/performance/portability.py)
+reads the old and new results, verifies each against the independent
+checks, requires unchanged input, masks, methods, recipe and warnings,
+then compares all 97 estimate and 840,035 diagnostic fields. Changed
+measurements must meet the [original limits](../methods/precision.md).
+It prints counts and maximum absolute changes for each affected field.
+A digest difference alone cannot explain whether a result is acceptable.
+
+Run `exchange_check.py` as above. It also compares two complete fresh
+exports with each other. The comparison to the historical sample covers
+only the result, original input hash, and diagnostic streams. It does
+not exercise importing an older environment manifest.
+
+To check the compression, read the diagnostic records in order. Store
+the first three rows and the following eight-row cycle without `record`
+or `normalQuantile`. The record field is one-based. Interpret each score
+as an unsigned big-endian binary64 bit pattern and apply four rounds
+of integer differences at lag two, with zero before each sequence.
+The two interleaved sequences correspond to negative and positive
+residuals. The text file stores 20 integers per line. Accumulating four
+times restores the exact bits without any floating-point approximation.
+The reconstructed 19,764,765 bytes must hash to
+`194b92d9f1394786d80a5ea62a745912acf852d40cd73a2a4b133c7b8188fbec`.
+The other files retain the original result and Assay diagnostic bytes.
+The [original comparison](exchange-8463f08.json) records the core,
+diagnostic and manifest digests.
+
 ## Reproduce
 
 Build the same revision on each host. On the source host, use a new path.

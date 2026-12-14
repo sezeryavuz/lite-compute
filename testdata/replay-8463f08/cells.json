@@ -1,0 +1,79 @@
+[
+  {
+    "cook": 8.333541671876049e-06,
+    "fitted": 11.0,
+    "influential": false,
+    "leverage": 2.5000000000002752e-05,
+    "residual": -1.0
+  },
+  {
+    "cook": 8.333541671877272e-06,
+    "fitted": 11.0,
+    "influential": false,
+    "leverage": 2.5000000000006422e-05,
+    "residual": 1.0
+  },
+  {
+    "cook": 8.333541671875824e-06,
+    "fitted": 5.0,
+    "influential": false,
+    "leverage": 2.5000000000002078e-05,
+    "residual": -1.0
+  },
+  {
+    "cook": 8.333541671875844e-06,
+    "fitted": 5.0,
+    "influential": false,
+    "leverage": 2.500000000000214e-05,
+    "residual": 1.0
+  },
+  {
+    "cook": 8.333541671875844e-06,
+    "fitted": 15.0,
+    "influential": false,
+    "leverage": 2.500000000000214e-05,
+    "residual": -1.0
+  },
+  {
+    "cook": 8.333541671875844e-06,
+    "fitted": 15.0,
+    "influential": false,
+    "leverage": 2.500000000000214e-05,
+    "residual": 1.0
+  },
+  {
+    "cook": 8.33354167187585e-06,
+    "fitted": 9.0,
+    "influential": false,
+    "leverage": 2.500000000000216e-05,
+    "residual": -1.0
+  },
+  {
+    "cook": 8.33354167187585e-06,
+    "fitted": 9.0,
+    "influential": false,
+    "leverage": 2.500000000000216e-05,
+    "residual": 1.0
+  },
+  {
+    "cook": 8.333541671875852e-06,
+    "fitted": 11.0,
+    "influential": false,
+    "leverage": 2.5000000000002163e-05,
+    "residual": -1.0
+  },
+  {
+    "cook": 8.333541671875852e-06,
+    "fitted": 11.0,
+    "influential": false,
+    "leverage": 2.5000000000002163e-05,
+    "residual": 1.0
+  },
+  {
+    "cook": 8.333541671875844e-06,
+    "fitted": 5.0,
+    "influential": false,
+    "leverage": 2.500000000000214e-05,
+    "residual": -1.0
+  }
+]
