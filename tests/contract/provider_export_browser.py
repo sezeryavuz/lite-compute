@@ -57,6 +57,8 @@ def transfer(browser, root):
             "/datasets/" + dataset + "/versions", dict(draft=draft["id"]), match=headers["ETag"]
         )
         run = c.fit(version, recipe)
+        copied = c.upload(dataset, sample, spec, version["id"])
+        assert "origin" not in copied
         errors, seen = [], []
         page = local(browser, c, errors, seen)
         page.get_by_text("Filter local studies", exact=True).press("Enter")
@@ -71,6 +73,19 @@ def transfer(browser, root):
         assert not sends(seen)
         narrow(page)
         enter(page, "Table with file receipt")
+        versions = at(page, "versions")
+        expect(versions).to_contain_text("Record 1")
+        expect(versions).to_contain_text("example.csv")
+        expect(versions.locator("article")).to_have_count(1)
+        expect(at(page, "v0")).to_contain_text(version["id"][:8])
+        review = at(page, "reviewV0")
+        review.locator("summary").press("Enter")
+        expect(review).to_contain_text(origin["metadataDigest"])
+        review.locator("summary").press("Enter")
+        narrow(page)
+        enter(page, "Show all versions")
+        expect(versions.locator("article")).to_have_count(2)
+        expect(at(page, "v0")).to_contain_text(copied["id"][:8])
         enter(page, "Inspect " + run["id"][:8])
         receipt_on_screen(page, origin["metadataDigest"])
         enter(page, "Export")

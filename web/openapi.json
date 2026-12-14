@@ -839,6 +839,16 @@
             "$ref": "#/components/parameters/Limit"
           },
           {
+            "name": "recordId",
+            "in": "query",
+            "description": "Exact saved Zenodo record number. Requires catalogue access in addition to data access. Filters original acquisitions before paging.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
             "name": "view",
             "in": "query",
             "required": false,
@@ -6530,7 +6540,21 @@
       },
       "VersionSummary": {
         "type": "object",
+        "dependentRequired": {
+          "recordId": ["fileKey"],
+          "fileKey": ["recordId"]
+        },
         "properties": {
+          "recordId": {
+            "type": "string",
+            "description": "Present only when filtering on a saved acquisition.",
+            "pattern": "^[1-9][0-9]{0,17}$"
+          },
+          "fileKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
           "reviewSpread": {
             "type": "boolean",
             "description": "An earlier grouped calculation used rounded locations. Keep this material for inspection and recompute from the original measurements."

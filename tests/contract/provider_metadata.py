@@ -131,6 +131,26 @@ def check(host, owner, metadata):
         assert dataset not in found(owner, query)
     for value in ("", "0", " 1", "01", "1.0", "-1", "1" * 19, "1&recordId=1", "%XX"):
         owner.get("/datasets?recordId=" + value.replace(" ", "%20"), expected=422)
+    copied = owner.upload(dataset, b"key,reading\n001,8\n002,9\n", spec, frozen["id"])
+    assert "origin" not in copied
+    for view in ("summary", "full"):
+        base = versions + "?view=" + view + "&recordId="
+        for record in ("1", "2"):
+            rows.get(base + record, expected=403)
+        for value in ("", "0", "01", "1&recordId=2", "%XX"):
+            owner.get(base + value, expected=422)
+        for c in (owner, reader) if reader else (owner,):
+            first = c.get(base + "1&limit=1")
+            assert "nextOffset" not in first and len(first["items"]) == 1
+            item = first["items"][0]
+            assert item["id"] == frozen["id"]
+            if view == "summary":
+                assert item["recordId"] == "1" and item["fileKey"] == "example.csv"
+                assert "origin" not in item
+                assert "recordId" not in c.get(versions + "?view=summary")["items"][0]
+            else:
+                assert item["origin"] == origin
+            assert c.get(base + "1&offset=1") == c.get(base + "2") == {"items": []}
     return version, origin
 
 
