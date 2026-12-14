@@ -70,7 +70,22 @@ func verifyChanges(dir string, audit []any, steps []Map, lookup, limit int, maxB
 		entry, ok := raw.(Map)
 		expected := changesFor(step["op"])
 		sets, found := entry["maps"].(Map)
-		if !ok || entry["version"] != "1.2.0" || len(expected) != len(sets) || found != (len(expected) > 0) {
+		version := "1.2.0"
+		if step["op"] == "convert" {
+			version = "1.3.0"
+			column, _ := step["unitColumn"].(string)
+			var disposition any
+			if column != "" {
+				disposition = "target"
+				if step["keepUnitLabels"] == true {
+					disposition = "source"
+				}
+			}
+			if entry["unitColumn"] != column || entry["unitLabels"] != disposition {
+				return 0, ErrStorage
+			}
+		}
+		if !ok || entry["version"] != version || len(expected) != len(sets) || found != (len(expected) > 0) {
 			return 0, ErrStorage
 		}
 		for _, kind := range expected {

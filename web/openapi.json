@@ -7109,9 +7109,18 @@
               },
               "unitColumn": {
                 "$ref": "#/components/schemas/ColumnId"
+              },
+              "keepUnitLabels": {
+                "type": "boolean",
+                "description": "Retain the original per-row unit column. Required to be true while another numeric field has mixed units. Without it, a single mixed field replaces its unit labels with the target."
               }
             },
             "additionalProperties": false,
+            "dependentRequired": {
+              "keepUnitLabels": [
+                "unitColumn"
+              ]
+            },
             "required": [
               "op",
               "column",

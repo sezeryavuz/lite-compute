@@ -97,6 +97,7 @@ def operation(db, source, right, q, step, cols, names, audit):
     sql = "SELECT " + select + " FROM " + base + " ORDER BY ordinal"
     cost = 1
     edit = None
+    relabel = None
 
     def ids(items):
         need(len(items) == len(set(items)) and all(i in names for i in items))
@@ -163,23 +164,41 @@ def operation(db, source, right, q, step, cols, names, audit):
                 c.update(type="category", levels=step["levels"], reference=step["reference"])
             edit = lambda r: step["mapping"].get(r[key], r[key])
         else:
-            fields(step, ["op", "column", "to", "scale"], ["unitColumn"])
+            fields(step, ["op", "column", "to", "scale"], ["unitColumn", "keepUnitLabels"])
+            keep = step.get("keepUnitLabels", False)
+            need(
+                type(keep) is bool and ("keepUnitLabels" not in step or "unitColumn" in step),
+                "STEP_OPTION",
+                "Only a row-specific conversion has source unit labels.",
+            )
             previous = unit(c)
             need(c["type"] in NUMBERS and ("unitColumn" in step) == (previous == "mixed"), "UNIT")
             c.update(type="decimal", unit=step["to"], scale=step["scale"])
+            audit["version"] = "1.3.0"
             audit["unitRule"] = previous + " to " + step["to"]
             audit["unitColumn"] = step.get("unitColumn", "")
             audit["conversion"] = {}
             if "unitColumn" in step:
                 uc = step["unitColumn"]
                 need(uc in cols and cols[uc]["type"] in ("text", "category", "ordered"), "UNIT")
-                new[uc] = {"id": uc, "name": cols[uc]["name"], "type": "text"}
+                # The label on a row can describe more than one measure.
+                # Overwriting it could rescale the next measure incorrectly.
+                need(
+                    keep or not any(unit(col) == "mixed" for col in new.values()),
+                    "SHARED_UNIT_LABELS",
+                    "Keep the source unit labels while another measurement has mixed units.",
+                    column=uc,
+                )
+                audit["unitLabels"] = "source" if keep else "target"
+                if not keep:
+                    relabel = uc
+                    new[uc] = {"id": uc, "name": cols[uc]["name"], "type": "text"}
 
             def edit(r):
                 before = r[step["unitColumn"]] if "unitColumn" in step else previous
                 value = convert_unit(r[key], before, step["to"], audit["conversion"])
-                if "unitColumn" in step:
-                    r[step["unitColumn"]] = step["to"]
+                if relabel:
+                    r[relabel] = step["to"]
                 return value
     elif op in ("filter", "derive"):
         fields(
@@ -432,6 +451,7 @@ def operation(db, source, right, q, step, cols, names, audit):
                     with localcontext() as ctx:
                         ctx.prec = 90
                         ctx.traps[Inexact] = True
+                        old_label = r[relabel] if relabel else None
                         value = edit(r)
                     if op == "filter":
                         if value is not True:
@@ -439,7 +459,8 @@ def operation(db, source, right, q, step, cols, names, audit):
                             continue
                     else:
                         retyped = op == "cast" and value is not None and cols[key] != new[key]
-                        if retyped or r.get(key) != value or op == "derive":
+                        label_changed = relabel and r[relabel] != old_label
+                        if retyped or label_changed or r.get(key) != value or op == "derive":
                             changed.add(row[0])
                         r[key] = value
                 except (ArithmeticError, ValueError, TypeError, Reject) as exc:

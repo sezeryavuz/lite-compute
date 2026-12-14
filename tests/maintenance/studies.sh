@@ -27,7 +27,7 @@ contracts() {
 
 contracts studies motion interface allocation validation lifetimes slow_upload upload_crash supervision \
     differences compare_keys library version_pages formats text_bounds parquet_pages partitions \
-    interpretation binary_edges quantities temperature reductions transform trees budget changes \
+    interpretation binary_edges quantities temperature reductions transform unit_labels trees budget changes \
     ancestry providers provider_settings provider_access provider_late provider_quarantine domain \
     populations design_rules membership recovery pressure activity reduced_limits retention_policy \
     components damage consumer receipt_checks aggregate_grants access replay exchange_check stages private_replay canary overview
