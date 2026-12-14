@@ -33,5 +33,5 @@ contracts numerics matrix families comparisons secondary rare_events subnormal u
     translation tails quantiles count_limits count_replay inversion wide_t tiny_t scaled_inputs tiny_f small_shapes normal_offsets
 
 contracts studies browser replay_browser provider_browser record_browser provider_edits \
-    owner_browser component_browser import_browser choices_browser matrix_browser family_browser \
+    owner_browser effects_browser component_browser import_browser choices_browser matrix_browser family_browser \
     member_browser result_browser digits_browser prepare_browser
