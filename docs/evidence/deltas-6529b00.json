@@ -1,0 +1,252 @@
+{
+  "merge": "0ebc7d22198653ae238b3c7487157f5c026241eb",
+  "observations": {
+    "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0": {
+      "diagnostics": {
+        "changed": 2,
+        "differences": {
+          "normalQuantile": {
+            "changed": 2,
+            "maxAbsolute": 1.1102230246251565e-16
+          }
+        },
+        "fields": 35
+      },
+      "estimates": {
+        "changed": 1,
+        "differences": {
+          "estimates/p": {
+            "changed": 1,
+            "maxAbsolute": 2.7755575615628914e-17
+          }
+        },
+        "fields": 26
+      },
+      "layers": [
+        "core",
+        "diagnostics",
+        "estimates",
+        "summary"
+      ],
+      "name": "B"
+    },
+    "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1": {
+      "diagnostics": {
+        "changed": 259405,
+        "differences": {
+          "cook": {
+            "changed": 120000,
+            "maxAbsolute": 2.0210206121487606e-18
+          },
+          "leverage": {
+            "changed": 120000,
+            "maxAbsolute": 6.0647559023407904e-18
+          },
+          "normalQuantile": {
+            "changed": 19405,
+            "maxAbsolute": 8.881784197001252e-16
+          }
+        },
+        "fields": 840000
+      },
+      "estimates": {
+        "changed": 11,
+        "differences": {
+          "estimates/coefficients/1/interval/0": {
+            "changed": 1,
+            "maxAbsolute": 8.881784197001252e-16
+          },
+          "estimates/coefficients/1/interval/1": {
+            "changed": 1,
+            "maxAbsolute": 8.881784197001252e-16
+          },
+          "estimates/coefficients/1/logP": {
+            "changed": 1,
+            "maxAbsolute": 1.201988197863102e-08
+          },
+          "estimates/coefficients/1/se": {
+            "changed": 1,
+            "maxAbsolute": 3.616898447411643e-16
+          },
+          "estimates/coefficients/1/statistic": {
+            "changed": 1,
+            "maxAbsolute": 8.685674401931465e-11
+          },
+          "estimates/coefficients/2/logP": {
+            "changed": 1,
+            "maxAbsolute": 3.7834979593753815e-10
+          },
+          "estimates/coefficients/2/se": {
+            "changed": 1,
+            "maxAbsolute": 9.974659986866641e-18
+          },
+          "estimates/coefficients/2/statistic": {
+            "changed": 1,
+            "maxAbsolute": 3.637978807091713e-12
+          },
+          "estimates/qrDifference": {
+            "changed": 1,
+            "maxAbsolute": 4.1609448645362864e-18
+          },
+          "estimates/rawCondition": {
+            "changed": 1,
+            "maxAbsolute": 1.254552017826427e-13
+          },
+          "estimates/scaledCondition": {
+            "changed": 1,
+            "maxAbsolute": 1.254552017826427e-13
+          }
+        },
+        "fields": 49
+      },
+      "layers": [
+        "core",
+        "diagnostics",
+        "estimates"
+      ],
+      "name": "C"
+    },
+    "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424": {
+      "diagnostics": {
+        "changed": 0,
+        "differences": {},
+        "fields": 0
+      },
+      "estimates": {
+        "changed": 0,
+        "differences": {},
+        "fields": 22
+      },
+      "layers": [],
+      "name": "A"
+    },
+    "ff7058fccedfbdac95e13888ecb45d6d04d152df57ed1ff74c8a6cbac30aafe3": {
+      "diagnostics": {
+        "changed": 259405,
+        "differences": {
+          "cook": {
+            "changed": 120000,
+            "maxAbsolute": 2.0210206121487606e-18
+          },
+          "leverage": {
+            "changed": 120000,
+            "maxAbsolute": 6.0647559023407904e-18
+          },
+          "normalQuantile": {
+            "changed": 19405,
+            "maxAbsolute": 8.881784197001252e-16
+          }
+        },
+        "fields": 840000
+      },
+      "estimates": {
+        "changed": 11,
+        "differences": {
+          "estimates/coefficients/1/interval/0": {
+            "changed": 1,
+            "maxAbsolute": 8.881784197001252e-16
+          },
+          "estimates/coefficients/1/interval/1": {
+            "changed": 1,
+            "maxAbsolute": 8.881784197001252e-16
+          },
+          "estimates/coefficients/1/logP": {
+            "changed": 1,
+            "maxAbsolute": 1.201988197863102e-08
+          },
+          "estimates/coefficients/1/se": {
+            "changed": 1,
+            "maxAbsolute": 3.616898447411643e-16
+          },
+          "estimates/coefficients/1/statistic": {
+            "changed": 1,
+            "maxAbsolute": 8.685674401931465e-11
+          },
+          "estimates/coefficients/2/logP": {
+            "changed": 1,
+            "maxAbsolute": 3.7834979593753815e-10
+          },
+          "estimates/coefficients/2/se": {
+            "changed": 1,
+            "maxAbsolute": 9.974659986866641e-18
+          },
+          "estimates/coefficients/2/statistic": {
+            "changed": 1,
+            "maxAbsolute": 3.637978807091713e-12
+          },
+          "estimates/qrDifference": {
+            "changed": 1,
+            "maxAbsolute": 1.9821951122465998e-17
+          },
+          "estimates/rawCondition": {
+            "changed": 1,
+            "maxAbsolute": 1.254552017826427e-13
+          },
+          "estimates/scaledCondition": {
+            "changed": 1,
+            "maxAbsolute": 1.254552017826427e-13
+          }
+        },
+        "fields": 49
+      },
+      "layers": [
+        "core",
+        "diagnostics",
+        "estimates"
+      ],
+      "name": "C"
+    }
+  },
+  "revision": "6529b0065800b389409fd577ad3c5d022bd4341a",
+  "runs": [
+    {
+      "checkout": "6529b0065800b389409fd577ad3c5d022bd4341a",
+      "client": 151358261034,
+      "clientResults": [
+        "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "ff7058fccedfbdac95e13888ecb45d6d04d152df57ed1ff74c8a6cbac30aafe3"
+      ],
+      "container": 151358261486,
+      "containerResults": [
+        "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1"
+      ],
+      "run": 49200985241
+    },
+    {
+      "checkout": "0ebc7d22198653ae238b3c7487157f5c026241eb",
+      "client": 151358268924,
+      "clientResults": [
+        "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1"
+      ],
+      "container": 151358268684,
+      "containerResults": [
+        "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "ff7058fccedfbdac95e13888ecb45d6d04d152df57ed1ff74c8a6cbac30aafe3"
+      ],
+      "run": 49200987827
+    },
+    {
+      "checkout": "0ebc7d22198653ae238b3c7487157f5c026241eb",
+      "client": 151358292892,
+      "clientResults": [
+        "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1"
+      ],
+      "container": 151358292929,
+      "containerResults": [
+        "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1"
+      ],
+      "run": 49200995358
+    }
+  ],
+  "tree": "85ff54ae4862b971897ca7489dc287e7eaece124"
+}
