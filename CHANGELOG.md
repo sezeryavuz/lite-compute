@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Recover from an interrupted archive transfer](docs/operations/local.md#if-an-archive-download-stops) during installation. A specific receive timeout during TLS setup allows one fresh attempt. A certificate or digest failure still stops the build.
+
 * [Count differing ranks](docs/methods/ranks.md#when-one-rank-changes) even when the Spearman coefficient rounds to 1 or −1. Version 1.0.1 flags imperfect association at either endpoint. Version 1.0.0 could display the rounded value without warning.
 
 * Use [centred ranks](docs/methods/ranks.md#nearly-equal-rank-sums) in Kruskal–Wallis 1.0.1. Version 1.0.0 could lose a small difference or amplify a numerical error when many observations had the same value. Review the earlier receipt and inspect each group before interpreting a new p-value.

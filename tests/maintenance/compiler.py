@@ -115,7 +115,8 @@ def test(root):
         contextlib.redirect_stdout(out),
     ):
 
-        def local_copy(cmd, check):
+        def local_copy(cmd, check, stderr):
+            assert stderr is subprocess.PIPE
             assert check is True and cmd[0] == "curl" and cmd[-2] == "-o"
             shutil.copyfile(other, cmd[-1])
 

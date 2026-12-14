@@ -127,6 +127,31 @@ and the final probe. Do not add the parts to the total. Repeating with
 Retain raw build logs privately. The timings themselves contain no URLs
 or local filenames.
 
+### If an archive download stops
+
+Keep the failed build private. An incomplete file cannot populate the
+verified cache. Inspect system time, network access, available storage and
+certificate trust. For an ordinary timeout, retry the install command after
+connectivity returns. A digest mismatch, a linked file or a changed
+toolchain needs an investigation. Verify the checkout and lock files
+independently before using a new private build directory. Never disable
+TLS verification or accept a new checksum just to get past setup.
+
+[The installer](../../packaging/runtime.py) uses HTTPS for each pinned
+archive and its redirects. It disables the curl configuration file, limits
+connection setup to 30 seconds and lets [curl](https://curl.se/docs/manpage.html#--retry)
+retry transient errors up to three times within a 180-second retry window.
+An attempt already in progress can finish outside that window.
+[Error 35](https://curl.se/libcurl/c/libcurl-errors.html) covers several
+TLS conditions. Only the exact receive-timeout message allows a second
+curl invocation after one second. If curl is missing, the Python
+[URL opener](https://docs.python.org/3/library/urllib.request.html)
+has a 90-second socket timeout and one retry for timeouts. There is no
+transport switch after failure. Every retry starts with an empty destination.
+The installer checks the pinned SHA-256 before moving the verified file
+into place. These rules apply to build archives. Go modules and provider
+requests have separate controls.
+
 ## Start and reopen
 
 **Upgrading a development library** requires an offline [format check

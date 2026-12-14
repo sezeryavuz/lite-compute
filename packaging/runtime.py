@@ -2,6 +2,7 @@
 
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -51,15 +53,21 @@ def timing(step, start, **values):
         print("Setup timing", json.dumps(report, separators=(",", ":")), flush=True)
 
 
-def fetch(path, url, expected):
-    if path.is_symlink():
-        sys.exit("Unexpected link in download cache")
-    downloaded = False
-    if not path.exists() and not os.environ.get("LC_OFFLINE"):
-        with tempfile.TemporaryDirectory(prefix="acquire-", dir=path.parent) as tmp:
-            temp = Path(tmp) / "download"
-            start = time.monotonic_ns()
-            if shutil.which("curl"):
+class HTTPSOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise ValueError("insecure redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(path, url):
+    """Fetch one pinned build input. Never change TLS policy or transport on failure."""
+    if not url.startswith("https://"):
+        sys.exit("Build inputs require HTTPS")
+    use_curl = shutil.which("curl")
+    for attempt in range(2):
+        try:
+            if use_curl:
                 subprocess.run(
                     [
                         "curl",
@@ -68,28 +76,65 @@ def fetch(path, url, expected):
                         "=https",
                         "--proto-redir",
                         "=https",
+                        "--connect-timeout",
+                        "30",
                         "--retry",
                         "3",
+                        "--retry-max-time",
+                        "180",
                         "-fsSL",
                         url,
                         "-o",
-                        str(temp),
+                        str(path),
                     ],
                     check=True,
+                    stderr=subprocess.PIPE,
                 )
             else:
-
-                class HTTPSOnly(urllib.request.HTTPRedirectHandler):
-                    def redirect_request(self, req, fp, code, msg, headers, newurl):
-                        if not newurl.startswith("https://"):
-                            raise ValueError("insecure redirect")
-                        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
                 opener = urllib.request.build_opener(HTTPSOnly)
-                with opener.open(url, timeout=90) as stream, temp.open("xb") as output:
+                with opener.open(url, timeout=90) as stream, path.open("xb") as output:
                     shutil.copyfileobj(stream, output)
+            return
+        except subprocess.CalledProcessError as exc:
+            # Error 35 covers many handshake failures. Only the explicit
+            # receive timeout gets a second invocation. Curl already
+            # handles ordinary timeout and transient HTTP retries.
+            if exc.returncode == 28:
+                break
+            if (
+                exc.returncode != 35
+                or (exc.stderr or b"").strip() != b"curl: (35) Recv failure: Operation timed out"
+            ):
+                sys.exit("HTTPS build download failed. Check connectivity and certificate trust.")
+        except urllib.error.URLError as exc:
+            if not isinstance(exc.reason, TimeoutError):
+                sys.exit("HTTPS build download failed. Check connectivity and certificate trust.")
+        except TimeoutError:
+            pass
+        except (OSError, ValueError, http.client.HTTPException):
+            sys.exit("HTTPS build download failed. Check connectivity, trust and local storage.")
+        if not attempt:
+            path.unlink(missing_ok=True)
+            time.sleep(1)
+    sys.exit("Build download timed out. No archive was accepted. Check connectivity and try again.")
+
+
+def fetch(path, url, expected):
+    if path.is_symlink():
+        sys.exit("Unexpected link in download cache")
+    downloaded = False
+    if not path.exists() and not os.environ.get("LC_OFFLINE"):
+        with tempfile.TemporaryDirectory(prefix="acquire-", dir=path.parent) as tmp:
+            temp = Path(tmp) / "download"
+            start = time.monotonic_ns()
+            download(temp, url)
             duration = time.monotonic_ns() - start
-            if sha(temp) != expected:
+            if (
+                temp.is_symlink()
+                or not temp.is_file()
+                or temp.lstat().st_nlink != 1
+                or sha(temp) != expected
+            ):
                 sys.exit("Artifact digest mismatch")
             temp.replace(path)
             downloaded = True
