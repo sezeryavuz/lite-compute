@@ -1318,6 +1318,39 @@ withdrawal can interrupt delivery. Reject any incomplete stream.
 * `full` adds the original sources and any separately stored typed diagnostic
   reference. Recheck permission for all rows, including excluded records.
 
+### Include a provider file receipt
+
+The default export omits acquisition records. To share them, send
+`{"mode":"recipe","audience":"lab","fileReceipts":true}` on both the
+preview and confirmation requests. This option is valid only for
+`recipe` or `full`. Keep the normal permissions for that mode and
+`catalog:read`. Check every source for metadata and audience rights.
+A later withdrawal on either parent of a join can invalidate a download
+or a retry. Review each file name and citation before confirming.
+
+When at least one original has a recorded acquisition, the manifest
+includes a `fileReceipts` array in increasing source order. Each entry
+has four fields.
+
+| Field | Interpretation |
+| --- | --- |
+| `source` | One-based position in `plan.sources`, counting intermediate versions too. Only an original can have a receipt. |
+| `bytes` | Exact positive length of the corresponding original. |
+| `sha256` | SHA-256 of the original, also present in the replay recipe. |
+| `origin` | Public record ID, version DOI, file key, declared checksum and metadata digest. See `TransferOrigin` in the [schema](../web/openapi.json). |
+
+An unlisted input has no shared acquisition evidence. Never infer that a
+file was fetched from the text of a citation. The recipient checks the
+source index, file metadata and payloads offline. A sender can rewrite
+a declaration and its checksums. Authenticate the manifest digest
+separately and check the source with its custodian when needed. An MD5
+from a provider is a legacy transfer check. Use the original's SHA-256
+for matching. Importing a local copy does not create a provider record
+or consume a request. A comparison against an existing acquisition on
+the receiving installation also checks the saved origin.
+
+### Read an offline bundle
+
 The bundle endpoint sends a `.lcr` file with a sequence of ASCII headers and raw
 payloads. Each header is a label, one space, a positive decimal byte count
 and LF, immediately followed by that many bytes. Order is `manifest.json`,

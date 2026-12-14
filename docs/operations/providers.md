@@ -301,6 +301,34 @@ transfer review, upload validation, a single-page synthetic contact and
 preference reset in a narrow browser. `tests/contract/provider_edits.py`
 delays each local response and checks conflicting edits from another client.
 
+## Review and share a file receipt
+
+After a transfer, expand **File receipt** on the draft. If the browser
+lost the response, open the saved draft from the library before trying
+a new download. Check the selected format, record number, version DOI,
+file, provider checksum, local SHA-256 and metadata digest. Schema
+validation, freezing, analysis and repeat runs preserve this evidence.
+Reviewing the saved information uses no request allowance.
+
+A new export leaves the record out. In **Export**, select **Recipe** or
+**Full**, check the option to include provider records and use **Review
+files**. Changing the mode clears the choice. Check each source in order,
+especially for a join. A file name can itself reveal study information.
+Keep the option off when a source, audience or file name is sensitive.
+The summary-only export never offers it.
+
+[File receipts in the API](../api.md#include-a-provider-file-receipt)
+describes the permission and integrity checks. A matching recipe can
+be replayed with independently obtained local files. A recipient sees
+the original sender's declarations during inspection. The new library
+records a local import. Retain the original bundle and separately
+verified manifest digest if the acquisition history matters.
+
+The synthetic exercises in `provider_transfer_browser.py` cover changed
+reviews, a lost response and recovery. `provider_sharing.py` checks
+joined inputs, separate withdrawals and altered metadata.
+`provider_export_browser.py` follows consent and replay in two libraries.
+
 ## Credentials and recovery
 
 Only `--simulate-providers` displays a synthetic bearer-token field.

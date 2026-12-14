@@ -36,6 +36,15 @@ run and any prior export remain unchanged. Use a trusted archive of the
 earlier build in a separate library for a historical reproduction. Never
 load implementation code from an export.
 
+## Reader support for acquisition evidence
+
+A `litecompute@1` export can carry [optional file
+receipts](../api.md#include-a-provider-file-receipt) in the manifest.
+The default remains off. Earlier strict readers will refuse the extra
+field. Ask the sender for a fresh export with this choice off and
+verify its new digest. Editing out fields breaks the checksum chain.
+No data import or outside lookup is needed to read a receipt-only export.
+
 ## Comparison notes
 
 * The [visit comparison](../api.md#follow-a-visit-after-reordering)
