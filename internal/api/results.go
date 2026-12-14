@@ -340,10 +340,11 @@ type part struct {
 	Bytes int64  `json:"bytes"`
 }
 type manifest struct {
-	Format   string `json:"format"`
-	Mode     string `json:"mode"`
-	Audience string `json:"audience"`
-	Parts    []part `json:"parts"`
+	Format       string        `json:"format"`
+	Mode         string        `json:"mode"`
+	Audience     string        `json:"audience"`
+	Parts        []part        `json:"parts"`
+	FileReceipts []fileReceipt `json:"fileReceipts,omitzero"`
 }
 type export struct {
 	ID       string   `json:"id"`

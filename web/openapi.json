@@ -11639,13 +11639,31 @@
           "audience": {
             "type": "string",
             "minLength": 1
+          },
+          "fileReceipts": {
+            "type": "boolean",
+            "default": false,
+            "description": "Request permitted acquisition evidence for recipe or full mode. Requires catalogue access and metadata rights for all sources."
           }
         },
         "additionalProperties": false,
         "required": [
           "mode",
           "audience"
-        ]
+        ],
+        "not": {
+          "required": [
+            "fileReceipts"
+          ],
+          "properties": {
+            "fileReceipts": {
+              "const": true
+            },
+            "mode": {
+              "const": "receipt"
+            }
+          }
+        }
       },
       "Part": {
         "type": "object",
@@ -11689,6 +11707,15 @@
             },
             "maxItems": 68,
             "minItems": 1
+          },
+          "fileReceipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileReceipt"
+            },
+            "minItems": 1,
+            "maxItems": 64,
+            "description": "Optional acquisition declarations in strictly increasing source order. These statements come from the sender. Verification never fetches data or attributes an acquisition to the receiver."
           }
         },
         "additionalProperties": false,
@@ -11697,7 +11724,17 @@
           "audience",
           "format",
           "parts"
-        ]
+        ],
+        "not": {
+          "required": [
+            "fileReceipts"
+          ],
+          "properties": {
+            "mode": {
+              "const": "receipt"
+            }
+          }
+        }
       },
       "Export": {
         "type": "object",
@@ -13867,6 +13904,35 @@
           "metadataDigest"
         ],
         "additionalProperties": false
+      },
+      "FileReceipt": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "One-based position in the ordered source graph. Only original files can have a transfer receipt."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 134217728
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/TransferOrigin"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "bytes",
+          "sha256",
+          "origin"
+        ]
       }
     }
   }

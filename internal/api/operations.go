@@ -146,7 +146,7 @@ func (s *Service) prior(c *call, status int, target string) answer {
 		if !s.get(c, x.Run, "run", &r) {
 			return hidden()
 		}
-		m, _, e := s.packageRun(c, r, x.Manifest.Mode, x.Manifest.Audience)
+		m, _, e := s.packageRun(c, r, x.Manifest.Mode, x.Manifest.Audience, len(x.Manifest.FileReceipts) > 0)
 		if e != nil || Digest(m) != Digest(x.Manifest) {
 			return denied()
 		}

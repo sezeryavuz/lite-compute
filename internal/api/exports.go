@@ -27,10 +27,13 @@ type plan struct {
 	Sources []source `json:"sources"`
 }
 
-func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, map[string]payload, error) {
+func (s *Service) packageRun(c *call, r Run, mode, audience string, includeReceipts bool) (manifest, map[string]payload, error) {
 	m := manifest{Format: "litecompute@1", Mode: mode, Audience: audience}
 	parts := map[string]payload{}
 	denied := fmt.Errorf("rights")
+	if includeReceipts && (mode == "receipt" || !c.p.has("catalog:read")) {
+		return m, nil, denied
+	}
 	if !slices.Contains([]string{"receipt", "recipe", "full"}, mode) || !c.p.has("run:read") || !s.allowed(c.p, r.ID) || audience == "" {
 		return m, nil, denied
 	}
@@ -76,6 +79,9 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 		if e != nil {
 			return m, nil, e
 		}
+		if includeReceipts && !m.addReceipt(i, n, d.Rights) {
+			return m, nil, denied
+		}
 		p.Sources = append(p.Sources, source{Implementation: n.pinned(), Schema: n.Table.Schema, Raw: n.Raw.SHA, Typed: n.Table.Typed, Citation: d.Rights, Transform: n.Transform, Inputs: n.parents})
 		if mode == "full" && n.Raw.ID != "" {
 			name := sourceLabel(i, n.Table.Schema)
@@ -105,13 +111,14 @@ func (s *Service) export(c *call) answer {
 		return hidden()
 	}
 	var x struct {
-		Mode     string `json:"mode"`
-		Audience string `json:"audience"`
+		Mode         string `json:"mode"`
+		Audience     string `json:"audience"`
+		FileReceipts bool   `json:"fileReceipts"`
 	}
-	if !c.decode(&x) || x.Mode != "receipt" && x.Mode != "recipe" && x.Mode != "full" {
+	if !c.decode(&x) || x.Mode == "receipt" && x.FileReceipts || x.Mode != "receipt" && x.Mode != "recipe" && x.Mode != "full" {
 		return invalid()
 	}
-	m, _, e := s.packageRun(c, r, x.Mode, x.Audience)
+	m, _, e := s.packageRun(c, r, x.Mode, x.Audience, x.FileReceipts)
 	if f, ok := e.(*Fault); ok && (f.Code == "UNIT_REVIEW" || f.Code == "KEY_REVIEW" || f.Code == "SPREAD_REVIEW" || f.Code == "FILTER_REVIEW" || f.Code == "LEVEL_REVIEW") {
 		return problem(f)
 	}
@@ -175,7 +182,7 @@ func (s *Service) download(c *call) answer {
 	if ctx.Err() != nil {
 		return hidden()
 	}
-	m, parts, e := s.packageRun(c, r, ex.Manifest.Mode, ex.Manifest.Audience)
+	m, parts, e := s.packageRun(c, r, ex.Manifest.Mode, ex.Manifest.Audience, len(ex.Manifest.FileReceipts) > 0)
 	if ctx.Err() != nil {
 		return hidden()
 	}
@@ -239,7 +246,7 @@ func (s *Service) inspect(x Replay) answer {
 	}
 	corrupt := fail(422, "CORRUPT", "Verify all checksums against a trusted copy.")
 	ref := x.Reference
-	if len(x.Plan.Sources) > 64 || len(m.Parts) > 68 || x.Checksums != string(checks(m)) || Digest(x.Environment) != ref.Environment || m.Audience == "" || ref.Summary != (m.Mode == "recipe") {
+	if len(x.Plan.Sources) > 64 || len(m.Parts) > 68 || !m.validReceipts(x.Plan.Sources) || x.Checksums != string(checks(m)) || Digest(x.Environment) != ref.Environment || m.Audience == "" || ref.Summary != (m.Mode == "recipe") {
 		return corrupt
 	}
 	if len(ref.Hashes) != len(layers)-1 {
@@ -393,7 +400,7 @@ func (s *Service) replay(c *call) answer {
 		return checked
 	}
 	incomplete := fail(422, "INCOMPLETE", "Import the reviewed inputs first.")
-	different := fail(422, "DIFFERENT", "Compare source bytes, schema, transformations and typed digests.")
+	different := fail(422, "DIFFERENT", "Compare acquisition records, source bytes, schema, transformations and typed digests.")
 	g, e := s.lineage(c.p, x.Version)
 	if e != nil {
 		return incomplete
@@ -401,7 +408,10 @@ func (s *Service) replay(c *call) answer {
 	if f := g.checkLimits(s.store.Limits); f != nil {
 		return problem(f)
 	}
-	if len(g) != len(x.Plan.Sources) {
+	if len(x.Manifest.FileReceipts) > 0 && !c.p.has("catalog:read") {
+		return denied()
+	}
+	if len(g) != len(x.Plan.Sources) || !x.Manifest.matchesReceipts(g) {
 		return different
 	}
 	lengths := map[string]int64{}

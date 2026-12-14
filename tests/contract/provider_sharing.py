@@ -2,6 +2,7 @@
 
 # SPDX-License-Identifier: Apache-2.0
 import json
+import shutil
 import tempfile
 import time
 import uuid
@@ -147,14 +148,19 @@ def sender(root):
         negative(owner, v, full)
         assert owner.get(profile)["usage"] == totals
         print("Two joined inputs, restricted downloads, explicit inclusion and replay passed")
-    with service(root, fresh=False) as (host, code, _):
-        owner = Checked(host, code)
-        for item in (base, recipe_base):
-            assert owner.get(item + "/manifest")["fileReceipts"] == receipts
-        assert owner.get("/runs/" + sender_id)["version"] == v["id"]
-        owner.post("/datasets/" + both[1] + "/revoke")
-        for item in (base, recipe_base):
-            owner.get(item + "/manifest", expected=404)
+    # These closed, disposable copies allow either parent to be the
+    # first and only withdrawal. No real installation is copied.
+    other = shutil.copytree(root, root.with_name("second-withdrawal"))
+    for directory, target in zip((root, other), both, strict=True):
+        with service(directory, fresh=False) as (host, code, _):
+            owner = Checked(host, code)
+            for item in (base, recipe_base):
+                assert owner.get(item + "/manifest")["fileReceipts"] == receipts
+            assert owner.get("/runs/" + sender_id)["version"] == v["id"]
+            owner.post("/datasets/" + target + "/revoke")
+            for item in (base, recipe_base):
+                owner.get(item + "/manifest", expected=404)
+                owner.get(item + "/bundle", expected=404)
     return full, portable
 
 
