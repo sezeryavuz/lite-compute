@@ -718,6 +718,11 @@ retains the job conclusions. `2eea54e` separates reference module names
 from contract names and tests the collision. The software build and
 the ability to run every test are separate checks.
 
+Each clean Mac checkout also stopped in `matching_browser.py`. The
+first 128 of 136 scripts passed. The import failed before that script
+could exercise the application. The final seven did not run. Both
+first installs and both offline rebuilds had already finished.
+
 Each clean install of `f89b778ad2db31765689aecc9f948ae85cdd2b9c`
 downloaded 135,441,540 bytes for the toolchain and runtime input
 archives. Go module setup is timed separately. The numerical probe
@@ -743,3 +748,26 @@ we supplied the checksum index digest from the other and ran
 `packaging/verify_candidate.py` and `tests/maintenance/candidate.py`.
 Both verified 2,162 archive entries and 16 SPDX packages and refused
 80 deliberate alterations each. These archives are unsigned.
+
+## Two further offline builds on Linux arm64
+
+We repeated the [disconnected procedure](#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest)
+on `723be15e57fd389b60b3c48611126fa7567ba9ed`. Both fresh
+directories used the same 613 tracked files selected for the build
+and contract tests, with identical verified build inputs. Buildx used no network or build cache. The guest had
+loopback only, no route and no swap.
+
+| Local image ID | Compressed export bytes |
+| --- | ---: |
+| `224f3528a73b0d36e4c8c5027309529be50dabd9174b449325d7f97c551b7a95` | 89,815,163 |
+| `c48cf69f52c740ddcfa68014b64c455c8a46ecb8ca165b18d7bc3b43a49f151b` | 89,818,803 |
+
+The image IDs and compressed sizes differed. Both installed trees
+contained 2,222 entries and 284,460,464 regular file bytes. The
+[comparison](../../tests/maintenance/image_tree.py) reported the same
+inventory SHA-256 `30f3dfcab3f3bb8f93e41d42ad0eb7dd7e50e213654b419ca24068b815ae9fd1`
+and executable SHA-256 `e4a2b1f6de4dd118abaea614588c6ad323ddfc7579d9e3f5ab72605bbce7578a`.
+Both passed the [three container checks](#scratch-reserve-and-the-numerical-check)
+under the same restrictions. Each refused numerical work at 512 MiB of
+scratch and returned the expected seven-observation Welch comparison
+at 528 MiB. No image was published.

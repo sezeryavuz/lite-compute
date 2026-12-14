@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Mac browser imports at f89b778 | f89b778 | failed | [Clean checkouts](evidence/rebuild.md#clean-installs-and-the-browser-import-failure) from the public and local repositories. Each passed 128 of 136 scripts and stopped at the same import collision. Seven scripts unrun per checkout. |
+| Offline Linux arm64 builds at 723be15 | 723be15 | passed | [Two uncached builds](evidence/rebuild.md#two-further-offline-builds-on-linux-arm64) with identical installed trees. Image IDs and compressed archive sizes differed. Each met the containment, reserve and Welch checks. |
 | Private CPU limits on a dedicated spill disk | 6cd644f | passed | [31 fresh Linux arm64 containers](evidence/performance.md#repeating-the-spill-series-with-measured-cpu-limits). Two CPUs, 192 MiB query buffer. Exact hashes, dense design refusals and final cleanup verified. No measured excess or OOM. Thirty trials reached the full GiB. |
 | Decreasing spill counters before the new check | 143f40b | failed | A negative high event count passed the earlier reader in a synthetic copy. No recorded measurement changed. |
 | Repeated spill pressure checks | 4989296 | passed | `guards.py` checked 20 more substitutions. `exceeded.py` reproduced both archived memory failures. All 12 earlier complete spill files remained readable. |
