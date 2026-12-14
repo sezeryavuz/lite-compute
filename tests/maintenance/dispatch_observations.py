@@ -65,6 +65,18 @@ trials = (
             (49325635085, 151780574843, "Haswell", "alternate"),
         ),
     ),
+    Trial(
+        "723be15e57fd389b60b3c48611126fa7567ba9ed",
+        "e1c8ed0f605545cabaaa31da79e42298a39184bf",
+        "7e67ec9fa6d1f919f23473c0c640a54967c9cfb3",
+        "ecd38faf6159620b4cd53e877a7f65b15803faaaa81c414801654425547c728a",
+        302735500,
+        (
+            (49339860978, 151831806125, "SkylakeX", "observed"),
+            (49339865937, 151831824505, "SkylakeX", "observed"),
+            (49339940567, 151832096623, "SkylakeX", "observed"),
+        ),
+    ),
 )
 
 
