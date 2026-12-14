@@ -138,6 +138,56 @@ part of a value. The full table is checked before freezing. Reproduce
 the size, escape and syntax cases with
 `python3 tests/contract/text_bounds.py ./litecompute`.
 
+## When two labels look the same
+
+An instrument can write a line break inside a quoted label. A second
+instrument may store a different sequence of characters for the same
+visual break. LiteCompute preserves the difference. Check the coding
+manual before combining levels.
+
+The browser quotes text that might otherwise look like a missing value
+or a different string. For example, `"missing"` is text, `""` is empty
+text and an unquoted **missing** marks a missing cell. A tab appears as
+`\t`, a carriage return as `\r` and a line feed as `\n`. Two adjacent
+ordinary spaces appear as `\u0020\u0020`. A literal backslash appears
+twice inside the quotes. The original bytes stay in the library.
+
+| Record | Label as shown | Measurement, m |
+| ---: | --- | ---: |
+| 1 | `"A\r\nB"` | 1 |
+| 2 | `"A\nB"` | 2 |
+| 3 | `"A\nB"` | 3 |
+| 4 | `"A\nB"` | 4 |
+
+To select an exact label, choose **Add filter**, select its column and
+choose **Equal to**. When the sample contains a quoted value, open
+**Copy literal value from the sample**. Press Enter on a record.
+The buttons offer distinct strings of at most 256 UTF-16 code units in
+the saved sample. The filter uses the actual characters. A copied
+multiline value stays read-only until you clear or replace it. For a
+value outside the sample you can use **Inspect or edit recipe** and
+supply a JSON string. Typing `\n` in an ordinary literal field enters
+a backslash followed by n.
+
+Selecting the label of record 2 gives the vector length
+√(2² + 3² + 4²) = √29 m. If the source owner confirms the first label
+should be identical, import a new version with that one correction.
+The same filter now includes record 1. The length is √30 m.
+Compare both calculations and expand **Changed positions**. These are
+source positions. Check order or use verified observation keys before
+attributing a change to the same individual.
+
+The replacement form preserves a column with a multiline missing token,
+multiline level or empty category as a whole. Inspect **Preserved column**
+and use **Advanced schema** to change it. The one-entry-per-line editor
+cannot represent a line break inside an entry.
+
+The [browser example](../../tests/contract/quoted_browser.py) checks
+selection, contrasts, reusing a category dictionary and comparing the
+two lengths with a keyboard. The [reader example](../../tests/contract/text_bounds.py)
+also checks four equivalent files, the missing sentinel, source line
+spans, the receipt and the original bytes.
+
 ## Verify typed partitions
 
 Inspect `table.quality.partitionEnds` for inclusive, one-based end

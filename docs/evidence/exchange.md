@@ -425,7 +425,7 @@ transfer with `python3 -IB tests/performance/study_identity.py`. The
 script builds each hash from the source bytes and the runtime lock.
 For the exact Motion file, the parser hash covers the list containing
 only `csv@1.0.0`. For Assay and Factorial it covers the list containing
-one pair of `csv` and the new reader ID. The script rejects 52 changes
+one pair of `csv` and the new reader ID. At `aa1fcf7` the script rejected 52 changes
 including substitution of the earlier parser and a recast study key's
 preparation implementation.
 
@@ -463,3 +463,48 @@ the expected changed layers for the updated reader and Assay preparation,
 and verifies each client's full comparison digest. A job listed as a
 client, package check or container test must match the expected role,
 revision and run. Preserve both sets for independent review.
+
+## Quoted text across a reader update
+
+At `a14a4dd` a CSV or TSV with a quoted CRLF in the first observation
+passed inspection, then stopped with `TABLE`. An identical value in the
+second record passed. The intermediate writer used LF. The database
+could still infer CRLF from inside the first field. At `5eea65c` the
+writer and reader agree explicitly on LF for the intermediate records.
+This leaves the input grammar unchanged. A raw carriage return alone
+remains invalid in delimited files. An escaped carriage return inside
+a JSON string is data.
+
+On macOS arm64 the [four formats](../../tests/contract/text_bounds.py)
+gave typed SHA-256 `594b58145ef2d433017e22af4332e5c3fc7ad528de0f79503bcb4d209fca7880`.
+Changing only the first embedded CRLF to LF gave
+`8daae633f5153433a9c215dfff42b1d45e2d552312b00b2b4092de9d46f4098e`.
+The expected rows, partition and both checksums were fixed before
+testing the updated reader. The test also compares the pages returned
+by the API against those rows. The full export retained the CSV bytes.
+
+The shared source file contributes to three [implementation
+identities](../../tests/performance/study_identity.py). The updated
+checker rejects 61 substitutions. For Motion all 27 result hashes
+stay the same. For a new Assay calculation the reader, preparation
+and method hashes change compared with `ba396c7`. For Factorial the
+reader and method hashes change. The [comparison client](../../tests/contract/exchange_check.py)
+checked 120,007 diagnostic rows and detected a last-row edit.
+
+For the [two-build drill](../../tests/contract/quoted_upgrade.py),
+use independently reviewed executables at `ba396c7` and `5eea65c`.
+Keep each next to its own runtime. From the newer source tree run
+
+```sh
+python3 -B tests/contract/quoted_upgrade.py "$prior" "$current"
+```
+
+In this one-source example the saved value spans two lines in the
+second record. Both local and transferred replays identified the parser
+first. The environment and method also changed. The other 25 result
+digests, counts and estimate agreed. A fresh replay using the new
+reader matched exactly. Moving the record to the start of the file
+changed the typed and used-row hashes and preserved the estimate.
+The new library survived restart. Restoring the verified snapshot
+into another directory kept a withdrawal, reproduced the earlier export
+byte for byte and passed replay under the earlier executable.

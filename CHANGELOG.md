@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Keep [quoted line breaks](docs/methods/interpretation.md#when-two-labels-look-the-same) in the first record. Earlier versions could inspect the value and then stop during validation. Try the unmodified source again. Replays of older general tables can identify a [reader change](docs/evidence/exchange.md#quoted-text-across-a-reader-update). Exact decimal CSV is unchanged.
+
 * Check [selection thresholds](docs/methods/population.md#a-threshold-between-two-stored-values) before running. An earlier binary64 analysis could change the filter limit and use a different set of records from a prepared table. Affected results remain available for inspection. New exports and replays stop for review.
 * Keep controls and restore destinations outside the source and recheck free blocks during maintenance. An earlier controls export could consume a [protected disk block](docs/evidence/reserve.md). An earlier nested restore could change its input snapshot.
 
