@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* [Compare distinct receipts](docs/api.md#compare-two-exact-line-receipts) with the standalone example. It verifies each numerical core independently and reports changes to units even when the numerical hashes match.
 * [Find residual extremes and flags](docs/api.md#locate-unusual-fitted-rows) across a whole saved regression. Move from the overview to a diagnostic position and the corresponding record in its input version.
 
 * Review [regression and HC3 through 1.0.3](docs/methods/regression-units.md) before relying on estimates in very large or small units. Version 1.0.4 uses reversible scaling and preserves the saved calculation for review.

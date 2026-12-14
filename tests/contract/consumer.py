@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from client import Client, rights, service
-from motion import raw, recipe, schema
+from motion import raw, recipe, schema, vectors
 
 
 def read(spec, success=True):
@@ -53,10 +53,20 @@ def client_test(a):
     )
     summary = read(spec)
     assert summary == dict(
-        sameSummary=True, slope="2", unit="m/s", counts=dict(total=7, selected=6, used=5)
+        sameSummary=True,
+        slope="2",
+        unit="m/s",
+        counts=dict(total=7, selected=6, used=5),
+        comparisonSlope="2",
+        comparisonUnit="m/s",
+        coreSHA256=vectors["core"][0],
+        comparisonSHA256=vectors["core"][0],
     )
+    read(dict(spec, replay=spec["original"]), False)
     read(dict(spec, api="v2"), False)
     read(dict(spec, token=uuid.uuid4().hex), False)
+    invalid = ("B" if spec["token"][0] == "A" else "A") + spec["token"][1:]
+    read(dict(spec, token=invalid), False)
     assert "diagnostics" not in b.get(path) and "recipe" not in b.get(path)
     b.get(path + "/diagnostics", expected=403)
     b.get("/datasets", expected=403)
@@ -71,6 +81,39 @@ def client_test(a):
     assert len(b.get("/runs")["items"]) == len(b.get("/jobs")["items"]) == 2
     assert not b.get("/runs?dataset=" + secret)["items"]
     assert len(b.get("/runs?limit=1&offset=1")["items"]) == 1
+    # The same restricted caller can compare two authorized summaries.
+    # A different result is a successful comparison, never a replay match.
+    corrected = a.upload(d, raw.replace(b"4,8", b"4,9"), schema)
+    changed = a.fit(corrected, recipe)
+    assert read(dict(spec, replay=changed["id"])) == dict(
+        summary, sameSummary=False, comparisonSlope="11/5", comparisonSHA256=vectors["core"][1]
+    )
+    changed_replay = a.replay(corrected, a.export(changed))
+    assert read(dict(spec, original=changed["id"], replay=changed_replay["id"])) == dict(
+        summary,
+        slope="11/5",
+        comparisonSlope="11/5",
+        coreSHA256=vectors["core"][1],
+        comparisonSHA256=vectors["core"][1],
+    )
+    # Pure relabelling is a different claim even with an identical numeric digest.
+    relabelled = dict(schema, columns=[schema["columns"][0], dict(schema["columns"][1], unit="cm")])
+    relabel = a.fit(a.upload(d, raw, relabelled), recipe)
+    assert read(dict(spec, replay=relabel["id"])) == dict(
+        summary, sameSummary=False, comparisonUnit="cm/s"
+    )
+    absolute = dict(schema, columns=[schema["columns"][0], dict(schema["columns"][1], unit="K")])
+    for body, table, coefficient, unit in [
+        (b"time,distance\n0,290\n1,290\n2,290\n", absolute, "0", "deltaK/s"),
+        (b"time,distance\n0,0\n1,0\n2,0.000001\n", schema, "1/2000000", "m/s"),
+    ]:
+        sample = a.upload(d, body, table)
+        one = a.fit(sample, recipe)
+        two = a.replay(sample, a.export(one))
+        result = read(dict(spec, original=one["id"], replay=two["id"]))
+        assert result["sameSummary"] and result["slope"] == coefficient and result["unit"] == unit
+        assert result["coreSHA256"] == result["comparisonSHA256"] == one["result"]["hashes"]["core"]
+    read(dict(spec, replay=foreign["id"]), False)
     p = path + "/exports"
     intent = dict(mode="receipt", audience="lab")
     _, h = b.call("POST", p + "/preview", intent)
@@ -102,4 +145,6 @@ if __name__ == "__main__":
         with service(Path(d) / "library") as (host, code, _):
             req = client_test(Client(host, code))
         read(req, False)
-    print("independent receipt comparison, safe errors, twenty export retries and scope isolation passed")
+    print(
+        "Both frozen cores, change, relabelling, constant, rounding, denials and 20 export retries passed"
+    )

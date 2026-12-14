@@ -85,6 +85,41 @@ exposing the token to the terminal or command line. Run it with
 python3 -B tests/contract/consumer.py ./litecompute
 ```
 
+### Compare two exact-line receipts
+
+The [standalone reader](../examples/receipt_client.py) uses only the
+Python standard library. Issue a short-lived token for `methods:read`,
+`run:read` and `export:result` on the selected dataset. The approved
+result audience must be `lab`. Pair the caller to a known local process
+and port. A different local program on that port could see a token sent
+to it. Use a private pipe from the caller. Keep the value out of command
+arguments, environment variables, files, URLs and terminal history.
+
+Run `python3 -IB examples/receipt_client.py` with one UTF-8 JSON object
+on standard input. Its only fields are `api` (the string `v1`), `port`
+(an integer), `token`, `original` and `replay`. Use distinct run IDs.
+The input is limited to 4 KiB. Each response is limited to 64 KiB.
+The reader contacts only IPv4 loopback and never follows redirects.
+
+It checks two export previews, their confirmation tags, audience, run
+and export identifiers, the single allowed part, its length and SHA-256.
+For each `ols1@1.0.0` result it verifies count ordering, reduced fractions,
+six-place rounding and consistency of the available summaries. It
+reconstructs the numerical core from `n`, intercept, slope, residual sum
+of squares and R². This hash omits units and warnings. Always check
+`sameSummary`, `unit` and `comparisonUnit` as well as `coreSHA256` and
+`comparisonSHA256`. A new label can change the meaning of a slope
+without changing either number. Distinct receipts establish neither
+the identity of the original rows nor that the second run was a replay.
+Use [full verification](#fit-the-motion-example) for those questions.
+
+For the two Motion versions, `slope` is `2` and `comparisonSlope` is
+`11/5` in m/s. The distinct digests are in the [frozen vectors](../testdata/vectors.json).
+A valid difference returns `sameSummary: false`. A refusal or malformed
+response exits unsuccessfully with an empty standard output stream. Run
+`python3 -B tests/contract/receipt_checks.py ./litecompute` for the
+controlled fault cases, then `consumer.py` as above against the service.
+
 ## Fit the Motion example
 
 All paths below are relative to `/api/v1`. Preserve opaque identifiers as
