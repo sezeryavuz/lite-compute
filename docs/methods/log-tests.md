@@ -11,14 +11,15 @@ scientific justification. No recalculation is automatic.
 
 | Procedure | Retired | Replacement |
 | --- | --- | --- |
-| Least squares coefficient | `linear@1.0.2` | `linear@1.0.3` |
-| HC3 normal approximation | `hc3@1.0.2` | `hc3@1.0.3` |
+| Least squares coefficient | `linear@1.0.2` | `linear@1.0.4` |
+| HC3 normal approximation | `hc3@1.0.2` | `hc3@1.0.4` |
 | Pearson correlation | `pearson@1.0.1` | `pearson@1.0.4` |
 | Common-variance ANOVA | `anova@1.0.1` | `anova@1.0.3` |
 | Unequal-variance ANOVA | `welch_anova@1.0.1` | `welch_anova@1.0.3` |
 
 For the three association and group tests, 1.0.2 also addressed this tail
 issue. That version was superseded after [additional precision checks](centering.md).
+For regression through 1.0.3, also check [measurement units](regression-units.md).
 For Pearson 1.0.3, check [extreme associations](centering.md#beyond-a-finite-squared-statistic).
 A missing decimal p can indicate a tail below the *normal* range even
 if a few subnormal digits could still be written. Use the direct log tail.

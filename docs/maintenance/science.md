@@ -40,6 +40,8 @@ python3 tests/contract/rare_events.py "$exe"
 python3 tests/contract/subnormal.py "$exe"
 python3 -IB tests/science/centred_checks.py
 python3 -IB tests/science/unit_scale.py
+python3 -IB tests/science/fit_scales.py
+python3 tests/contract/regression_scale.py "$exe"
 python3 tests/contract/unit_scale.py "$exe"
 python3 tests/contract/centres.py "$exe"
 python3 tests/contract/nearly_affine.py "$exe"

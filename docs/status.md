@@ -46,10 +46,11 @@ history to verify the revision references and count outcomes.
 | One-way tests | 960241c | passed | `comparisons`, `models` and `translation`. Welch and classical F, AtmWtAg. |
 | Tukey and Kramer | 27ba249 | failed | Twelve interval limits and two probabilities missed the R tolerance across both cases. [Withheld](methods/discrepancies.md). |
 | Games–Howell | 27ba249 | failed | Six interval limits and two probabilities missed the R tolerance. [Withheld](methods/discrepancies.md). |
-| Least squares | 88ceb69 | passed | `models` and `thresholds` on macOS. 120,000 rows, last row change, scaling, Norris and Longley. Separate Linux arm64 thresholds at c7b7d03. |
+| Least squares | 796909d | passed | `models` and `thresholds` on macOS. All 120,000 rows, changed last observation, scaling, Norris and Longley. Same threshold checks in a disconnected Linux arm64 container. |
 | Factorial log probabilities | 8463f08 | passed | [Three coefficients](methods/factorial.md#verifying-underflow-during-an-upgrade) on macOS, harness a0d0526. Independent R 4.6.2 and beta series. Only three text labels changed between the earlier and replacement fits. |
 | Numerical projection | 0e7c184 | passed | `projection_upgrade` and `row_streams.py`. Verified membership and every diagnostic byte for two models, with the sampling key retained only in the data stage. |
 | HC3 intervals | 960241c | passed | `secondary` and `thresholds`. Two designs, leverage rejection and [independent references](methods/secondary.md). |
+| Regression in extreme units | 796909d | passed | [66 rescaling checks](methods/regression-units.md) and four rejected products on both arm64 systems. Keyboard review on macOS retained both prior estimates and exports from a20f77f. |
 | Full-width designs and vectors | 27ba249 | passed | `width`. All 32 terms, one additional column refused, 120 matrix pairs, 150,000 vector rows and one million cells. |
 | Independent interval diagnostics | 27ba249 | passed | `range_check.py`. 48 values, mirrored contrasts, two-group t identities. The R holds remain in effect. |
 | Finite range probabilities | b11c853 | failed | [Finite-df comparison](methods/discrepancies.md#where-the-implementations-diverge) on macOS. SciPy missed seven of 18 probabilities and four cutoffs. Exact bounds exclude two reported tails. Both procedures remain disabled. |

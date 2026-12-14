@@ -77,8 +77,9 @@ load implementation code from an export.
   first difference even if the new reader produces identical numbers.
 * [Large baselines and cancellation](translation.md) affect historical
   spread, association, comparison, ANOVA, dot product and regression
-  calculations. The current regression and HC3 contracts at 1.0.3
-  retain the [earlier solver corrections](factorial.md). Review every
+  calculations. The regression and HC3 contracts at 1.0.4 also check
+  [extreme measurement units](regression-units.md) and retain the
+  [earlier solver corrections](factorial.md). Review every
   affected prepared table and run before reuse.
 * Typed interpretation now preserves reviewed missingness reasons and
   source offsets, checks UTC at microsecond precision and refuses

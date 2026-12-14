@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Review [regression and HC3 through 1.0.3](docs/methods/regression-units.md) before relying on estimates in very large or small units. Version 1.0.4 uses reversible scaling and preserves the saved calculation for review.
+* Compare [two fitted lines](docs/api.md#account-for-a-changed-measurement) across the predictor values they share. Inspect how a correction changes predictions as well as the slope.
+* Recompute the numerical worker digest before accepting a result. Compare the installed files from a [disconnected Docker rebuild](docs/operations/hosting.md#rebuild-a-container-without-network-access).
 * Download the [complete synthetic CSVs](README.md#save-the-example-files) before importing. Reject altered samples before offering example permissions.
 * Withhold provider balances and block sends when installation usage cannot be verified. Conflicting restore records stop recovery. Local studies remain available when only provider accounting is affected.
 * Compare every estimate and diagnostic in a [historical Apple silicon sample](docs/evidence/exchange.md#compare-a-later-build-with-apple-silicon) against new exports and the independent scientific checks.

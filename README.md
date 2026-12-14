@@ -123,6 +123,7 @@ Keep the earlier export. Open the saved run and review the suggested method vers
 | --- | --- |
 | Means, covariance, correlations or ANOVA | [Cancellation, large changes of scale and nearly straight lines](docs/methods/centering.md) |
 | Fisher 1.0.0 or rank tests | [Very small probabilities and missing tails](docs/methods/small-probabilities.md) |
+| Regression or HC3 through 1.0.3 | [Residual spread, rank and intervals under extreme measurement scales](docs/methods/regression-units.md) |
 | Regression, Pearson or ANOVA | [Logarithms of very small test probabilities](docs/methods/log-tests.md) |
 | A distribution replay marked **within tolerance** | [Recheck any flagged transfer with its original reference](docs/methods/precision.md#review-a-distribution-transfer) |
 | Distribution through 1.0.4 | [Very small degrees of freedom and the sign of normal cutoffs](docs/methods/precision.md) |

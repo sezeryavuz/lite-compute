@@ -7,6 +7,13 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Review a scaled fit after upgrading | 796909d | passed | `regression_upgrade` with native a20f77f and 796909d. Preserved both saved results, blocked obsolete replay, tested new results against independent values and repeated the keyboard review at 320 CSS pixels. |
+| Regression units before rescaling on Apple silicon | a20f77f | failed | [Extreme units](methods/regression-units.md) with 9065a86. Eight inaccurate completed fits, 26 rejected fits and four incorrect reasons among 66 checks. |
+| Regression units before rescaling on Linux arm64 | a20f77f | failed | Same 66 cases with 9065a86. Seven inaccurate completed fits, 27 rejected fits and two incorrect reasons. |
+| Regression unit checks on Apple silicon | 796909d | passed | Native macOS. All [66 comparisons](methods/regression-units.md) with references fixed at 8e9966a, four product refusals, condition and leverage boundaries, 64 REST responses and the full Factorial study. |
+| Regression unit checks on Linux arm64 | 796909d | passed | Disconnected Docker. Same 66 comparisons, four product refusals, condition and leverage boundaries and 64 REST responses. |
+| Assay historical export with a changed worker | 796909d | failed | The earlier comparison expected the worker hash to be unchanged. It stopped at the Assay method digest after the regression update. |
+| Historical method and recipe transitions | 3a5bcb2 | passed | Recreated the three expected pairs of method and recipe hashes, checked 21 source files and rejected 21 substitutions. Compared all 120,007 diagnostic rows against macOS 796909d exports. The last-row mutation failed as required. |
 | New Linux export field comparison | a20f77f | passed | `exchange_check` in the disconnected Linux arm64 image. 97 estimates and 840,035 diagnostic fields reviewed against the independent and historical cases. Final-row edit refused. Accounted for all 120,007 diagnostic rows. |
 | Scale test without explicit import confirmation | 8e9966a | failed | The first client requested float64 columns without an import review. Refused before any fit on a20f77f. Client 9065a86 records the import choice. Analytical targets unchanged. |
 | Paired reads in the service monitor | 29a47f6 | passed | `meter.py` refused 96 counter, memory and control cases on macOS and the Linux host. 70 diagnostic launches against a20f77f each with a new library. [Sampling limits](evidence/performance.md#paired-worker-memory-readings). |
