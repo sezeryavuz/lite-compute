@@ -616,6 +616,32 @@ are preserved. Recheck the source IDs before using the result.
 or run the [matching cases](../tests/contract/matching.py) and
 [participant cases](../tests/contract/key_names.py).
 
+## Read an adjusted family
+
+Join `estimates.ids`, `raw` and `adjusted` by position in the declared
+hypothesis order. A row with `adjusted[i]` equal to `null` in `bh@1.0.1`
+has a finite natural logarithm at `logAdjusted[i]`. Read **one** of
+these values per hypothesis. No substitution of zero is valid.
+For the [three-hypothesis example](methods/design.md#log-adjustments-by-hypothesis)
+the arrays have the following shape, showing rounded logs for readability.
+
+```json
+{"adjusted":[null,null,1],"logAdjusted":[-744.034607,-744.034607,null]}
+```
+
+When present, `logAdjusted` has the full family length. Its ordinary
+positions are null. A family with any logged adjustment has
+`tail` set to `Below normal binary64 range` and a `LOG_ADJUSTED` warning.
+If every adjusted probability is in the normal range, `logAdjusted` is
+absent. Supplied intervals remain marginal. Keep the prescription for
+dependence and the full family with the interpretation.
+
+Full exports can carry the individual results when rights permit.
+The receipt and recipe result summaries give only family size. For an
+existing `bh@1.0.0` calculation, preserve the original, review the family
+and request a new analysis before comparing. Replay of the retired
+recipe stops.
+
 ## Reviewing grouped spread
 
 A `group` step with any `median`, `quantile`, `iqr` or `mad`

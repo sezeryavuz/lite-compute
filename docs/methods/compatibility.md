@@ -38,12 +38,21 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* Review [very small adjusted probabilities](design.md#log-adjustments-by-hypothesis)
+  from `bh@1.0.0`. Recheck the complete family with `bh@1.0.1`. The
+  implementation retains adjustments below the normal binary64 range
+  on the log scale. The new analysis digest is
+  `c3871ea493b91466619cd0a4f01c5664d8b967ef77fab91725fc64dcc5da00b1`. Compared
+  with the quartile correction below, the reader and preparation
+  versions stay fixed. Motion keeps its calculation layers. For Assay
+  and Factorial only `method` changes outside the environment.
+
 * For `describe` through 1.0.1 and earlier grouped order statistics,
   [review the quartiles](translation.md#quartiles-with-distant-observations)
   and each record at a fence. Use `describe@1.0.2` for a new analysis.
   For prepared tables check [`reviewSpread`](../api.md#reviewing-grouped-spread)
   before reuse. Rebuild an affected table from the original measurements.
-  The 21-file analysis digest is now
+  At `9b60b27` the 21-file analysis digest was
   `8f59f1290741ebf7c3842c2361cba038a480a84c272556d029eab65f3786653b`.
   The 13-file preparation digest changed from
   `7642889fe307272761b55e9e2bcbee80424fc115feb8df452ba8fdcfd7d79961`

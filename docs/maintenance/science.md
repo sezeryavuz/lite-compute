@@ -46,6 +46,14 @@ python3 tests/contract/unit_scale.py "$exe"
 python3 tests/contract/centres.py "$exe"
 python3 tests/contract/nearly_affine.py "$exe"
 python3 tests/contract/contrast_bounds.py "$exe"
+python3 -IB tests/science/order_statistics.py | cmp - testdata/order-statistics.json
+python3 -IB tests/science/order_limits.py | cmp - testdata/order-limits.json
+python3 -IB tests/science/check_order_statistics.py
+python3 tests/contract/order_statistics.py "$exe"
+python3 -IB tests/science/family_tails.py | cmp - testdata/family-tails.json
+OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/science/check_adjustments.py
+python3 tests/contract/family_probabilities.py "$exe"
+python3 tests/contract/family_replay.py "$exe"
 python3 tests/contract/digits_browser.py "$exe"
 python3 -IB tests/science/continuous.py
 python3 -IB tests/science/scaled_limits.py

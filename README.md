@@ -123,6 +123,7 @@ Keep the earlier export. Open the saved run and review the suggested method vers
 
 | If the study used… | Check before reuse |
 | --- | --- |
+| Benjamini–Hochberg 1.0.0 | [Check tiny adjusted probabilities by hypothesis](docs/methods/design.md#log-adjustments-by-hypothesis). A tie near zero can leave a result between two representable values. |
 | Descriptive analysis through 1.0.1 or grouped quartiles | [Recheck spread and the records at the fences](docs/methods/translation.md#quartiles-with-distant-observations). Two quartiles can display the same value even when their difference is measurable. |
 | Spearman 1.0.0 | [Count differing ranks](docs/methods/ranks.md#when-one-rank-changes). A large sample can conceal a one-record change behind a displayed correlation of 1 or −1. |
 | Kruskal–Wallis 1.0.0 | [Check nearly equal rank sums and extensive ties](docs/methods/ranks.md#nearly-equal-rank-sums). A small difference could disappear, or ties could distort H and its probability. |

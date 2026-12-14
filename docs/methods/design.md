@@ -154,3 +154,36 @@ A replay with the same error could still match exactly.
 python3 -IB tests/science/family_tails.py | cmp - testdata/family-tails.json
 python3 tests/contract/family_probabilities.py ./litecompute
 ```
+
+### Log adjustments by hypothesis
+
+Keep each hypothesis ID beside its original input. In `bh@1.0.1` the
+first two adjusted probabilities in the three-test example are both
+reported as ln(3*s*/2). The last is 1. The table shows **See log** when
+a positive probability falls below 2⁻¹⁰²². Compare on the natural log
+scale. For example, to check an adjusted value against 0.05, compare
+its logarithm with ln(0.05). Converting the logged value back into a
+binary64 probability can lose the very distinction you are checking.
+
+The implementation walks the small inputs from the highest rank down.
+It keeps the running minimum of *m p*ⱼ / *j* as a fraction, where *m*
+is family size and *j* the rank. A normal input cannot introduce a
+smaller value than the smallest normal number, since *m* ≥ *j*. This
+lets the calculation stop tracking exact fractions outside the small
+tail. Ordinary adjustments still use the pinned SciPy implementation.
+Holm uses only integer multipliers in this range. Its version is unchanged.
+
+The [short-family check](../../tests/science/check_adjustments.py)
+uses eight input levels and every combination of one to seven with
+repetition. It checks both orders against the independent calculation.
+The [transfer test](../../tests/contract/family_replay.py) uses 997 tied
+inputs at 2*s* and three at 1. The first 997 answers must equal the
+logarithm of 2000*s*/997 within 10⁻⁶. See the [response fields](../api.md#read-an-adjusted-family)
+before processing a result in another tool.
+
+Use `python3 tests/contract/family_tail_upgrade.py "$older" ./litecompute`
+to check a library across builds. Use a locally verified executable
+from `cc56008` or `9b60b27` as `older` with the `f667ef7` replacement
+and the `0138d6f` test. The first pair also spans the correction to
+grouped spread. This family uses the original table, so the preparation
+hash of the studied data stays the same for either pair.
