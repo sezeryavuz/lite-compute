@@ -647,3 +647,57 @@ not establish publisher identity.
 | `sbom.spdx.json` SHA-256 | `a251452260e55015ea74b81f835cd763ec221ace3fc90b029abece2263c5bea0` |
 | `provenance.json` SHA-256 | `1dfa1f1620788c0a6008f8836f591076e55dca12832d11c2382b76c9bf8d02d8` |
 | Executable SHA-256 | `2d94dfc3c2da44d58109f29e10ee1a8b61502f32f55428e7f854435246d3e42c` |
+
+## Verifying the installed tree and calculation in a disconnected guest
+
+The Linux arm64 guest had three virtual CPUs, 4 GiB of RAM, loopback
+only, no route and no swap. Docker 29.10.2 and Buildx 0.39.1 used
+the same digest-pinned bases and local input archives for both builds
+of `d0c93c527de9ea90d5c073462efa43cab2d60363`. We started
+each build in a new directory, without build cache or network access.
+See [offline image construction](../operations/hosting.md#rebuild-a-container-without-network-access).
+
+| Build | Local image ID | Compressed export bytes |
+| --- | --- | ---: |
+| First | `adf75738b7037e610e8131e483655f68fe7b484d5f15eae26c50a8bf9c519c8b` | 89,809,864 |
+| Repeated | `c4ffe72fa67c800a83fabadb2bf6ad509a609cd104bfcc8837c240fb04ba25a4` | 89,810,286 |
+
+Both exports were below 300 MiB. They differed in bytes. The
+[installed tree comparison](../../tests/maintenance/image_tree.py)
+matched 2,222 entries and 284,394,928 regular file bytes, including
+the executable, permissions, ownership and symlink targets.
+The executable SHA-256 was
+`e1e433f7b7c86bf4ac266528f21c641223198c7bdc5ef4765a1cf623fd140a5b`.
+The inventory SHA-256 was
+`7977948308d5039ac4da29e2cc7b0ef520503c72ffbe27131a6830e8e5b8fc38`.
+The two independent `probe` invocations succeeded.
+
+### Scratch reserve and the numerical check
+
+The [container test](../../tests/maintenance/image_probe.py) at
+`c297bcbebacec1ed93e5abf7bca7faab19918306` ran against
+`6cd644f6d76a1027c7f0c9386d07f4c232369ea8`, local image
+`7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7`.
+Its first version stopped during inspection because the Docker API
+omitted `Volumes` on an image with no declared volume. The corrected
+test checks JSON configuration and refuses any volume declaration,
+wrong user or different entrypoint before running the image by digest.
+
+All three runs used the same non-root image, a read-only filesystem,
+no data volume, no network, no capabilities, no privilege escalation,
+one CPU, 72 tasks and a 1 GiB memory limit. Each used a fresh tmpfs
+with execution disabled. Docker could not limit swap separately.
+The guest had no swap devices. On a host with swap the same warning
+would fail this test.
+
+| Scratch capacity | Command | Observed outcome |
+| --- | --- | --- |
+| 64 MiB | `probe` | Successful containment check |
+| 512 MiB | `probe --numerics` | Refused to use the protected reserve |
+| 528 MiB | `probe --numerics` | Seven observations, B minus A = 2 mg/L, df = 5 |
+
+Run `python3 -IB tests/maintenance/image_probe.py lite-compute-dev:6cd644f`
+on the isolated Docker host with that locally built tag. Without an
+argument, the script checks 14 invalid image identities and 19 incorrect
+process outcomes, including extra output. These are local tests. No
+published image or live hosting environment was used.

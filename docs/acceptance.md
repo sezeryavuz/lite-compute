@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Docker inspection of an omitted volume field | 6cd644f | failed | Docker 29.10.2 omitted the empty key. The original template failed before any reserve checks. |
+| Docker inspection and protected numerical scratch | c297bcb | passed | [Three real tmpfs sizes](evidence/rebuild.md#scratch-reserve-and-the-numerical-check) against image 6cd644f. Accepted omitted, null and empty volume metadata. Refused 14 invalid images and 19 incorrect process outcomes. |
+| Two independent local Linux arm64 image roots | d0c93c5 | passed | [Fresh builds and comparison](evidence/rebuild.md#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest). All installed entries matched. Compressed exports 89,809,864 and 89,810,286 bytes. No network device or swap. |
+| Paired upgrade from the distribution comparison build | d0c93c5 | passed | `implementation_upgrade.py` on macOS from 18bbfb5. Motion retained 27 digests, Assay 24 and Factorial 25. Original IDs and hashes survived restart and each fresh repeat matched. |
 | Large spill timing sample and additional trials | 368aaf3 | passed | [Thirty timings plus warm-up and three further full runs](evidence/performance.md#thirty-timed-large-tables-and-three-additional-runs). No stage exceeded 217.084 s. Sampled peak worker RSS 1,455,865,856 bytes and 1,091,665,920 bytes of spill. Native macOS, no cgroup. |
 | Copied warm-up inside the timed series | f012d40 | failed | A copy of the first observation was accepted in place of trial 30 when its trial number and warm-up flag changed. Synthetic test, no observed archive duplication. |
 | Reject copied spill measurements across phases | 2d53396 | passed | Three new substitutions refused, including a renumbered warm-up. The full 34-observation series retained its timing and CPU summary. |
