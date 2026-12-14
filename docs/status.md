@@ -66,6 +66,7 @@ history to verify the revision references and count outcomes.
 | Recomputation between systems | 8463f08 | passed | [macOS to disconnected Linux arm64](evidence/exchange.md). Both exports checked. Motion and Assay matched exactly. All 13 changed Factorial estimates and 240,006 diagnostic differences met the fixed tolerances. |
 | Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
 | Browser exchange | 1aa9fe1 | passed | `browser`, `replay_browser` and `component_browser` on macOS. Four complete replays in a fresh library, restricted inputs, malformed frames and retained summaries at 320 px. |
+| Separate transfer storage | 15bdf02 | passed | A two-library comparison passed in Docker with a separate 64 MiB tmpfs for client exports. The earlier shared-volume attempt stopped below 3 GiB free. |
 | REST and operator policy | ebdd9ac | passed | `interface`, `components` and `reduced_limits`. 64 successful operations. No launch after component removal. |
 
 ## Storage, providers and execution
@@ -86,13 +87,14 @@ history to verify the revision references and count outcomes.
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
 | Worker budget | 96218f9 | passed | `allocation` on macOS, both worker types after reopen on small, laptop and large. Preview and execution limits agree. Operator reductions, 64 REST operations and the A–C browser flow also passed. |
-| HP6 small service | 8463f08 | passed | [Two REST and two browser trials](evidence/disconnected.md#a-second-check-on-coefficient-probabilities), harness a0d0526. 125,000 rows accepted, 125,001 refused. Two replacements, interrupted work, migration, restored hashes and a 266,690,560-byte maximum cgroup peak. |
+| HP6 small service | 15bdf02 | passed | [Two REST and two browser trials](evidence/disconnected.md#building-and-running-without-an-external-network) after a disconnected build. Boundary, overload, interruption, replacement, migration and replay. Peak cgroup charge 271,511,552 bytes. |
 | Interruption boundaries | 890a5cf | passed | `fault_binary.py`. 128 write points, eight migration stops, ten snapshot and restore stops. |
 | Interrupted source intake | 1af6b65 | passed | Linux arm64 `upload_crash` using tmpfs. [Two cuts](evidence/disconnected.md#interrupted-source-intake), one uncertain retry per cut, fresh upload and exact replay. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
 | Repeated software builds | 8463f08 | passed | Two macOS arm64 clones and their fresh rebuilds produced the same [57,554,136-byte archive](evidence/rebuild.md#the-browser-comparison-build), executable, inventory, provenance and checksum list. |
 | Build input verification | 7332c04 | passed | [Installation and offline rebuild](evidence/rebuild.md#setup-on-apple-silicon). Toolchain reuse, interruption, archive verification and Motion after unpacking. |
+| Offline container rebuild | 15bdf02 | passed | [Two arm64 builds](evidence/rebuild.md#disconnected-container-builds). The verifier at 2d87dc9 matched all 2,222 entries and the executable. Image metadata differs. |
 | Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |

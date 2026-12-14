@@ -7,6 +7,13 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Docker build session interruption | 0b8848b | failed | The local BuildKit session failed during acquisition. No candidate image from this attempt. |
+| Unprepared disconnected container build | 6529b00 | failed | Without a local file proxy the default Go dependency step needed network access. Pinned base images alone were insufficient. |
+| Rebuild from prepared archives | 15bdf02 | passed | [Two arm64 builds](evidence/rebuild.md#disconnected-container-builds) with only local inputs. Missing, changed and linked module archives refused in development trials. |
+| Installed image comparison | 2d87dc9 | passed | Compared two images of 15bdf02 using `image_tree.py`. Same 2,222 filesystem entries. Different image IDs and compressed sizes. |
+| Second library sharing space with client exports | 15bdf02 | failed | With 3,149,816 KiB initially available, storing the transfer here blocked a second small library. No disk limit changed. |
+| Second library with separate client storage | 15bdf02 | passed | The client kept its export on a 64 MiB temporary mount. Both initializations, replay and the independent last-record rejection passed. |
+| Disconnected image recovery | 15bdf02 | passed | [Two REST and two browser trials](evidence/disconnected.md#building-and-running-without-an-external-network) including backup, replacement and rollback. Migrated from 559e6dc. |
 | Repeated studies and resource checks after the log tail changes | 8463f08 | passed | [372 fresh libraries](evidence/performance.md#repeated-studies-with-coefficient-tail-checks). Independent source bytes and worker allowances checked with 1bf4faf. All p95 and resource limits passed for the tested profiles. |
 | Provider pause failures before checking each record | cb96388 | failed | Seven malformed cases allowed reservations without dispatch. Six invalid control sets passed reconciliation. No provider traffic. |
 | Provider pause validation | 0b8848b | passed | 62 top-level Go tests under the race detector on macOS, including six malformed restore inputs, seven new damaged ledger cases, a saturated counter and a retained historical deadline. |

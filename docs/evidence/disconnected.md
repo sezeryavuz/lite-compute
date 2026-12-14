@@ -498,3 +498,42 @@ claim follows from these tests.
 Run `python3 -IB tests/maintenance/evidence.py` to recheck the observations.
 The verifier rejects incomplete trials, duplicate job IDs, missing
 readbacks, excessive memory, changed study digests and incomplete cleanup.
+
+## Building and running without an external network
+
+The first [disconnected build](rebuild.md#disconnected-container-builds)
+of `15bdf02` ran on a Linux arm64 guest without an external network
+device. The service and client shared an isolated loopback namespace
+with the same limits as above. The service ran as UID 65532 with one
+CPU and 1 GiB. The ext4 volume started with 3,149,816 KiB available.
+The client, browser and Docker daemon were outside the service cgroup.
+The upgrade cases started and ended on `559e6dc` with a verified backup.
+
+| Trial | Ready (s) | Replacements or update (s) | Restore to ready (s) | Peak service bytes | CPU s / elapsed s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-15bdf02.jsonl) | 0.701 | 0.890, 1.728 | 1.779 | 231,247,872 | 61.152 / 65.949 |
+| [REST with migration](hosted-15bdf02.jsonl) | 0.701 | 1.243, 2.544 | 1.701 | 271,511,552 | 83.807 / 89.046 |
+| [Browser](browser-current-15bdf02.jsonl) | 0.838 | 0.606 | 0.947 | 158,466,048 | 17.518 / 28.912 |
+| [Browser with migration](browser-upgrade-15bdf02.jsonl) | 0.842 | 0.799 | 0.783 | 166,445,056 | 17.517 / 28.524 |
+
+In the first test the balanced fit took 3.957 s. The design limit
+admitted 125,000 rows. The next row was refused. Twenty submissions
+of the same request left one active job and four independently queued
+jobs. Cancellation took 0.024 s to acknowledge and 0.030 s to stop.
+Peak worker RSS was 194,658,304 bytes. Scratch reached 26,116,096
+bytes, staging 19,857,408 bytes, the journal 53,248 bytes and the
+object store 160,018,432 bytes. These are separate maxima. The
+140,394,630-byte backup took 0.581 s. The client rechecked all three
+study identities after both replacements and replayed them after
+rollback. Each browser trial also read and replayed all three. Start
+through initial exports took 14.140 s and 14.260 s. Browser process
+RSS reached 1,118,146,560 bytes in the migration case. Do not count a
+desktop browser as a service worker.
+
+A separate two-library comparison tried to start its second library
+with a full synthetic export already on the constrained filesystem.
+This left less than 3 GiB free. Initialization was refused. A repeat
+using a separate 64 MiB temporary client mount for the exported files
+passed on the same image. Both library initializations retained their
+original free-space requirement. The [comparison](exchange.md#compare-a-later-build-with-apple-silicon)
+also rejected a changed last residual.

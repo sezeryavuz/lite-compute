@@ -33,6 +33,63 @@ measured a 300-second idle interval, including one build at 31.18 MB
 RSS and 0.043% of one core. None of these intervals represents a billing
 month. Recheck the exact candidate on the target kernel.
 
+## Rebuild a container without network access
+
+Use a local BuildKit builder in a dedicated checkout. Keep the checkout,
+builder and caches private and stable during verification. The default
+Docker build fetches dependencies. Before disconnecting, run the source
+[installer](local.md#build-from-a-clean-checkout) in this checkout, acquire
+the pinned layers with the default build, and prepare the target archives.
+For example, on Linux amd64 with the default download and module caches
+use the following commands after reviewing the commit.
+
+```sh
+revision=$(git rev-parse HEAD)
+python3 -B packaging/install.py
+docker build --build-arg REVISION="$revision" -t "lite-compute-dev:$revision" .
+python3 -B packaging/offline.py linux-amd64 --acquire
+```
+
+On native Linux arm64 replace `linux-amd64` with `linux-arm64`. The
+optional `--acquire` flag permits fetching missing locked runtime archives.
+Omit it to require all inputs locally. The setup reads ten declared
+modules from the [Go download cache](https://go.dev/ref/mod#module-cache)
+and copies only the version and date from each metadata file. A second
+archive holds four numerical inputs and their notices. Compare the
+[exact SHA-256 values](../../offline) against a separately trusted commit.
+Both tar files remain untracked. Only these exact basenames, their checksums
+and the extraction script are accepted from that directory. Keep them out
+of reports and distributions. If a download or proxy representation changes,
+preserve the mismatch for review.
+
+Disconnect the builder as well as the client. Keep the same source,
+architecture, pinned base layers and checkout permissions.
+
+```sh
+revision=$(git rev-parse HEAD)
+python3 -B packaging/offline.py linux-amd64 --check
+docker buildx build --no-cache --network none --load --provenance=false \
+    --build-arg OFFLINE=1 --build-arg REVISION="$revision" \
+    -t "lite-compute-dev:offline-$revision" .
+python3 -IB tests/maintenance/image_tree.py "lite-compute-dev:$revision" "lite-compute-dev:offline-$revision"
+```
+
+The [network setting](https://docs.docker.com/reference/cli/docker/buildx/build/#network)
+applies to build commands. Resolving base images can still require a
+registry on builders missing the pinned manifests. A missing local base
+is a preparation failure. Reacquire it separately before another trial.
+The [input mount](https://docs.docker.com/reference/dockerfile/#run---mounttypebind)
+is read-only. Each stage checks its tar file before extraction. The
+compiler uses a local file proxy and checks the modules. The Python stage
+also verifies individual files, installed runtime and attributions.
+A failed check never grants permission to fall back to an online build.
+
+The [repeat check](../../tests/maintenance/rebuild_image.sh) runs after
+the container rehearsal and native install on Linux. It requires the
+second image to pass its worker probe. Compare [observed installed
+files and image sizes](../evidence/rebuild.md#disconnected-container-builds)
+separately from image signing and release provenance.
+
 ## Select one reviewed build
 
 1. Establish a maintenance window and a recovery owner. Require the

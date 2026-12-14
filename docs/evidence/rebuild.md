@@ -165,3 +165,46 @@ outputs for comparison. For [release review](../maintenance/release.md)
 repeat on independent machines with separately acquired inputs and verify
 the source and full dependency inventory. Success on a single machine
 does not establish independent provenance or authorization to distribute.
+
+## Disconnected container builds
+
+The default build at `0b8848b` stopped during numerical acquisition
+after a BuildKit session error. A first attempt at `6529b00` with
+network access disabled found the pinned base layers but failed during
+module download. These attempts produced no candidate. The
+[disconnected procedure](../operations/hosting.md#rebuild-a-container-without-network-access)
+uses a prepared file proxy and local archives. Their input trees have
+no user data, downloaded studies or provider configuration.
+
+At `15bdf02e0d6d8588f8f42ef4e26e9b9c37689796` a dedicated Alpine
+Linux arm64 guest with no external network device built the root
+Dockerfile twice using Docker 29.10.2. The second build used
+`--no-cache`. The fixed module archive held 30 files and 45,875,200
+bytes. Its module contents matched the Go checksums in two independent
+source checkouts. The five Linux arm64 inputs took 99,102,720 bytes as
+a tar file. The separately assembled amd64 tar took 108,912,640 bytes.
+Neither archive is shipped. The assembly step also matched an
+independent serialization of the selected inputs. In disposable pre-commit
+tests, a missing module archive, corrupted contents and a symlink in
+its place each stopped the build.
+
+| Arm64 image ID | Gzip of local Docker save, bytes |
+| --- | ---: |
+| `0cfe8f9a03bce19e740a04a4f03f319c43357596913e8a44a3227052e58be47b` | 92,734,158 |
+| `13101c61722f6ed4aad7604a66183453304f6b8edd5f1cdacb5dfc06907a68e5` | 92,735,214 |
+
+The [inventory check](../../tests/maintenance/image_tree.py) at `2d87dc9`
+read the exports of two never-started containers. All 2,222 filesystem
+entries, including paths, file contents, modes, ownership and link targets,
+matched. The sum of file sizes was 284,116,885 bytes. Inventory SHA-256
+was `c2afff2359f0a4769fbcf64a09efc98a72d1b1fab6860d90a10d6c86506f8af8`.
+The executable was `8e6f51c4599bd6d1745e8f4bb2502429f1e72c67b2461a8303d5541bacb8bf49`.
+
+Container creation adds mount points, including a zero-length console
+and on this host an `etc/mtab` link to `/proc/mounts`. A preliminary
+scanner refused these entries. The current check validates their shapes.
+It excludes timestamps from comparison. The two image IDs differ.
+Gzip sizes include Docker metadata, configuration and layer packaging
+and can differ even with identical installed files. They do not measure
+registry transfer, running memory or cloud storage. No images were
+published. See the [disconnected recovery tests](disconnected.md#building-and-running-without-an-external-network).
