@@ -101,3 +101,25 @@ def hypotheses(c):
         assert h["adjusted"] == [3 * smallest, [3 * smallest, 0.5][i], 1]
     swapped = c.fit(versions[1], dict(recipe("bh"), hypotheses=ids[::-1]))
     return bh, holm, swapped
+
+
+def full_family(c):
+    from families import marginal
+
+    fields = [
+        col("prob", "float64", unit="1"),
+        col("low", "int64", unit="m"),
+        col("high", "int64", unit="m"),
+    ]
+    # The final rank controls all equal inputs. Only the last supplied
+    # interval changes. The endpoints have no role in the adjustment.
+    first = [(0.125, -1, 1)] * 1000
+    second = [(0.25, -1, 1)] * 999 + [(0.25, -1, 2)]
+    versions = pair(c, "Full family", fields, first, second)
+    recipe = dict(specs(method_id("bh"), 1000), marginal=marginal, dependence="positive")
+    runs = [c.fit(v, recipe) for v in versions]
+    for i, run in enumerate(runs):
+        e = run["result"]["estimates"]
+        assert e["adjusted"] == e["raw"] == [[0.125, 0.25][i]] * 1000
+        assert e["marginal"]["bounds"] == [[-1, 1]] * 999 + [[-1, i + 1]]
+    return runs

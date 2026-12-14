@@ -159,7 +159,18 @@ function choiceComparison(diff){
     ["linear","Classical"],["hc3","HC3"],["welch_anova","Welch"],["anova","Pooled variance"]]);
   if(kind(left)!==kind(right))add("Variance assumption",variance.get(kind(left)),variance.get(kind(right)));
   add("Direction",diff.before.direction,diff.after.direction);
-  add("Hypothesis family",left.family,right.family);
+  add("Hypothesis family",reviewText(left.family),reviewText(right.family));
+  add("Dependence assumption",left.dependence,right.dependence);
+  if(["describe","moments"].includes(kind(left))&&kind(left)===kind(right)){
+    const divisor=r=>r.ddof===0?"Population · n":"Sample · n − 1";
+    add("Variance divisor",divisor(left),divisor(right));
+  }
+  if(left.hypotheses&&right.hypotheses){
+    const a=left.hypotheses,b=right.hypotheses;
+    add("Declared tests",a.length,b.length);
+    const first=a.findIndex((id,i)=>i<b.length&&id!==b[i]);
+    if(first!==-1)add("First changed hypothesis · position "+(first+1),reviewText(a[first]),reviewText(b[first]));
+  }
   const intent=r=>r.exploratory?"Exploratory":"No exploratory flag";
   add("Analysis intent",intent(left),intent(right));
   if(diff.differences.includes("predicate")){
@@ -432,6 +443,8 @@ function explainDifference(diff){
     const method=diff.recipes[0].method.split("@")[0];
     if(["welch","student"].includes(method))evidence+=compareContrast(before,after,diff.recipes[0]);
     if(["linear","hc3"].includes(method))evidence+=compareFit(before,after);
+    if(["moments","describe","bh","holm"].includes(method))
+      evidence+=summaryComparison(diff)||'<p class="notice">Check both calculation records separately. Their inputs, preparation or settings prevent a direct summary comparison.</p>';
   }
   if(layers.length){
     if(has("used")||has("method")||has("mapping")||has("design")){

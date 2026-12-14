@@ -205,8 +205,8 @@ function descriptiveView(e,rows,method){
   const ordered=Object.hasOwn(groups[0][1],"median");
   const head='<h2>Descriptive statistics</h2><p>Location in '+esc(e.unit)+'. Spread in '+esc(e.spreadUnit||e.unit)+'. Variance in '+esc(e.varianceUnit)+
     ' with '+(e.ddof===0?"population divisor n":"sample divisor n − 1")+'.</p>';
-  const metrics=table(["Group","n","Sum","Mean","Minimum","Maximum","Variance","SD"],groups.map(([g,t])=>
-    [g,t.n,t.sum??"withheld",t.mean,t.min,t.max,fmt(t.variance),fmt(t.sd)]))+
+  const metrics=whitespaceNote(groups.map(([g])=>[g]))+table(["Group","n","Sum","Mean","Minimum","Maximum","Variance","SD"],groups.map(([g,t])=>
+    [reviewText(g),t.n,t.sum??"withheld",t.mean,t.min,t.max,fmt(t.variance),fmt(t.sd)]))+
     (groups.some(([,g])=>g.n<=e.ddof)?"<p>Variance needs more observations than the chosen divisor adjustment.</p>":"")+
     (groups.some(([,g])=>g.sum==null)?"<p>A sum is withheld for non-additive quantities.</p>":"");
   if(!ordered)return head+metrics;
@@ -224,11 +224,11 @@ function descriptiveView(e,rows,method){
   const relative=shifted.length?
     '<h3>Positions from the working origin</h3><p>Absolute locations can round together. Add the working origin to each offset in this table to recover its location. The box plot uses the offsets.</p>'+
     table(["Group","Working origin","Q1 offset","Median offset","Q3 offset","Lower fence offset","Upper fence offset"],
-      shifted.map(([name,g])=>[name,g.relative.origin,g.relative.q1,g.relative.median,g.relative.q3,g.relative.lowerFence,g.relative.upperFence])):"";
+      shifted.map(([name,g])=>[reviewText(name),g.relative.origin,g.relative.q1,g.relative.median,g.relative.q3,g.relative.lowerFence,g.relative.upperFence])):"";
   const plots=groups.map(([group,g])=>{
     const points=rows.filter(p=>p.group===group);
     const q=g.relative||g,first=x(q.q1,q.origin),last=x(q.q3,q.origin);
-    return '<figure><h3>'+esc(group)+'</h3><svg role="img" viewBox="0 0 460 84" aria-label="Box and observed dots">'+
+    return '<figure><h3>'+esc(reviewText(group))+'</h3><svg role="img" viewBox="0 0 460 84" aria-label="Box and observed dots">'+
       '<path d="M'+x(g.min)+' 29H'+x(g.max)+'" stroke="currentColor"/>'+
       '<rect x="'+first+'" y="12" width="'+(last-first)+'" height="34" stroke="var(--teal)" fill="var(--tint)"/>'+
       '<path d="M'+x(q.median,q.origin)+' 9V49" stroke="var(--teal)" stroke-width="3"/>'+
@@ -240,10 +240,10 @@ function descriptiveView(e,rows,method){
     '<p>Quartiles use linear interpolation. Spread and outlier flags use the unrounded values. A point exactly on a fence stays inside.</p>':"";
   return head+metrics+convention+plots+relative+
     table(["Group","Q1","Median","Q3","IQR","Raw MAD","Lower fence","Upper fence","Outside"],groups.map(([g,t])=>
-      [g,t.q1,t.median,t.q3,fmt(t.iqr),fmt(t.mad),t.lowerFence,t.upperFence,t.outside]))+
+      [reviewText(g),t.q1,t.median,t.q3,fmt(t.iqr),fmt(t.mad),t.lowerFence,t.upperFence,t.outside]))+
     '<p>No value was removed for crossing a fence.</p>'+
     resultTable(["Group","Probability","Linear quantile",...(shifted.length?["Offset from origin"]:[])],
-      groups.flatMap(([g,t])=>t.quantiles.map((v,i)=>[g,t.probabilities[i],v,...(shifted.length?[t.relative?.quantiles[i]??"—"]:[])])));
+      groups.flatMap(([g,t])=>t.quantiles.map((v,i)=>[reviewText(g),t.probabilities[i],v,...(shifted.length?[t.relative?.quantiles[i]??"—"]:[])])));
 }
 function distributionSteps(e){
   const entries=Object.entries(e.empirical||{});
@@ -390,13 +390,13 @@ function estimateView(e,recipe,rows){
   if(k==="moments"||k==="describe")return descriptiveView(e,rows,recipe.method);
   if(k==="linear"||k==="hc3")return coefficientView(e);
   if(k==="pearson"||k==="covariance"||k==="spearman")return associationView(e,k,rows);
-  if(k==="holm"||k==="bh")return '<h2>'+esc(e.family)+'</h2><p>'+e.size+' hypotheses · control of '+esc(e.criterion)+
+  if(k==="holm"||k==="bh")return '<h2>'+esc(reviewText(e.family))+'</h2><p>'+e.size+' hypotheses · control of '+esc(e.criterion)+
     '. Use adjusted probabilities for decisions within this family. '+(e.marginal?
       'Each supplied interval describes a single effect. These are marginal intervals without simultaneous coverage.':
       'No marginal intervals supplied.')+'</p>'+
     (e.logAdjusted?'<p>For very small adjustments, read the natural log of the adjusted p. The probability is positive. Rounding it first could hide the difference between tests.</p>':"")+
-    resultTable(["Hypothesis","Original p","Adjusted p",...(e.logAdjusted?["Natural log of adjusted p"]:[]),...(e.marginal?["Supplied marginal 95% interval · "+e.marginal.unit]:[])],
-      e.ids.map((id,i)=>[id,String(e.raw[i]),e.adjusted[i]==null?"See log":String(e.adjusted[i]),
+    whitespaceNote(e.ids.map(id=>[id]))+resultTable(["Hypothesis","Original p","Adjusted p",...(e.logAdjusted?["Natural log of adjusted p"]:[]),...(e.marginal?["Supplied marginal 95% interval · "+e.marginal.unit]:[])],
+      e.ids.map((id,i)=>[reviewText(id),String(e.raw[i]),e.adjusted[i]==null?"See log":String(e.adjusted[i]),
         ...(e.logAdjusted?[e.logAdjusted[i]==null?"—":String(e.logAdjusted[i])]:[]),...(e.marginal?[rangeText(e.marginal.bounds[i])]:[])]),1000);
   if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
