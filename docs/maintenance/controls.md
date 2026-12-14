@@ -3,12 +3,12 @@
 ## Validation on a branch
 
 [Validation](../../.github/workflows/checks.yml) runs on development pushes,
-main pushes, pull requests and reusable calls. The five mandatory jobs
+main pushes, pull requests and reusable calls. The six mandatory jobs
 use standard ephemeral Ubuntu runners. No path filters exempt workflow or
 dependency changes. Checkout actions are pinned to a reviewed full commit,
 with credential persistence off. No secret, cache, upload, release key,
 self-hosted runner or privileged PR event is needed. The result
-`LiteCompute required` checks all five outcomes including missing,
+`LiteCompute required` checks all six outcomes including missing,
 cancelled and skipped jobs. See
 [GitHub workflow dependencies](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)
 and [secure use](https://docs.github.com/en/actions/reference/security/secure-use).
@@ -47,13 +47,29 @@ cutoff and distribution replay cases separately. It reads its fixed
 reference tables from the checkout. The other numerical job uses the
 hash-checked external reference inputs for estimates and models.
 
-Use `sh tests/maintenance/studies.sh estimators` or
-`sh tests/maintenance/studies.sh distributions` after setup to repeat
-either group. The `numerics` argument still runs both and the default
-runs every group. The [dispatcher test](../../tests/maintenance/suites.py)
-checks complete coverage and propagates a deliberate failure in each group.
-Check all five prerequisites on the proposed head before relying on the
-aggregate. Confirm new names on GitHub before changing any rules.
+At [4d0ffe1](https://github.com/sezeryavuz/lite-compute/actions/runs/49286624038/job/151642877301)
+the combined study and browser job took 27 minutes and 6 seconds of its
+30 minutes. **Scientific and REST contracts** and **Browser contracts**
+now run separately. Each starts from its own checkout and installation.
+Both are mandatory. No job shares a writable cache or check output.
+
+After [setup](../../CONTRIBUTING.md), use
+`sh tests/maintenance/studies.sh GROUP` to repeat a group locally.
+
+| Group | Coverage |
+| --- | --- |
+| `rest` | Workflows, scientific studies, contract, grants, storage and recovery |
+| `browser` | Embedded interface, keyboard, disclosures and offline replay |
+| `estimators` | Reference estimates, models, transformations and limits |
+| `distributions` | Probability, tails, cutoffs and numerical replay |
+| `studies` | REST and browser groups |
+| `numerics` | Estimator and distribution groups |
+| `all` or no argument | All four groups |
+
+The [dispatcher test](../../tests/maintenance/suites.py) checks complete
+coverage and propagates a deliberate failure in each group. Check all
+six prerequisites on the proposed head before relying on the aggregate.
+Confirm new names on GitHub before changing any rules.
 
 ## Administrator actions still required
 

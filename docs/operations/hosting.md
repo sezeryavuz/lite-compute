@@ -149,7 +149,8 @@ separately from image signing and release provenance.
    and volume identity separately. Stop if the restore was never tested.
 2. Verify a protected, frozen ref at the exact reviewed commit. Require
    individual successful conclusions from **Source and offline package**,
-   **Scientific and browser contracts**, **Numerical reference contracts**,
+   **Scientific and REST contracts**, **Browser contracts**,
+   **Numerical reference contracts**,
    **Distribution reference contracts**, **Disconnected container rehearsal**
    and **LiteCompute required** on that commit. Also verify the PR merge
    candidate if applicable. Require the expected GitHub Actions workflow

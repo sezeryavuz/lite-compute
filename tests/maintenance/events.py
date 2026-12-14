@@ -83,6 +83,7 @@ def require(doc):
     assert set(doc["jobs"]) == {
         "quality",
         "studies",
+        "browser",
         "numerics",
         "distributions",
         "container",
@@ -103,11 +104,15 @@ def require(doc):
             assert "uses" not in step or step is job["steps"][0]
     for name, part in {
         "numerics": "estimators",
-        "studies": "studies",
+        "studies": "rest",
+        "browser": "browser",
         "distributions": "distributions",
     }.items():
         last = doc["jobs"][name]["steps"][-1]
         assert last["run"] == "sh tests/maintenance/studies.sh " + part
+    checks = [job["name"] for job in doc["jobs"].values()]
+    assert len(set(checks)) == len(checks)
+    assert doc["jobs"]["required"]["name"] == "LiteCompute required"
     image_steps = doc["jobs"]["container"]["steps"]
     assert image_steps[1]["run"] == "sh tests/maintenance/container.sh"
     assert image_steps[2]["run"].splitlines() == [
@@ -152,6 +157,9 @@ def gates():
         "skip",
         "duplicate",
         "distribution",
+        "browser",
+        "browser-name",
+        "browser-needs",
         "rebuild",
         "needs",
     ):
@@ -164,6 +172,12 @@ def gates():
             bad["permissions"]["contents"] = "write"
         if name == "duplicate":
             bad["jobs"]["numerics"]["steps"][-1] = bad["jobs"]["studies"]["steps"][-1]
+        if name == "browser":
+            bad["jobs"]["browser"]["steps"][-1] = bad["jobs"]["studies"]["steps"][-1]
+        if name == "browser-name":
+            bad["jobs"]["browser"]["name"] = bad["jobs"]["studies"]["name"]
+        if name == "browser-needs":
+            bad["jobs"]["required"]["needs"].remove("browser")
         if name == "rebuild":
             bad["jobs"]["container"]["steps"][2]["run"] = "true"
         if name == "distribution":

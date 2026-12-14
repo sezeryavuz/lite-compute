@@ -4,28 +4,29 @@ set -eu
 [ "$#" -le 1 ] || exit 2
 part=${1-all}
 case "$part" in
-    studies|estimators|distributions|numerics|all) ;;
+    rest|browser|studies|estimators|distributions|numerics|all) ;;
     *) exit 2 ;;
 esac
 . tests/maintenance/env.sh
 export LC_STRD="$PWD/build/standards"
-if [ "$part" != distributions ]; then
+if [ "$part" != distributions ] && [ "$part" != browser ]; then
     python3 tests/science/acquire.py
 fi
 
 contracts() {
     group=$1
     shift
-    # Keep the combined numerical entry point for local reproduction.
-    if [ "$part" = all ] || [ "$part" = "$group" ] ||
-        { [ "$part" = numerics ] && [ "$group" != studies ]; }; then
-        for suite do
-            python3 "tests/contract/$suite.py" "$exe"
-        done
-    fi
+    # Preserve the combined entry points used by local checkouts.
+    case "$part:$group" in
+        all:*|studies:rest|studies:browser|numerics:estimators|numerics:distributions) ;;
+        *) [ "$part" = "$group" ] || return 0 ;;
+    esac
+    for suite do
+        python3 "tests/contract/$suite.py" "$exe"
+    done
 }
 
-contracts studies motion interface allocation validation lifetimes slow_upload upload_crash supervision \
+contracts rest motion interface allocation validation lifetimes slow_upload upload_crash supervision \
     differences compare_keys library version_pages formats text_bounds parquet_pages partitions \
     interpretation binary_edges quantities temperature reductions transform matching key_names selection_bounds numeric_levels unit_labels trees budget changes \
     ancestry providers provider_settings provider_access provider_late provider_quarantine domain \
@@ -39,6 +40,6 @@ contracts estimators matrix families family_probabilities family_replay comparis
 contracts distributions tails quantiles count_limits count_replay inversion wide_t tiny_t \
     scaled_inputs tiny_f small_shapes normal_offsets
 
-contracts studies browser samples_browser replay_browser verification_browser provider_browser record_browser provider_edits \
+contracts browser browser samples_browser replay_browser verification_browser provider_browser record_browser provider_edits \
     owner_browser effects_browser summary_browser counts_browser count_changes_browser variance_browser variance_controls_browser component_browser import_browser consent_browser navigation_browser choices_browser matrix_browser family_browser \
     member_browser result_browser digits_browser coefficients_browser prepare_browser matching_browser selection_bounds_browser numeric_levels_browser quoted_browser unit_labels_browser line_browser overview_browser

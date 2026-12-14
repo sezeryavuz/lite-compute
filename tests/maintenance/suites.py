@@ -57,7 +57,7 @@ def check():
         assert whole == dispatch(folder, "all")
         assert len(whole) == len(set(whole)) and set(whole) == inventory()
         combined = []
-        for mode in ("studies", "estimators", "distributions"):
+        for mode in ("rest", "browser", "estimators", "distributions"):
             group = dispatch(folder, mode)
             assert len(group) > 1
             assert dispatch(folder, mode, fail=group[1], code=37) == group[:2]
@@ -65,6 +65,11 @@ def check():
             combined.extend(group)
             print(mode, len(group), "contracts, fail-fast and clean rerun checked")
         assert sorted(whole) == sorted(combined)
+        rest = dispatch(folder, "rest")
+        browser = dispatch(folder, "browser")
+        assert dispatch(folder, "studies") == rest + browser
+        assert {name for name in whole if "browser" in name} | {"provider_edits"} == set(browser)
+        assert {"motion", "interface", "providers", "validation", "recovery"} <= set(rest)
         estimators = dispatch(folder, "estimators")
         distributions = dispatch(folder, "distributions")
         assert dispatch(folder, "numerics") == estimators + distributions
