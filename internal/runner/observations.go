@@ -70,8 +70,22 @@ func validField(c Column, v any, clipped, exact bool) bool {
 		_, e := time.Parse(time.DateOnly, s)
 		return e == nil
 	case "timestamp":
-		_, e := time.Parse(time.RFC3339Nano, s)
-		return e == nil
+		// A stored instant is UTC with microsecond resolution. A
+		// non-UTC source offset belongs only in the record annotation.
+		const whole = "2006-01-02T15:04:05-07:00"
+		const fractional = "2006-01-02T15:04:05.000000-07:00"
+		if len(s) != len(whole) && len(s) != len(fractional) {
+			return false
+		}
+		stamp, e := time.Parse(time.RFC3339Nano, s)
+		if e != nil || stamp.Year() < 1 {
+			return false
+		}
+		layout := whole
+		if stamp.Nanosecond() != 0 {
+			layout = fractional
+		}
+		return stamp.UTC().Format(layout) == s
 	case "int64":
 		i, e := strconv.ParseInt(s, 10, 64)
 		return e == nil && s == strconv.FormatInt(i, 10)
@@ -117,7 +131,8 @@ func validRecords(q Request, o Output) bool {
 			previous = missing.Column
 		}
 		for k, offset := range row.Offsets {
-			if !utcOffset.MatchString(offset) || offset == "-00:00" || !slices.ContainsFunc(q.Schema.Columns, func(c Column) bool { return c.ID == k && c.Type == "timestamp" }) {
+			index := slices.IndexFunc(q.Schema.Columns, func(c Column) bool { return c.ID == k && c.Type == "timestamp" })
+			if !utcOffset.MatchString(offset) || offset == "-00:00" || index < 0 || row.Values[index] == nil {
 				return false
 			}
 		}

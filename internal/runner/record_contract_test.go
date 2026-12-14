@@ -75,3 +75,40 @@ func TestChangeScale(t *testing.T) {
 		cell[side] = original
 	}
 }
+
+func TestRecordInstants(t *testing.T) {
+	q := Request{Action: "records", Limits: Profiles["small"], Schema: Schema{Format: "jsonl", Columns: []Column{{ID: "at", Type: "timestamp", Format: "RFC3339"}}}, Window: &Window{Total: 1, Limit: 1}}
+	check := func(value any, offset string, allowed bool) {
+		t.Helper()
+		r := Observation{Ordinal: 1, Values: []any{value}, Span: []int{1, 1}}
+		if offset != "" {
+			r.Offsets = map[string]string{"at": offset}
+		}
+		if validOutput(q, Output{Records: &Records{Items: []Observation{r}}}) != allowed {
+			t.Errorf("instant %v and source offset %q, want acceptance %t", value, offset, allowed)
+		}
+	}
+	const instant = "2024-03-01T05:59:59.123456+00:00"
+	for _, z := range []string{"Z", "+00:00", "-06:00", "+05:45"} {
+		check(instant, z, true)
+		check("2024-03-01T05:59:59+00:00", z, true)
+		check(nil, z, false)
+	}
+	check(nil, "", true)
+	for _, z := range []string{"-00:00", "UTC", "-06:60", "+24:00"} {
+		check(instant, z, false)
+	}
+	for _, value := range []string{
+		"2024-03-01T05:59:59.123456Z",
+		"2024-02-29T23:59:59.123456-06:00",
+		"2024-03-01T05:59:59.123456789+00:00",
+		"2024-03-01T05:59:59.100+00:00",
+		"2024-03-01T05:59:59.000000+00:00",
+		"2024-03-01T05:59:59,123456+00:00",
+		"2024-03-01T05:59:59-00:00",
+		"0000-03-01T05:59:59+00:00",
+		"2024-02-31T05:59:59+00:00",
+	} {
+		check(value, "Z", false)
+	}
+}
