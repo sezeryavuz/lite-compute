@@ -8,6 +8,83 @@ function observationControl(v){
     '<div id="observationWindow"></div></details>';
 }
 
+// Compare the overlap with the immutable preview. The exact CSV sample
+// retains source spelling. General samples already use the typed values.
+function matchesRecordSample(table,row,exact,lineage){
+  const i=row.ordinal-1,saved=table.sample?.[i];
+  if(saved===undefined)return true;
+  if(!Array.isArray(saved)||saved.length!==row.values.length)return false;
+  const clipped=[];
+  for(const [j,expected] of saved.entries()){
+    const actual=row.values[j];
+    if(exact){
+      if(expected===""||table.schema.columns[j].nulls?.includes(expected)){
+        if(actual!==null)return false;
+      }else if(typeof actual!=="string"||decimalIdentity(expected)!==decimalIdentity(actual))return false;
+    }else if(typeof expected==="string"&&expected.length>256){
+      // Count Unicode code points, just as the materialized reader does.
+      const text=Array.from(expected);
+      if(text.length>256)clipped.push(j+1);
+      if(actual!==text.slice(0,256).join(""))return false;
+    }else if(actual!==expected)return false;
+  }
+  if(canonicalJSON(row.clipped||[])!==canonicalJSON(clipped))return false;
+  const spans=table.quality?.sampleSpans;
+  if(exact||!spans||lineage==="unavailable")return true;
+  const stored=spans[i];
+  // A bare list means source lines on import or first-parent ordinals
+  // after preparation. Missing reasons and offsets use the object form.
+  const origin=Array.isArray(stored)?(lineage==="source"?{span:stored}:{left:stored}):stored;
+  const {ordinal,values,clipped:shortened,...links}=row;
+  return canonicalJSON(origin)===canonicalJSON(links);
+}
+
+// Optional annotations refer to schema positions (missing and clipped)
+// or stable column IDs (timestamp offsets), never to the filtered view.
+function validRecordNotes(row,columns){
+  const {values,missing,clipped,offsets}=row;
+  if(missing!==undefined){
+    const reasons=["absent","null","blank","sentinel","structural","not_applicable","failed_measurement","left_censored","right_censored"];
+    if(!Array.isArray(missing)||!missing.length||missing.length>columns.length||
+      !missing.every((m,i)=>studyNumber(m?.column)&&m.column>(i?missing[i-1].column:0)&&values[m.column-1]===null&&
+        ["absent","null","blank","sentinel"].includes(m.kind)&&reasons.includes(m.reason)))return false;
+  }
+  if(clipped!==undefined){
+    if(!Array.isArray(clipped)||!clipped.length||clipped.length>columns.length||
+      !clipped.every((n,i)=>studyNumber(n)&&n>(i?clipped[i-1]:0)&&typeof values[n-1]==="string"&&
+        ["text","id","ordered","category"].includes(columns[n-1].type)&&Array.from(values[n-1]).length===256))return false;
+  }
+  if(offsets!==undefined){
+    if(!offsets||typeof offsets!=="object"||Array.isArray(offsets))return false;
+    const ids=new Set(columns.filter((c,i)=>c.type==="timestamp"&&values[i]!==null).map(c=>c.id));
+    for(const [key,offset] of Object.entries(offsets)){
+      if(!ids.has(key)||typeof offset!=="string"||offset==="-00:00"||
+        !/^(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/.test(offset))return false;
+    }
+  }
+  return true;
+}
+
+function validRecordLinks(row,table,inputs,lineage){
+  const ordered=(values,cap)=>Array.isArray(values)&&values.length>0&&values.length<=8192&&
+    values.every((n,i)=>studyNumber(n)&&n>(i?values[i-1]:0)&&n<=cap);
+  if(lineage!=="version-ordinals@1")return row.left===undefined&&row.right===undefined&&row.groups===undefined;
+  const steps=table.quality.history;
+  if(!row.left&&!row.groups||!Array.isArray(steps))return false;
+  if(row.left!==undefined&&!ordered(row.left,steps[0]?.before))return false;
+  if(row.right!==undefined){
+    const join=steps.find(s=>s.op==="join");
+    if(inputs.length!==2||!join||!ordered(row.right,join.maps?.rightUnmatched?.rows??Number.MAX_SAFE_INTEGER))return false;
+  }
+  if(row.groups===undefined)return true;
+  const digest=text=>typeof text==="string"&&/^[a-f0-9]{64}$/.test(text);
+  return Array.isArray(row.groups)&&row.groups.length>0&&row.groups.length<=128&&row.groups.every(g=>{
+    const step=steps[g?.step-1];
+    return step?.op==="group"&&g.step===step.step&&studyNumber(g.first)&&g.first>0&&
+      studyNumber(g.count)&&g.count>0&&g.first+g.count-1<=step.before&&digest(g.membership)&&digest(g.keyDigest);
+  });
+}
+
 // Record numbers are one-based in a frozen version. Offsets are
 // zero-based. Never use a reply for a different page to follow a link.
 function recordPageMatches(page,v,start,limit){
@@ -20,7 +97,9 @@ function recordPageMatches(page,v,start,limit){
   if(end>expected||page.nextOffset!==(end===expected?undefined:end))return false;
   return page.items.every((row,i)=>{
     if(row?.ordinal!==start+i||!Array.isArray(row.values)||row.values.length!==table.schema.columns.length)return false;
-    if(inputs.length)return !row.span;
+    if(!validRecordNotes(row,table.schema.columns)||!validRecordLinks(row,table,inputs,lineage)||
+      !matchesRecordSample(table,row,exact,lineage))return false;
+    if(inputs.length)return row.span===undefined;
     const span=row.span;
     return Array.isArray(span)&&span.length===2&&span.every(studyNumber)&&span[0]>0&&span[1]>=span[0]&&
       (!exact||span[0]===row.ordinal+1&&span[0]===span[1]);

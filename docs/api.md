@@ -1062,6 +1062,18 @@ Sample `0002` has a concentration of 12.25 mg/L and the literal comment
 different source offsets. A **Prefix only** note means the displayed
 value is incomplete. Check the original before comparing identifiers.
 
+When a page overlaps the frozen preview, the browser compares the
+stored values and available source locations, missing reasons and time
+offsets. It checks the displayed prefix and clipping flag for long text.
+Exact CSV allows different spellings of one decimal. The saved preview
+contains up to 12 rows and can be shorter for large values.
+
+Beyond the preview, a link can be consistent with the input order,
+group size and permitted positions yet refer to the wrong observation.
+An ordinal or a well-formed digest alone cannot establish membership.
+To verify a disputed result, [replay from the originals](#verify-locally-or-transfer)
+and reconstruct any disputed groups using the steps below.
+
 The same records are available at `GET /versions/{id}/records`. It requires
 `data:read` and current permission for each ancestor.
 

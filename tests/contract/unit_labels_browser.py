@@ -2,6 +2,7 @@
 
 # SPDX-License-Identifier: Apache-2.0
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -131,7 +132,11 @@ def review_fields(browser, host, code, width):
     at = lambda name: page.locator("#" + name)
     key = lambda name: at(name).press("Enter")
     key("v0")
-    key("inspectRecords>summary")
+    with page.expect_response(
+        lambda r: "/records?" in r.url and urlsplit(r.url).netloc == host
+    ) as received:
+        key("inspectRecords>summary")
+    original = received.value.json()
     expect(at("recordHeading")).to_contain_text("1–3 of 3")
     expect(at("recordFields")).to_be_empty()
     key("byField>summary")
@@ -198,6 +203,39 @@ def review_fields(browser, host, code, width):
     expect(pos).to_contain_text("Record 1 · Line 2 · 1–8 of 14 fields")
     fit(page)
     assert not errors and local_reads == ["records"]
+    if width == 320:
+        # Preserve all page identifiers and the first displayed ordinal.
+        for i, change in enumerate(
+            [
+                lambda r: r.update(offsets={"when": "Z"}),
+                lambda r: r["missing"][0].update(reason="absent"),
+                lambda r: r["missing"][0].update(column=3),
+                lambda r: r["values"].__setitem__(2, "2024-02-29T23:59:59.123456+00:00"),
+                lambda r: r["values"].__setitem__(4, "0.00000002"),
+                lambda r: r["values"].__setitem__(0, "1"),
+                lambda r: r["values"].__setitem__(3, "é" * 255 + "x"),
+                lambda r: r.pop("clipped"),
+                lambda r: r.update(left=[1]),
+                lambda r: r.update(span=[7, 7]),
+            ]
+        ):
+            modified = deepcopy(original)
+            change(modified["items"][0])
+            assert modified != original
+            page.route(
+                "**/versions/*/records?offset=0&limit=8",
+                lambda route: route.fulfill(json=modified),
+                times=1,
+            )
+            key("reloadRecords" if i else "recordGo")
+            expect(at("observationWindow").get_by_role("alert")).to_be_focused()
+            expect(at("byField")).to_have_count(0)
+            expect(at("observationWindow").locator("table")).to_have_count(0)
+        key("reloadRecords")
+        expect(at("recordHeading")).to_be_focused()
+        expect(at("observationWindow")).to_contain_text("0.00000001")
+        assert not errors
+        print("Ten substituted fields, offsets and source locations refused")
     page.close()
 
 

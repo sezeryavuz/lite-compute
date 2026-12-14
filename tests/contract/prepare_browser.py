@@ -2,12 +2,87 @@
 """Compose a preparation using only labelled inputs and verify its ordered parents."""
 
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from client import Client, rights, service
+from client import Client, rights, service, sha
 from domain import col, source
 from playwright.sync_api import expect, sync_playwright
+
+
+def grouped_pages(page, c):
+    group = source(
+        c,
+        [(f"site{i % 16:02}", i) for i in range(32)],
+        [col("site", "id"), col("reading", "int64", unit="m")],
+        "Site summaries",
+    )
+    prepared = c.transform(
+        group, [dict(op="group", keys=["site"], aggregates=[dict(id="n", fn="count", column="reading")])]
+    )
+    assert len(prepared["table"]["sample"]) == 12 and prepared["table"]["rows"] == 16
+    page.get_by_role("button", name="Library", exact=True).press("Enter")
+    page.get_by_role("button", name="Site summaries", exact=True).press("Enter")
+    for selector in ("#v0", "#inspectRecords>summary"):
+        page.locator(selector).press("Enter")
+    box = page.locator("#observationWindow")
+    expect(page.locator("#recordHeading")).to_contain_text("1–8 of 16")
+    expect(box).to_contain_text("2 group members")
+    real = None
+    group_changes = [
+        dict(step=2),
+        dict(first=0),
+        dict(count=0),
+        dict(count=21),
+        dict(count=1.5),
+        dict(membership="z" * 64),
+        dict(keyDigest="missing"),
+    ]
+    row_changes = [
+        dict(left=[33]),
+        dict(right=[1]),
+        dict(clipped=[1]),
+        dict(span=[13, 13]),
+        dict(offsets={"site": "Z"}),
+        dict(missing=[dict(column=1, kind="blank", reason="blank")]),
+    ]
+    for index, changed in enumerate([*group_changes, *row_changes]):
+
+        def switch(route):
+            nonlocal real
+            if real is None:
+                response = route.fetch(max_redirects=0)
+                assert response.status == 200
+                real = response.json()
+                assert real["version"] == prepared["id"]
+                g = real["items"][0]["groups"][0]
+                assert (g["step"], g["first"], g["count"]) == (1, 13, 2)
+                assert g["membership"] == sha(b"13\n29\n")
+            copy = deepcopy(real)
+            item = copy["items"][0]
+            (item["groups"][0] if index < len(group_changes) else item).update(changed)
+            route.fulfill(json=copy)
+
+        page.route("**/versions/*/records?offset=12&limit=8", switch, times=1)
+        if index:
+            page.locator("#reloadRecords").press("Enter")
+        page.locator("#recordNumber").fill("13")
+        page.locator("#recordGo").press("Enter")
+        expect(box.get_by_role("alert")).to_be_focused()
+        expect(box.get_by_role("alert")).to_contain_text("does not match")
+        expect(page.locator("#traceChoice")).to_have_count(0)
+    page.locator("#reloadRecords").press("Enter")
+    page.locator("#recordNumber").fill("13")
+    page.locator("#recordGo").press("Enter")
+    expect(page.locator("#recordHeading")).to_contain_text("13–16 of 16")
+    page.locator("#byField>summary").press("Enter")
+    expect(page.locator("#fieldPage")).to_contain_text("Record 13 · 2 group members")
+    expect(page.locator("#fieldRows")).to_contain_text("site12")
+    page.get_by_text("Group membership digests", exact=True).press("Enter")
+    expect(box).to_contain_text(sha(b"13\n29\n"))
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    print("Grouped member digest, seven group and six record substitutions checked beyond the preview")
 
 
 def journey(browser, root):
@@ -161,6 +236,47 @@ def journey(browser, root):
         page.get_by_text("Explore records and sources", exact=True).click()
         expect(el("recordHeading")).to_contain_text("1–3 of 3")
         expect(el("observationWindow")).to_contain_text("Lookup 2")
+
+        # Each replacement keeps the correct ID, total, offset and
+        # ordinals. Even a valid lookup index can name the wrong sample.
+        original = None
+        for index, change in enumerate(
+            [
+                lambda rows: rows[2].update(right=[1]),
+                lambda rows: rows[0].update(left=[2]),
+                lambda rows: rows[1].update(right=[1]),
+                lambda rows: rows[1].pop("missing"),
+                lambda rows: rows[1]["missing"][0].update(reason="null"),
+                lambda rows: rows[0]["values"].__setitem__(0, "1"),
+                lambda rows: rows[0].update(clipped=[1]),
+                lambda rows: rows[2]["values"].__setitem__(-1, "alpha"),
+            ]
+        ):
+
+            def swap(route):
+                nonlocal original
+                assert urlsplit(route.request.url).netloc == host
+                if original is None:
+                    response = route.fetch(max_redirects=0)
+                    assert response.status == 200
+                    original = response.json()
+                    assert original["items"][2]["right"] == [2]
+                items = deepcopy(original["items"])
+                change(items)
+                assert items != original["items"]
+                route.fulfill(json=dict(original, items=items))
+
+            page.route("**/versions/*/records?offset=0&limit=8", swap, times=1)
+            press("recordGo" if not index else "reloadRecords")
+            notice = el("observationWindow").get_by_role("alert")
+            expect(notice).to_contain_text("does not match")
+            expect(notice).to_be_focused()
+            expect(el("byField")).to_have_count(0)
+            expect(el("followLink")).to_have_count(0)
+
+        print("Eight substituted record values or source links withheld")
+        press("reloadRecords")
+        expect(el("recordHeading")).to_be_focused()
         el("stepRecords > summary").press("Enter")
         expect(el("stepSetPage")).to_contain_text("1–3 of 3 matching records")
 
@@ -253,6 +369,7 @@ def journey(browser, root):
             c.post("/runs/" + row["id"] + "/replays/preview", expected=404)
         c.get("/versions/" + joined["id"], expected=404)
         c.get("/versions/" + v["id"])
+        grouped_pages(page, c)
         assert not errors, errors
         page.close()
         print("Typed calculation, conversion, duplicate keys, multi-source replay and withdrawal passed")
