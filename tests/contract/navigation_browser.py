@@ -202,6 +202,51 @@ def incomplete(c, page):
     narrow(page)
     print("Manual reference and repeated choice protected from late automatic and manual replies")
 
+    # A page request and the top-level Compare runs button are separate
+    # controls. Reopening the first page supersedes the older page request.
+    for _ in range(8):
+        c.fit(v, recipe)
+    assert len(c.get("/runs?dataset=" + d + "&limit=15")["items"]) == 12
+    listing = "**/api/v1/runs?dataset=*&offset=10&limit=11"
+    for status, width in ((200, 320), (429, 1180)):
+        page.set_viewport_size({"width": width, "height": 850})
+        enter(page, "Compare runs")
+        following = page.locator("#refNext")
+        expect(following).to_be_enabled()
+        first = reference.input_value()
+        if status == 429:
+            page.route(
+                listing,
+                lambda route: route.fulfill(
+                    status=429, json={"error": {"code": "CAPACITY", "message": "Busy"}}
+                ),
+                times=1,
+            )
+        hold(page, "GET", "/runs")
+        with page.expect_response(listing) as response:
+            submit(page, "#refNext")
+        ready(page)
+        assert response.value.status == status
+        enter(page, "Compare runs")
+        expect(reference).to_have_value(first)
+        enter(page, "Compare with current")
+        expect(detail).to_contain_text("What changed?")
+        saved = detail.inner_text()
+        restore(page)
+        assert reference.input_value() == first, "Late second page replaced the current reference"
+        assert detail.inner_text() == saved
+        expect(page.get_by_role("alert")).to_have_count(0)
+        expect(following).to_be_enabled()
+        following.press("Enter")
+        expect(page.locator("#refBack")).to_be_enabled()
+        expect(detail).to_be_empty()
+        assert reference.input_value() != first
+        page.locator("#refBack").press("Enter")
+        expect(reference).to_have_value(first)
+        expect(reference).to_be_focused()
+        narrow(page)
+        print(width, "late reference list", status, "left the explicit comparison intact")
+
 
 def grants(c, page):
     d = c.dataset("Shared example", example)
