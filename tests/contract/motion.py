@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
+import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -8,6 +9,9 @@ from pathlib import Path
 from client import Client, lab, rights
 
 root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root / "tests/science"))
+from motion_diagnostics import diagnostics
+
 raw = (root / "web/examples/motion.csv").read_bytes()
 recipe = json.loads((root / "testdata/motion.json").read_bytes())
 vectors = json.loads((root / "testdata/vectors.json").read_bytes())
@@ -27,6 +31,9 @@ def check(v, r, i):
     for key in ("selected", "used", "recipe", "typed", "core"):
         assert result["hashes"][key] == (vectors[key][i] if key in ("typed", "core") else vectors[key])
     assert [p["residual"] for p in result["diagnostics"]] == vectors["residuals"][i]
+    points, expected = diagnostics(i)
+    assert result["diagnostics"] == points
+    assert result["hashes"]["diagnostics"] == expected
     assert result["estimates"]["slope"]["unit"] == "m/s"
 
 

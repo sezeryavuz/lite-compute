@@ -76,12 +76,14 @@ def reference(name, parts):
     from factorial_diagnostics import check, same
     from factorial_tails import compare_fit
     from motion import vectors
+    from motion_diagnostics import diagnostics
 
     result = json.loads(parts["result.json"])
     e, h = result["estimates"], result["hashes"]
     assert result["counts"] == dict(zip(("total", "selected", "used"), counts[name], strict=True))
     if name == "A":
         assert "diagnostics.jsonl" not in parts
+        assert h["diagnostics"] == diagnostics(0)[1]
         for k in ("selected", "used", "recipe", "typed", "core"):
             assert h[k] == (vectors[k][0] if k in ("typed", "core") else vectors[k])
         assert e["slope"]["value"] == "2/1" and e["slope"]["unit"] == "m/s"

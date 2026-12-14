@@ -11,10 +11,52 @@ from client import lab
 from exchange import generate, inspect
 from exchange_details import Layer, digest, reference
 from exchange_review import check_details
-from portability import Differences, audit, stored
+from portability import Differences, audit, configuration, observed_bits, stored
+
+
+def check_observations():
+    target = {
+        "os": "linux",
+        "arch": "amd64",
+        "other": "synthetic-canary",
+        "runtime": {
+            "blas": "OpenBLAS",
+            "lapack": "OpenBLAS",
+            "threadLimits": dict(blas=1, duckdb=1, omp=1),
+            "cpu": dict(avx2=True, avx512f=False, fma=True, asimd=False, sve=False),
+        },
+    }
+    assert configuration(target) == dict(target="linux-amd64", blas="OpenBLAS", enabled=["avx2", "fma"])
+    path = "estimates/coefficients/1/interval/0"
+    data = dict(coefficients=[{}, dict(interval=[-0.0, 2.0])])
+    assert observed_bits("C", data, [path]) == {path: "8000000000000000"}
+    assert observed_bits("B", dict(p=0.5), ["estimates/p"]) == {"estimates/p": "3fe0000000000000"}
+    for field, replacement in (
+        ("cpu", dict(target["runtime"]["cpu"], extra=True)),
+        ("cpu", dict(target["runtime"]["cpu"], avx2=1)),
+        ("blas", "synthetic-canary"),
+        ("threadLimits", dict(blas=4, duckdb=1, omp=1)),
+    ):
+        try:
+            configuration(dict(target, runtime=dict(target["runtime"], **{field: replacement})))
+        except AssertionError:
+            continue
+        raise AssertionError("Invalid configuration")
+    for name, field, value in (
+        ("B", "other", 2),
+        ("A", "p", 0.5),
+        ("B", "p", True),
+        ("C", "r2", float("inf")),
+    ):
+        try:
+            observed_bits(name, {field: value}, ["estimates/" + field])
+        except AssertionError:
+            continue
+        raise AssertionError("Invalid synthetic observation")
 
 
 def check_portability():
+    check_observations()
     # Exercise the comparison branch even on identical builds.
     metrics = Differences()
     metrics.walk(
@@ -59,6 +101,8 @@ def check(directory):
         current = {p.name: p.read_bytes() for p in (directory / name).iterdir()}
         metrics = audit(name, stored(name), current)
         assert metrics["core"] == item["before"]
+        assert metrics["diagnosticsSHA256"] == independent["destinationDetails"]
+        assert len(metrics["estimateBits"]) == metrics["estimates"]["changed"]
         print("Synthetic comparison", name, json.dumps(metrics, sort_keys=True, allow_nan=False))
 
     # Keep the input intact. Only mutate the independent in-memory copy.

@@ -10,7 +10,7 @@ from itertools import accumulate, chain
 from pathlib import Path
 
 from exchange_details import Layer, digest, reference
-from exchange_review import layout
+from exchange_review import check_field, layout
 
 root = Path(__file__).resolve().parents[2] / "testdata/replay-8463f08"
 # These pin observations from the Apple silicon run. The scientific
@@ -77,6 +77,40 @@ class Differences(Layer):
         return dict(fields=self.fields, changed=self.changed, differences=self.metrics)
 
 
+def configuration(environment):
+    # Never print the manifest or arbitrary values from a result. These five
+    # feature bits are already included in each receipt. They cannot identify
+    # the kernel selected by a particular implementation of BLAS.
+    target = (environment["os"], environment["arch"])
+    runtime = environment["runtime"]
+    allowed = {
+        ("darwin", "arm64"): "Accelerate",
+        ("linux", "arm64"): "OpenBLAS",
+        ("linux", "amd64"): "OpenBLAS",
+    }
+    assert runtime["blas"] == runtime["lapack"] == allowed[target]
+    assert runtime["threadLimits"] == dict(blas=1, duckdb=1, omp=1)
+    features = ("asimd", "sve", "avx2", "avx512f", "fma")
+    flags = runtime["cpu"]
+    assert set(flags) == set(features) and all(type(flags[f]) is bool for f in features)
+    return dict(target="-".join(target), blas=allowed[target], enabled=[f for f in features if flags[f]])
+
+
+def observed_bits(name, estimates, paths):
+    # Only fixed synthetic fields can be reported, after the independent
+    # numerical check. Capture both the direction and last bit of a change.
+    values = {}
+    for path in paths:
+        parts = path.split("/")
+        check_field(name, "estimates", parts)
+        number = estimates
+        for part in parts[1:]:
+            number = number[int(part)] if isinstance(number, list) else number[part]
+        assert type(number) in (int, float) and math.isfinite(number)
+        values[path] = struct.pack(">d", number).hex()
+    return values
+
+
 def audit(name, past, current):
     # Both the observations and today's results must pass the analytic,
     # R and exact-vector checks before comparing floating-point values.
@@ -101,6 +135,9 @@ def audit(name, past, current):
     return dict(
         core=g["core"],
         layers=sorted(changed),
+        configuration=configuration(json.loads(current["environment.json"])),
+        diagnosticsSHA256=g["diagnostics"],
+        estimateBits=observed_bits(name, b["estimates"], estimates.metrics),
         estimates=estimates.review(fields),
         diagnostics=rows.review(n * width),
     )
