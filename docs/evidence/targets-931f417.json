@@ -1,0 +1,304 @@
+{
+  "jobs": [
+    {
+      "checkout": "931f417ffe70b438afb5fe7d21b88224e74342bf",
+      "client": 151450115962,
+      "container": 151450116030,
+      "hosted": {
+        "A": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "B": "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "C": "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1"
+      },
+      "offline": {
+        "compressedSaveBytes": 100271935,
+        "entries": 2225,
+        "executable": "4f0e84dbd949791a8e7e709572dde8c85f3579516a2917cff4ec409ddbf14524",
+        "image": "6f0fad9530c5c3bfab48574eaab3120fdcd204f78886c0693821961334b7caab",
+        "installedBytes": 302432860,
+        "inventory": "1b3477d76c2e98f3c3034f71138038010e5b8a574c349787b7f81bcad5fd356a"
+      },
+      "primary": {
+        "compressedSaveBytes": 100265480,
+        "entries": 2225,
+        "executable": "4f0e84dbd949791a8e7e709572dde8c85f3579516a2917cff4ec409ddbf14524",
+        "image": "8c1a0ac746eda8ce3642a1ea838f50a5d23bb150155b89b06712fc4879544d05",
+        "installedBytes": 302432860,
+        "inventory": "1b3477d76c2e98f3c3034f71138038010e5b8a574c349787b7f81bcad5fd356a"
+      },
+      "quality": 151450116071,
+      "run": 49229591231,
+      "runtimeCheck": [
+        "SkylakeX",
+        "SkylakeX"
+      ],
+      "studies": {
+        "A": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "enabled": [
+              "avx2",
+              "avx512f",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+          "digest": "1dc293ea1e93d4b28b0aff5c510bfab7a2e7dfc429b29d9532d03460a2caa3f7"
+        },
+        "B": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "blasTargets": [
+              "SkylakeX",
+              "SkylakeX"
+            ],
+            "enabled": [
+              "avx2",
+              "avx512f",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+          "digest": "64c22378615bbd2e9e11487907ea3df5fb902dbe14eb4353e6e077434c6a04bd"
+        },
+        "C": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "blasTargets": [
+              "SkylakeX",
+              "SkylakeX"
+            ],
+            "enabled": [
+              "avx2",
+              "avx512f",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1",
+          "digest": "0dc7d37472d9914884b81adbfcaa57da5c24d18b0b4b7ebd9cbac1860ac39efc",
+          "solverBits": "3c726e625fd5b07f"
+        }
+      },
+      "traces": [
+        {
+          "digest": "bbb9d38588ab914551d118dd73ee1b568c2a530c825caa74a0e9d9805e8500ea",
+          "reported": [
+            "SkylakeX",
+            "SkylakeX"
+          ],
+          "request": "auto"
+        },
+        {
+          "digest": "1ce8d99ffa8ead8ed27b1c4a98a0b194ec19984cc53b08508c323c7000ce6558",
+          "reported": [
+            "Haswell",
+            "Haswell"
+          ],
+          "request": "Haswell"
+        }
+      ]
+    },
+    {
+      "checkout": "016845a25d68cc4ef0b8ad456c0f57be7becd843",
+      "client": 151450128143,
+      "container": 151450128810,
+      "hosted": {
+        "A": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "B": "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "C": "ff7058fccedfbdac95e13888ecb45d6d04d152df57ed1ff74c8a6cbac30aafe3"
+      },
+      "offline": {
+        "compressedSaveBytes": 100254366,
+        "entries": 2225,
+        "executable": "178608640fdd30acf1ba83bcef61c8411e08572a3b57bf5695fca48db1b464b6",
+        "image": "98791337a05f034ee7d76f6c4847a64eb729de6bc9b28d747e845b98ea2a1995",
+        "installedBytes": 302432860,
+        "inventory": "10e143341f2f408fc74145f980216dbe77ce720bcddc5296176a895e72ece5b0"
+      },
+      "primary": {
+        "compressedSaveBytes": 100258057,
+        "entries": 2225,
+        "executable": "178608640fdd30acf1ba83bcef61c8411e08572a3b57bf5695fca48db1b464b6",
+        "image": "9aab26d612351621aad52c368c918663423e75e060efd31d46b225cc38c5d7c5",
+        "installedBytes": 302432860,
+        "inventory": "10e143341f2f408fc74145f980216dbe77ce720bcddc5296176a895e72ece5b0"
+      },
+      "quality": 151450128585,
+      "run": 49229594976,
+      "runtimeCheck": [
+        "SkylakeX",
+        "SkylakeX"
+      ],
+      "studies": {
+        "A": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "enabled": [
+              "avx2",
+              "avx512f",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+          "digest": "1dc293ea1e93d4b28b0aff5c510bfab7a2e7dfc429b29d9532d03460a2caa3f7"
+        },
+        "B": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "blasTargets": [
+              "SkylakeX",
+              "SkylakeX"
+            ],
+            "enabled": [
+              "avx2",
+              "avx512f",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+          "digest": "64c22378615bbd2e9e11487907ea3df5fb902dbe14eb4353e6e077434c6a04bd"
+        },
+        "C": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "blasTargets": [
+              "SkylakeX",
+              "SkylakeX"
+            ],
+            "enabled": [
+              "avx2",
+              "avx512f",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1",
+          "digest": "0dc7d37472d9914884b81adbfcaa57da5c24d18b0b4b7ebd9cbac1860ac39efc",
+          "solverBits": "3c726e625fd5b07f"
+        }
+      },
+      "traces": [
+        {
+          "digest": "bbb9d38588ab914551d118dd73ee1b568c2a530c825caa74a0e9d9805e8500ea",
+          "reported": [
+            "SkylakeX",
+            "SkylakeX"
+          ],
+          "request": "auto"
+        },
+        {
+          "digest": "1ce8d99ffa8ead8ed27b1c4a98a0b194ec19984cc53b08508c323c7000ce6558",
+          "reported": [
+            "Haswell",
+            "Haswell"
+          ],
+          "request": "Haswell"
+        }
+      ]
+    },
+    {
+      "checkout": "016845a25d68cc4ef0b8ad456c0f57be7becd843",
+      "client": 151450165680,
+      "container": 151450166076,
+      "hosted": {
+        "A": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+        "B": "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+        "C": "ff7058fccedfbdac95e13888ecb45d6d04d152df57ed1ff74c8a6cbac30aafe3"
+      },
+      "offline": {
+        "compressedSaveBytes": 100255060,
+        "entries": 2225,
+        "executable": "178608640fdd30acf1ba83bcef61c8411e08572a3b57bf5695fca48db1b464b6",
+        "image": "86b3c7b2bb57f7fdec1ebb528a05b1bfe0ffdcab2aaa2545a242581822c76505",
+        "installedBytes": 302432860,
+        "inventory": "10e143341f2f408fc74145f980216dbe77ce720bcddc5296176a895e72ece5b0"
+      },
+      "primary": {
+        "compressedSaveBytes": 100257083,
+        "entries": 2225,
+        "executable": "178608640fdd30acf1ba83bcef61c8411e08572a3b57bf5695fca48db1b464b6",
+        "image": "030578c1cd474b3e2b011bd04adbc426df7b454b9a8a871c964ff33e1468aca1",
+        "installedBytes": 302432860,
+        "inventory": "10e143341f2f408fc74145f980216dbe77ce720bcddc5296176a895e72ece5b0"
+      },
+      "quality": 151450165898,
+      "run": 49229606527,
+      "runtimeCheck": [
+        "Haswell",
+        "Haswell"
+      ],
+      "studies": {
+        "A": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "enabled": [
+              "avx2",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+          "digest": "0468e8efcd3f4e48a2c35b8f6083648735dea2725e1539ec298b519fed93e9c6"
+        },
+        "B": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "blasTargets": [
+              "Haswell",
+              "Haswell"
+            ],
+            "enabled": [
+              "avx2",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+          "digest": "facedfe3656d3e09b64e43d5b47473c0b91c3ce7cdc946e1e9fb62d19337d05d"
+        },
+        "C": {
+          "configuration": {
+            "blas": "OpenBLAS",
+            "blasTargets": [
+              "Haswell",
+              "Haswell"
+            ],
+            "enabled": [
+              "avx2",
+              "fma"
+            ],
+            "target": "linux-amd64"
+          },
+          "core": "ff7058fccedfbdac95e13888ecb45d6d04d152df57ed1ff74c8a6cbac30aafe3",
+          "digest": "6108d051fc5f23e80ebcbdb78b834d7323881b2cece834615dec6339dfbfed8e",
+          "solverBits": "3c18048ca73b75cb"
+        }
+      },
+      "traces": [
+        {
+          "digest": "bbb9d38588ab914551d118dd73ee1b568c2a530c825caa74a0e9d9805e8500ea",
+          "reported": [
+            "SkylakeX",
+            "SkylakeX"
+          ],
+          "request": "auto"
+        },
+        {
+          "digest": "1ce8d99ffa8ead8ed27b1c4a98a0b194ec19984cc53b08508c323c7000ce6558",
+          "reported": [
+            "Haswell",
+            "Haswell"
+          ],
+          "request": "Haswell"
+        }
+      ]
+    }
+  ],
+  "merge": "016845a25d68cc4ef0b8ad456c0f57be7becd843",
+  "revision": "931f417ffe70b438afb5fe7d21b88224e74342bf",
+  "tree": "7ff194193ec45f44a3da5cd9ea9b84c4b00a4bfb"
+}

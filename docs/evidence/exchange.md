@@ -327,3 +327,38 @@ arm64, `exchange_check.py` against `3938a6b` identified changes to method
 and preparation for Assay relative to `8463f08`. All 120,007 diagnostic
 records were checked. It also rejected a last-record change. This
 single-column result does not clear earlier multi-column preparations.
+
+## Observed library targets in the same calculation
+
+The [three observations](targets-931f417.json) compare clients at
+`931f417ffe70b438afb5fe7d21b88224e74342bf` and the temporary test merge
+`016845a25d68cc4ef0b8ad456c0f57be7becd843`. The checked-out source
+trees had the same Git tree ID, `7ff194193ec45f44a3da5cd9ea9b84c4b00a4bfb`.
+Linux clients recorded both OpenBLAS reports in Assay and Factorial.
+Motion used the exact path and had no such field.
+
+| Run | Client reports for each statistical calculation | Factorial `qrDifference` bits | Client core prefix | Separate container core prefix |
+| --- | --- | --- | --- | --- |
+| [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49229591231) | SkylakeX, SkylakeX | `3c726e625fd5b07f` | `a9cdddb5` | `a9cdddb5` |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49229594976) | SkylakeX, SkylakeX | `3c726e625fd5b07f` | `a9cdddb5` | `ff7058fc` |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49229606527) | Haswell, Haswell | `3c18048ca73b75cb` | `ff7058fc` | `ff7058fc` |
+
+In the middle row, the client and the container ran on separate
+machines. A client report tells us nothing about the target selected
+inside the container. Similarly each quality job is separate from the
+client. All three quality jobs observed two SkylakeX reports on automatic
+selection and two Haswell reports in their controlled comparison. The
+two possible binary64 values in the table agree with the corresponding
+[paired traces](../methods/factorial.md#changing-only-the-library-target-on-a-native-runner).
+Both calculations pass the numerical comparison. Identical estimate
+bytes across these machines remain **failed**. The two previously
+observed diagnostic files have matching hashes.
+
+Run `python3 -IB tests/maintenance/target_observations.py`. This checks
+the older synthetic values against independent references, reconstructs
+nine comparison reports including their library fields, checks six trace
+hashes, and compares the [paired image builds](rebuild.md#linux-installations-at-931f417).
+It tests 21 alterations, including moving the client reports between jobs,
+forging a target, substituting a container result and omitting a trace.
+Job numbers link the reduced records to their public source logs.
+The checks cannot authenticate an unsigned observation.

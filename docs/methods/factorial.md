@@ -209,3 +209,9 @@ coefficient estimates, `qrDifference` and diagnostic rows. A changed
 environment appears in the result even on exact agreement. A report
 within tolerance keeps the original discrepancies. Check the first failed
 field before using any result marked different.
+
+Three [Linux client runs](../evidence/exchange.md#observed-library-targets-in-the-same-calculation)
+at one source tree captured both library reports during each actual fit.
+The small solver difference tracked those reports. The scientific
+acceptance test compares full numerical results. Keep the separate
+failure of bitwise identity when evaluating a disputed receipt.

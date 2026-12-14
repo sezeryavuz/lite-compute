@@ -324,3 +324,22 @@ checkout. The software and package lack release signatures.
 | `sbom.spdx.json` SHA-256 | `c15206629c0288de8c22f55877184ceb719c3c606c03c6a81825310fc7aa3ade` | `903f79be11d26cea79177ec743220f41ea563c7d33a9b4828a5afb261c21de21` |
 | `provenance.json` SHA-256 | `1d0857f0eff5b2a9ca1f4e4eb0e5ded33642d39beb8bc67ab67b7669fbfef7e2` | `b0fa24ca6713e540cb976230c56e50a435aab64844a503cf2dd02127dc69779a` |
 | Executable SHA-256 | `a77718db262bf58e5c7badadfaf32b9d6316441e7dad8d520ea798eb3788ef62` | `4dd4cafeb8d302716e0650bb94e6e561b3e1d202f7f079858b613b7e6d6c5684` |
+
+## Linux installations at 931f417
+
+Three standard amd64 container jobs each built from the checkout, then
+rebuilt from prepared inputs without network access. All six installs
+contained 2,225 entries and 302,432,860 file bytes. The compressed image
+saves ranged from 100,254,366 to 100,271,935 bytes. The image IDs differed.
+The two installation inventories and the two executable hashes within
+each job agreed. The executable includes the revision, so the branch and
+the temporary test merge have distinct checksums.
+
+| Checkout | Installed inventory SHA-256 | Executable SHA-256 |
+| --- | --- | --- |
+| [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49229591231/job/151450116030) | `1b3477d76c2e98f3c3034f71138038010e5b8a574c349787b7f81bcad5fd356a` | `4f0e84dbd949791a8e7e709572dde8c85f3579516a2917cff4ec409ddbf14524` |
+| [Test merge](https://github.com/sezeryavuz/lite-compute/actions/runs/49229594976/job/151450128810) and [repeat](https://github.com/sezeryavuz/lite-compute/actions/runs/49229606527/job/151450166076) | `10e143341f2f408fc74145f980216dbe77ce720bcddc5296176a895e72ece5b0` | `178608640fdd30acf1ba83bcef61c8411e08572a3b57bf5695fca48db1b464b6` |
+
+See the [job-level data](targets-931f417.json) and [verification
+command](exchange.md#observed-library-targets-in-the-same-calculation).
+These containers ran only synthetic studies.
