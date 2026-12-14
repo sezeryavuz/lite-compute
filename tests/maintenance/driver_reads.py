@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
-from offline_browser import Driver
+from offline_browser import Driver, observed_run
 
 stale = (404, {"error": "stale element reference"})
 look = ("POST", "/elements")
@@ -48,6 +48,13 @@ def exercise(trace, task, expected=None):
 
 
 def check():
+    one = dict(counts={"total": 7, "selected": 6, "used": 5}, core="a" * 64)
+    payload = {"result": {"hashes": {"core": one["core"]}, "counts": one["counts"]}}
+    assert observed_run(payload) == one
+    for state in ("exact match", "different", "within tolerance"):
+        payload["verification"] = {"state": state, "detail": "not recorded"}
+        assert observed_run(payload) == {**one, "state": state}
+
     first = [(look, found), (old, stale)]
     later = [
         (look, (200, [{"key": "new"}])),

@@ -27,6 +27,15 @@ now = time.monotonic
 observations = {"requests": 0, "sentBytes": 0, "receivedBytes": 0, "runs": [], "errors": []}
 
 
+def observed_run(run):
+    """Export only the result fields used by the offline verifier."""
+    result = run["result"]
+    item = dict(core=result["hashes"]["core"], counts=result["counts"])
+    if "verification" in run:
+        item["state"] = run["verification"]["state"]
+    return item
+
+
 class Gateway(BaseHTTPRequestHandler):
     """A single fixed upstream. Header and body logs are disabled."""
 
@@ -76,15 +85,7 @@ class Gateway(BaseHTTPRequestHandler):
                 and self.path.startswith("/api/v1/runs/")
                 and self.path.count("/") == 4
             ):
-                run = json.loads(out)
-                observed = run["result"]
-                observations["runs"].append(
-                    dict(
-                        core=observed["hashes"]["core"],
-                        counts=observed["counts"],
-                        state=run.get("verification", {}).get("state"),
-                    )
-                )
+                observations["runs"].append(observed_run(json.loads(out)))
             if (
                 r.status >= 400
                 and self.path != "/favicon.ico"
@@ -314,6 +315,7 @@ def run(d, folder, code, replay, current):
             assert "Fresh replay · exact match" in d.text("main")
             assert sample["state"] == "exact match"
         else:
+            assert "state" not in sample
             d.click("#export")
             d.click('#mode option[value="full"]')
             d.click("#examine")
