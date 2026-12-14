@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-* Compare [standard errors and intervals](docs/api.md#compare-two-variance-choices) for the same fitted coefficients under classical and HC3 covariance. Check the uncertainty under Welch and pooled variance assumptions on the same observations.
+* [Check a local package](docs/operations/local.md#check-a-transferred-candidate-before-extraction) against an independent checksum before unpacking. The offline reader verifies the archive, dependency inventory and unsigned build record.
+
+* [Inspect service memory and storage](docs/operations/hosting.md#local-service-measurements) across six study sizes and two recovery exercises. New large spill reports require one warm-up and 30 timed observations.
+
+* Compare [standard errors and intervals](docs/api.md#compare-two-variance-choices) for the same fitted coefficients under classical and HC3 covariance. Check the uncertainty under Welch and pooled variance assumptions on the same observations. The first switch keeps the measurements and filters, then asks for a fresh review. Returning to a method restores its own edits.
 
 * Inspect a [single coefficient interval](docs/methods/regression-units.md#read-one-coefficient) at its own scale. The plot separates different units and shows full precision on request. All of these controls use the saved result.
 
