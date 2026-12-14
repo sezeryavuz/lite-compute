@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Unrounded spread and outlier flags | 9b60b27 | passed | [The earlier failing cases](methods/translation.md#measurements-after-the-correction) all matched in six fresh runs and replays. 11,439 sorted samples and 160 possible fences on Python 3.12 and 3.13. |
+| Upgrade from rounded grouped measurements | 9b60b27 | passed | `order_statistics_upgrade` from cc56008. Preserved direct export, earlier result, table and descendant. Earlier input blocked for new uses and downloads. Explicit replacement and exact replay, including a 320 px keyboard review. |
+| Resource limits for quartiles | 9b60b27 | passed | [Three macOS observations](methods/translation.md#measurements-after-the-correction), one per profile. At most 365,789,184 bytes sampled RSS. Rejected each extra record and cell. No partial version. |
+| Variance comparison with a held input | 9b60b27 | passed | Two widths and both directions. Refused 31 altered regression comparisons and 28 altered group comparisons, including grouped spread notices. |
 | Quartiles and outlier flags with distant values | cc56008 | failed | [Initial comparison](methods/translation.md#initial-results-for-mixed-ranges) on Apple silicon. Nine of 14 groups failed on both paths. Incorrect flags in eight groups. Three source types and two orders, 324 differences against 426ee58. |
 | Timeout at each transfer boundary | 1ee40f9 | passed | [Before dispatch and mid-response](operations/providers.md#a-transfer-interrupted-at-the-deadline) with a simulated transport. Both cases passed 100 times on macOS with the Go race detector. All 47 top-level provider tests passed. Four altered builds each failed one case. |
 | Wall clock deadline in partial transfer test | cc56008 | failed | The [first attempt](https://github.com/sezeryavuz/lite-compute/actions/runs/49275980190/job/151606168056) read zero usage while expecting three bytes. A local delayed reservation reproduced the same result three times. |

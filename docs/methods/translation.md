@@ -233,3 +233,46 @@ command with `laptop` or `large` on a machine with sufficient resources.
 The first command checks the fixture. The second compares with a
 direct sort of all deviations. The service checks include a vector
 one record over budget and a set of measures one cell over budget.
+
+### Measurements after the correction
+
+At `9b60b27` on macOS arm64 the original 14 groups agreed on both
+paths in each of the three numeric types and both row orders. No
+difference remained in the 324 fields or decisions listed above.
+All six fresh replays matched exactly, including the diagnostic hashes.
+With `cc56008` as the older build, [replacement and
+review](../../tests/contract/order_statistics_upgrade.py) preserved
+the earlier direct export byte for byte and blocked the retired
+replay. A prior grouped table and its sorted descendant stayed
+readable. New analyses, a join using the table on the right, all three
+exports, an existing download ticket and a restricted receipt stopped.
+The mean-only control with a count stayed usable. Both the grouped
+notice and the direct replacement were reachable by keyboard at 320 px.
+
+The helper agreed on all 11,439 sorted samples of lengths one through
+nine from seven input values. These include ties and sign changes. It
+checked 160 fence positions around powers of two. For one million
+presorted measurements, the median, IQR and raw MAD used an additional
+1,363 bytes at the traced Python allocation peak. This narrow check
+excludes the sorted vector itself and the service.
+
+The [service trial](../../tests/performance/ordered.py) used fresh
+libraries and the `dc1e617` targets. One observation per profile on
+a 16 GiB M1 Pro, with other maintenance work running. CPU seconds sum
+the service and child processes. The totals below cover upload,
+refusal, selection, description, fresh replay, another upload and
+grouped preparation. The client ran outside the sampled process tree.
+
+| Profile | Vector rows | Ordered cells | Seconds | CPU s | Peak RSS, bytes | Peak scratch, bytes | Allocated at end, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Small | 150,000 | 1,000,000 | 20.492 | 15.337 | 175,505,408 | 24,326,144 | 29,290,496 |
+| Laptop | 250,000 | 2,000,000 | 22.895 | 21.830 | 188,874,752 | 49,324,032 | 52,621,312 |
+| Large | 1,000,000 | 8,000,000 | 69.034 | 65.259 | 365,789,184 | 213,319,680 | 214,056,960 |
+
+Each selected series matched the expected quartiles, quantiles,
+fences and MAD and replayed exactly. One extra record stopped both
+paths. Eight ordered columns filled the cell budget. One more present
+value in a ninth column stopped preparation. No extra version was
+committed, and staging and scratch were empty at the end. The peaks
+are sampled and may miss brief activity. These are size checks without
+a timing percentile or a hardware certification.
