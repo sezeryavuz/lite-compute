@@ -89,9 +89,9 @@ the decision for each **recorded example** using decimal arithmetic on
 the unrounded binary64 inputs. It checked 704 examples across the nine
 trials, including 396 from the first five. The reports include totals and selected
 examples. The audit checks the earlier failure explicitly and
-rejects inconsistent examples. On `a365502`, `4cfe54a`, `8463f08` and `796909d` it also
+rejects inconsistent examples. On `a365502`, `4cfe54a`, `8463f08`, `796909d` and `3f331f1` it also
 compares the source and destination core digests with the warm-up and
-each of 30 timed repeats on each platform. That covers 744 digests.
+each of 30 timed repeats on each platform. That covers 930 digests.
 
 Starting with `90e1d95` the [offline review](../../tests/performance/exchange_review.py)
 also checks that each sampled field belongs to the corresponding study,

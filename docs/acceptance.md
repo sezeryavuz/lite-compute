@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Repeat six studies with per-execution library reporting | 3f331f1 | passed | [Two arm64 platforms](evidence/performance.md#repeated-studies-with-execution-reporting), 372 observations including 12 warm-ups. No exceeded thresholds. 186 additional transfer identities checked independently. |
 | Runtime checksum after replacement and rollback | c54528e | passed | [Two one-GiB drills](evidence/performance.md#replacement-with-one-gib-and-independent-execution-checksums). The unchanged-method trial checked both replay routes on each side of rollback. Format migration used an explicit review for the two earlier methods. 11 identities and the withdrawal survived in each trial. |
 | Offline record of a two-build upgrade | ce3881c | passed | `study_identity.py` derives all three sets of current synthetic checksums from the earlier Mac values and the verified source sets. `evidence.py` rejected 17 alterations of the c54528e record and 13 in 9e150b2. |
 | Replaying saved browser observations | 88773a4 | passed | Browser phase order and timings, body sizes, disk, backup, all three counts, cores and validation totals checked across 24 rehearsals. 22 altered records rejected. |

@@ -1132,3 +1132,50 @@ python3 -B tests/performance/admin.py "$old" "$new"
 python3 -B tests/performance/admin.py --same-methods "$old" "$new"
 python3 -IB tests/maintenance/evidence.py
 ```
+
+## Repeated studies with execution reporting
+
+The [Linux](run-linux-3f331f1.jsonl) and [macOS](run-mac-3f331f1.jsonl)
+observations at `3f331f1caa0b0aee4c0157413206577b4d13d608` include
+a recorded warm-up and 30 timed trials per workload and host. Every run
+used a new directory. All 372 finished and passed the timing and capacity
+checks on these systems. The 186 Motion, Assay and Factorial hashes matched
+the corresponding [transfer](exchange.md#independent-checks). On each
+platform the two widths of Factorial gave the same numerical core.
+
+| Condition | Small profile | Laptop profile |
+| --- | --- | --- |
+| Machine | Disconnected Linux arm64 guest with one CPU and 1 GiB per service, no swap | Native 16 GiB M1 Pro, loopback, network available on host |
+| Docker image or native executable SHA-256 | `5563ec9cba77c0f7bd4aab3eea6f4ac84a37ff6e7e66111702356dffeae59ee1` | `7c772712de69324b2618c837edcb45d89f00419ec0f8720b9d9141f2cae0e3a3` |
+| Minimum free bytes observed | 3,168,825,344 | 19,924,738,048 |
+| Highest readiness p95 | 1.471 s | 1.038 s |
+| Service cgroup maximum including workers | 276,201,472 bytes | Unavailable |
+| Highest observed share of a worker reservation | 71.61% | 72.85% |
+
+Reservations in the last row were 320 MiB for the near-limit input.
+Both Factorial widths used at most 20.63% and 23.66% respectively of
+their 704 MiB worker budgets. These fractions include warm-ups. They
+describe these inputs only. Other checks ran concurrently. Host power
+and filesystem cache settings were unchanged.
+
+Answer, fit and round trip give median / nearest-rank p95 seconds. Answer
+includes import through fit. Fit includes preview. Round trip includes
+export and fresh replay. CPU sums the 30 timed journeys in seconds.
+The remaining columns show maxima in MiB across all 31 observations.
+For individual times, unrounded sizes and trial order, see the files
+above. Recompute with `python3 -B tests/performance/report.py docs/evidence/run-*-3f331f1.jsonl`.
+
+| Profile | Study | Answer | Fit | Round trip | CPU | RSS | Worker | Cgroup | Steady | Scratch |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | A | 0.070 / 0.121 | 0.032 / 0.066 | 0.057 / 0.085 | 24.16 | 99.95 | 68.82 | 49.63 | 0.02 | 0.00 |
+| small | B | 2.832 / 3.756 | 2.193 / 2.886 | 2.415 / 3.693 | 179.70 | 136.75 | 107.29 | 97.57 | 0.04 | 0.02 |
+| small | legacy | 1.385 / 1.757 | 1.032 / 1.187 | 1.083 / 1.387 | 91.43 | 171.27 | 149.73 | 190.81 | 18.53 | 8.15 |
+| small | near-limit | 2.064 / 2.978 | 1.483 / 1.890 | 1.594 / 2.122 | 131.37 | 261.48 | 229.14 | 263.41 | 24.24 | 8.15 |
+| small | C | 5.046 / 5.992 | 4.073 / 4.914 | 4.915 / 6.120 | 325.85 | 175.58 | 145.07 | 174.30 | 39.90 | 21.83 |
+| small | C64 | 6.941 / 9.253 | 4.212 / 5.559 | 6.751 / 10.420 | 446.65 | 176.23 | 145.20 | 191.41 | 53.83 | 33.29 |
+| laptop | A | 0.138 / 0.252 | 0.075 / 0.112 | 0.088 / 0.129 | 21.73 | 54.42 | 23.03 | — | 0.03 | 0.00 |
+| laptop | B | 3.130 / 3.955 | 2.335 / 2.864 | 2.572 / 3.013 | 186.63 | 155.61 | 125.77 | — | 0.09 | 0.02 |
+| laptop | legacy | 1.311 / 1.541 | 0.974 / 1.109 | 0.989 / 1.229 | 84.40 | 219.70 | 188.80 | — | 18.57 | 8.15 |
+| laptop | near-limit | 2.050 / 2.290 | 1.456 / 1.644 | 1.493 / 1.847 | 122.37 | 262.81 | 233.11 | — | 24.28 | 8.94 |
+| laptop | C | 4.341 / 6.165 | 3.450 / 4.861 | 4.160 / 5.517 | 277.70 | 195.14 | 163.34 | — | 39.77 | 22.38 |
+| laptop | C64 | 6.169 / 8.104 | 3.577 / 4.595 | 5.806 / 6.971 | 378.72 | 196.16 | 166.50 | — | 53.69 | 34.24 |
