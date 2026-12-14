@@ -34,6 +34,7 @@ python3 -IB tests/science/accumulator.py
 python3 -IB tests/science/centred_checks.py
 python3 -IB tests/science/affine_limits.py
 python3 -IB tests/science/tiny.py
+python3 -IB tests/science/factorial_tails.py
 python3 -IB tests/science/unit_scale.py
 python3 -IB tests/science/continuous.py
 python3 -IB tests/science/scaled_limits.py
