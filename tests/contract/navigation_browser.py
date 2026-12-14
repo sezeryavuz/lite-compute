@@ -95,13 +95,16 @@ def navigation(c, page, seen):
     ]:
         open_run(page, d, r)
         if path == "/compare":
-            open_study(page, d)
-            name = page.get_by_role("button", name="Inspect " + other["id"][:8])
-            expect(name).to_be_visible()
-            away(page, method, path, "#" + name.get_attribute("id"))
-        else:
-            enter(page, "Replay here")
-            away(page, method, path, "#localReplay")
+            seen.clear()
+            open_run(page, d, other)
+            assert not any(url.endswith("/compare") for _, url in seen)
+            enter(page, "Compare runs")
+            page.locator("#reference").select_option(r["id"])
+            away(page, method, path, "#checkDifference")
+            assert sum(url.endswith("/compare") for _, url in seen) == 1
+            open_run(page, d, r)
+        enter(page, "Replay here")
+        away(page, method, path, "#localReplay")
     open_run(page, d, r)
     enter(page, "Change choices")
     page.locator("#missing").select_option("complete_pairs")
@@ -120,6 +123,53 @@ def navigation(c, page, seen):
         assert not any(url.endswith("/inspect") or url.endswith("/schema") for _, url in seen), path
     assert c.get("/versions/" + v["id"]) == v
     print("Late responses left the new import and earlier version intact")
+
+
+def incomplete(c, page):
+    d = c.dataset("Motion", example)
+    v = c.upload(d, raw, schema)
+    r = c.fit(v, recipe)
+    open_run(page, d, r)
+    enter(page, "Replay here")
+    # The calculation and diagnostic records exist before the second
+    # comparison read. A busy comparison must not hide a successful fit.
+    path = "**/api/v1/runs/*/compare?*"
+    requests = []
+
+    def busy(route):
+        assert route.request.method == "GET" and route.request.url.startswith(
+            "http://" + c.host + "/api/v1/runs/"
+        )
+        requests.append("held")
+        route.fulfill(status=429, json={"error": {"code": "CAPACITY", "message": "Busy"}})
+
+    page.route(path, busy, times=1)
+    with page.expect_response(path) as response:
+        enter(page, "Confirm local replay")
+    assert response.value.status == 429 and requests == ["held"]
+    (current,) = [x for x in c.get("/runs?dataset=" + d)["items"] if x["id"] != r["id"]]
+    assert c.get("/runs/" + current["id"])["verification"]["state"] == "exact match"
+    expect(page.locator("main")).to_contain_text("Fresh replay · exact match")
+    expect(page.locator("#comparison")).to_contain_text("Comparison unavailable")
+    expect(page.locator("#verify")).to_be_enabled()
+    expect(page.locator("#export")).to_be_enabled()
+    enter(page, "Compare runs")
+    page.locator("#reference").select_option(r["id"])
+    enter(page, "Compare with current")
+    detail = page.locator("#difference")
+    expect(detail).to_contain_text("All compared layers match.")
+    page.route(path, busy, times=1)
+    enter(page, "Compare with current")
+    expect(page.get_by_role("alert")).to_contain_text("CAPACITY")
+    expect(detail).to_be_empty()
+    assert requests == ["held", "held"]
+    enter(page, "Compare with current")
+    expect(detail).to_contain_text("All compared layers match.")
+    expect(page.get_by_role("alert")).to_have_count(0)
+    narrow(page)
+    print(
+        "Successful replay remained inspectable during a busy comparison. Manual failure cleared the previous comparison."
+    )
 
 
 def grants(c, page):
@@ -181,7 +231,7 @@ def grants(c, page):
 
 
 def run(browser, root):
-    for i, test in enumerate((examples, navigation, grants)):
+    for i, test in enumerate((examples, navigation, incomplete, grants)):
         with service(root / test.__name__) as (host, code, _):
             c = Client(host, code)
             errors, seen = [], []
