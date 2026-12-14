@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"time"
@@ -165,6 +166,13 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 	if f := check(); f != "" {
 		return failure(f)
 	}
+	// Enable a diagnostic report only during the actual Linux calculation.
+	// No handler for the solver selection override is provided.
+	var targets blasTrace
+	if q.Action == "stats" && !isExact && runtime.GOOS == "linux" {
+		cmd.Env = append(cmd.Env, "OPENBLAS_VERBOSE=2")
+		cmd.Stderr = &targets
+	}
 	cmd.Stdin = bytes.NewReader(Canon(q))
 	var buf capped
 	cmd.Stdout = &buf
@@ -183,6 +191,10 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 	for {
 		select {
 		case err := <-done:
+			var observed []string
+			if cmd.Stderr == &targets {
+				observed = targets.observation()
+			}
 			if ctx.Err() != nil {
 				return failure("INTERRUPTED")
 			}
@@ -199,6 +211,7 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 			if o.Error != nil {
 				return o
 			}
+			o.BLASTargets = observed
 			identify(q, o.Table)
 			if q.Action == "run" && q.Schema.Format != "csv@1.0.0" {
 				q.Action = "stats"

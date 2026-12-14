@@ -144,12 +144,13 @@ type Inspection struct {
 	Quality  Map     `json:"quality"`
 }
 type Output struct {
-	Records    *Records    `json:"records,omitempty"`
-	Inspection *Inspection `json:"inspection,omitempty"`
-	Comparison Map         `json:"comparison,omitempty"`
-	Error      *Fault      `json:"error,omitempty"`
-	Table      *Table      `json:"table,omitempty"`
-	Result     *Result     `json:"result,omitempty"`
+	BLASTargets []string    `json:"-"` // Coordinator observation, never part of worker JSON.
+	Records     *Records    `json:"records,omitempty"`
+	Inspection  *Inspection `json:"inspection,omitempty"`
+	Comparison  Map         `json:"comparison,omitempty"`
+	Error       *Fault      `json:"error,omitempty"`
+	Table       *Table      `json:"table,omitempty"`
+	Result      *Result     `json:"result,omitempty"`
 }
 type Limits struct {
 	Profile    string `json:"profile"`
