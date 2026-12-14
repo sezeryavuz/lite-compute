@@ -1,6 +1,7 @@
 """From search to a verified local study with data from the simulated adapter."""
 
 # SPDX-License-Identifier: Apache-2.0
+import json
 import tempfile
 import time
 from contextlib import contextmanager
@@ -256,6 +257,16 @@ def altered_previews(browser):
             lambda p: p.update(fileTransfers=1),
             lambda p: p.update(metadataAttempts=0),
             lambda p: p.update(confirmation=""),
+            lambda p: p.update(unknown="withheld"),
+            lambda p: p.update(deadlineSeconds="unlimited"),
+            lambda p: p.update(expires=0),
+            lambda p: p.update(earliestMs=-1),
+            lambda p: p.update(searchRemaining=5),
+            lambda p: p["capacity"]["metadata"].update(remaining="<em>100</em>"),
+            lambda p: p["capacity"]["transfers"].update(remaining=3),
+            lambda p: p["capacity"]["bytes"].update(reserved=1),
+            lambda p: p["capacity"]["paceMs"].update(effective=0),
+            lambda p: p["capacity"].pop("concurrency"),
         )
         for change in changes:
 
@@ -272,6 +283,118 @@ def altered_previews(browser):
             expect(at(page, "send")).to_have_count(0)
         assert not sends(seen) and c.get(profile)["usage"]["metadata"] == 0
         print(len(changes), "changed previews withheld without a dispatch")
+
+
+def metadata_digest(record):
+    canonical = json.dumps(
+        {**record, "metadataDigest": ""}, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    )
+    return sha(canonical.encode())
+
+
+def changed_replies(browser):
+    with simulation(browser) as (c, page, seen):
+        originals = {}
+        for op, endpoint in (("lookup", "records/1"), ("test", "tests"), ("search", "searches")):
+            if op == "lookup":
+                at(page, "recordNumber").fill("1")
+            elif op == "search":
+                at(page, "term").fill("sample")
+            press(page, "find" if op == "search" else op)
+
+            def change(route):
+                # The replay client lacks Chromium's same-origin fetch metadata.
+                headers = {**route.request.headers, "origin": "http://" + c.host}
+                response = route.fetch(headers=headers, max_redirects=0)
+                assert response.status == 200, response.status
+                value = response.json()
+                originals[op] = response.json()
+                if op == "lookup":
+                    record = value["record"]
+                    assert metadata_digest(record) == record["metadataDigest"]
+                    record.update(recordId="2")
+                    record.update(metadataDigest=metadata_digest(record))
+                elif op == "test":
+                    value["reachable"] = False
+                else:
+                    value["page"] += 1
+                route.fulfill(json=value)
+
+            page.route("**/zenodo/" + endpoint, change, times=1)
+            send(c, page, op)
+            expect(page.get_by_role("alert")).to_contain_text("does not match")
+            expect(at(page, "hits")).to_be_empty()
+            expect(at(page, "send")).to_have_count(0)
+            expect(at(page, "acquire")).to_have_count(0)
+
+        # Use the real response with valid digests for malformed fields. Digest
+        # verification alone cannot establish that an attachment is reviewable.
+        example = originals["lookup"]["record"]
+        assert metadata_digest(example) == example["metadataDigest"]
+
+        def check(op, data, expected=False, *, status=200, **overrides):
+            options = dict(lookup=dict(recordId="1"), search=dict(page=1, size=10), test={})
+            action = {**options[op], "operation": op, **overrides}
+            accepted = page.evaluate(
+                "([reply,action])=>providerReplyMatches(reply,action)",
+                [dict(status=status, data=data), action],
+            )
+            assert accepted is expected, op
+
+        for op, data in originals.items():
+            check(op, data, True)
+            check(op, data, status=202)
+            check(op, dict(data, contact="withheld"))
+            check(op, dict(data, budget=None))
+            check(op, dict(data, budget=dict(data["budget"], payable=1)))
+        check("test", dict(originals["test"], credentialVerified=True))
+        result = originals["search"]
+        check("search", dict(result, results=[]), True)
+        check("search", dict(result, results=[example, example]))
+        check("search", dict(result, results=[example] * 11))
+        check("search", dict(result, nextPage=3))
+        check("search", dict(result, providerRemaining="unlimited"))
+        check("search", dict(result, cacheAgeSeconds=1))
+        check("search", dict(result, searchId="wrong"))
+        check("search", dict(result, page=2, nextPage=3), page=2, searchId="A" * 26)
+        check("search", dict(result, page=100, nextPage=101), page=100, searchId=result["searchId"])
+        lookup = originals["lookup"]
+        check("lookup", dict(lookup, record=dict(example, title="Unverified")))
+        item = example["files"][0]
+        for field in (
+            dict(license=""),
+            dict(versionDoi="concept"),
+            dict(title=" "),
+            dict(title="\u0000"),
+            dict(title="é" * 257),
+            dict(title="a@b"),
+            dict(files=[]),
+            dict(files=[item, item]),
+            dict(files=[dict(item, key=f"d{i}.csv") for i in range(101)]),
+            *(
+                dict(files=[dict(item, **override)])
+                for override in (
+                    dict(key="../example.csv"),
+                    dict(key="x.xlsx"),
+                    dict(size=0),
+                    dict(size=128 * 2**20 + 1),
+                    dict(checksum="md5:0"),
+                    dict(url="withheld"),
+                )
+            ),
+        ):
+            changed = {**example, **field}
+            changed.update(metadataDigest=metadata_digest(changed))
+            check("lookup", dict(lookup, record=changed))
+        edge = dict(
+            example, title="é" * 256, files=[dict(item, checksum="md5:" + "f" * 32, size=128 * 2**20)]
+        )
+        edge.update(metadataDigest=metadata_digest(edge))
+        check("lookup", dict(lookup, record=edge), True)
+        usage = c.get(profile)["usage"]
+        assert usage["metadata"] == 3 and usage["transfers"] == 0
+        assert not sends(seen) and c.get("/datasets")["items"] == []
+        print("Changed lookup, test and page withheld. Three charged attempts, no follow-up")
 
 
 def changed_rights(browser):
@@ -394,6 +517,7 @@ if __name__ == "__main__":
             edits(chromium)
             overlap(chromium)
             altered_previews(chromium)
+            changed_replies(chromium)
             changed_rights(chromium)
             changed_receipt(chromium)
         finally:
