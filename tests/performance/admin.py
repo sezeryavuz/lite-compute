@@ -108,10 +108,17 @@ def unchanged(c, items, version, newer, original, binary):
     return evidence
 
 
-def changed(c, items, result):
+def changed(c, items, result, *, annotations=False):
     """For the Apple silicon test pair, bind both sets of results to the frozen layers."""
     from admin_records import candidate as measured
-    from study_identity import checksum, mac_layers
+    from study_identity import (
+        checksum,
+        current,
+        mac_layers,
+        new_preparation,
+        pre_annotation_preparation,
+        reader,
+    )
     from update_pair import check_layers
 
     recorded = {}
@@ -125,19 +132,39 @@ def changed(c, items, result):
             assert environment["build"] == result[("prior", "candidate")[i]]
             assert environment["binary"] == result["binaries"][i]
             hashes = run["result"]["hashes"]
-            legacy = i == 1 and result["candidate"] == measured
-            assert hashes == mac_layers(case, prior_lines=i == 0, prior_ranks=legacy)
+            if annotations:
+                assert environment["implementations"] == dict(
+                    parser=reader,
+                    analysis=current,
+                    transform=pre_annotation_preparation if i == 0 else new_preparation,
+                )
+                assert hashes == mac_layers(case, prior_annotations=i == 0)
+            else:
+                legacy = i == 1 and result["candidate"] == measured
+                assert hashes == mac_layers(case, prior_lines=i == 0, prior_ranks=legacy)
             digests.append(checksum(hashes))
         recorded[case] = digests
 
     reports = migrated(c, items, inspect_layers=compare)
     assert set(recorded) == set("ABC")
-    check_layers(reports)
+    check_layers(reports, preparation_only=annotations)
     result["layers"] = recorded
     return reports
 
 
-def run(folder, old, new, stable, same_recipes=False):
+def run(folder, old, new, stable, same_recipes=False, *, annotations=False):
+    if annotations:
+        from admin_records import annotation_binaries, annotation_candidate, annotation_prior
+        from spill import identity
+
+        # Verify the selected pair before generating or committing any uploads.
+        assert [identity(p) for p in (old, new)] == [
+            dict(revision=version, binary=digest)
+            for version, digest in zip(
+                (annotation_prior, annotation_candidate), annotation_binaries, strict=True
+            )
+        ]
+        same_recipes = True
     primary_dir = folder / "library"
     saved = folder / "snapshot"
     latest = folder / "controls"
@@ -208,7 +235,7 @@ def run(folder, old, new, stable, same_recipes=False):
             v = c.get("/versions/" + vid)
             assert v["raw"]["sha256"] == original and v["table"]["typed"] == typed
         if same_recipes and newer:
-            return changed(c, refs, result)
+            return changed(c, refs, result, annotations=annotations)
         if stable or same_recipes:
             binaries = result["binaries"]
             return unchanged(
@@ -285,9 +312,21 @@ if __name__ == "__main__":
         action="store_true",
         help="Verify the reviewed Apple silicon pair with changed implementations and the same recipes",
     )
+    pair.add_argument(
+        "--field-annotations",
+        action="store_true",
+        help="Require both pinned Apple silicon binaries from the field annotation trial",
+    )
     parser.add_argument("builds", nargs=2, metavar="EXECUTABLE")
     options = parser.parse_args()
     old, new = [str(Path(s).resolve(strict=True)) for s in options.builds]
     assert not os.path.samefile(old, new)
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-admin-") as path:
-        run(Path(path), old, new, options.same_methods, options.same_recipes)
+        run(
+            Path(path),
+            old,
+            new,
+            options.same_methods,
+            options.same_recipes,
+            annotations=options.field_annotations,
+        )
