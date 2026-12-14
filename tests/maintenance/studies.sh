@@ -41,4 +41,4 @@ contracts distributions tails quantiles count_limits count_replay inversion wide
 
 contracts studies browser samples_browser replay_browser provider_browser record_browser provider_edits \
     owner_browser effects_browser component_browser import_browser choices_browser matrix_browser family_browser \
-    member_browser result_browser digits_browser prepare_browser
+    member_browser result_browser digits_browser prepare_browser line_browser

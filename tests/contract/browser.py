@@ -111,6 +111,17 @@ def run(browser, root, attempt, bundle):
             expect(page.get_by_text("Record 5 · distance (m) changed from 8 to 9.")).to_be_visible()
             expect(page.locator("#comparison")).to_contain_text("Slope changed from 2 to 2.2 m/s")
             expect(page.locator("#comparison")).to_contain_text("Intercept changed from 0 to -0.2 m")
+            cursor = page.get_by_role(
+                "slider", name="Predictor position along the shared range for both fits"
+            )
+            expect(cursor).to_have_value("100")
+            values = page.locator(".fitReadout dd")
+            expect(values).to_have_text(["8 m", "8.6 m", "0.6 m"])
+            cursor.press("Home")
+            expect(values).to_have_text(["0 m", "-0.2 m", "-0.2 m"])
+            cursor.press("End")
+            expect(values).to_have_text(["8 m", "8.6 m", "0.6 m"])
+            cursor.blur()
             capture("correction")
             page.locator("#diagnose summary").press("Enter")
             press("Show rows")

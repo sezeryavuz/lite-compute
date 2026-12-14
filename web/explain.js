@@ -112,7 +112,7 @@ function attachFitComparison(container,diff){
     '<rect width="8" height="8" fill="var(--accent)"/></svg>'+
     '<figcaption>Horizontal · '+esc(name)+' from '+esc(bounds)+'<br>Vertical · '+esc(response)+' from '+esc(extent)+
     '</figcaption></figure></div><div class="fitReadout"><label>Predictor position · <span></span>'+
-    '<input type="range" min="0" max="100" step="1" value="100" aria-label="Compare fitted values along the shared predictor range"></label>'+
+    '<input type="range" min="0" max="100" step="1" value="100" aria-label="Predictor position along the shared range for both fits"></label>'+
     '<dl><div><dt>Reference · dashed</dt><dd></dd></div><div><dt>Current · solid</dt><dd></dd></div>'+
     '<div><dt>Current minus reference</dt><dd></dd></div></dl><p>'+note+'</p></div>';
   const [ruler,dot,square]=box.querySelectorAll("line,circle,rect");

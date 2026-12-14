@@ -39,6 +39,11 @@ def compare_precision(c, page, press):
     expect(tiny).to_contain_text("Slope changed from 2/1 to 10000001/5000000 m/s")
     expect(tiny).to_contain_text("Intercept changed from 0/1 to -1/5000000 m")
     expect(tiny).to_contain_text("round to the same value")
+    cursor = tiny.get_by_role("slider")
+    expect(cursor).to_have_value("100")
+    expect(tiny.locator(".fitReadout dd").last).to_have_text("3/5000000 m")
+    cursor.press("Home")
+    expect(tiny.locator(".fitReadout dd").last).to_have_text("-1/5000000 m")
     expect(page.locator("main")).to_contain_text("Intercept -1/5000000 m")
     centre = difference(b"2,4", b"2,5")
     expect(centre).not_to_contain_text("Slope changed")
@@ -49,6 +54,7 @@ def compare_precision(c, page, press):
     expect(excluded).to_contain_text("Slope stayed at 2 m/s")
     expect(excluded).to_contain_text("Intercept stayed at 0 m")
     expect(excluded).to_contain_text("The same row positions were used.")
+    expect(excluded.get_by_role("slider")).to_have_count(0)
 
 
 def run(browser, root):
@@ -158,6 +164,7 @@ def run(browser, root):
         press("Compare with current")
         expect(page.locator("#difference")).to_contain_text("Measurement units changed")
         expect(page.locator("#difference")).not_to_contain_text("Slope changed")
+        expect(page.locator("#difference").get_by_role("slider")).to_have_count(0)
         page.get_by_text("Inspect diagnostic rows", exact=True).click()
         page.locator("#position").fill("3")
         press("Show rows")
