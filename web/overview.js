@@ -74,7 +74,8 @@ function attachDiagnosticOverview(run,openRecord){
     const el=box.querySelector("#"+id);
     if(el.closest(".peakRows"))el.setAttribute("aria-label",label+" · go to record "+mark.record);
     else el.textContent=label+" · record "+mark.record;
-    bind("#"+id,()=>diagnosticPage(run,mark.position-1,{...mark,origin:el,openRecord}));
+    const field={peakHat:"leverage",peakDistance:"cook",jumpFlag:"influential"}[id]||"residual";
+    bind("#"+id,()=>diagnosticPage(run,mark.position-1,{...mark,field,origin:el},openRecord));
   }
   function display(d){
     const peaks=[

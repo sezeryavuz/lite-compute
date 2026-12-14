@@ -229,6 +229,55 @@ does not tell you whether the calculation failed. Avoid submitting a
 fresh request to resolve an uncertain response. See the
 [interrupted browser checks](../tests/contract/jobs_browser.py).
 
+## Read a diagnostic page
+
+Open **Inspect diagnostic rows** and choose **Show rows**. Positions count
+observations in the diagnostic file. Records count rows in the saved input
+version. For example, after three incomplete observations were excluded
+early in a correlation study, position 41 led to record 44. Use **Source of
+a diagnostic row** and **Open input record** to see the observation. In
+paired studies the first operand is the first label of the saved contrast.
+The signs depend on that order, even if the second operand appears earlier
+in the file. Signed ranks use differences rounded at the reviewed precision
+with ties to even. For paired t tests the saved row identifies only the first
+operand. Match the other visit on the unit key and visit label. Never
+infer a pair from adjacency.
+
+For a client with `run:read` and `data:read` on this study, send
+`GET /runs/{id}/diagnostics?view=page&offset=0&limit=40`. Keep all the
+following checks together.
+
+1. Match `run`, `version` and `method` to the authorized run, and `sha256`
+   to `result.hashes.diagnostics`. The latter covers the complete diagnostic
+   file, including line endings. Each request reads and verifies the
+   complete file before returning any diagnostic rows.
+2. Remove only `pageSha256` from the response. Canonicalize the rest with
+   RFC 8785, encode as UTF-8 and compare its lowercase hexadecimal SHA-256
+   with the removed value. This checksum detects transmission and assembly
+   errors. A party that can change the page could also replace it. Use an
+   authenticated connection and verify an authorized full export separately
+   when checking all the underlying evidence.
+3. Match the zero-based `offset` and requested `limit` (default 50,
+   range 1–200). `total` counts all diagnostic rows. An offset at or past
+   the end gives an empty `items` array. A nonempty page can be shorter
+   than requested even before the end. At most 1 MiB of complete source
+   lines including newlines is selected. Follow `nextOffset`, which must
+   equal `offset` plus the number of items while more rows remain. It
+   disappears at the end. Keep the same identity, digest and total.
+4. Use the one-based `record` for the input lookup. For a signed-rank
+   difference, `secondRecord` identifies the other visit when present.
+   For example, [these visits](../tests/contract/visit_examples.py)
+   link records 7 and 2 after reordering. Compare labels as exact text,
+   including leading zeros and whitespace.
+
+Omitting `view` requests the original response with only `items`. This
+form returns HTTP 422 with `PAGE_LIMIT` if the byte bound would silently
+shorten a page. Reduce the limit or select `view=page`. A single line that
+cannot fit also prevents paging. Inspect a permitted full export instead.
+Repeat parameters, unknown options and invalid ranges return HTTP 422.
+[The API test](../tests/contract/overview.py) checks long labels against
+the exported file, a revoked grant and the full 120,000-row model.
+
 ## Locate unusual fitted rows
 
 For a saved exact line, least squares or HC3 run, request
@@ -254,7 +303,7 @@ which tied-looking record appears first.
   floor((i + 1) × count / k). Each block contains its signed minimum and
   maximum, the number flagged by the saved method and the first flagged
   position if one exists. A flag prompts inspection. It never deletes a row.
-* Read a marked row with `GET /runs/{id}/diagnostics?offset={position-1}&limit=1`.
+* Read a marked row with `GET /runs/{id}/diagnostics?view=page&offset={position-1}&limit=1`.
   Check its `record` in the input version. To [trace that observation](#trace-observations),
   use `GET /versions/{version}/records?offset={record-1}&limit=1`.
   The two offsets can differ after selection or missingness.

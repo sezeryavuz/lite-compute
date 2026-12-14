@@ -208,6 +208,49 @@ def robust(c):
     print("HC3 with defined and undefined Cook distances checked")
 
 
+def wide(c):
+    # An eligible label can repeat across the entire file. The byte bound,
+    # not the requested row limit, determines the end of this page.
+    from domain import col, source
+
+    group = "c" * 7200
+    count = 176
+    version = source(
+        c,
+        [(group, i) for i in range(count)],
+        [col("arm", "text"), col("x", "int64", unit="mm")],
+    )
+    run = c.fit(
+        version,
+        dict(
+            method="describe@1.0.2",
+            response="x",
+            group="arm",
+            missing="available_cases",
+            floatReview=True,
+        ),
+    )
+    path = "/runs/" + run["id"] + "/diagnostics?"
+    raw = c.export(run)[0]["diagnostics.jsonl"]
+    lines = raw.splitlines(keepends=True)
+    assert len(lines) == count and len(raw) > 1 << 20
+    error = c.get(path + "limit=200", expected=422)["error"]
+    assert error["code"] == "PAGE_LIMIT"
+    first = c.get(path + "view=page&limit=200")
+    end = first["nextOffset"]
+    assert 0 < end == len(first["items"]) < count
+    assert sum(map(len, lines[:end])) <= 1 << 20 < sum(map(len, lines[: end + 1]))
+    last = c.get(path + "view=page&limit=200&offset=" + str(end))
+    assert last["offset"] == end and "nextOffset" not in last
+    for page in (first, last):
+        assert page["total"] == count and page["limit"] == 200
+        assert page["sha256"] == sha(raw) == run["result"]["hashes"]["diagnostics"]
+    combined = first["items"] + last["items"]
+    assert combined == list(map(json.loads, lines))
+    assert combined == [dict(record=i + 1, group=group, value=i, outside=False) for i in range(count)]
+    print("Long labels stopped at a complete line and preserved every source record")
+
+
 def full(c):
     raw = "".join(models.factorial(delta=8)).encode()
     v = c.upload(c.dataset("One late change"), raw, models.schema)
@@ -229,4 +272,5 @@ if __name__ == "__main__":
     with lab() as client:
         examples(client)
         robust(client)
+        wide(client)
         full(client)

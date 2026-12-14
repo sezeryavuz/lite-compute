@@ -105,6 +105,46 @@ def run(browser, host, code, width):
     page.close()
 
 
+def saved_groups(c):
+    # Include visually indistinguishable line endings and null-like labels.
+    data = raw + b"5,missing,x\r\n6,<em>arm</em>,x\r\n"
+    version = c.upload(
+        c.dataset("Group labels"),
+        data,
+        dict(schema, columns=[schema["columns"][0], col("arm", "text"), schema["columns"][2]]),
+    )
+    c.fit(
+        version,
+        dict(
+            method="describe@1.0.2",
+            response="n",
+            group="arm",
+            missing="available_cases",
+            floatReview=True,
+        ),
+    )
+
+
+def review_groups(browser, host, code, width):
+    page, errors = open_page(browser, host, code, width, "Group labels")
+    for name in ["run0", "diagnose>summary", "readPage"]:
+        page.locator("#" + name).press("Enter")
+    box = page.locator("#diagnosticRows")
+    expect(box.locator("#diagnosticPosition")).to_be_focused()
+    expect(box).to_contain_text("CRLF")
+    expect(box.locator("em")).to_have_count(0)
+    headers = box.locator("table th").all_text_contents()
+    rows = box.locator("table tbody tr").evaluate_all(
+        "rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent))"
+    )
+    seen = {int(r[headers.index("record")]): r[headers.index("group")] for r in rows}
+    expected = [display[0], *[display[1]] * 3, '"missing"', "<em>arm</em>"]
+    assert len(rows) == len(expected) and seen == dict(enumerate(expected, 1)), seen
+    fit(page)
+    assert not errors
+    page.close()
+
+
 def change(c):
     d = c.dataset("Label correction")
     v = c.upload(d, raw, schema)
@@ -151,6 +191,7 @@ if __name__ == "__main__":
             c = Client(host, code)
             c.upload(c.dataset(title), raw, schema)
             reference = change(c)
+            saved_groups(c)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="chrome", args=["--disable-background-networking"])
             try:
@@ -159,6 +200,8 @@ if __name__ == "__main__":
                         run(browser, host, code, width)
                     with service(root, False) as (host, code, _):
                         compare(browser, host, code, width, reference)
+                    with service(root, False) as (host, code, _):
+                        review_groups(browser, host, code, width)
                     print(
                         width,
                         "quoted labels, exact selection, missing text and unchanged category review passed",

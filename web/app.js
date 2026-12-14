@@ -523,7 +523,7 @@ async function result(r,d,v,fresh=false){
     bind("#readPage",()=>{
       const pos=Number($("#position").value);
       if(!Number.isInteger(pos)||pos<1||pos>Math.max(a.counts.total,1000))throw new Error("Use a positive diagnostic position within the study.");
-      return diagnosticPage(r,pos-1);
+      return diagnosticPage(r,pos-1,null,openRecord);
     });
   }
   previous={id:r.id,dataset:r.dataset,version:r.version};

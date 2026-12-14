@@ -669,23 +669,94 @@ function diagnosis(run){
     field("position","Start at diagnostic position",1,"number")+button("readPage","Show rows")+
     '<div id="diagnosticRows"></div></details>';
 }
-async function diagnosticPage(run,offset,mark=null){
+// Position counts rows in the diagnostic stream. Record refers to the
+// immutable input version, which can have gaps and a different order.
+async function diagnosticPageMatches(run,data,offset,limit,mark){
+  const fields=["run","version","method","sha256","pageSha256","offset","limit","total","items"];
+  if(data?.nextOffset!==undefined)fields.push("nextOffset");
+  if(!exactFields(data,fields)||data.run!==run.id||data.version!==run.version||
+     data.method!==run.recipe.method||data.sha256!==run.result.hashes.diagnostics||
+     data.offset!==offset||data.limit!==limit||!studyNumber(data.total)||
+     !Array.isArray(data.items)||data.items.length>limit)return false;
+  const {pageSha256,...body}=data;
+  if(pageSha256!==await hash(encoder.encode(canonicalJSON(body))))return false;
+  const {items,total}=data,end=offset+items.length;
+  if(offset<total?(!items.length||end>total):items.length)return false;
+  if(data.nextOffset!==(end<total?end:undefined))return false;
+  const preview=run.result.diagnostics||[];
+  const kind=run.recipe.method.split("@")[0];
+  const fit=["ols1","linear","hc3"].includes(kind);
+  const counts=run.result.counts;
+  if(total<preview.length||total>counts.total||fit&&total!==counts.used)return false;
+  const seen=new Set();
+  const valid=n=>studyNumber(n)&&n>0&&n<=counts.total&&!seen.has(n);
+  for(const [i,row] of items.entries()){
+    if(!valid(row?.record))return false;
+    seen.add(row.record);
+    if("secondRecord" in row){
+      if(!["signed_rank","paired"].includes(kind)||!valid(row.secondRecord))return false;
+      seen.add(row.secondRecord);
+    }
+    if(offset+i<preview.length&&canonicalJSON(row)!==canonicalJSON(preview[offset+i]))return false;
+    if(fit&&(row.record<offset+i+1||row.record>counts.total-total+offset+i+1||
+       i>0&&row.record<=items[i-1].record))return false;
+  }
+  if(!mark)return true;
+  const first=items[0];
+  return !!first&&mark.position===offset+1&&first.record===mark.record&&
+    (mark.field==="influential"?first.influential===true:first[mark.field]===mark.value);
+}
+
+function rowOrigins(rows,recipe,offset){
+  const choices=[];
+  const paired=["paired","signed_rank"].includes(recipe.method.split("@")[0]);
+  const side=i=>paired?" · "+(i?"second":"first")+" in contrast · "+reviewText(recipe.contrast[i]):"";
+  for(const [i,row] of rows.entries()){
+    const label="Position "+(offset+i+1)+" · record ";
+    choices.push([row.record,label+row.record+side(0)]);
+    if(row.secondRecord)choices.push([row.secondRecord,label+row.secondRecord+side(1)]);
+  }
+  if(!paired||!rows.length)return {choices,note:""};
+  const code=key=>"<code>"+esc(reviewText(key))+"</code>";
+  const [a,b]=recipe.contrast.map(code);
+  const partial=rows.some(row=>!row.secondRecord);
+  const rounding=recipe.method.startsWith("signed_rank@")?
+    " Differences are rounded to "+esc(recipe.precision)+" decimal places, ties to even.":"";
+  const note="<p>Each value is "+a+" minus "+b+". The contrast sets the order."+rounding+
+    (partial?" Where only the first record is saved, look up "+b+" with the same "+code(recipe.design.unitKey)+
+      ". Adjacent rows can belong to different units.":"")+"</p>";
+  return {choices,note};
+}
+
+function diagnosticTable(rows,keys){
+  const cells=rows.map(row=>keys.map(k=>row[k]));
+  return whitespaceNote(cells)+table(keys,cells.map(row=>row.map(value=>
+    value!==null&&typeof value==="object"?JSON.stringify(value):reviewText(value))));
+}
+
+async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
   const target=$("#diagnosticRows");
   // Ignore a slow page if the user has already picked another location.
   const request=Symbol();
   target.request=request;
   target.innerHTML='<p role="status">Reading diagnostic rows…</p>';
-  let items;
+  let data;
+  const limit=40;
   try{
-    ({items}=await get("/runs/"+run.id+"/diagnostics?limit=41&offset="+offset));
+    data=await get("/runs/"+run.id+"/diagnostics?view=page&limit="+limit+"&offset="+offset);
     if(!target.isConnected||target.request!==request)return;
-    if(mark&&items[0]?.record!==mark.record)throw new Error("The row and the selected position disagree. Reopen the result.");
+    if(!await diagnosticPageMatches(run,data,offset,limit,mark))
+      throw new Error("The diagnostic page does not match this result. Reopen and replay it before inspecting observations.");
+    if(!target.isConnected||target.request!==request)return;
   }catch(err){
     if(!target.isConnected||target.request!==request)return;
-    target.replaceChildren();
-    throw err;
+    target.innerHTML='<p class="notice" role="alert" tabindex="-1">'+esc(err.message)+'</p>';
+    target.querySelector("p").focus();
+    return;
   }
-  const rows=items.slice(0,40);
+  const rows=data.items;
+  const {choices,note}=openRecord&&!mark?rowOrigins(rows,run.recipe,offset):{choices:[],note:""};
+  const inspected=row=>run.recipe.method==="ols1@1.0.0"?row:null;
   const keys=Array.from(new Set(rows.flatMap(Object.keys)));
   const association=run.result.estimates.pairs&&["spearman","pearson","covariance"].includes(run.recipe.method.split("@")[0]);
   const e=run.result.estimates;
@@ -701,23 +772,32 @@ async function diagnosticPage(run,offset,mark=null){
     diagnosticChart(rows,"normalQuantile","value","Value by normal quantile",{vertical:tagged("value",e.locationUnit||e.unit)})+
     diagnosticChart(rows,"record","value","Value by record",{vertical:tagged("value",e.locationUnit||e.unit)});
   target.innerHTML=(mark?'<h3 id="locatedRow" tabindex="-1">Record '+esc(mark.record)+' · diagnostic position '+esc(mark.position)+'</h3>'+
-    '<div class="actions">'+(mark.openRecord?button("inspectInput","Inspect input record "+mark.record):"")+
+    '<div class="actions">'+(openRecord?button("inspectInput","Inspect input record "+mark.record):"")+
     button("backToOverview","Back to overview")+'</div>':"")+
-    '<p>Showing '+rows.length+' diagnostic rows from position '+(offset+1)+'.</p>'+
+    '<p id="diagnosticPosition" tabindex="-1">'+
+    (rows.length?'Showing '+rows.length+' diagnostic '+(rows.length===1?"row":"rows")+' from position '+(offset+1)+' of '+data.total+'.':
+      'No rows at this position. There are '+data.total+' diagnostic rows.')+'</p>'+note+
+    (choices.length?'<div class="actions">'+select("detailRecord","Source of a diagnostic row",choices)+
+      button("detailSource","Open input record")+'</div>':"")+
     (association?'<div id="pairPage"></div>':"")+
     (chart?'<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p><div class="fields">'+chart+'</div>':"")+
-    (rows.length?table(keys,rows.map(p=>keys.map(k=>p[k]!=null&&typeof p[k]==="object"?JSON.stringify(p[k]):p[k]))):"")+
-    pager("details",offset,items.length>40);
+    (rows.length?diagnosticTable(rows,keys):"")+
+    pager("details",offset,data.nextOffset!==undefined);
   const page=$("#pairPage");
   if(page){
     page.points=rows;
     page.innerHTML=pairPlot(run.result.estimates,run.recipe.method.split("@")[0],rows,Number($("#pairChoice")?.value||0));
   }
   $("#position").value=offset+1;
-  turnPage("details",offset,40,n=>diagnosticPage(run,n));
+  if(choices.length)bind("#detailSource",()=>{
+    const ordinal=Number($("#detailRecord").value);
+    return openRecord(ordinal,inspected(rows.find(row=>row.record===ordinal)));
+  });
+  if($("#detailsNext"))bind("#detailsNext",()=>diagnosticPage(run,data.nextOffset,null,openRecord,[...trail,offset]));
+  if($("#detailsBack"))bind("#detailsBack",()=>diagnosticPage(run,trail.at(-1)??Math.max(0,offset-limit),null,openRecord,trail.slice(0,-1)));
   if(mark){
-    if(mark.openRecord)bind("#inspectInput",()=>mark.openRecord(mark.record));
+    if(openRecord)bind("#inspectInput",()=>openRecord(mark.record,inspected(rows[0])));
     bind("#backToOverview",()=>mark.origin.isConnected?mark.origin.focus():$("#scanFit").focus());
     $("#locatedRow").focus();
-  }
+  }else $("#diagnosticPosition").focus();
 }

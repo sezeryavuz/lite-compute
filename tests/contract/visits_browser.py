@@ -13,6 +13,32 @@ from replay_browser import local, narrow
 from variance_browser import pairs, table
 
 
+def follow_source(page, first, both):
+    # Inspect the pair for x:y through each saved first operand. Its other
+    # visit stays at row 2 even when row 1 moves to row 7.
+    page.locator("#diagnose>summary").press("Enter")
+    page.locator("#readPage").press("Enter")
+    expect(page.locator("#diagnosticPosition")).to_be_focused()
+    option = page.locator("#detailRecord")
+    expect(option.locator("option")).to_have_count(8 if both else 4)
+    expect(option.locator(f'option[value="{first}"]')).to_contain_text("first in contrast · A")
+    if both:
+        expect(page.locator("#diagnosticRows")).to_contain_text("0 decimal places, ties to even")
+        expect(option.locator('option[value="2"]')).to_contain_text("second in contrast · y:A")
+    else:
+        expect(page.locator("#diagnosticRows")).to_contain_text("same id")
+        expect(option.locator('option[value="2"]')).to_have_count(0)
+    for row, arm, amount in [(first, "A", "2")] + ([(2, "y:A", "1")] if both else []):
+        option.select_option(str(row))
+        page.locator("#detailSource").press("Enter")
+        expect(page.locator("#recordHeading")).to_be_focused()
+        cells = page.locator("#observationWindow tbody tr").first.locator("td").all_text_contents()
+        assert cells[0] == str(row) and cells[2:] == ["x:y", arm, amount], cells
+        narrow(page)
+        page.locator("#inspectRecords>summary").press("Enter")
+    page.locator("#diagnose>summary").press("Enter")
+
+
 def check(page, c):
     versions, means = ex.visits_study(c)
     signed = [c.fit(v, ex.ranked) for v in versions]
@@ -47,6 +73,7 @@ def check(page, c):
                 for i, j, op, _, x, y in expected
             ], changes
             narrow(page)
+            follow_source(page, 7 if step == 1 else 1, runs is signed)
         box = pairs(page, "Excluded visits", *repeated[::step])
         expect(box).to_contain_text("The unit and visit combination was missing, blank or repeated.")
         text = box.inner_text()
