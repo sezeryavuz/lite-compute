@@ -5195,6 +5195,57 @@
         },
         "x-provider-scope": "provider:fetch and data:write"
       }
+    },
+    "/runs/{id}/diagnostics/overview": {
+      "get": {
+        "operationId": "diagnosticOverview",
+        "summary": "Locate regression extremes and flags across all fitted rows",
+        "x-required-grants": [
+          "data:read",
+          "run:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          }
+        ],
+        "description": "Reads a saved exact line, least squares or HC3 fit without recalculation. Requires the complete diagnostic stream and fitted row selection. No pagination, custom bounds or other query parameters. Returns no results on failed integrity checks."
+      }
     }
   },
   "components": {
@@ -12780,6 +12831,173 @@
           "info",
           "paths"
         ]
+      },
+      "DiagnosticExtreme": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "record": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,159})/[1-9][0-9]{0,159}$"
+              }
+            ]
+          },
+          "ties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "position",
+          "record",
+          "value",
+          "ties"
+        ],
+        "additionalProperties": false,
+        "description": "First position attaining the extreme, source record in this version, original signed value and total multiplicity. Exact fits use reduced fractions. Compare unrounded values."
+      },
+      "DiagnosticBlock": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "last": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minimum": {
+            "$ref": "#/components/schemas/DiagnosticExtreme"
+          },
+          "maximum": {
+            "$ref": "#/components/schemas/DiagnosticExtreme"
+          },
+          "flagged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          },
+          "firstFlag": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "record": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "position",
+                  "record"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "first",
+          "last",
+          "minimum",
+          "maximum",
+          "flagged",
+          "firstFlag"
+        ],
+        "additionalProperties": false,
+        "description": "Contiguous, one-based diagnostic positions with both endpoints included. Source record numbers can have gaps. Ties here are local to the block."
+      },
+      "DiagnosticOverview": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^(ols1|linear|hc3)@1[.]0[.][0-9]+$"
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 500000
+          },
+          "flagged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          },
+          "cookRows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          },
+          "peakResidual": {
+            "$ref": "#/components/schemas/DiagnosticExtreme"
+          },
+          "peakLeverage": {
+            "$ref": "#/components/schemas/DiagnosticExtreme"
+          },
+          "peakCook": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosticExtreme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blocks": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticBlock"
+            }
+          }
+        },
+        "required": [
+          "run",
+          "version",
+          "method",
+          "sha256",
+          "count",
+          "flagged",
+          "cookRows",
+          "peakResidual",
+          "peakLeverage",
+          "peakCook",
+          "blocks"
+        ],
+        "additionalProperties": false,
+        "description": "Bound to the diagnostic file digest. Peak residual is selected by magnitude with sign retained. Cook rows counts defined distances. The peak is null if none are defined."
       }
     }
   }

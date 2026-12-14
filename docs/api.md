@@ -146,6 +146,40 @@ The server performs further checks on types, units, design and design size.
    and `GET /runs/{id}/compare?with={other}` to check the changed record.
    See [motion.py](../tests/contract/motion.py) for both versions.
 
+## Locate unusual fitted rows
+
+For a saved exact line, least squares or HC3 run, request
+`GET /runs/{id}/diagnostics/overview` with no query parameters.
+This read needs both `run:read` and `data:read` across all inputs. A
+summary receipt conveys no access to these positions. The service checks
+the complete selection, each record ordinal and the diagnostic digest.
+It does not recompute the fit. A missing historical selection or unsupported
+method gives `UNAVAILABLE`. An integrity error gives no partial summary.
+
+Check the returned `run`, `version`, `method` and `sha256` against the
+run and its `result.hashes.diagnostics`. The following positions are
+one-based. The first matching diagnostic wins a tie, and `ties` includes
+that first record. Exact lines compare reduced fractions. Other models
+use the stored binary64 numbers. Tiny numerical distinctions can change
+which tied-looking record appears first.
+
+* `peakResidual` has the greatest magnitude and retains its sign.
+  `peakLeverage` and `peakCook` use the greatest defined value. When no
+  Cook’s distances are defined, `cookRows` is zero and `peakCook` is null.
+* `count` is the number of fitted rows. With k = min(24, count), block
+  i (starting at zero) covers positions floor(i × count / k) + 1 through
+  floor((i + 1) × count / k). Each block contains its signed minimum and
+  maximum, the number flagged by the saved method and the first flagged
+  position if one exists. A flag prompts inspection. It never deletes a row.
+* Read a marked row with `GET /runs/{id}/diagnostics?offset={position-1}&limit=1`.
+  Check its `record` in the input version. To [trace that observation](#trace-observations),
+  use `GET /versions/{version}/records?offset={record-1}&limit=1`.
+  The two offsets can differ after selection or missingness.
+
+For corrected Motion the peak residual is −2/5 m at position 4.
+Position 5 ties it in magnitude with +2/5 m. In the [two-level test](../tests/science/diagnostic_overview.py)
+the greatest residual is at position 66, which came from record 68.
+
 ## Browse large collections
 
 `GET /datasets/{id}/versions?view=summary&limit=20` returns identifiers,

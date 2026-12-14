@@ -159,6 +159,9 @@ def operations(c):
     )
     base = "/runs/" + r["id"]
     c.get(base + "/diagnostics?limit=5")
+    overview = c.get(base + "/diagnostics/overview")
+    assert overview["count"] == 5 and overview["peakResidual"]["ties"] == 5
+    assert overview["sha256"] == r["result"]["hashes"]["diagnostics"]
     assert c.get(base + "/membership?kind=missing")["items"] == [6]
     c.get("/runs?dataset=" + d)
     c.get("/jobs?version=" + v["id"])

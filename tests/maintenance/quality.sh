@@ -35,6 +35,7 @@ python3 tests/maintenance/apispec.py
 python3 -IB tests/science/study_bytes.py | cmp - testdata/study-bytes.json
 python3 -IB tests/science/range_grid.py
 python3 -IB tests/science/fitted_changes.py
+python3 -IB tests/science/diagnostic_overview.py
 python3 -IB tests/science/extrema_targets.py
 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 \
     "build/$target/python/bin/python3" -IB tests/science/extrema.py
