@@ -71,7 +71,11 @@ def charged():
         items = dict(row.split() for row in rows)
         return {key: int(items[key]) for key in keys.split()}
 
+    quota, period = map(int, (group / "cpu.max").read_text().split())
     return dict(
+        cpuQuota=quota,
+        cpuPeriod=period,
+        affinity=len(os.sched_getaffinity(0)),
         limit=scalar("max"),
         current=scalar("current"),
         peak=scalar("peak"),
@@ -96,6 +100,7 @@ def identity(executable):
 def run():
     container = os.getenv("LC_SPILL_CGROUP") == "1"
     charges = {}
+    limit = (8 if large else 1) * 2**30
     build = identity(sys.argv[1]) if os.getenv("LC_SPILL_SERIES") == "1" else {}
 
     def record(stage):
@@ -108,7 +113,12 @@ def run():
         file = Path(tmp) / "stream.csv"
         root = Path(tmp) / "library"
         if container:
-            assert not large and charged()["limit"] == 2**30
+            initial = charged()
+            cpus = 4 if large else 2
+            assert initial["limit"] == limit
+            assert initial["cpuPeriod"] > 0 and initial["cpuQuota"] == cpus * initial["cpuPeriod"]
+            assert initial["affinity"] >= cpus
+            assert len(Path("/proc/swaps").read_text().splitlines()) == 1
         digest, sums = generate(file)
         record("source")
         emit(profile=profile, raw=digest, sourceBytes=file.stat().st_size, free=free, **build)
@@ -215,9 +225,9 @@ def run():
         )
         assert obs.peak["worker"] > 0 and obs.peak["spill"] > 0
         for name, value in charges.items():
-            assert value["limit"] == 2**30
+            assert value["limit"] == limit
             assert value["events"]["oom"] == value["events"]["oom_kill"] == 0, name
-            assert 0 < value["peak"] <= 2**30, (name, value["peak"])
+            assert 0 < value["peak"] <= limit, (name, value["peak"])
 
 
 if __name__ == "__main__":

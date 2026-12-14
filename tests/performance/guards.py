@@ -6,6 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from report import MIB, check_charge, cold, spill, summarize, validate_journeys
+from spill_series import docker_command
 
 
 def fixture():
@@ -178,6 +179,112 @@ def spill_guards():
         raise AssertionError(("Invalid spill series accepted", fault))
 
 
+def large_spill_guards():
+    """Exercise the ten-million-row policy with synthetic copies, never timing data."""
+    for large, cpus, memory in ((False, 2, "1g"), (True, 4, "8g")):
+        command = docker_command("lite-compute-dev-spill-0", large)
+        for option in (
+            "--network=none",
+            "--pull=never",
+            "--read-only",
+            "--cap-drop=ALL",
+            "--cgroupns=private",
+            "--user=65532:65532",
+            "--security-opt=no-new-privileges",
+            f"--cpus={cpus}",
+            f"--memory={memory}",
+            f"--memory-swap={memory}",
+            f"LC_LARGE_DRILL={int(large)}",
+        ):
+            assert command.count(option) == 1, option
+        assert "--privileged" not in command
+    directory = Path(__file__).resolve().parents[2] / "docs/evidence"
+    archived = [
+        json.loads(line)
+        for line in (directory / "spill-large-mac-a14a4dd.jsonl").read_bytes().splitlines()
+    ]
+    assert spill(archived)["historicalDrill"] is True
+    for row in archived:
+        row["revision"] = "9" * 40
+    series = [dict(deepcopy(archived[i % 3]), trial=i, warmup=i == 0) for i in range(31)]
+
+    def refused(name, values):
+        try:
+            report = spill(values)
+        except (AssertionError, KeyError):
+            return
+        if not report["exceeded"]:
+            raise AssertionError(("Invalid large spill measurements accepted", name))
+
+    refused("new build without a warm-up", archived)
+    refused("three timed rows", series[1:4])
+    refused("missing trial", series[:-1])
+    refused("lost warm-up", series[1:])
+    report = spill(series)
+    assert report["trials"] == 30 and not report["exceeded"] and "historicalDrill" not in report
+    changes = [
+        lambda r: r[0].update(warmup=1),
+        lambda r: r[1].update(trial=True),
+        lambda r: r[2].update(warmup=True),
+        lambda r: r[0].update(clean=1),
+        lambda r: r[2].update(failed=False),
+        lambda r: r[3].update(free=33 * 2**30 - 1),
+        lambda r: r[4].update(withinTarget=1),
+        lambda r: r[5].update(processHighWater=8 * 2**30 + 1),
+        lambda r: r[6]["peak"].update(scratch=8 * 2**30 + 1),
+        lambda r: r[7]["peak"].update(worker=True),
+        lambda r: r[8].update(cpuSeconds=True),
+        lambda r: r[9]["events"][2].update(seconds=True),
+        lambda r: r[10].update(revision="a" * 40),
+        lambda r: r[11].update(reclaimBytes=896 * MIB),
+    ]
+    for i, change in enumerate(changes):
+        values = deepcopy(series)
+        change(values)
+        refused(i, values)
+
+    sample = deepcopy(series)
+    sample[0]["peak"]["scratch"] = 8 * 2**30
+    sample[0]["processHighWater"] = 8 * 2**30
+    assert not spill(sample)["exceeded"]
+    sample[12]["events"][-1]["seconds"] = sample[12]["seconds"]["sort"] = 540
+    assert not spill(sample)["exceeded"]
+    sample[12]["events"][-1]["seconds"] = sample[12]["seconds"]["sort"] = 540.0000001
+    sample[12]["withinTarget"] = False
+    refused("single stage over 540 seconds", sample)
+
+    stages = ("source", "upload", "validate", "designLimit", "filter", "group", "sort", "finish")
+    for row in series:
+        row.update(image="4" * 64, charges={})
+        row["peak"]["cgroupPeak"] = 8 * 2**30
+        for name in stages:
+            row["charges"][name] = dict(
+                limit=8 * 2**30,
+                current=1024 * MIB,
+                peak=8 * 2**30,
+                cpuQuota=400000,
+                cpuPeriod=100000,
+                affinity=4,
+                events=dict(oom=0, oom_kill=0),
+                memory=dict(anon=80 * MIB, file=47 * MIB, file_dirty=0, file_writeback=0, kernel=MIB),
+            )
+    assert not spill(series)["exceeded"]
+    for key, limit in (
+        ("cpuPeriod", 99999),
+        ("cpuQuota", 0),
+        ("affinity", 3),
+        ("limit", 2**30),
+        ("current", True),
+        ("peak", 8 * 2**30 + 1),
+    ):
+        values = deepcopy(series)
+        values[4]["charges"]["source"][key] = limit
+        refused(key, values)
+    del series[0]["charges"]["sort"]["cpuQuota"]
+    refused("missing cpu quota", series)
+    print("Large study trial count, exact limits, historical drills and private cgroup checks passed")
+
+
 def cold_guards():
     path = Path(__file__).resolve().parents[2] / "docs/evidence/cold-08612c0.jsonl"
     series = [json.loads(line) for line in path.read_bytes().splitlines()]
@@ -337,6 +444,7 @@ def run():
     cold_guards()
     charges()
     spill_guards()
+    large_spill_guards()
     missing_event()
     records = fixture()
     baseline = summarize("B", records)

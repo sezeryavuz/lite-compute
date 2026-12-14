@@ -2,6 +2,7 @@
 
 # SPDX-License-Identifier: Apache-2.0
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -50,16 +51,19 @@ def summarize(name, records):
         assert records[0]["source"] == ref["raw"][0] and records[0]["core"] == ref["core"][0]
     if name in {"legacy", "near-limit"}:
         assert records[0]["core"] == json.loads((root / "legacy.json").read_bytes())["digest"]
-    if profile == "large":
-        assert [r["trial"] for r in records] == [1, 2, 3]
+    historical = profile == "large" and len(records) == 3
+    if historical:
+        assert name == "D" and [r["trial"] for r in records] == [1, 2, 3]
         timed = records
     else:
-        assert [r["trial"] for r in records] == list(range(31))
-        assert all(r["warmup"] == (r["trial"] == 0) for r in records)
+        assert [size(r["trial"], 0) for r in records] == list(range(31))
+        assert all(r["warmup"] is (r["trial"] == 0) for r in records)
         timed = records[1:]
     result = dict(
         workload=name, trials=len(timed), errors=0, profile=profile, revision=records[0]["revision"]
     )
+    if historical:
+        result["historicalDrill"] = True
     keys = set(records[0]["seconds"])
     assert all(row["seconds"].keys() == keys for row in records)
     timing = {key: aggregate(row["seconds"][key] for row in timed) for key in sorted(keys)}
@@ -107,6 +111,13 @@ def summarize(name, records):
         failures.append("cgroup")
     if peaks["steady"] > MIB * {"legacy": 32, "C": 100, "C64": 100}.get(name, 204800):
         failures.append("steady")
+    if name == "D":
+        if peaks["scratch"] > ceiling * MIB:
+            failures.append("scratch")
+        if peaks["processHighWater"] > ceiling * MIB:
+            failures.append("processHighWater")
+        if not all(r["withinTarget"] for r in records):
+            failures.append("stage deadline")
     if name != "D" and "ready" in records[0]:
         result["readiness"] = aggregate(r["ready"] for r in timed)
         if result["readiness"]["p95"] > 5:
@@ -178,11 +189,18 @@ def check_charge(row):
     peak = 0
     for name in stages:
         sample = row["charges"][name]
-        assert sample["limit"] == 2**30 and 0 < sample["current"] <= sample["peak"]
+        large = row.get("profile") == "large"
+        assert size(sample["limit"]) == (8 if large else 1) * 2**30
+        assert size(sample["current"]) <= size(sample["peak"])
         assert peak <= sample["peak"] <= sample["limit"]
-        assert sample["events"]["oom"] == sample["events"]["oom_kill"] == 0
+        if large or {"cpuQuota", "cpuPeriod", "affinity"}.intersection(sample):
+            cpus = 4 if large else 2
+            assert size(sample["cpuQuota"]) == cpus * size(sample["cpuPeriod"])
+            assert size(sample["affinity"]) >= cpus
+        for event in ("oom", "oom_kill"):
+            assert size(sample["events"][event], 0) == 0
         for key in ("anon", "file", "file_dirty", "file_writeback", "kernel"):
-            assert sample["memory"][key] >= 0
+            size(sample["memory"][key], 0)
         peak = sample["peak"]
     assert peak == row["peak"]["cgroupPeak"]
 
@@ -221,6 +239,19 @@ def pressure(records):
 
 
 def spill(records):
+    assert records and all("failed" not in row for row in records)
+    if len(records) == 3:
+        # Two archived drills predate full timing series. Recognize only
+        # these exact observations, never an interrupted or shortened run.
+        packed = json.dumps(records, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        assert hashlib.sha256(packed).hexdigest() in {
+            "2ff6c04d7de0d53d8a60376d3c152cf13c4286ed0d805374093666f9fc30c909",
+            "6af164c36a65114ba02cebbb09ac2cfe7316c4bb899e9dbd696f8ae3ebff0cb0",
+        }
+    else:
+        assert len(records) == 31
+        if records[0]["profile"] == "large":
+            assert all("instruments" in r and "binary" in r for r in records)
     if any("binary" in r or "image" in r or "instruments" in r for r in records):
         keys = ["binary", "instruments"]
         if any("charges" in r or "image" in r for r in records):
@@ -236,27 +267,34 @@ def spill(records):
     for row in records:
         profile = row["profile"]
         assert profile in ("laptop", "large")
+        assert profile == records[0]["profile"]
         source = json.loads((root / ("spill-bytes-" + profile + ".json")).read_bytes())
-        assert row["sourceBytes"] == source["sourceBytes"] and row["raw"] == source["raw"]
-        assert row["free"] >= (33 if profile == "large" else 5) * 2**30
+        assert size(row["sourceBytes"]) == source["sourceBytes"] and row["raw"] == source["raw"]
+        assert size(row["free"]) >= (33 if profile == "large" else 5) * 2**30
+        if profile == "large":
+            assert not {"reclaimBefore", "reclaimEvents", "reclaimBytes"}.intersection(row)
         assert [s["stage"] for s in row["events"]] == names
         stages = {item["stage"]: item for item in row["events"]}
-        assert all(math.isfinite(s["seconds"]) and s["seconds"] > 0 for s in stages.values())
+        assert all(number(s["seconds"]) > 0 for s in stages.values())
+        assert all(number(t) > 0 for t in row["seconds"].values())
         assert row["seconds"] == {
             name: stage["seconds"] for name, stage in stages.items() if name != "designLimit"
         }
-        assert row["withinTarget"] == (
+        assert row["withinTarget"] is (
             max(row["seconds"].values()) <= (540 if profile == "large" else 110)
         )
-        assert row["processHighWater"] > 0 and row["cpuSeconds"] > 0
+        assert size(row["processHighWater"]) and number(row["cpuSeconds"]) > 0
+        size(row["steady"])
         peak = row["peak"]
-        assert 0 < peak["worker"] <= peak["rss"]
-        assert 0 < peak["spill"] <= peak["scratch"] <= peak["total"]
+        assert size(peak["worker"]) <= size(peak["rss"])
+        assert size(peak["spill"]) <= size(peak["scratch"]) <= size(peak["total"])
         assert stages["designLimit"]["code"] == "DESIGN_LIMIT"
         ref = "spill-large.json" if row["profile"] == "large" else "spill.json"
         for name, expect in json.loads((root / ref).read_text()).items():
-            assert all(stages[name][k] == v for k, v in expect.items())
-        assert row["clean"] and row["peak"]["spill"] > 0
+            assert all(
+                type(stages[name][k]) is type(v) and stages[name][k] == v for k, v in expect.items()
+            )
+        assert row["clean"] is True
         combined.append(dict(row, core=stages["sort"]["typed"], source=row["raw"]))
     result = summarize("D", combined)
     policy = pressure(records)

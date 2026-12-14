@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,22 +48,10 @@ def run(cmd, env):
     return subprocess.run(cmd, env=env, text=True, stdout=subprocess.PIPE, timeout=3400, check=False)
 
 
-def container(tag, reclaim):
-    assert sys.platform == "linux" and re.fullmatch(
-        r"lite-compute-dev:[A-Za-z0-9][A-Za-z0-9_.-]{0,90}", tag
-    )
-    base = Path(os.environ["LC_DISPOSABLE_STORAGE"]).resolve(strict=True)
-    marker = base / "synthetic-only"
-    assert base.name == "lite-compute-dev" and marker.is_file() and not marker.is_symlink()
-    assert not any(c in str(base) + str(root) for c in ",\n\r")
-    # Use only a local image. Resolve the tag once per trial and launch by ID.
-    image = subprocess.check_output(
-        [*docker, "image", "inspect", "-f", "{{.Id}}", tag], text=True, timeout=30
-    ).strip()
-    assert re.fullmatch("sha256:[a-f0-9]{64}", image)
-    evidence = dict(image=image[7:])
-    name = "lite-compute-dev-spill-" + secrets.token_hex(6)
-    cmd = [
+def docker_command(name, large):
+    cpus = 4 if large else 2
+    memory = "8g" if large else "1g"
+    return [
         *docker,
         "run",
         "--rm",
@@ -71,10 +60,10 @@ def container(tag, reclaim):
         name,
         "--network=none",
         "--user=65532:65532",
-        "--cpus=2",
+        f"--cpus={cpus}",
         "--pids-limit=96",
-        "--memory=1g",
-        "--memory-swap=1g",
+        f"--memory={memory}",
+        f"--memory-swap={memory}",
         "--cgroupns=private",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
@@ -83,7 +72,32 @@ def container(tag, reclaim):
         "LC_SPILL_CGROUP=1",
         "-e",
         "LC_SPILL_SERIES=1",
+        "-e",
+        f"LC_LARGE_DRILL={int(large)}",
     ]
+
+
+def container(tag, reclaim, large):
+    assert sys.platform == "linux" and re.fullmatch(
+        r"lite-compute-dev:[A-Za-z0-9][A-Za-z0-9_.-]{0,90}", tag
+    )
+    base = Path(os.environ["LC_DISPOSABLE_STORAGE"]).resolve(strict=True)
+    marker = base / "synthetic-only"
+    assert base.name == "lite-compute-dev" and marker.is_file() and not marker.is_symlink()
+    assert not any(c in str(base) + str(root) for c in ",\n\r")
+    assert not (reclaim and large)
+    assert len(Path("/proc/swaps").read_text().splitlines()) == 1
+    assert shutil.disk_usage(base).free >= (33 if large else 5) * 2**30
+    cpus = 4 if large else 2
+    assert len(os.sched_getaffinity(0)) >= cpus
+    # Use only a local image. Resolve the tag once per trial and launch by ID.
+    image = subprocess.check_output(
+        [*docker, "image", "inspect", "-f", "{{.Id}}", tag], text=True, timeout=30
+    ).strip()
+    assert re.fullmatch("sha256:[a-f0-9]{64}", image)
+    evidence = dict(image=image[7:])
+    name = "lite-compute-dev-spill-" + secrets.token_hex(6)
+    cmd = docker_command(name, large)
     if reclaim:
         evidence.update(reclaimBytes=896 * 2**20, reclaimBefore=parent())
         cmd.append("--cgroup-parent=/" + group.name)
@@ -115,8 +129,7 @@ def container(tag, reclaim):
 def measure(args, i):
     evidence = dict(instruments=instruments(), trial=i, warmup=i == 0)
     if args.target.startswith("lite-compute-dev:"):
-        assert not args.large
-        proc, observed = container(args.target, args.reclaim)
+        proc, observed = container(args.target, args.reclaim, args.large)
         evidence.update(observed)
     else:
         assert not args.reclaim
@@ -141,13 +154,15 @@ def main():
         raise SystemExit("Assertions must be enabled")
     cli = argparse.ArgumentParser()
     cli.add_argument("target", help="Revision-stamped executable or local lite-compute-dev:image")
-    cli.add_argument("--large", action="store_true", help="Run three native 10-million-row trials")
+    cli.add_argument("--large", action="store_true", help="Use 10 million rows and 40 columns")
     cli.add_argument("--reclaim", action="store_true", help="Use the preconfigured Docker pressure group")
     cli.add_argument(
         "--smoke", action="store_true", help="Run only the first trial, without a series verdict"
     )
     args = cli.parse_args()
-    sequence = range(1, 4) if args.large else range(31)
+    if args.large and args.reclaim:
+        cli.error("--reclaim applies only to the laptop Docker study")
+    sequence = range(31)
     records = [measure(args, i) for i in (sequence[:1] if args.smoke else sequence)]
     if not args.smoke:
         assert not spill(records)["exceeded"]

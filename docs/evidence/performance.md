@@ -24,8 +24,9 @@ Run from the repository root with Python 3.12 or newer. A missing observation,
 inconsistent digest or excessive measurement fails the check. A cold series
 has 20 launches. Timed groups have one recorded warm-up and 30 new libraries.
 The summary excludes warm-ups from timing and includes them in resource maxima.
-P95 uses sorted position ⌈0.95 n⌉. The three individual large drills are
-reported separately. Use the [failed observation check](#measured-worker-limits)
+P95 uses sorted position ⌈0.95 n⌉. The two historical large series each
+contain three drills. The checker recognizes only those exact records
+as `historicalDrill` and excludes them from new timing evidence. Use the [failed observation check](#measured-worker-limits)
 to verify the rejection of a retained over-budget series.
 
 ```sh
@@ -101,6 +102,11 @@ a new process and library per trial. Redirect output to a **new** file
 in private test storage. Recompute the report there. An interruption
 or an incomplete warm-up cannot produce a passing report. With `--smoke`
 the runner stops after one trial and makes no series assessment.
+Allow 31 fresh libraries in succession, even for `--large`. A single
+late stage, scratch above the profile cap or a process high-water mark
+above the application budget fails the series. Each large source is
+about 5.2 GB. Budget for repeated writes during generation, upload,
+validation and sorting. Check free space and system load first.
 
 ```sh
 python3 -B tests/performance/spill_series.py "$exe" > "$work/native.jsonl"
@@ -118,9 +124,20 @@ directory per trial writable by UID 65532. Only that directory and
 the read-only test inputs are mounted. The container gets two CPUs,
 a 1 GiB maximum, its own cgroup namespace and no network.
 
+For `--large` provide at least 33 GiB free per trial and a dedicated
+four-core x86-64 machine with 16 GiB of RAM and local SSD. Docker limits
+the container to four CPUs and 8 GiB. The test reads the CPU quota,
+period, allowed CPU count and memory limit from the private namespace.
+The data generator and client share the container allowance. Do not
+combine `--large` with `--reclaim`. The laptop pressure threshold
+applies only to its one-GiB study. A successful native run cannot
+establish Linux containment or workstation performance.
+
 ```sh
 python3 -B tests/performance/spill_series.py lite-compute-dev:local > "$work/maximum.jsonl"
 python3 -B tests/performance/report.py "$work/maximum.jsonl"
+python3 -B tests/performance/spill_series.py lite-compute-dev:local --large > "$work/workstation.jsonl"
+python3 -B tests/performance/report.py "$work/workstation.jsonl"
 ```
 
 To reproduce the [earlier reclaim test](#spill-with-earlier-reclaim)
