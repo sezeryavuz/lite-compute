@@ -852,3 +852,31 @@ intervention.
 python3 -B tests/performance/admin.py --same-methods "$old" "$new"
 python3 -IB tests/maintenance/evidence.py
 ```
+
+## Recovering earlier regression studies
+
+The [administration trial](admin-796909d.json) moved a format 1 library
+from `559e6dc` to `796909d` and restored it to the earlier service.
+The [test](../../tests/performance/admin.py) ran from `3a5bcb2` on a
+16 GiB M1 Pro, with other tests active. Eight 128 MiB synthetic uploads
+and the three example studies used the laptop profile. The separate
+read of every object and the catalogue verified 1,097,668,064 bytes.
+The snapshot occupied 1,097,728,000 bytes.
+
+| Interval | Elapsed seconds |
+| --- | ---: |
+| Prepare and check original sources | 37.358 |
+| Backup, verification and independent read through completion | 5.536 |
+| Migration alone | 6.643 |
+| Stop through update readiness, including backup | 13.513 |
+| Revert through earlier service readiness | 7.006 |
+| Full update and rollback with replay | 46.071 |
+
+The intervals overlap. CPU usage was 70.861 seconds. During preparation
+the sampled process tree reached 337,821,696 bytes of RSS. Scratch reached
+151,068,672 bytes and staging 134,217,728 bytes. The trial checked all
+eleven version identities and preserved a withdrawal made after backup.
+Both obsolete methods refused replay during the update. The test explicitly
+selected new versions for Assay and Factorial and checked their results.
+After rollback the earlier service reproduced all three original studies.
+Human review and operator time remain unmeasured.
