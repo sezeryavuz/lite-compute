@@ -142,9 +142,59 @@ def test(root):
     print("Compiler cache, interrupted unpack, input integrity and setup timing checks passed")
 
 
+def calculations(root):
+    # Substitute a process result. Neither a silent success nor a partial
+    # confirmation is a usable installation check.
+    program = root / "synthetic"
+    answer = b"Synthetic Welch check passed. Seven observations gave B minus A = 2 mg/L and df = 5.\n"
+    cmd = [program, "probe", "--numerics"]
+    output = io.StringIO()
+    with (
+        patch.dict(os.environ, {"LC_SETUP_TIMING": "1"}),
+        patch.object(install.subprocess, "run") as call,
+        contextlib.redirect_stdout(output),
+    ):
+        for status, body, error in [
+            (0, b"", b""),
+            (1, answer, b""),
+            (0, answer[:-1], b""),
+            (0, answer + b"unexpected", b""),
+            (0, answer, b"unexpected"),
+        ]:
+            call.return_value = subprocess.CompletedProcess(cmd, status, body, error)
+            try:
+                install.check_numerics(program)
+            except SystemExit as failure:
+                assert str(failure).startswith("Installation check failed.")
+                assert "unexpected" not in str(failure)
+            else:
+                raise AssertionError("Incomplete confirmation accepted")
+        for reason in (OSError(), subprocess.TimeoutExpired(cmd, 300)):
+            call.side_effect = reason
+            try:
+                install.check_numerics(program)
+            except SystemExit as failure:
+                assert str(failure).startswith("Installation check unavailable.")
+            else:
+                raise AssertionError("Absent numerical check accepted")
+        assert not output.getvalue()
+        call.side_effect = None
+        call.return_value = subprocess.CompletedProcess(cmd, 0, answer, b"")
+        install.check_numerics(program)
+        assert call.call_args.args == (cmd,)
+        assert call.call_args.kwargs["stdin"] == subprocess.DEVNULL
+    header, text = output.getvalue().splitlines()
+    assert header.startswith("Setup timing ")
+    event = json.loads(header.removeprefix("Setup timing "))
+    assert event["step"] == "probe" and type(event["nanoseconds"]) is int and event["nanoseconds"] > 0
+    assert text.encode() + b"\n" == answer
+    print("Numerical installation check requires complete confirmation. Seven refusals checked")
+
+
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory(prefix="lite-compute-dev-compiler-") as temp,
         patch.dict(os.environ, {"LC_OFFLINE": "1", "LC_SETUP_TIMING": ""}),
     ):
         test(Path(temp))
+        calculations(Path(temp))

@@ -15,7 +15,7 @@ tar -xzf "$root/litecompute-$target.tar.gz" -C "$tmp"
 test "$(go tool buildid "$tmp/litecompute/litecompute")" = "$target-$(git rev-parse HEAD)"
 cmp "$exe" "$tmp/litecompute/litecompute"
 python3 -IB tests/maintenance/package_inputs.py "build/$target"
-"$tmp/litecompute/litecompute" probe
+"$tmp/litecompute/litecompute" probe --numerics
 python3 -IB tests/maintenance/installed.py "$tmp/litecompute/litecompute"
 case "$target" in
     darwin-arm64) inventory=packaging/sqlite-darwin-arm64.txt ;;

@@ -111,6 +111,30 @@ def configure(target):
     run("go", "mod", "verify")
 
 
+def check_numerics(executable):
+    # A previous command line accepted unknown options silently. Require
+    # evidence the calculation ran, even after the process exits normally.
+    start = time.monotonic_ns()
+    expected = b"Synthetic Welch check passed. Seven observations gave B minus A = 2 mg/L and df = 5.\n"
+    try:
+        result = subprocess.run(
+            [executable, "probe", "--numerics"],
+            cwd=root,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=300,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        sys.exit("Installation check unavailable. Check permissions and temporary storage.")
+    if result.returncode or result.stderr or result.stdout != expected:
+        sys.exit(
+            "Installation check failed. Stop and inspect the build with litecompute probe --numerics."
+        )
+    timing("probe", start)
+    print(result.stdout.decode("ascii"), end="")
+
+
 def main():
     start = time.monotonic_ns()
     machine = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
@@ -126,7 +150,7 @@ def main():
         if tree(dest / "python") != expected[target]:
             sys.exit("Unexpected runtime tree. Preserve this build and use a clean checkout.")
     run("make", "build", "runtime", "notices")
-    run(dest / "litecompute", "probe")
+    check_numerics(dest / "litecompute")
     timing("installation", start)
     print("Verified local build:", target)
     print("Start a new library with", f"build/{target}/litecompute serve --init --data data")
