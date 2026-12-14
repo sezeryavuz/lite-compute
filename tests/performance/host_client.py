@@ -9,7 +9,8 @@ import time
 import uuid
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "contract"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / folder) for folder in ("contract", "science")]
+import factorial_tails
 import models
 import motion
 from client import Client, sha
@@ -100,7 +101,9 @@ def migrated(c, items):
                     assay_result(run)
                 assert revised["result"]["estimates"]["df"] == 5
             else:
-                assert revised["result"]["estimates"] == r["result"]["estimates"]
+                labels = factorial_tails.compare_upgrade(
+                    r["result"]["estimates"], revised["result"]["estimates"]
+                )
             assert c.get("/runs/" + r["id"]) == r
             fresh = replay(revised)
         else:
@@ -120,6 +123,10 @@ def migrated(c, items):
             # This fixture has an exact df of 5. Both agree with R to tolerance.
             assert r["result"]["estimates"]["df"] < 5
             expected.update({"core", "estimates", "summary"})
+        elif case == "C":
+            # The text for three unrepresentable probabilities is more precise.
+            # Their logarithms and every other field must be unchanged.
+            expected.update({"core", "estimates"})
         different = {k for k in before if before[k] != after[k]}
         assert expected == different, (case, expected, different)
         report = fresh["verification"]
@@ -133,6 +140,8 @@ def migrated(c, items):
         if replaced:
             evidence[case]["reviewedReplacement"] = True
             evidence[case]["differentHashes"] = sorted(different)
+            if case == "C":
+                evidence[case]["tailLabels"] = labels
     return evidence
 
 
@@ -178,6 +187,7 @@ def primary(c, historical=False):
     e = r["result"]["estimates"]
     assert r["result"]["counts"]["used"] == 120000
     close([x["estimate"] for x in e["coefficients"]] + [e["r2"]], [10, 2, -3, 13 / 14])
+    factorial_tails.compare_fit(e, historical=historical)
     record("C", v, r, start, fit)
     items["C"]["regression"] = regression["method"]
     return items

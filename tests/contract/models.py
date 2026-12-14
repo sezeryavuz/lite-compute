@@ -22,6 +22,7 @@ from domain import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "science"))
 import factorial_diagnostics
+import factorial_tails
 from independent import factorial
 
 schema = dict(
@@ -96,6 +97,7 @@ def factorial_study(c):
             original = v
             parent = v["id"]
             files = c.export(r)
+            factorial_tails.compare_fit(e)
             factorial_diagnostics.check(e, files[0]["diagnostics.jsonl"])
             for retired in (
                 "linear@1.0.0",

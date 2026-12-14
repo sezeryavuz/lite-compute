@@ -49,15 +49,19 @@ def host_trial(path, browser=False):
     return {key: value for row in rows for key, value in row.items() if key != "resources"}
 
 
-def check_replacements(replays):
+def check_replacements(replays, revision):
     assert set(replays) == {"A", "B", "C"}
-    if not replays["B"].get("reviewedReplacement"):
-        return
-    assert replays["C"]["reviewedReplacement"] is True
+    assert all(item["seconds"] > 0 for item in replays.values())
     assert not replays["A"].get("reviewedReplacement")
     assert replays["A"]["changedImplementations"] == []
     assert replays["B"]["changedImplementations"] == ["method", "parser", "transform"]
     assert replays["C"]["changedImplementations"] == ["method", "parser"]
+    if revision in {"27ba249", "67db522", "6acc320", "8a38690", "ebdd9ac", "53a901e"}:
+        assert "reviewedReplacement" not in replays["B"]
+        assert bool(replays["C"].get("reviewedReplacement")) == (revision == "53a901e")
+        return
+    assert replays["B"]["reviewedReplacement"] is True
+    assert replays["C"]["reviewedReplacement"] is True
     assert replays["B"]["differentHashes"] == [
         "core",
         "estimates",
@@ -67,7 +71,12 @@ def check_replacements(replays):
         "summary",
         "transform",
     ]
-    assert replays["C"]["differentHashes"] == ["method", "parser", "recipe"]
+    if revision == "965604e":
+        assert replays["C"]["differentHashes"] == ["method", "parser", "recipe"]
+        assert "tailLabels" not in replays["C"]
+        return
+    assert replays["C"]["tailLabels"] == 3
+    assert replays["C"]["differentHashes"] == ["core", "estimates", "method", "parser", "recipe"]
 
 
 def check_admin(directory):
@@ -85,9 +94,9 @@ def check_admin(directory):
         assert 0 < trial["seconds"]["backupAndChecks"] <= 600
         assert 0 < trial["seconds"]["updateAndRollback"] <= 1800
         assert set(trial["restoredReplays"]) == set("ABC")
-        if "migrated" in trial:
+        if revision != "a2c9c44":
             assert trial["migrated"] is True
-            check_replacements(trial["updatedReplays"])
+            check_replacements(trial["updatedReplays"], revision)
         observed.append(revision)
     assert observed
     return observed
@@ -117,8 +126,7 @@ def check_recovery(directory):
             assert set(s["studies"]) == set(s["replays"]) == {"A", "B", "C"}
             if before == "hosted-":
                 assert s["migration"]["applied"] and b["migration"]["applied"]
-                if "migrationReplays" in s:
-                    check_replacements(s["migrationReplays"])
+                check_replacements(s["migrationReplays"], revision)
             for step in ("browser", "replay"):
                 runs = b[step]["runs"]
                 assert b[step]["errors"] == [] and len(runs) == 3

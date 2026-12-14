@@ -73,6 +73,7 @@ def reference(name, parts):
     # server comparison code is available to this client.
     from domain import close, references
     from factorial_diagnostics import check, same
+    from factorial_tails import compare_fit
     from motion import vectors
 
     result = json.loads(parts["result.json"])
@@ -93,6 +94,7 @@ def reference(name, parts):
         else:
             assert name == "C"
             close([c["estimate"] for c in e["coefficients"]] + [e["r2"]], [10, 2, -3, 13 / 14])
+            compare_fit(e)
             check(e, data)
     return result
 
