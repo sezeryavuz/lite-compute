@@ -9130,7 +9130,7 @@
         "type": "object",
         "properties": {
           "method": {
-            "const": "kruskal@1.0.0"
+            "const": "kruskal@1.0.1"
           },
           "where": {
             "type": "array",
@@ -10854,6 +10854,7 @@
                   "hc3@1.0.1",
                   "hc3@1.0.2",
                   "hc3@1.0.3",
+                  "kruskal@1.0.0",
                   "linear@1.0.0",
                   "linear@1.0.1",
                   "linear@1.0.2",

@@ -33,7 +33,8 @@ def inspect_record(row, intervals):
     check_layers(row["updatedReplays"])
     for name in "ABC":
         observed += row["updatedReplays"][name]["seconds"]
-        first, last = [mac_layers(name, prior_lines=before) for before in (True, False)]
+        first = mac_layers(name, prior_lines=True)
+        last = mac_layers(name, prior_ranks=True)
         assert row["layers"][name] == [checksum(first), checksum(last)]
         restore = row["restoredReplays"][name]
         assert restore["fields"] == len(first) == len(last) == 27

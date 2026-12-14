@@ -35,6 +35,7 @@ case "$target" in
     linux-*) "build/$target/python/bin/python3" -I -B tests/maintenance/cgroups.py --worker ;;
 esac
 python3 tests/maintenance/apispec.py
+python3 -IB tests/science/rank_balance.py | cmp - testdata/rank-balance.json
 python3 -IB tests/science/study_bytes.py | cmp - testdata/study-bytes.json
 python3 -IB tests/science/range_grid.py
 python3 -IB tests/science/fitted_changes.py
@@ -44,6 +45,7 @@ OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 \
     "build/$target/python/bin/python3" -IB tests/science/extrema.py
 python3 tests/science/range_reference.py | cmp - tests/science/range.json
 python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-unequal.json
+"build/$target/python/bin/python3" -IB tests/science/check_ranks.py
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
 "build/$target/python/bin/python3" -IB tests/maintenance/row_streams.py
 python3 -IB tests/science/accumulator.py

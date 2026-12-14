@@ -48,7 +48,7 @@ def comparisons(c):
     assert s["ties"] == [6, 0]
     preview_error(c, v, "pearson", "UNIT", columns=["severity", "clock"])
     preview_error(c, v, "covariance", "UNIT", columns=["severity", "clock"])
-    r = c.fit(v, dict(method="kruskal@1.0.0", floatReview=True, **shared))
+    r = c.fit(v, dict(method="kruskal@1.0.1", floatReview=True, **shared))
     e = r["result"]["estimates"]
     close([e["statistic"], e["p"]], references["ordinalKW"])
     correction = 1 - sum(codes.count(k) ** 3 - codes.count(k) for k in levels) / (15**3 - 15)

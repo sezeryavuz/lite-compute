@@ -32,7 +32,7 @@ var catalogue = []descriptor{
 	{"yuen", "C5", "Yuen trimmed means", "response group contrast", "independent", "V", "At least ten per arm. The effect compares 20% trimmed means."},
 	{"mann_whitney", "C5", "Mann–Whitney U", "response group contrast", "independent", "V", "Distributional comparison. Small tied samples give estimates only."},
 	{"signed_rank", "C5", "Wilcoxon signed rank", "response group contrast symmetry precision", "paired", "V", "Confirm symmetric differences and review rounding precision."},
-	{"kruskal", "C5", "Kruskal–Wallis", "response group", "independent", "V/K", "At least three groups with five units each. Check shapes and ties."},
+	{"kruskal", "C5", "Kruskal–Wallis", "response group", "independent", "V/K", "At least three groups with five units each. Compare shapes and check for many tied ranks."},
 	{"chi_square", "C6", "Pearson chi-square", "response group", "independent", "S/K", "Mutually exclusive cells. Expected counts must reach five."},
 	{"fisher", "C6", "Fisher exact test", "response group event contrast fixedMargins", "independent", "S/K", "Fixed margins and 2 by 2 table. Conditional odds ratio, probability ordering."},
 	{"welch_anova", "C7", "Welch one-way ANOVA", "response group", "independent", "V/K", "Check independence, within-group spread and residual normality."},
@@ -58,7 +58,7 @@ func methodPatch(key string) int {
 		return 3
 	case "covariance", "paired", "welch", "student", "yuen":
 		return 2
-	case "profile", "describe", "dot", "mann_whitney", "signed_rank", "fisher":
+	case "profile", "describe", "dot", "mann_whitney", "signed_rank", "kruskal", "fisher":
 		return 1
 	default:
 		return 0

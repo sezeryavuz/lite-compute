@@ -33,7 +33,7 @@ contracts studies motion interface allocation validation lifetimes slow_upload u
     components damage consumer receipt_checks aggregate_grants access replay exchange_check runtime_identity stages private_replay canary overview
 
 contracts estimators matrix families comparisons secondary rare_events subnormal unit_scale centres \
-    nearly_affine affine_limits contrast_bounds ordinal models thresholds width math_checks \
+    nearly_affine affine_limits contrast_bounds ordinal rank_balance models thresholds width math_checks \
     translation regression_scale
 
 contracts distributions tails quantiles count_limits count_replay inversion wide_t tiny_t \

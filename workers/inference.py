@@ -546,16 +546,44 @@ def categorical(a, cells, groups, levels, out):
     return fisher_probability(out, m)
 
 
+def kruskal_ranks(groups):
+    """Return tie-corrected H using exact sums of centred doubled ranks."""
+    pooled = np.concatenate(groups)
+    n = len(pooled)
+    # |d| <= n - 1. Guard the integer reductions, including the dot product,
+    # independently of the configured vector limit. Group totals are widened
+    # to Python integers *before* squaring.
+    need(1 < n and n * (n - 1) ** 2 < 1 << 63, "NUMERICAL_FAILURE")
+    ranks = stats.rankdata(pooled, method="average", nan_policy="raise")
+    d = (2 * ranks - (n + 1)).astype(np.int64)
+    total = int(d @ d)
+    need(total > 0, "ALL_TIED")
+    between = Fraction()
+    start = 0
+    for group in groups:
+        end = start + len(group)
+        rank_sum = int(d[start:end].sum())
+        between += Fraction(rank_sum**2, len(group))
+        start = end
+    need(int(d.sum()) == 0 and 0 <= between <= total, "NUMERICAL_FAILURE")
+    untied = n * (n * n - 1)
+    need(3 * total <= untied, "NUMERICAL_FAILURE")
+    return float(between * (n - 1) / total), 3 * total / untied, 3 * total < untied
+
+
 def omnibus(a):
     labels, groups = a.groups()
     k = len(groups)
     ns = np.array(list(map(len, groups)))
     y = a.vector(a.y)
     need(2 <= k <= 20 and min(ns) >= 2, "GROUP_SIZE")
-    need(np.ptp(y) > 0, "ALL_TIED")
     if a.kind == "kruskal":
+        need(np.min(y) < np.max(y), "ALL_TIED")
         need(k >= 3 and min(ns) >= 5, "GROUP_SIZE")
-        h, p = stats.kruskal(*groups, nan_policy="raise")
+        h, correction, tied = kruskal_ranks(groups)
+        p = stats.chi2.sf(h, k - 1)
+        if tied:
+            a.warnings.append("TIED_RANK_APPROXIMATION")
         a.warnings.append("DISTRIBUTION_COMPARISON")
         logp = stats.chi2.logsf(h, k - 1)
         if not math.isfinite(logp) or logp < LOG_MIN_NORMAL:
@@ -568,13 +596,15 @@ def omnibus(a):
                 alternative="distributions differ",
                 df=k - 1,
                 unit="1",
-                tieCorrection=stats.tiecorrect(stats.rankdata(y)),
+                tieCorrection=correction,
+                calculation="Pooled midranks with tie correction and a chi-square approximation",
                 groups=dict(zip(labels, ns)),
                 null="same distributions",
             ),
             p,
             logp,
         )
+    need(np.ptp(y) > 0, "ALL_TIED")
     equal = a.kind in ("anova", "tukey")
     allpairs = a.kind in ("tukey", "games_howell")
     if a.kind == "games_howell":

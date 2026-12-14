@@ -23,7 +23,7 @@ Tie-free groups with up to 24 observations combined get an exact
 two-sided p-value. Otherwise each group needs 20 observations
 for a tie-corrected normal approximation without continuity correction.
 
-**Kruskal–Wallis** compares at least three groups with at least
+**Kruskal–Wallis** compares three to twenty groups with at least
 five observations each. The chi-square approximation uses k − 1
 degrees of freedom for k groups. Inspect the tie correction and
 the empirical distributions. Both procedures can be sensitive to
@@ -163,3 +163,43 @@ correction can magnify the error. Keep the previous receipt and review
 a new calculation before interpreting affected studies. The exact
 probability targets check numerical evaluation of a chi-square tail.
 They do not validate the approximation for rare events.
+
+### Centred midranks in kruskal@1.0.1
+
+Give every observation its pooled midrank r. Twice the distance
+from the pooled mean rank is the integer d = 2r − (N+1). Sum d
+within each group to get Dᵢ and let Q be the sum of d² over all
+observations. The tie-corrected statistic is
+
+`H = (N−1) × (Σ Dᵢ² / nᵢ) / Q`.
+
+The tie correction is `3Q / (N(N²−1))`. Midranks are integers or
+half-integers in the admitted range. The bound N(N−1)² on Q
+protects the signed 64-bit reductions. Square each Dᵢ after converting
+it to an arbitrary-precision integer. Sum the between-group terms as
+rationals and round once for H. If Q is zero, all values are tied and
+the test stops. There is no change to the minimum group sizes or to the
+approximation for the p-value. A tied sample carries a warning.
+
+The [independent partitions](../../tests/science/rank_partitions.py)
+cover all nonconstant binary allocations across groups of five, six
+and seven observations and additional examples up to twenty groups.
+They use uncentred rational sums and the multiplicities of tie blocks.
+The [comparison](../../tests/science/check_ranks.py) checks the original,
+reversed and sign-inverted ranks. It also exercises a million entries
+in the helper, outside the small service profile.
+
+To inspect the transition, build `57c1430` and the current version in
+separate clean directories with their own runtime. From the current
+checkout, run the following with the [browser test
+dependencies](../../CONTRIBUTING.md) installed. Use only synthetic
+libraries. The checks start their own loopback services.
+
+```sh
+python3 tests/contract/rank_balance.py "$CURRENT"
+python3 tests/contract/rank_balance_upgrade.py "$EARLIER" "$CURRENT"
+```
+
+The variables identify the two executables. The transition check
+preserves the receipt and original export, refuses a retired replay
+and requires explicit review before a new calculation.

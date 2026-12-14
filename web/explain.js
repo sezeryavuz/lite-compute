@@ -498,6 +498,7 @@ const warnings={
   CHECK_MONOTONICITY_AND_TIES:"Check whether the relationship is monotone. Review the tied ranks.",
   CHECK_RESIDUALS_ORDER_AND_INFLUENCE:"Review residuals in record order and inspect influential observations.",
   REVIEW_UNIT_AND_SCALE:"Check the unit and scale of extreme values before drawing conclusions.",
+  TIED_RANK_APPROXIMATION:"Some values share a rank. The p-value uses a chi-square approximation. If most values are tied, a large sample can still give unreliable evidence. Inspect the group distributions.",
   DISTRIBUTION_COMPARISON:"Interpret this rank comparison in terms of the distributions. A difference in medians requires additional shape assumptions.",
   BINARY_RESCALE:"The solver used powers of two to protect very small or large measurements. Results are in your original units. See the scale factors with the coefficients.",
   RAW_SCALING:"Large differences in scale can make the original coefficients sensitive to small changes.",

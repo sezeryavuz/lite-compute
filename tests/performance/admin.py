@@ -110,6 +110,7 @@ def unchanged(c, items, version, newer, original, binary):
 
 def changed(c, items, result):
     """For the Apple silicon test pair, bind both sets of results to the frozen layers."""
+    from admin_records import candidate as measured
     from study_identity import checksum, mac_layers
     from update_pair import check_layers
 
@@ -124,7 +125,8 @@ def changed(c, items, result):
             assert environment["build"] == result[("prior", "candidate")[i]]
             assert environment["binary"] == result["binaries"][i]
             hashes = run["result"]["hashes"]
-            assert hashes == mac_layers(case, prior_lines=i == 0)
+            legacy = i == 1 and result["candidate"] == measured
+            assert hashes == mac_layers(case, prior_lines=i == 0, prior_ranks=legacy)
             digests.append(checksum(hashes))
         recorded[case] = digests
 

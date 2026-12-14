@@ -43,6 +43,8 @@ function earlierReplayWarning(r){
   return "";
 }
 function retiredMethod(id){
+  if(id==="kruskal@1.0.0")return {replacement:"kruskal@1.0.1",
+    reason:"Retired calculation. Nearly balanced rank sums could hide a difference. Extensive ties could distort H and the p-value. Review a fresh calculation."};
   if(id==="profile@1.0.0")return {replacement:"profile@1.0.1",
     reason:"Retired calculation. Blank identifiers could count as distinct participants and mixed units could be combined. Check the sampling key and run a fresh profile."};
   if(id==="distribution@1.0.4")return {replacement:"distribution@1.0.5",

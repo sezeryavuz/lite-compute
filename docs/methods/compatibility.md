@@ -38,6 +38,16 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* For `kruskal@1.0.0` review [nearly balanced groups and extensive
+  ties](ranks.md#nearly-equal-rank-sums). `kruskal@1.0.1` computes the
+  statistic from centred pooled midranks. The older run remains
+  inspectable and exportable within its original rights. Replaying or
+  submitting the retired recipe stops. Confirm the sampling design
+  again before using the replacement. The analysis source digest is
+  `a9319c8a13c2b9792f9e73dbffa72351bff70f594cc9f3e18ebc1092fbaf2343`.
+  The reader and preparation digests stay the same. For other typed
+  procedures the method layer can differ even if the estimates match.
+
 * Review earlier [floating-point levels](population.md#which-zero-counts)
   on runs missing `numericLevels` or using an unrecognized rule. The
   `equal-zero@1` implementation counts both signs of numeric zero

@@ -19,6 +19,7 @@ REVISED = {
     "dot",
     "mann_whitney",
     "signed_rank",
+    "kruskal",
     "fisher",
 }
 

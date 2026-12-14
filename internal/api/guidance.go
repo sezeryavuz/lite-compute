@@ -31,7 +31,7 @@ var methodGuide = map[string]guidance{
 	"yuen":         {"How sensitive is a difference to the outer tails?", "Difference of 20% trimmed means in difference units.", "Independent groups with at least ten observations each. Inspect winsorized spread.", "contract/secondary.py contract/math_checks.py"},
 	"mann_whitney": {"How often does a first-group value exceed a second-group value?", "Dimensionless probability with half credit for ties.", "Exact through 24 observations without ties. Otherwise the large-sample test requires 20 per arm. Smaller cases report the estimate alone.", "contract/ordinal.py contract/comparisons.py"},
 	"signed_rank":  {"Are paired differences distributed symmetrically around zero?", "Dimensionless rank-biserial effect. Round differences in the recorded unit.", "Exact through 20 pairs without ties or zeros. Otherwise at least 20 nonzero pairs for the approximation. Zero differences are counted and omitted.", "contract/ordinal.py contract/comparisons.py"},
-	"kruskal":      {"Do three or more groups have the same distribution?", "Dimensionless rank statistic and tie correction.", "Five or more units per group with some variation in the combined ranks.", "contract/ordinal.py contract/comparisons.py"},
+	"kruskal":      {"Do three or more groups have the same distribution?", "Dimensionless rank statistic and tie correction.", "Five or more units per group with some variation in the combined ranks. Extensive ties can make the chi-square approximation unreliable.", "contract/ordinal.py contract/comparisons.py contract/rank_balance.py"},
 	"chi_square":   {"Are two categorical attributes associated?", "Cell counts with dimensionless departures and Cramér’s V.", "Independent integer counts in mutually exclusive cells. All expected counts at least five and no empty margins.", "contract/secondary.py contract/populations.py"},
 	"fisher":       {"How do the event odds differ with margins fixed?", "Conditional event odds ratio for the first group relative to the second.", "Two groups and two levels with positive margins. A boundary odds ratio can be zero or infinite.", "contract/secondary.py science/conditional.py"},
 	"welch_anova":  {"Do independent group means differ with unequal variances?", "Group means use the response unit. F is dimensionless.", "At least two groups with two or more observations and positive variance in each.", "contract/comparisons.py"},
@@ -134,6 +134,9 @@ func (d descriptor) guidance(l Limits) Map {
 	case "C4", "C5", "C7":
 		if slices.Contains([]string{"kruskal", "signed_rank", "mann_whitney"}, d.key) {
 			warnings = append(warnings, "DISTRIBUTION_COMPARISON")
+			if d.key == "kruskal" {
+				warnings = append(warnings, "TIED_RANK_APPROXIMATION")
+			}
 		} else {
 			warnings = append(warnings, "CHECK_INDEPENDENCE_NORMALITY_INFLUENCE", "REVIEW_UNIT_AND_SCALE")
 		}
