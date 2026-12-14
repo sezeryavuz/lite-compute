@@ -21,6 +21,53 @@ from service_meter import period
 from study_identity import mac_layers
 from update_pair import check_layers
 
+# The historical inventory covers older files with no numerical payload.
+# Pin the later captures separately from the independent answers.
+captures = {
+    ("d0c93c527de9ea90d5c073462efa43cab2d60363", "mac"): (
+        "darwin-arm64",
+        "5278959a32f1a8ce2227042c29a9fc0c0f8b77710890e50d9079d09482954533",
+        "3ba0a4b995316642743e095f5eaa0e588e91a23efa9f480b6c92981edfd5d1ce",
+        "43251cbfbbcf264aa5fc6a8155ce177ef5723322b9ed588b904918d27701058f",
+    ),
+}
+
+
+def check_captures(path, *, full):
+    from journey_integrity import digest, sources
+    from report import report
+
+    known = set()
+    for (revision, host), (target, binary, instruments, expected) in captures.items():
+        assert re.fullmatch("[0-9a-f]{40}", revision)
+        file = path / f"run-{host}-{revision[:7]}.jsonl"
+        known.add(file)
+        assert hashlib.sha256(file.read_bytes()).hexdigest() == expected
+        results = list(report(file))
+        assert len(results) == 6
+        for row in results:
+            assert row["revision"] == revision and row["target"] == target
+            assert row["binary"] == binary and row["instruments"] == instruments
+            assert not row["exceeded"] and row["trials"] == 30 and row["errors"] == 0
+        if full:
+            # Read the named objects as bytes. Do not execute historical code.
+            files = {}
+            for name in sources:
+                data = subprocess.check_output(["git", "cat-file", "blob", revision + ":" + name])
+                files[name] = hashlib.sha256(data).hexdigest()
+            assert digest(files) == instruments
+    found = set()
+    for file in path.glob("run-*.jsonl"):
+        with file.open("rb") as src:
+            if "binary" in json.loads(src.readline()):
+                found.add(file)
+    assert known == found
+    print(
+        len(found),
+        "numerical series checked. Historical measurement sources:",
+        "verified" if full else "unavailable in shallow clone",
+    )
+
 
 def register(data):
     records = {}
@@ -639,7 +686,9 @@ if __name__ == "__main__":
         except AssertionError:
             continue
         raise AssertionError("Ambiguous result accepted")
-    if subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false":
+    full = subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false"
+    check_captures(Path("docs/evidence"), full=full)
+    if full:
         commits = subprocess.check_output(["git", "rev-list", "HEAD"]).decode().splitlines()
         assert set(transfers.values()) | hosts <= set(commits)
         for revision in {rev for rev, _ in (*rows.values(), *current.values())}:
