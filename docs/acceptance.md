@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Disconnected studies with the diagnostic reader | 8a89290 | passed | [First Linux arm64 image](evidence/disconnected.md#repeat-with-the-diagnostic-reader). 63 REST and study scripts, 23 estimator scripts and 11 distribution scripts passed in 2,393 wall seconds. No external route. The decimal display case was added later. |
 | Typed records and small increments | 264aa4b | passed | 14 focused contracts on macOS arm64, including `unit_labels_browser`, `prepare_browser`, `formats`, `ancestry`, `stages` and `exchange_check`. Typed digests matched across five formats. Six fixed-point cases per scale, a signed edit in the last place and 120,007 diagnostic rows checked. |
 | Restore after the display correction | 264aa4b | passed | [Upgrade test](../tests/contract/decimal_upgrade.py) from 633e847, 21,996,560 verified bytes. Five retained studies, controlled withdrawal after backup, unchanged results and exact repeat. Three historical read failures reproduced before update and after rollback. |
 | Scale enforcement on earlier worker replies | 264aa4b | failed | The earlier coordinator accepted 84 inconsistent synthetic values in record replies and six in change reports. Reproduced with `TestRecordScale` and `TestChangeScale` from d2477d5. |

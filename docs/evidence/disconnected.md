@@ -1492,6 +1492,28 @@ The longest script, `small_shapes`, took 187 s. The checks used
 independent numerical fixtures and included failure paths. They do
 not clear [withheld methods](../methods/discrepancies.md).
 
+### Repeat with the diagnostic reader
+
+At `8a8929075b0b022dc390ef0e37a1f3bcb488c44c` we ran the
+same three groups using the [first new image](rebuild.md#offline-builds-with-diagnostic-pages).
+Each script again had its own container limited to one CPU and 1 GiB.
+The guest had only loopback, an empty routing table and no swap.
+Each launch reported the same lack of separate swap control.
+
+| Group | Passed | Failed | Skipped | Wall seconds |
+| --- | ---: | ---: | ---: | ---: |
+| REST and scientific studies | 63 | 0 | 0 | 767 |
+| Estimators | 23 | 0 | 0 | 1,059 |
+| Distributions | 11 | 0 | 0 | 567 |
+
+All 97 scripts completed in 2,393 s, including startup and shutdown.
+Individual times ranged from 1 s for `differences` to 174 s for
+`small_shapes` at whole-second resolution. We checked the ordered
+list, exit statuses, start and finish records and error output against
+the dispatcher. These runs precede the [decimal display change](../methods/interpretation.md#check-a-small-decimal-after-import).
+The `formats` script at this revision checked the imported sample
+and typed digest. The later regression also reads each saved page.
+
 ### Repeat one script
 
 Use a clean copy of the tested revision. Follow the
