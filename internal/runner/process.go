@@ -171,6 +171,7 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 	var targets blasTrace
 	if q.Action == "stats" && !isExact && runtime.GOOS == "linux" {
 		cmd.Env = append(cmd.Env, "OPENBLAS_VERBOSE=2")
+		targets.arch = runtime.GOARCH
 		cmd.Stderr = &targets
 	}
 	cmd.Stdin = bytes.NewReader(Canon(q))

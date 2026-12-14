@@ -17,6 +17,7 @@ func TestBLASObservation(t *testing.T) {
 		want []string
 	}{
 		{a + a, []string{"Haswell", "Haswell"}},
+		{a + "Core: NeoverseN1\n", nil},
 		{b + a, []string{"SkylakeX", "Haswell"}},
 		{"Core: neoversen1\nCore: NEOVERSEN1\n", []string{"NeoverseN1", "NeoverseN1"}},
 		{"", nil}, {a, nil}, {a + b + a, nil}, {a + b + "detail", nil}, {a + unknown, nil}, {unknown + a, nil},
@@ -26,7 +27,10 @@ func TestBLASObservation(t *testing.T) {
 		{strings.Repeat("x", 96) + b + a, nil},
 	} {
 		for i := 0; i <= len(tc.data); i++ {
-			var tr blasTrace
+			tr := blasTrace{arch: "amd64"}
+			if strings.Contains(tc.data, "NEOVERSEN1") {
+				tr.arch = "arm64"
+			}
 			for _, chunk := range []string{tc.data[:i], tc.data[i:]} {
 				n, err := tr.Write([]byte(chunk))
 				if n != len(chunk) || err != nil {

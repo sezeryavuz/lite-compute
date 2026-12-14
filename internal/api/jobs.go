@@ -334,7 +334,7 @@ func (q *queue) execute(t *task) {
 		return
 	}
 	h := o.Result.Hashes
-	env := g.environment(s.env, j.Reference != nil)
+	env := observedEnvironment(g.environment(s.env, j.Reference != nil), o.BLASTargets)
 	g.fingerprint(h, j.Recipe, env)
 	h["counts"] = Digest(o.Result.Counts)
 	h["diagnostics"] = detail.SHA

@@ -71,6 +71,9 @@ func (g graph) validRun(r Run) bool {
 			return false
 		}
 	}
+	if !validTargets(r.Environment, g[len(g)-1].Table.Schema.Format) {
+		return false
+	}
 	expected := map[string]string{
 		"counts": Digest(r.Result.Counts), "diagnostics": r.Detail.SHA, "estimates": Digest(r.Result.Estimates),
 		"exclusions": Digest(r.Result.Exclusions), "warnings": Digest(r.Result.Warnings), "summary": Digest(summaryEstimates(r)),

@@ -1,27 +1,38 @@
 // SPDX-License-Identifier: Apache-2.0
 package runner
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // The two libraries in the locked Linux wheels can dispatch to different
 // kernels. CPU feature flags cannot establish either choice. Retain only
 // constants from this list, in observation order, without guessing which
 // library emitted a given line.
-var blasNames = [...]string{
+var x86Names = [...]string{
 	"Haswell", "Katmai", "Cooperlake", "SkylakeX", "SapphireRapids", "Zen",
-	"Nehalem", "Sandybridge", "Prescott", "Barcelona", "ARMV8", "NeoverseN1",
+	"Nehalem", "Sandybridge", "Prescott", "Barcelona",
+}
+var armNames = [...]string{
+	"ARMV8", "NeoverseN1",
 	"NeoverseV1", "NeoverseV2", "CortexA57", "CortexA72", "CortexA76",
 	"ThunderX2T99",
 }
 
-// BLASName checks the canonical spelling retained in the execution record.
-func BLASName(name string) bool {
-	for _, known := range blasNames {
-		if name == known {
-			return true
-		}
+func blasNames(arch string) []string {
+	switch arch {
+	case "arm64":
+		return armNames[:]
+	case "amd64":
+		return x86Names[:]
 	}
-	return false
+	return nil
+}
+
+// BLASName checks both the canonical spelling and the processor family.
+func BLASName(name, arch string) bool {
+	return slices.Contains(blasNames(arch), name)
 }
 
 type blasTrace struct {
@@ -29,6 +40,7 @@ type blasTrace struct {
 	used      int
 	seen      int
 	labels    [2]string
+	arch      string
 	discarded bool
 }
 
@@ -52,7 +64,7 @@ func (b *blasTrace) Write(data []byte) (int, error) {
 		clear(b.line[:])
 		b.used = 0
 		if ok {
-			for _, known := range blasNames {
+			for _, known := range blasNames(b.arch) {
 				if strings.EqualFold(known, name) {
 					b.labels[b.seen] = known
 					break

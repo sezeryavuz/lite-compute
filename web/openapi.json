@@ -10787,6 +10787,16 @@
           },
           "environmentChanged": {
             "type": "boolean"
+          },
+          "environmentDigests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Digest"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true,
+            "description": "SHA-256 of each canonical environment in reference and replay order. Available for new verifications when the environments differ."
           }
         },
         "additionalProperties": true,
@@ -10822,8 +10832,7 @@
             "minimum": 0
           },
           "environment": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/components/schemas/ExecutionEnvironment"
           },
           "result": {
             "$ref": "#/components/schemas/Result"
@@ -11221,6 +11230,22 @@
           },
           "rowChanges": {
             "$ref": "#/components/schemas/ChangeReport"
+          },
+          "blasTargets": {
+            "type": "array",
+            "description": "Reference and current target lists. Null denotes a run without the observer.",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BLASTargets"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
           }
         },
         "additionalProperties": true,
@@ -11470,8 +11495,7 @@
             "$ref": "#/components/schemas/BundlePlan"
           },
           "environment": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/components/schemas/ExecutionEnvironment"
           },
           "reference": {
             "$ref": "#/components/schemas/Reference"
@@ -11504,7 +11528,12 @@
             "minimum": 0
           },
           "environmentChanged": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "A known installation setting differs. The final verification compares the complete execution environment."
+          },
+          "blasPending": {
+            "type": "boolean",
+            "description": "Linux will check library targets in the numerical worker during execution."
           }
         },
         "additionalProperties": false,
@@ -11527,7 +11556,8 @@
             "$ref": "#/components/schemas/Recipe"
           },
           "environmentChanged": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "A known installation setting differs. The final verification compares the complete execution environment."
           },
           "originalBytes": {
             "type": "integer",
@@ -11535,6 +11565,10 @@
           },
           "referenceRun": {
             "$ref": "#/components/schemas/Identifier"
+          },
+          "blasPending": {
+            "type": "boolean",
+            "description": "Linux will check library targets in the numerical worker during execution."
           }
         },
         "additionalProperties": false,
@@ -13027,6 +13061,86 @@
         ],
         "additionalProperties": false,
         "description": "Bound to the diagnostic file digest. Peak residual is selected by magnitude with sign retained. Cook rows counts defined distances. The peak is null if none are defined."
+      },
+      "BLASTargets": {
+        "type": "array",
+        "description": "Two recognized OpenBLAS names for the reported architecture in observation order. An empty array means the Linux worker supplied no complete recognized pair.",
+        "x-litecompute-targets": {
+          "amd64": [
+            "Barcelona",
+            "Cooperlake",
+            "Haswell",
+            "Katmai",
+            "Nehalem",
+            "Prescott",
+            "Sandybridge",
+            "SapphireRapids",
+            "SkylakeX",
+            "Zen"
+          ],
+          "arm64": [
+            "ARMV8",
+            "CortexA57",
+            "CortexA72",
+            "CortexA76",
+            "NeoverseN1",
+            "NeoverseV1",
+            "NeoverseV2",
+            "ThunderX2T99"
+          ]
+        },
+        "items": {
+          "type": "string",
+          "enum": [
+            "ARMV8",
+            "Barcelona",
+            "Cooperlake",
+            "CortexA57",
+            "CortexA72",
+            "CortexA76",
+            "Haswell",
+            "Katmai",
+            "Nehalem",
+            "NeoverseN1",
+            "NeoverseV1",
+            "NeoverseV2",
+            "Prescott",
+            "Sandybridge",
+            "SapphireRapids",
+            "SkylakeX",
+            "ThunderX2T99",
+            "Zen"
+          ]
+        },
+        "anyOf": [
+          {
+            "maxItems": 0
+          },
+          {
+            "minItems": 2,
+            "maxItems": 2
+          }
+        ],
+        "examples": [
+          [],
+          [
+            "Haswell",
+            "Haswell"
+          ],
+          [
+            "NeoverseN1",
+            "NeoverseN1"
+          ]
+        ]
+      },
+      "ExecutionEnvironment": {
+        "type": "object",
+        "properties": {
+          "blasTargets": {
+            "$ref": "#/components/schemas/BLASTargets"
+          }
+        },
+        "additionalProperties": true
       }
     }
   }

@@ -94,7 +94,18 @@ def configuration(environment):
     features = ("asimd", "sve", "avx2", "avx512f", "fma")
     flags = runtime["cpu"]
     assert set(flags) == set(features) and all(type(flags[f]) is bool for f in features)
-    return dict(target="-".join(target), blas=allowed[target], enabled=[f for f in features if flags[f]])
+    record = dict(
+        target="-".join(target), blas=allowed[target], enabled=[f for f in features if flags[f]]
+    )
+    if "blasTargets" in environment:
+        contract = json.loads((root.parents[1] / "web/openapi.json").read_bytes())
+        family = contract["components"]["schemas"]["BLASTargets"]["x-litecompute-targets"]
+        names = set(family[target[1]])
+        labels = environment["blasTargets"]
+        assert target[0] == "linux" and type(labels) is list and len(labels) in (0, 2)
+        assert all(type(label) is str and label in names for label in labels)
+        record["blasTargets"] = labels
+    return record
 
 
 def observed_bits(name, estimates, paths):

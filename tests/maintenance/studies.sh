@@ -30,7 +30,7 @@ contracts studies motion interface allocation validation lifetimes slow_upload u
     interpretation binary_edges quantities temperature reductions transform unit_labels trees budget changes \
     ancestry providers provider_settings provider_access provider_late provider_quarantine domain \
     populations design_rules membership recovery pressure activity reduced_limits retention_policy \
-    components damage consumer receipt_checks aggregate_grants access replay exchange_check stages private_replay canary overview
+    components damage consumer receipt_checks aggregate_grants access replay exchange_check runtime_identity stages private_replay canary overview
 
 contracts estimators matrix families comparisons secondary rare_events subnormal unit_scale centres \
     nearly_affine affine_limits contrast_bounds ordinal models thresholds width math_checks \

@@ -27,6 +27,25 @@ def check_observations():
         },
     }
     assert configuration(target) == dict(target="linux-amd64", blas="OpenBLAS", enabled=["avx2", "fma"])
+    for pair in ([], ["Haswell", "Haswell"], ["SkylakeX", "Zen"]):
+        assert configuration(dict(target, blasTargets=pair)) == dict(
+            configuration(target), blasTargets=pair
+        )
+    for bad in (
+        None,
+        "Haswell",
+        ["synthetic-canary"] * 2,
+        ["Haswell"],
+        ["Zen"] * 3,
+        ["Haswell", "ARMV8"],
+        ["CortexA72"] * 2,
+        [False, "Haswell"],
+    ):
+        try:
+            configuration(dict(target, blasTargets=bad))
+        except AssertionError:
+            continue
+        raise AssertionError("Invalid library observations")
     path = "estimates/coefficients/1/interval/0"
     data = dict(coefficients=[{}, dict(interval=[-0.0, 2.0])])
     assert observed_bits("C", data, [path]) == {path: "8000000000000000"}

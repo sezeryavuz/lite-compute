@@ -86,8 +86,12 @@ func changes(a, b map[string]string, env bool) []string {
 	return result
 }
 func verify(ref Reference, r Run, diagnostics Map) Map {
-	changed := changes(ref.Hashes, r.Result.Hashes, ref.Environment != Digest(r.Environment))
-	report := Map{"state": "exact match", "first": "", "differences": changed, "cache": false, "environmentChanged": ref.Environment != Digest(r.Environment)}
+	current := Digest(r.Environment)
+	changed := changes(ref.Hashes, r.Result.Hashes, ref.Environment != current)
+	report := Map{"state": "exact match", "first": "", "differences": changed, "cache": false, "environmentChanged": ref.Environment != current}
+	if ref.Environment != current {
+		report["environmentDigests"] = []string{ref.Environment, current}
+	}
 	if len(changed) == 0 {
 		return report
 	}
@@ -189,6 +193,9 @@ func (s *Service) compare(c *call) answer {
 		"warnings": [][]string{a.Result.Warnings, b.Result.Warnings},
 		"recipes":  []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
+	if a.Environment["blasTargets"] != nil || b.Environment["blasTargets"] != nil {
+		response["blasTargets"] = []any{a.Environment["blasTargets"], b.Environment["blasTargets"]}
+	}
 	if g[len(g)-1]["reviewUnits"] == true || h[len(h)-1]["reviewUnits"] == true {
 		response["reviewUnits"] = true
 	}

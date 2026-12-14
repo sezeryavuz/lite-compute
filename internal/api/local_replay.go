@@ -51,7 +51,7 @@ func (s *Service) localReplay(c *call) answer {
 	tag := s.ticket(c, []any{"local", r.ID, v.ID, ref, s.env})
 	if strings.HasSuffix(c.r.URL.Path, "/preview") {
 		c.tag(tag)
-		return ok(Map{"referenceRun": r.ID, "version": v.ID, "recipe": r.Recipe, "cache": false, "originalBytes": bytes, "environmentChanged": ref.Environment != Digest(s.env)})
+		return ok(reviewEnvironment(g.environment(s.env, true), r.Environment, v.Table.Schema.Format, Map{"referenceRun": r.ID, "version": v.ID, "recipe": r.Recipe, "cache": false, "originalBytes": bytes}))
 	}
 	if !c.match(tag) {
 		return stale()

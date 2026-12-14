@@ -57,6 +57,9 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 	if fault := g.checkLabels(); fault != nil {
 		return m, nil, fault
 	}
+	if !validTargets(r.Environment, g[len(g)-1].Table.Schema.Format) {
+		return m, nil, Fail("CORRUPT", "Stored numerical environment differs.")
+	}
 	if mode == "receipt" {
 		add("result.json", receipt(r))
 		return m, parts, nil
@@ -315,7 +318,8 @@ func (s *Service) inspect(x Replay) answer {
 			}
 		}
 	}
-	if slices.Contains(referenced[:len(referenced)-1], false) {
+	format := g[len(g)-1].Table.Schema.Format
+	if !validTargets(x.Environment, format) || slices.Contains(referenced[:len(referenced)-1], false) {
 		return corrupt
 	}
 	fingerprints := map[string]string{}
@@ -361,7 +365,7 @@ func (s *Service) inspect(x Replay) answer {
 	if !s.installed(x.Plan.Recipe, g[len(g)-1].Table.Schema.Format) {
 		return fail(422, "BLOCKED", "A required method version is unavailable.")
 	}
-	return ok(Map{"originalBytes": size, "sources": len(x.Plan.Sources), "environmentChanged": Digest(s.env) != ref.Environment})
+	return ok(reviewEnvironment(s.env, x.Environment, format, Map{"originalBytes": size, "sources": len(x.Plan.Sources)}))
 }
 
 func (s *Service) replay(c *call) answer {
@@ -416,7 +420,7 @@ func (s *Service) replay(c *call) answer {
 	tag := s.ticket(c, x)
 	if strings.HasSuffix(c.r.URL.Path, "/preview") {
 		c.tag(tag)
-		return ok(Map{"version": v.ID, "recipe": x.Plan.Recipe, "cache": false, "environmentChanged": Digest(s.env) != x.Reference.Environment})
+		return ok(reviewEnvironment(g.environment(s.env, true), x.Environment, v.Table.Schema.Format, Map{"version": v.ID, "recipe": x.Plan.Recipe, "cache": false}))
 	}
 	if !c.match(tag) {
 		return stale()

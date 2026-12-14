@@ -123,6 +123,21 @@ def recipe_contract(schema):
         assert not recipe.is_valid({**normal, **bad})
 
 
+def library_names(schema):
+    library = schema["BLASTargets"]
+    families = library["x-litecompute-targets"]
+    assert set(families) == {"amd64", "arm64"}
+    source = Path("internal/runner/blas.go").read_text()
+    for arch, variable in (("amd64", "x86Names"), ("arm64", "armNames")):
+        values = source.split("var " + variable + " = [...]string{", 1)[1].split("}", 1)[0]
+        assert families[arch] == sorted(re.findall(r'"(\w+)"', values))
+    allowed = families["amd64"] + families["arm64"]
+    assert library["items"]["enum"] == sorted(set(allowed)) == sorted(allowed)
+    check = jsonschema_rs.Draft202012Validator(library, offline=True)
+    for value in (None, [True], ["Haswell"], ["Zen"] * 3, ["unrecognized", "unrecognized"]):
+        assert not check.is_valid(value)
+
+
 def validate():
     verify()
     doc = json.loads(Path("web/openapi.json").read_text())
@@ -140,6 +155,7 @@ def validate():
         for example in rule.get("examples", []):
             checker.validate(example)
     recipe_contract(schema)
+    library_names(schema)
     paths = doc["paths"]
     names = set()
     missing = routes()
