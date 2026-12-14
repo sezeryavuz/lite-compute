@@ -573,10 +573,22 @@ async function loadComparison(target,reference,current,automatic=false){
 
 async function selectReference(r,offset=0){
   const box=$("#comparison");
-  // Choosing manually retires any automatic comparison still in flight.
-  box.replaceChildren();
-  const {items}=await get("/runs?dataset="+r.dataset+"&offset="+offset+"&limit=11");
-  if(!box.isConnected)return;
+  // The pager and Compare runs can issue separate requests. Only the
+  // active page may replace a reference or report a failed read.
+  const pending=document.createElement("p");
+  pending.setAttribute("role","status");
+  pending.textContent="Loading saved runs…";
+  box.replaceChildren(pending);
+  let items;
+  try{
+    ({items}=await get("/runs?dataset="+r.dataset+"&offset="+offset+"&limit=11"));
+    if(!pending.isConnected)return;
+    if(!Array.isArray(items))throw new Error("The list of saved runs is unavailable.");
+  }catch(err){
+    if(!pending.isConnected||err.abandoned)return;
+    pending.textContent="Saved runs unavailable. Use Compare runs to retry.";
+    throw err;
+  }
   const rows=items.slice(0,10).filter(x=>x.id!==r.id);
   box.innerHTML=panel('<h2>Choose a reference</h2><p>Current run · '+esc(runName(r))+'</p>'+
     (rows.length?select("reference","Reference run",rows.map(x=>[x.id,runName(x)+" · "+dayStamp(x.created)]))+

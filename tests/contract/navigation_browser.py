@@ -247,6 +247,24 @@ def incomplete(c, page):
         narrow(page)
         print(width, "late reference list", status, "left the explicit comparison intact")
 
+    # An error on the active list needs an explicit retry.
+    for status, body, message in (
+        (429, {"error": {"code": "CAPACITY", "message": "Busy"}}, "CAPACITY"),
+        (200, {"items": None}, "The list of saved runs is unavailable"),
+    ):
+        page.route(listing, lambda route: route.fulfill(status=status, json=body), times=1)
+        following.press("Enter")
+        expect(page.get_by_role("alert")).to_contain_text(message)
+        expect(page.locator("#comparison")).to_contain_text("Use Compare runs to retry.")
+        expect(reference).to_have_count(0)
+        expect(page.locator("#verify")).to_be_enabled()
+        enter(page, "Compare runs")
+        expect(reference).to_have_value(first)
+        expect(page.get_by_role("alert")).to_have_count(0)
+        expect(detail).to_be_empty()
+        narrow(page)
+    print("A busy or incomplete page required a retry and preserved the result")
+
 
 def grants(c, page):
     d = c.dataset("Shared example", example)
