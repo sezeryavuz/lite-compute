@@ -5,14 +5,16 @@ import hashlib
 import json
 from pathlib import Path
 
-# The archived source, the regression correction and sampling-key validation.
+# The archived source, regression and key changes, and quoted line breaks.
 # An edit to the reviewed source list or its contents needs a fresh review.
 previous = "cc4bf8b0d4ea22fd968aae97ef7aa742d48b6cbf38e2403bc8ee896d3add06ff"
 before_keys = "25204cf82df5eb9f53f136461fd656bb54903be936fba8e0cfa2c29979804f93"
 before_alignment = "d81f3f45e2a1e4e5d434c2c923ab01146c51e2fb82e2c4e3a8604477555b1992"
-current = "7d253b22800c6a6fdc8c0f2f9bd84d75877adade20988d3a1a95a459912829ef"
+prior_analysis = "7d253b22800c6a6fdc8c0f2f9bd84d75877adade20988d3a1a95a459912829ef"
+current = "0e099e10b2eb5d09f2272f69f6211b403ba111a62d5da2457982f2820ef86400"
 earlier_reader = "4ba106756cf2111609b91da2c67d65b98d9e38ccb416a95331d2ff3e8349cb32"
-reader = "9e1ea2068c0cc45fd14b3f7ed053d3f594f7aebb8654075bb8be24593f03d00b"
+prior_reader = "9e1ea2068c0cc45fd14b3f7ed053d3f594f7aebb8654075bb8be24593f03d00b"
+reader = "03ec553f6b17a8009e4f3470c4cc60d2c71443823fa64121ccd4468c24b1fb9d"
 reader_sources = "common main parquet_guard precision readers units data_worker inspection".split()
 names = """
 centering common data_worker discrete inference linear main normal_cutoff
@@ -34,7 +36,8 @@ old_preparation = "94b03758b79e104e498f88953b6862a96a5cc143fad86f482d94729915702
 shared_labels = "1cc34b5f6268cdfc8176a6cc21c8de1585aa1d557731ad98e05bfedb4feb49a2"
 first_keys = "01d9bb0c9c863c4f8fd0493a5d50ada976e70c963ea89092cefcb65c3e0567ca"
 prepared_keys = "009b76ddb9e7cbde4c9159549566111866fd25d0277ce73bef171f204193a118"
-new_preparation = "2940a3b6d4039d7a681bcd486f7a727c016f8efd8fcbd6c7171e4fa280bb53ef"
+prior_preparation = "2940a3b6d4039d7a681bcd486f7a727c016f8efd8fcbd6c7171e4fa280bb53ef"
+new_preparation = "7642889fe307272761b55e9e2bcbee80424fc115feb8df452ba8fdcfd7d79961"
 preparation_sources = """
 common main parquet_guard precision readers units data_worker expressions
 grouping provenance reductions transforms
@@ -161,13 +164,19 @@ def study_recipes():
     )
 
 
-def mac_layers(name, *, prior_keys=False):
+def mac_layers(name, *, prior_keys=False, prior_lines=False):
     """Preserve the archived Apple silicon values and derive the changed bindings."""
     root = source_files()
     recipe = study_recipes()[name]
     old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
     expected = {**old, **binding(name, recipe)}
     transition(name, old, expected, recipe, current, new_preparation, reader)
+    assert not (prior_keys and prior_lines)
+    if prior_lines:
+        expected["parser"] = reader_binding(name, prior_reader)
+        expected["transform"] = preparation_binding(name, prior_preparation)
+        if name != "A":
+            expected["method"] = checksum(dict(method=recipe["method"], implementation=prior_analysis))
     if prior_keys:
         expected["parser"] = reader_binding(name, earlier_reader)
         expected["transform"] = preparation_binding(name, shared_labels)
@@ -186,6 +195,7 @@ def check():
         transition(name, old, expected, recipe, current, new_preparation, reader)
         flawed = [
             (old, expected, old_preparation),
+            (old, expected, prior_preparation),
             (dict(old, transform="0" * 64), expected, new_preparation),
             (old, dict(expected, transform="1" * 64), new_preparation),
         ]
@@ -234,6 +244,7 @@ def check():
             (old, expected, recipe, previous),
             (old, expected, recipe, before_keys),
             (old, expected, recipe, before_alignment),
+            (old, expected, recipe, prior_analysis),
         ]:
             try:
                 transition(name, *tampered, new_preparation, reader)
@@ -241,15 +252,21 @@ def check():
                 rejected += 1
             else:
                 raise AssertionError("Unexpected study method or recipe accepted")
-        try:
-            transition(name, old, expected, recipe, current, new_preparation, earlier_reader)
-        except AssertionError:
-            rejected += 1
-        else:
-            raise AssertionError("Unexpected reader accepted")
-    assert rejected == 52
+        for stale in (earlier_reader, prior_reader):
+            try:
+                transition(name, old, expected, recipe, current, new_preparation, stale)
+            except AssertionError:
+                rejected += 1
+            else:
+                raise AssertionError("Unexpected reader accepted")
+        prior = mac_layers(name, prior_lines=True)
+        difference = {k for k, v in mac_layers(name).items() if v != prior[k]}
+        assert (
+            difference == dict(A=set(), B={"parser", "transform", "method"}, C={"parser", "method"})[name]
+        )
+    assert rejected == 61
     print(
-        "Reader, analysis and preparation source sets, three study transitions and 52 counterexamples checked"
+        "Reader, analysis and preparation source sets, three study transitions and 61 counterexamples checked"
     )
 
 

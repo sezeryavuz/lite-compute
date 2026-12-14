@@ -217,11 +217,14 @@ def materialize(q, db, rows, schema, quality, derived=False):
         **dict(zip(sql_cols(cols), map(sql_type, cols))),
     }
     # Column names and SQL types are generated, including all decimal scales.
+    # The writer always separates records with LF. A quoted value can
+    # contain CR or CRLF before the first separator. Disable inference
+    # here so those characters stay inside the cell in every position.
     spec = "{" + ",".join("'%s':'%s'" % item for item in types.items()) + "}"
     db.execute(
         "COPY (SELECT * FROM read_csv(?, header=false, auto_detect=false, columns="
         + spec
-        + r""", delim='\t', quote='"', escape='"', allow_quoted_nulls=false, nullstr='',
+        + r""", delim='\t', new_line='\n', quote='"', escape='"', allow_quoted_nulls=false, nullstr='',
                 parallel=false, max_line_size=16777216, buffer_size=33554432))
                 TO 'table.parquet' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 8192)""",
         [tmp],
