@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Use [unrounded quartiles](docs/methods/translation.md#quartiles-with-distant-observations) to compute spread and flag observations. Descriptive analysis through 1.0.1 could flag an observation on a fence. Review the saved run and repeat it with 1.0.2. [Rebuild affected grouped tables](docs/api.md#reviewing-grouped-spread) from the measurements before using them again.
+
 * [Recover from an interrupted archive transfer](docs/operations/local.md#if-an-archive-download-stops) during installation. A specific receive timeout during TLS setup allows one fresh attempt. A certificate or digest failure still stops the build.
 
 * [Count differing ranks](docs/methods/ranks.md#when-one-rank-changes) even when the Spearman coefficient rounds to 1 or −1. Version 1.0.1 flags imperfect association at either endpoint. Version 1.0.0 could display the rounded value without warning.

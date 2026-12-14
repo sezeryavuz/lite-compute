@@ -616,6 +616,36 @@ are preserved. Recheck the source IDs before using the result.
 or run the [matching cases](../tests/contract/matching.py) and
 [participant cases](../tests/contract/key_names.py).
 
+## Reviewing grouped spread
+
+A `group` step with any `median`, `quantile`, `iqr` or `mad`
+aggregate receives `orderRule` set to `type7@2`. Omit this field on
+input. The saved step and the 1.6.0 history entry both record the rule.
+Steps using only counts or streaming moments have no such field.
+Each requested order statistic charges one cell per present value
+of its measure, including repeated requests on the same field.
+
+If `reviewSpread` is true in version or run history, inspect the
+original measurements. Earlier preparation could round a median or
+quartile before using it. That can alter values, flags and later
+decisions. The notice follows both sides of joins, even if a later
+step removes the column. Comparisons include it on the affected side
+and on the response. The service keeps the old records intact.
+
+With that notice, `SPREAD_REVIEW` blocks new preparations, jobs,
+limited receipts, exports and replay. Previously issued export handles
+no longer authorize downloads. An existing copy can still contain
+the old values. Choose **Review source versions** and recompute the
+groups from a source without the notice. Compare the estimates and
+the revised steps, then make a fresh replay.
+
+For a direct `describe` analysis through 1.0.1, review
+[the quartiles and flags](methods/translation.md#quartiles-with-distant-observations)
+before choosing `describe@1.0.2`. With an unaffected input table, the
+saved run stays available for inspection and export within its rights.
+Jobs and replay using the retired ID stop. The replacement creates a
+separate run after a new review.
+
 ## Checking a selection threshold
 
 Pass `where` values as strings, in the declared unit. For a binary64

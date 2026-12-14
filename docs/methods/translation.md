@@ -86,7 +86,8 @@ submit a separate calculation. Keep the difference in implementation
 visible when comparing the runs.
 
 The table records the original corrections. For subsequent changes see
-[centred sums and contrasts](centering.md) and [log tests](log-tests.md).
+[centred sums and contrasts](centering.md), [log tests](log-tests.md)
+and [mixed ranges](#quartiles-with-distant-observations).
 
 | Procedures | Withdrawn | First correction |
 | --- | --- | --- |
@@ -112,9 +113,9 @@ the original records and the `relative`, `workingOrigin` or
 displayed fitted value or quartile at the original large location can
 still round to the nearest represented value. Use the residual or spread
 from the calculation instead of subtracting these rounded locations.
-The grouped preparation path uses the corresponding per-group shift
-before DuckDB computes the interquartile range or raw MAD. Rebuild any
-affected aggregate version from the source before using it again.
+Earlier preparation versions used the same shift before DuckDB
+computed the interquartile range or raw MAD. The examples below show
+why that could still give the wrong answer.
 
 Run `python3 tests/contract/translation.py ./litecompute` and
 `python3 -IB tests/science/accumulator.py`. Independent human review
@@ -187,3 +188,48 @@ were incorrectly marked outside. Checking a narrow range alone missed
 both errors. The nearest-endpoint shift was disabled by the distant
 values. Subtracting interpolated locations after rounding and taking
 deviations from the rounded median lost information.
+
+### Interpolate before rounding
+
+In `describe@1.0.2` and the `type7@2` grouped calculation, start
+from the reviewed binary64 values. Use the [linear quantile
+position](https://numpy.org/doc/stable/reference/generated/numpy.quantile.html)
+`(n − 1) × p` with zero-based indices in binary64. Interpolate between
+its two neighbours using exact ratios. This preserves the precision of
+the admitted observations and the fractional part of that computed
+position. It cannot restore digits lost before the calculation.
+
+* Subtract the unrounded quartiles to get the IQR. Find the median of
+  absolute deviations from the unrounded median. From the centre of
+  a sorted group, distances increase to the left and to the right.
+  Partition those two sequences at the middle of their merged order
+  to find the median without storing a ratio for every observation.
+* Compute the two fences before rounding. Compare the observations
+  with the lowest representable value on or above the lower fence,
+  and the highest on or below the upper fence. Equality stays inside.
+  The browser plots the flags saved with the records.
+* Read the `relative` table for a compact central range far from zero.
+  For the second example its origin is D and the quartile offsets
+  are −1/4 and +1/4. The fence offsets are −1 and +1.
+  Separate absolute locations may still round together.
+
+The [grouped calculation](../../workers/grouping.py) shares one
+packed vector per measure across requests in a group and sorts one
+measure at a time. Admission still counts every requested ordered
+cell. The [independent boundaries](../../tests/science/order_limits.py)
+use evenly spaced integers, repeated values and exact fractions.
+Run the following from a checkout with test dependencies installed.
+
+```sh
+python3 -IB tests/science/order_limits.py | cmp - testdata/order-limits.json
+python3 -IB tests/science/check_order_statistics.py
+python3 tests/performance/ordered.py ./litecompute small
+python3 tests/contract/order_statistics_upgrade.py "$EARLIER" ./litecompute
+```
+
+Set `EARLIER` to a separate, verified executable at `cc56008` with its
+own runtime. Use only disposable libraries. Repeat the performance
+command with `laptop` or `large` on a machine with sufficient resources.
+The first command checks the fixture. The second compares with a
+direct sort of all deviations. The service checks include a vector
+one record over budget and a set of measures one cell over budget.

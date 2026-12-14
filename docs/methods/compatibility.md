@@ -38,6 +38,22 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* For `describe` through 1.0.1 and earlier grouped order statistics,
+  [review the quartiles](translation.md#quartiles-with-distant-observations)
+  and each record at a fence. Use `describe@1.0.2` for a new analysis.
+  For prepared tables check [`reviewSpread`](../api.md#reviewing-grouped-spread)
+  before reuse. Rebuild an affected table from the original measurements.
+  The 21-file analysis digest is now
+  `8f59f1290741ebf7c3842c2361cba038a480a84c272556d029eab65f3786653b`.
+  The 13-file preparation digest changed from
+  `7642889fe307272761b55e9e2bcbee80424fc115feb8df452ba8fdcfd7d79961`
+  to `0de8d9afcc5d5a8ab0413add9c3ce3866e13ca8a35508faba25f10c3d77da2e8`.
+  The nine-file reader is unchanged. For Motion the 27 calculation
+  layers are unchanged. For Assay the changed layers are `transform`
+  and `method`. For Factorial only `method` changes. Check
+  [these bindings](../../tests/performance/study_identity.py) separately
+  from the environment.
+
 * Review endpoint values from `spearman@1.0.0` against the
   [rank order](ranks.md#when-one-rank-changes). `spearman@1.0.1`
   counts exact rank differences and warns when an imperfect association

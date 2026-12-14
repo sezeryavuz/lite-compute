@@ -57,8 +57,10 @@ interpolation between adjacent sorted values, at zero-based position
 no consistency adjustment. For 0.1, 0.2, 0.4 and 0.8 the median is 0.3
 and the absolute deviations are 0.2, 0.1, 0.1 and 0.5. The middle pair
 gives 0.15. Simply storing this number in the input scale loses a digit.
-The preparation path uses DuckDB on the reviewed floating projection.
-The descriptive path uses NumPy. The [three R cases](../../tests/science/oracle.R)
+DuckDB reads the reviewed columns for preparation. The descriptive
+path sorts each sample with NumPy. Both use the same [interpolation
+before rounding](translation.md#interpolate-before-rounding), including
+for raw MAD, IQR and the diagnostic fences. The [three R cases](../../tests/science/oracle.R)
 include a two-element median of 0.15.
 
 For each finite binary64 value the denominator is a power of two.
