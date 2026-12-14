@@ -6,7 +6,7 @@ import sys
 from fractions import Fraction
 
 from client import lab
-from domain import col, here, independent, method_id, source
+from domain import col, here, independent, method_id
 
 sys.path.insert(0, str(here))
 from fit_scales import CASES, CONSTANT, IMPOSSIBLE, PERFECT, compare, read, records
@@ -14,7 +14,9 @@ from fit_scales import CASES, CONSTANT, IMPOSSIBLE, PERFECT, compare, read, reco
 
 def upload(c, px, py, kind):
     columns = [col("id", "id"), col("x", "float64", unit="s"), col("y", "float64", unit="m")]
-    return source(c, records(px, py, kind), columns, "Unit change")
+    data = "id,x,y\n" + "".join(f"{i},{x},{y}\n" for i, x, y in records(px, py, kind))
+    schema = dict(format="csv", columns=columns, floatReview=True)
+    return c.upload(c.dataset("Unit change"), data.encode("ascii"), schema)
 
 
 def spec(method):
