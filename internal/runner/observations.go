@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -33,7 +34,24 @@ var utcOffset = regexp.MustCompile("^(Z|[+-](0[0-9]|1[0-9]|2[0-3]):[0-5][0-9])$"
 
 var recordDecimal = regexp.MustCompile("^-?(0|[1-9][0-9]{0,37})([.][0-9]{1,38})?$")
 
-func validField(c Column, v any, clipped bool) bool {
+// General tables keep the declared scale in DECIMAL(38,s). Exact CSV
+// stores integer millionths and displays only significant fractional
+// places. Neither reader emits a sign on zero or exponent notation.
+func validDecimalField(s string, scale int, exact bool) bool {
+	if !recordDecimal.MatchString(s) {
+		return false
+	}
+	integral, fraction, _ := strings.Cut(strings.TrimPrefix(s, "-"), ".")
+	if integral == "0" && s[0] == '-' && strings.Trim(fraction, "0") == "" {
+		return false
+	}
+	if exact {
+		return len(integral) <= 9 && len(fraction) <= 6 && !strings.HasSuffix(fraction, "0")
+	}
+	return len(fraction) == scale && len(strings.TrimPrefix(integral, "0"))+scale <= 38
+}
+
+func validField(c Column, v any, clipped, exact bool) bool {
 	if v == nil {
 		return !clipped
 	}
@@ -58,7 +76,7 @@ func validField(c Column, v any, clipped bool) bool {
 		i, e := strconv.ParseInt(s, 10, 64)
 		return e == nil && s == strconv.FormatInt(i, 10)
 	case "decimal":
-		return recordDecimal.MatchString(s)
+		return text && validDecimalField(s, c.Scale, exact)
 	case "category", "ordered", "text", "id":
 		return text && utf8.RuneCountInString(s) <= 256
 	}
@@ -82,7 +100,7 @@ func validRecords(q Request, o Output) bool {
 		next := 0
 		for j, v := range row.Values {
 			clipped := next < len(row.Clipped) && row.Clipped[next] == j+1
-			if !validField(q.Schema.Columns[j], v, clipped) {
+			if !validField(q.Schema.Columns[j], v, clipped, q.Schema.Format == "csv@1.0.0") {
 				return false
 			}
 			if clipped {

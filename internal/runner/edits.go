@@ -190,7 +190,8 @@ func validChanges(q Request, r *Result) bool {
 			moved := a != nil && b != nil && *a != *b
 			if !ok || a == nil || b == nil || moved && (c.Key == nil || prev[0] != *a || prev[1] != *b) ||
 				c.Key != nil && e.Column == *c.Key || c.Visit != nil && e.Column == *c.Visit ||
-				!validField(col, e.Before, e.BeforeClipped) || !validField(others[e.Column], e.After, e.AfterClipped) ||
+				!validField(col, e.Before, e.BeforeClipped, q.Schema.Format == "csv@1.0.0") ||
+				!validField(others[e.Column], e.After, e.AfterClipped, q.Right.Format == "csv@1.0.0") ||
 				!e.BeforeClipped && !e.AfterClipped && Digest(e.Before) == Digest(e.After) {
 				return false
 			}
