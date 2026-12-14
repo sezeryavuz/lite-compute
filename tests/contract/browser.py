@@ -65,8 +65,7 @@ def run(browser, root, attempt, bundle):
         def press(name):
             el = page.get_by_role("button", name=name, exact=True)
             expect(el).to_be_enabled(timeout=30000)
-            el.focus()
-            page.keyboard.press("Enter")
+            el.press("Enter")
 
         def capture(name):
             if os.getenv("LC_CAPTURES"):
@@ -96,8 +95,34 @@ def run(browser, root, attempt, bundle):
         def export(name):
             press("Export")
             page.get_by_label("Export mode").select_option("full")
-            press("Review files")
-            expect(page.locator("#save")).to_be_visible()
+            # Count this operation only. Retain no URLs, IDs, response body or headers.
+            requests, responses = [], []
+
+            def reviewing(request):
+                return request.method == "POST" and urlsplit(request.url).path.endswith(
+                    "/exports/preview"
+                )
+
+            def sent(request):
+                if reviewing(request):
+                    requests.append(1)
+
+            def received(response):
+                if reviewing(response.request):
+                    responses.append(response.status)
+
+            page.on("request", sent)
+            page.on("response", received)
+            try:
+                press("Review files")
+                expect(page.locator("#save")).to_be_visible(timeout=5000)
+                assert len(requests) == 1 and responses == [200]
+            except AssertionError:
+                print("Export preview requests", len(requests), "statuses", responses)
+                raise
+            finally:
+                page.remove_listener("request", sent)
+                page.remove_listener("response", received)
             if name == "motion.lcr":
                 capture("export")
             with page.expect_download() as download:
