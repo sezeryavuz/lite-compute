@@ -30,6 +30,20 @@ def open_changes(page, title, a, b, reads):
     return box
 
 
+def saved_row(page, position):
+    page.locator("#diagnose>summary").press("Enter")
+    page.locator("#position").fill(str(position))
+    page.locator("#readPage").press("Enter")
+    expect(page.locator("#diagnosticPosition")).to_be_focused()
+    label = "Diagnostic positions and records"
+    (r,) = table(page, label)
+    headers = page.get_by_role("region", name=label).locator("thead th").all_text_contents()
+    assert headers[:4] == ["Position", "Record", "Input", "Value (1)"]
+    assert r[:2] == [str(position)] * 2
+    narrow(page)
+    return dict(zip(headers, r, strict=True))
+
+
 def last(page, runs, reads, reverse):
     box = open_changes(page, ex.long_title, *runs, reads)
     expect(box).to_contain_text("Upper tail · P(X > input)")
@@ -44,6 +58,9 @@ def last(page, runs, reads, reverse):
     for r in runs:
         expect(box).to_contain_text(r["result"]["hashes"]["diagnostics"])
     expect(box.locator("#evalNext")).to_have_count(0)
+    r = saved_row(page, 10000)
+    assert r["Value (1)"] == ("0.0625" if reverse else "0 (exact boundary)")
+    assert r["Input"] == ("3" if reverse else "4")
 
 
 def counts(page, runs, reads):
@@ -100,6 +117,10 @@ def tiny(page, runs, reads):
         assert "Positive, below normal range" in text
         assert abs(float(text.split("Natural log ")[1]) - log) <= 1e-6
     assert all("boundary" not in v for v in row)
+    r = saved_row(page, 1)
+    assert r["Value (1)"] == "Positive, below normal range"
+    assert r["Input"] == "1602" and abs(float(r["Natural log"]) + 801) <= 1e-6
+    expect(page.locator("#diagnosticRows")).to_contain_text("Read the natural log")
     narrow(page)
 
 

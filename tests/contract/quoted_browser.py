@@ -134,11 +134,13 @@ def review_groups(browser, host, code, width):
     expect(box.locator("#diagnosticPosition")).to_be_focused()
     expect(box).to_contain_text("CRLF")
     expect(box.locator("em")).to_have_count(0)
-    headers = box.locator("table th").all_text_contents()
+    headers = box.locator("table thead th").all_text_contents()
     rows = box.locator("table tbody tr").evaluate_all(
         "rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent))"
     )
-    seen = {int(r[headers.index("record")]): r[headers.index("group")] for r in rows}
+    assert headers[:4] == ["Position", "Record", "Group", "Value (m)"], headers
+    seen = {int(r[headers.index("Record")]): r[headers.index("Group")] for r in rows}
+    assert all(r[0] == str(i) and r[1] == r[3] for i, r in enumerate(rows, 1))
     expected = [display[0], *[display[1]] * 3, '"missing"', "<em>arm</em>"]
     expected.extend(["AB", r'"A\u200bB"', r'"A\u00a0B"', r'"A\u2066B"'])
     assert len(rows) == len(expected) and seen == dict(enumerate(expected, 1)), seen
@@ -187,6 +189,10 @@ def page_groups(browser, host, code, width):
     expect(switch).to_have_count(0)
     press("detailsNext")
     expect(charts).to_contain_text("Group · A minus B · 5 of 45")
+    data = page.get_by_role("region", name="Diagnostic positions and records", exact=True)
+    expect(data.locator("tbody tr").first.get_by_role("rowheader")).to_have_text("41")
+    expect(data.locator("tbody tr").last.get_by_role("rowheader")).to_have_text("80")
+    assert data.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     expect(switch.locator("option")).to_have_text(["A minus B", "C"])
     switch.select_option(label="C")
     expect(charts).to_contain_text("Group · C · 35 of 45")
@@ -270,7 +276,13 @@ def review_contrasts(browser, host, code, width, ids):
         expect(charts.locator("figure").first).to_contain_text("Value by normal quantile")
         expect(charts.locator("figure").first.locator("circle")).to_have_count(3)
         expect(charts).to_contain_text("from 7 to 14" if i else "from 1 to 5")
-        expect(page.locator("#diagnosticRows table tbody tr")).to_have_count(6)
+        data = page.get_by_role("region", name="Diagnostic positions and records", exact=True)
+        expect(data.locator("table tbody tr")).to_have_count(6)
+        assert data.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        expect(data.get_by_role("columnheader", name="Normal quantile", exact=True)).to_have_count(1)
+        expect(data.get_by_role("rowheader", name="1", exact=True)).to_have_count(1)
+        if width == 320:
+            expect(data.locator("tbody tr").first.locator("span.compactLabel").first).to_be_visible()
         fit(page)
     press("diagnose>summary")
     press("compareRuns")

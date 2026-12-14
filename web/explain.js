@@ -651,7 +651,8 @@ function diagnosticChart(rows,xKey,yKey,title,axis={}){
   const xs=pairs.map(p=>p[0]),ys=pairs.map(p=>p[1]);
   const loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys),hiY=Math.max(...ys);
   const x=n=>35+scaledPosition(n,loX,hiX)*289,y=n=>116-scaledPosition(n,loY,hiY)*100;
-  const xLabel=axis.horizontal||xKey,yLabel=axis.vertical||yKey;
+  const xLabel=axis.horizontal||(xKey==="normalQuantile"?"normal quantile":xKey);
+  const yLabel=axis.vertical||(yKey==="cook"?"Cook’s distance":yKey);
   const [left,right]=axisRange(loX,hiX),[bottom,top]=axisRange(loY,hiY);
   const zero=loY<0&&hiY>0?'M26 '+y(0)+'H334':"";
   return '<figure class="diagnostic"><h3>'+esc(title)+'</h3><svg viewBox="0 0 360 132" role="img" aria-label="'+esc(title+' · '+yLabel+' by '+xLabel)+'">'+
@@ -686,8 +687,9 @@ async function diagnosticPageMatches(run,data,offset,limit,mark){
   const preview=run.result.diagnostics||[];
   const kind=run.recipe.method.split("@")[0];
   const fit=["ols1","linear","hc3"].includes(kind);
+  const evaluated=run.recipe.method==="distribution@1.0.5";
   const counts=run.result.counts;
-  if(total<preview.length||total>counts.total||fit&&total!==counts.used)return false;
+  if(total<preview.length||total>counts.total||(fit||evaluated)&&total!==counts.used)return false;
   const seen=new Set();
   const valid=n=>studyNumber(n)&&n>0&&n<=counts.total&&!seen.has(n);
   for(const [i,row] of items.entries()){
@@ -700,7 +702,8 @@ async function diagnosticPageMatches(run,data,offset,limit,mark){
       seen.add(row.secondRecord);
     }
     if(offset+i<preview.length&&canonicalJSON(row)!==canonicalJSON(preview[offset+i]))return false;
-    if(fit&&(row.record<offset+i+1||row.record>counts.total-total+offset+i+1||
+    if(evaluated&&!validEvaluation(row,row.record,run.recipe))return false;
+    if((fit||evaluated)&&(row.record<offset+i+1||row.record>counts.total-total+offset+i+1||
        i>0&&row.record<=items[i-1].record))return false;
   }
   if(!mark)return true;
@@ -731,10 +734,45 @@ function rowOrigins(rows,recipe,offset){
   return {choices,note};
 }
 
-function diagnosticTable(rows,keys){
-  const cells=rows.map(row=>keys.map(k=>row[k]));
-  return whitespaceNote(cells)+table(keys,cells.map(row=>row.map(value=>
-    value!==null&&typeof value==="object"?JSON.stringify(value):reviewText(value))));
+// Put the record next to its position even if the worker serialized
+// attributes alphabetically. The first column is the table row header.
+function diagnosticTable(run,rows,offset){
+  const e=run.result.estimates;
+  const quantity=(name,unit)=>unit?name+" ("+unit+")":name;
+  const axis=index=>{
+    const id=e.variables?.[index];
+    if(!id)return "";
+    return run.recipe.method.startsWith("spearman@")?id+" · average rank":quantity(id,e.axisUnits?.[id]);
+  };
+  const names={
+    record:"Record",secondRecord:"Second record",group:"Group",level:"Level",
+    x:axis(0)||quantity("Predictor",e.xUnit),y:axis(1)||quantity("Observed",e.unit),
+    input:"Input",value:e.order?"Declared level number":quantity("Value",e.locationUnit||e.unit),
+    fitted:quantity("Fitted",e.unit),residual:quantity("Residual",intervalUnit(e.unit)),
+    normalQuantile:"Normal quantile",leverage:"Leverage",cook:"Cook’s distance",
+    coordinates:"Coordinates",cumulative:"Cumulative fraction",extreme:"Extreme",
+    influential:"Flagged",outside:"Outside fences",logValue:"Natural log",
+    boundary:"Boundary",reason:"Reason"
+  };
+  const present=new Set(rows.flatMap(Object.keys));
+  const keys=Object.keys(names).filter(k=>present.has(k));
+  for(const k of present)if(!Object.hasOwn(names,k))keys.push(k);
+  const evaluated=run.recipe.method==="distribution@1.0.5";
+  const cells=rows.map(row=>keys.map(k=>evaluated&&k==="value"?evaluationAmount(row):row[k]));
+  const logarithmic=evaluated&&rows.some(row=>row.reason===evaluationRange&&Number.isFinite(row.logValue));
+  const unresolved=evaluated&&rows.some(row=>row.reason===unresolvedEvaluation);
+  const note=(logarithmic?"<p>Read the natural log for positive values below the normal range. These values are omitted from the linear plot.</p>":"")+
+    (unresolved?"<p>An unresolved tail has no reliable value or logarithm. It is omitted from the plot.</p>":"");
+  function text(value){
+    if(value===undefined)return "—";
+    if(value===null)return "Undefined";
+    if(typeof value==="boolean")return value?"Yes":"No";
+    if(typeof value==="object")return JSON.stringify(value);
+    return reviewText(value);
+  }
+  return note+whitespaceNote(cells)+responsiveTable("Diagnostic positions and records",
+    ["Position",...keys.map(k=>Object.hasOwn(names,k)?names[k]:k)],
+    cells.map((row,i)=>[offset+i+1,...row.map(text)]));
 }
 
 // Each normal score for a group comparison was calculated within its
@@ -807,7 +845,6 @@ async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
   const rows=data.items;
   const {choices,note}=openRecord&&!mark?rowOrigins(rows,run.recipe,offset):{choices:[],note:""};
   const inspected=row=>run.recipe.method==="ols1@1.0.0"?row:null;
-  const keys=Array.from(new Set(rows.flatMap(Object.keys)));
   const association=run.result.estimates.pairs&&["spearman","pearson","covariance"].includes(run.recipe.method.split("@")[0]);
   const groups=pagePlotGroups(run,rows);
   target.innerHTML=(mark?'<h3 id="locatedRow" tabindex="-1">Record '+esc(mark.record)+' · diagnostic position '+esc(mark.position)+'</h3>'+
@@ -820,7 +857,7 @@ async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
       button("detailSource","Open input record")+'</div>':"")+
     (association?'<div id="pairPage"></div>':"")+
     (association?"":diagnosticPlots(run,rows,groups))+
-    (rows.length?diagnosticTable(rows,keys):"")+
+    (rows.length?diagnosticTable(run,rows,offset):"")+
     pager("details",offset,data.nextOffset!==undefined);
   if($("#plotGroup")){
     const control=$("#plotGroup");

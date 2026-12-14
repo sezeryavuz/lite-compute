@@ -119,13 +119,16 @@ function validEvaluationPage(p,diff,ids,currentHash,offset,previous){
   return keys.filter(k=>k!=="total").every(k=>counted[k]<=p[k]&&(!complete||k==="shared"||counted[k]===p[k]));
 }
 
+function evaluationAmount(row){
+  if(row.boundary===true)return "0 (exact boundary)";
+  if(row.value!==null)return String(row.value);
+  if(row.reason===evaluationRange&&Number.isFinite(row.logValue))return "Positive, below normal range";
+  return "Unresolved at this precision";
+}
 function evaluationValue(row){
   if(!row)return "Not evaluated";
-  const input=String(row.input)+" → ";
-  if(row.boundary)return input+"0 (exact boundary)";
-  if(row.reason===unresolvedEvaluation)return input+"Unresolved at this precision";
-  const value=row.value===null?"Positive, below normal range":String(row.value);
-  return input+value+(row.logValue===undefined?"":"\nNatural log "+row.logValue);
+  return String(row.input)+" → "+evaluationAmount(row)+
+    (row.logValue===undefined?"":"\nNatural log "+row.logValue);
 }
 
 function evaluationContent(p){
