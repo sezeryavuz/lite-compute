@@ -3,7 +3,15 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e
 WORKDIR /src
 ENV GOTOOLCHAIN=local CGO_ENABLED=0
 COPY go.mod go.sum ./
-RUN go mod download && go mod verify
+ARG OFFLINE=0
+RUN --mount=type=bind,source=offline,target=/inputs \
+    set -eu; \
+    case "$OFFLINE" in \
+        1) sh /inputs/unpack.sh modules; export GOPROXY=file:///tmp/acquired ;; \
+        0) ;; \
+        *) exit 2 ;; \
+    esac; \
+    go mod download; go mod verify; rm -rf /tmp/acquired
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY packaging/ packaging/
@@ -22,8 +30,16 @@ WORKDIR /input
 COPY packaging/ packaging/
 COPY LICENSE NOTICE THIRD_PARTY.md ./
 ARG TARGETARCH
-RUN python3 -B packaging/runtime.py linux-$TARGETARCH && \
-    mv build/linux-$TARGETARCH /app && python3 -B packaging/notices.py /app
+ARG OFFLINE=0
+RUN --mount=type=bind,source=offline,target=/inputs \
+    set -eu; \
+    case "$OFFLINE" in \
+        1) sh /inputs/unpack.sh "linux-$TARGETARCH"; export LC_OFFLINE=1 LC_DOWNLOADS=/tmp/acquired ;; \
+        0) ;; \
+        *) exit 2 ;; \
+    esac; \
+    python3 -B packaging/runtime.py linux-$TARGETARCH; \
+    mv build/linux-$TARGETARCH /app; python3 -B packaging/notices.py /app; rm -rf /tmp/acquired
 RUN --network=none python3 -B packaging/attribution.py /app linux-$TARGETARCH
 COPY workers/*.py /app/workers/
 

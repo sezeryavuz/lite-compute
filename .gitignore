@@ -2,6 +2,7 @@
 /.local/
 /build/
 /dist/
+/offline/*.tar
 /data/
 *.pyc
 __pycache__/

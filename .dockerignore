@@ -28,4 +28,11 @@
 !packaging/attribution.py
 !packaging/go-notices.sh
 !packaging/system.sh
+!offline/unpack.sh
+!offline/modules.sha256
+!offline/modules.tar
+!offline/linux-amd64.sha256
+!offline/linux-amd64.tar
+!offline/linux-arm64.sha256
+!offline/linux-arm64.tar
 **/*_test.go

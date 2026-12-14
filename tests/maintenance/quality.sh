@@ -11,6 +11,7 @@ make check
 python3 -B tests/contract/motion.py ./litecompute
 go test ./internal/exact -run '^$' -fuzz '^FuzzParser$' -fuzztime=5s -parallel=2
 python3 -IB tests/maintenance/compiler.py
+python3 -IB tests/maintenance/offline_inputs.py
 python3 tests/maintenance/events.py
 python3 -IB tests/maintenance/suites.py
 python3 tests/performance/guards.py
