@@ -14,7 +14,7 @@ from interface import Checked
 from playwright.sync_api import sync_playwright
 from selection_bounds import boundary, measure, recipe, reviewed, rule
 from selection_bounds_browser import visit
-from upgrade import again
+from upgrade import again, recheck_reader
 
 
 def make(c):
@@ -114,8 +114,12 @@ def check(host, code, v, first, old, bundle, link):
     assert diff["reviewFilter"] and [t["selected"] for t in diff["counts"]] == [1, 2]
     assert "predicate" in diff["differences"]
     assert "reviewFilter" not in c.get("/runs/" + updated["id"] + "/compare?with=" + updated["id"])
-    assert again(c, updated)["verification"]["state"] == "exact match"
-    return updated
+    assert abs(updated["result"]["estimates"]["value"] - 5**0.5) < 1e-12
+    # The corrected calculation still starts from the earlier CSV
+    # version. Verify its reconstruction separately from the filter.
+    reconstructed = recheck_reader(c, v, updated)
+    assert reconstructed["recipe"] == updated["recipe"]
+    return updated, reconstructed
 
 
 if __name__ == "__main__":
@@ -133,11 +137,15 @@ if __name__ == "__main__":
             finally:
                 browser.close()
         with service(root, False, executable=candidate) as (host, code, _):
-            updated = check(host, code, *inputs)
+            updated, reconstructed = check(host, code, *inputs)
         with service(root, False, executable=candidate) as (host, code, _):
             c = Client(host, code)
             assert c.get("/runs/" + inputs[1]["id"]) == dict(inputs[1], reviewFilter=True)
             assert c.get("/runs/" + updated["id"]) == updated
+            assert c.get("/runs/" + reconstructed["id"]) == reconstructed
+            same = again(c, reconstructed)
+            assert same["verification"]["state"] == "exact match" and not same["verification"]["cache"]
+            assert same["result"]["hashes"] == reconstructed["result"]["hashes"]
     print("Queued earlier threshold stopped. Restricted status withheld the column and recipe.")
     print("Earlier 1-row filter preserved with a warning. Replay, receipts and export held.")
     print("Deliberate 2-row correction, comparison and exact replay survived restart.")

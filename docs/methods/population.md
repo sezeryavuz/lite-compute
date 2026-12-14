@@ -169,9 +169,14 @@ exercises both narrow and wide screens.
 To inspect an earlier library safely, use two complete installations
 and the [upgrade check](../../tests/contract/selection_bounds_upgrade.py).
 Set `old` to the executable built at `ba396c7` and `new` to the one built
-at `a14a4dd`. Use the repository's [test environment](../maintenance/implementation.md).
+at `2223e1e`. Use the repository's [test environment](../maintenance/implementation.md).
 The test creates a disposable library and reconstructs a queued request
-while the service is stopped.
+while the service is stopped. A new calculation with the corrected limit
+still uses the earlier table's parser. Its first replay must identify the
+[changed reader](../evidence/exchange.md#quoted-text-across-a-reader-update)
+and agree on the other 26 result digests. The reconstructed run must
+replay exactly both before and after restart. The older check at
+`a14a4dd` applies to an update that keeps the original reader.
 
 ```sh
 python3 -B tests/contract/selection_bounds.py "$new"
