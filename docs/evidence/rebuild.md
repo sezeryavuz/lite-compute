@@ -97,6 +97,37 @@ two fresh offline replays and an independent client receipt check.
 | `sbom.spdx.json` | `92431c93b7d21ff735f389d14265cf3e39ef481af13afed2622ce08b92c0e2ed` |
 | `provenance.json` | `1021ffaa9e16de03e5c291f111c0e6cca2b88e6b18706c5448f78fcf5c9feddb` |
 
+## Rebuild after the provider timing checks
+
+Two standalone, single-branch checkouts of
+`6529b0065800b389409fd577ad3c5d022bd4341a` built and tested on macOS
+arm64. One came from the local repository, the other from GitHub. Each
+used a new home and build directories. Both completed the lint, race,
+numerical, browser, package and recovery suites. The GitHub checkout
+also ran the quickstart, owner pairing, restart, Motion replay and the
+[separate receipt client](../../examples/receipt_client.py).
+
+| Time, seconds | Local clone | GitHub clone |
+| --- | ---: | ---: |
+| Six direct archive acquisitions | 50.517 | 9.404 |
+| Initial Go module stage | 2.848 | 2.711 |
+| Whole initial install, including acquisition | 88.656 | 46.403 |
+| Offline rebuild with local inputs | 42.300 | 31.618 |
+
+These are individual observations under concurrent load. Network
+conditions varied. The six downloaded archives totalled 135,441,540
+bytes. The installed packages were 175,029,842 bytes. Both output
+directories matched byte for byte, including the checksum list. Both
+local rebuilds also matched. These measurements apply to the unsigned
+development build.
+
+| File | SHA-256 |
+| --- | --- |
+| `litecompute` | `7d5379f5844b9a8407c2fcdef9dfe09136902e3048b2790ea4683af5fa42baf5` |
+| `litecompute-darwin-arm64.tar.gz` (57,560,331 bytes) | `7771a1cae7d3c7a5ad24214cea1d867d48b98b75e3f8d7e8a4745cb0b895e8ea` |
+| `sbom.spdx.json` | `6fc25889fe3a068d2a388a1f8798dbc379a9b4d1bd65986e78c18c138fe5f196` |
+| `provenance.json` | `52da02b1876145a8a92c89ca340ffd2aa88afc7c219a043ef030e1d66f9cd009` |
+
 ## Setup on Apple silicon
 
 A [timed acquisition and offline build](setup-7332c04.jsonl) used a
