@@ -392,7 +392,7 @@ func (s *Service) route(pattern, grant string, fn func(*call) answer) {
 			limit := int64(MiB)
 			if credential {
 				limit = 4096
-				if method != "DELETE" && !validKey.MatchString(r.Header.Get("Submission-Id")) {
+				if method != "DELETE" && (len(r.Header.Values("Submission-Id")) != 1 || !validKey.MatchString(r.Header.Get("Submission-Id"))) {
 					send(w, invalid())
 					return
 				}

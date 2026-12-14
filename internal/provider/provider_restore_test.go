@@ -3,9 +3,12 @@ package provider
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/hex"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -95,6 +98,13 @@ func TestPayloadControlsAndRestore(t *testing.T) {
 		t.Fatal(f)
 	}
 	handle := status["handle"].(string)
+	// Simulate stale external material without reading or writing any
+	// system credential store. The test alone retains these copies.
+	prior := p.current
+	prior.sealed = slices.Clone(prior.sealed)
+	priorKey := slices.Clone(p.wrappingKey)
+	defer clear(priorKey)
+	defer clear(prior.sealed)
 	snapshot, err := p.st.Backup(archive, "test", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -109,8 +119,14 @@ func TestPayloadControlsAndRestore(t *testing.T) {
 	}
 	for _, file := range []string{controls, filepath.Join(archive, "catalog.sqlite"), filepath.Join(archive, "index.json")} {
 		data, err := os.ReadFile(file)
-		if err != nil || bytes.Contains(data, canary) || bytes.Contains(data, []byte(handle)) {
-			t.Fatal("credential or handle in recovery output", err)
+		if err != nil {
+			t.Fatal("recovery output unavailable")
+		}
+		for _, value := range [][]byte{canary, []byte(handle), prior.sealed, priorKey, []byte(prior.generation), []byte(p.libraryEpoch)} {
+			if len(value) == 0 || bytes.Contains(data, value) || bytes.Contains(data, []byte(hex.EncodeToString(value))) ||
+				bytes.Contains(data, []byte(base64.StdEncoding.EncodeToString(value))) || bytes.Contains(data, []byte(base64.RawURLEncoding.EncodeToString(value))) {
+				t.Fatal("credential or binding in recovery output")
+			}
 		}
 	}
 	if err := catalog.Restore(root, archive, snapshot, controls, guard); err != nil {
@@ -127,6 +143,23 @@ func TestPayloadControlsAndRestore(t *testing.T) {
 	}
 	defer next.Close()
 	next.now = p.now
+	if next.credentialed() || next.libraryEpoch == p.libraryEpoch || next.current.id != "" || next.Status("owner")["persistence"] != false {
+		t.Fatal("restored a connection or storage authority")
+	}
+	if _, f := next.Connect("owner", now.Unix()+600, handle, canary); f == nil || next.credentialed() {
+		t.Fatal("stale rotation after restore")
+	}
+	// A restored library cannot authenticate an earlier envelope even
+	// if a stale backend offers the entire previous record and its key.
+	stale := Manager{profile: next.profile, simulated: true, libraryEpoch: next.libraryEpoch, current: prior, wrappingKey: priorKey}
+	dest, f := endpoint(Action{Op: "test"}, Defaults)
+	if f != nil {
+		t.Fatal("missing route")
+	}
+	req, err := http.NewRequest(http.MethodGet, dest.String(), nil)
+	if err != nil || stale.authorizeTest(req) || req.Header.Get("Authorization") != "" {
+		t.Fatal("restored stale binding")
+	}
 	release := last + 600000 + day
 	for _, tc := range []struct {
 		when           int64

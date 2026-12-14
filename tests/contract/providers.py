@@ -11,7 +11,7 @@ from pathlib import Path
 from client import Client, rights, service
 
 
-def rejects_before_upload(client, path):
+def rejects_before_upload(client, path, duplicate=False):
     # Send only headers, withhold the entire proposed value until acknowledged.
     stream = http.client.HTTPConnection(client.host, timeout=3)
     try:
@@ -19,13 +19,15 @@ def rejects_before_upload(client, path):
         for name, value in client.headers.items():
             stream.putheader(name, value)
         stream.putheader("Submission-Id", uuid.uuid4().hex)
+        if duplicate:
+            stream.putheader("Submission-Id", uuid.uuid4().hex)
         stream.putheader("Idempotency-Key", uuid.uuid4().hex)
         stream.putheader("Content-Type", "application/json")
         stream.putheader("Expect", "100-continue")
         stream.putheader("Content-Length", "128")
         stream.endheaders()
         with stream.sock.makefile("rb") as incoming:
-            assert incoming.readline(256).split()[:2] == [b"HTTP/1.1", b"403"]
+            assert incoming.readline(256).split()[:2] == [b"HTTP/1.1", b"422" if duplicate else b"403"]
     finally:
         stream.close()
 
@@ -47,6 +49,20 @@ def main():
             assert c.post(zen + "/tests", test, key=key)["reachable"]
             assert c.post(zen + "/tests", test, key=key)["previousStatus"] == 200
             assert c.get(settings)["usage"]["metadata"] == 1
+            rejects_before_upload(c, zen + "/credentials", duplicate=True)
+            for invalid in (
+                canary[:15],
+                "x" * 513,
+                canary + "\r",
+                canary + "\n",
+                canary + " ",
+                canary + "é",
+            ):
+                c.headers["Submission-Id"] = uuid.uuid4().hex
+                fail = c.post(zen + "/credentials", dict(secret=invalid), expected=422)
+                assert fail["error"]["code"] == "PROFILE" and canary not in json.dumps(fail)
+            state = c.get(settings)
+            assert not state["credential"] and state["usage"]["metadata"] == 1
             c.headers["Submission-Id"] = uuid.uuid4().hex
             grant = c.post(zen + "/credentials", dict(secret=canary))
             assert canary not in json.dumps(grant)

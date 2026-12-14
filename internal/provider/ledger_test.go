@@ -220,7 +220,7 @@ func TestCredentialAndDisconnect(t *testing.T) {
 	if f != nil {
 		t.Fatal(f)
 	}
-	old := p.current.key
+	old := p.current.sealed
 	if _, f = p.Connect("owner", now.Unix()+60, handle, canary); f != nil {
 		t.Fatal(f)
 	}

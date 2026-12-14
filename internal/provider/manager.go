@@ -41,7 +41,7 @@ type Action struct {
 type session struct {
 	id, handle string
 	expiry     int64
-	key        []byte
+	sealed     []byte
 	generation string
 	ctx        context.Context
 	cancel     context.CancelFunc
@@ -55,6 +55,8 @@ type Manager struct {
 	simulated           bool
 	enabled             bool
 	current             session
+	libraryEpoch        string
+	wrappingKey         []byte
 	previews            map[string]intent
 	searches            map[string]searchState
 	records             map[recordKey]recordReview
@@ -80,6 +82,7 @@ func New(st *catalog.Store, enable, simulate bool, ceilings ...Allowance) (*Mana
 	}
 	p.operator.Cache = min(p.operator.Cache, st.Limits.CacheMiB)
 	if simulate {
+		p.libraryEpoch = ID()
 		p.wire = fixture{}
 	} else if enable {
 		p.wire = transport()
@@ -115,7 +118,9 @@ func (p *Manager) clear() {
 	if p.current.cancel != nil {
 		p.current.cancel()
 	}
-	clear(p.current.key)
+	clear(p.current.sealed)
+	clear(p.wrappingKey)
+	p.wrappingKey = nil
 	p.current = session{}
 	p.expected = 0
 	p.received.Store(0)
@@ -139,20 +144,25 @@ func (p *Manager) Connect(id string, expires int64, handle string, key []byte) (
 	defer p.mu.Unlock()
 	p.expire()
 	if p.eligible("test", p.now()) != nil || id == "" || expires <= p.now().Unix() || p.current.id != "" && p.current.id != id ||
-		p.current.handle != handle || len(key) > 0 && (!p.simulated || len(key) < 16 || len(key) > 512) ||
+		p.current.handle != handle || len(key) > 0 && (!p.simulated || !validFixtureToken(key)) ||
 		len(key) == 0 && handle != "" {
 		return nil, Fail("PROFILE", "Check owner, handle, session and supported access class.")
 	}
 	if _, err := count(p.st.DB, "zenodo", "", p.now().UnixMilli()); err != nil {
 		return nil, Fail("LEDGER", "Review provider accounting before connecting.")
 	}
-	p.clear()
-	p.current = session{id: id, expiry: expires, generation: ID()}
-	p.current.ctx, p.current.cancel = context.WithCancel(context.Background())
+	next := session{id: id, expiry: expires, generation: ID()}
+	var wrapping []byte
 	if len(key) != 0 {
-		p.current.key = slices.Clone(key)
-		p.current.handle = ID()
+		next.handle = ID()
+		next.sealed, wrapping = p.protect(next, key)
+		if next.sealed == nil {
+			return nil, Fail("PROFILE", "Unable to protect the simulated credential.")
+		}
 	}
+	p.clear()
+	p.current, p.wrappingKey = next, wrapping
+	p.current.ctx, p.current.cancel = context.WithCancel(context.Background())
 	return Map{"configured": true, "handle": p.current.handle}, nil
 }
 func (p *Manager) Remove(id, handle string) bool {
@@ -238,7 +248,7 @@ func (p *Manager) Status(id string) Map {
 	if connected {
 		data["handle"] = p.current.handle
 		data["expires"] = p.current.expiry
-		data["credential"] = len(p.current.key) > 0
+		data["credential"] = p.credentialed()
 	}
 	if e != nil {
 		// Do not present a failed or partial read as a fresh allowance.
@@ -271,7 +281,7 @@ func (p *Manager) Status(id string) Map {
 		data["providerRemaining"] = used.Feedback.Remaining
 	}
 	if connected {
-		if len(p.current.key) > 0 {
+		if p.credentialed() {
 			for _, op := range []string{"search", "lookup", "file"} {
 				reasons[op] = "SYNTHETIC_TEST_ONLY"
 			}
@@ -304,7 +314,7 @@ func (p *Manager) Review(id, epoch string, a Action) (Map, *Fault) {
 	if f := p.eligible(a.Op, p.now()); f != nil {
 		return nil, f
 	}
-	if len(p.current.key) > 0 && a.Op != "test" {
+	if p.credentialed() && a.Op != "test" {
 		return nil, Fail("PROFILE", "The synthetic credential can authorize only a simulated test. Disconnect before using keyless operations.")
 	}
 	search, f := p.link(id, a)
@@ -330,7 +340,7 @@ func (p *Manager) Review(id, epoch string, a Action) (Map, *Fault) {
 	token := ID()
 	p.previews[token] = intent{id, p.current.generation, Digest(a), search, now.Add(2 * time.Minute)}
 	auth := "anonymous"
-	if len(p.current.key) > 0 {
+	if p.credentialed() {
 		auth = "synthetic session token"
 	}
 	remote := "zenodo.org"
@@ -477,12 +487,11 @@ func (p *Manager) transmit(ctx context.Context, generation string, a Action, hol
 		agent += "; " + a.Contact
 	}
 	req.Header.Set("User-Agent", agent+")")
-	if len(p.current.key) > 0 {
+	if p.credentialed() {
 		if !p.simulated || a.Op != "test" {
 			p.mu.Unlock()
 			return nil, nil, Fail("PROFILE", "Keyless source.")
 		}
-
 	}
 	ev := event{ID: ID(), Provider: "zenodo", Op: a.Op, Search: a.Search, PreflightBytes: preflightBytes}
 	if a.Op == "file" {
@@ -508,8 +517,14 @@ func (p *Manager) transmit(ctx context.Context, generation string, a Action, hol
 		p.expected = ev.Bytes
 		p.received.Store(0)
 	}
-	if len(p.current.key) > 0 {
-		req.Header.Set("Authorization", "Bearer "+string(p.current.key))
+	if p.credentialed() && !p.authorizeTest(req) {
+		err := p.unreserve(ev, check.UnixMilli())
+		p.clear()
+		p.mu.Unlock()
+		if err != nil {
+			return nil, nil, Fail("LEDGER", "Reconcile the unsent reservation.")
+		}
+		return nil, nil, Fail("PROFILE", "The simulated credential could not be verified. Connect again.")
 	}
 	p.mu.Unlock()
 	var header http.Header

@@ -28,7 +28,7 @@ func (p *Manager) BeginTransfer(parent context.Context, actor, epoch string) *Tr
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire()
-	if !p.permits(actor, epoch, "file") || len(p.current.key) != 0 || parent.Err() != nil {
+	if !p.permits(actor, epoch, "file") || p.credentialed() || parent.Err() != nil {
 		return nil
 	}
 	duration := time.Duration(p.st.Limits.Deadline) * time.Second

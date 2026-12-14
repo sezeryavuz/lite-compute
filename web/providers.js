@@ -114,7 +114,7 @@ async function settings(receipt=null){
       '<p>Only explicit tests, public search words, record IDs and approved file requests can leave this installation. Zenodo sees the IP address and product name. Use only for permitted non-military purposes.</p>')+
     '<p>Policy reviewed '+esc(p.reviewed)+' · '+esc(p.profile)+'. Check file rights separately. No account or key is needed for a public read.</p>'+
     publicRequests(p)+'<div id="confirmRemote"></div>')+
-    (p.simulated&&p.usageKnown?panel('<h2>Synthetic credential test</h2><p>Use a generated fake value only. Host operators can observe process memory. Session storage expires on sign-out or restart. Disconnect locally and revoke real grants separately at the provider.</p>'+
+    (p.simulated&&p.usageKnown?panel('<h2>Synthetic credential test</h2><p>Use a generated fake value only, with 16 to 512 visible ASCII characters and no spaces. Host operators can observe process memory. Session storage expires on sign-out or restart. Disconnect locally and revoke real grants separately at the provider.</p>'+
       '<p>'+(p.credential?"Configured · masked":"No credential stored")+'</p>'+
       label("Synthetic token",'<input type="password" id="secret" autocomplete="off" spellcheck="false" minlength="16" maxlength="512">')+
       '<div class="actions">'+button("credential",p.credential?"Replace token":"Add fake token")+

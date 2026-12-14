@@ -84,7 +84,7 @@ func TestUnknownUsageStillAllowsCredentialRemoval(t *testing.T) {
 		t.Fatal(f)
 	}
 	handle := result["handle"].(string)
-	secret := p.current.key
+	secret := p.current.sealed
 	if _, err := p.st.DB.Exec("INSERT INTO ledger VALUES(?, 'zenodo','file','',?,-1,'TRANSFER')", ID(), now.UnixMilli()); err != nil {
 		t.Fatal(err)
 	}

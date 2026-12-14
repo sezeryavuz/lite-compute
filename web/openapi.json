@@ -12543,9 +12543,11 @@
         "properties": {
           "secret": {
             "type": "string",
-            "minLength": 1,
+            "minLength": 16,
+            "maxLength": 512,
+            "pattern": "^[!-~]{16,512}$",
             "writeOnly": true,
-            "description": "Synthetic values in simulation only. Public guest reads never accept a key."
+            "description": "Use 16 to 512 visible ASCII characters without spaces. Synthetic values in simulation only. Public guest reads never accept a key."
           }
         },
         "additionalProperties": false,

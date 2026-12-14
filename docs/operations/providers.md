@@ -268,6 +268,40 @@ and restore invalidate the session. Disconnecting cannot revoke access
 at another service or undo earlier disclosures. Revoke any actual outside
 grant at its issuer.
 
+### Check the simulated credential boundary
+
+Use 16 to 512 visible ASCII characters without spaces. The server
+requires exactly one `Submission-Id` in addition to the operation key
+for entry or replacement. Generate it separately from the token.
+A test preview does not decrypt the stored value or spend an attempt.
+
+The [session implementation](../../internal/provider/session_secret.go)
+uses [Go's AES-GCM with a random nonce](https://pkg.go.dev/crypto/cipher#NewGCMWithRandomNonce)
+in memory. A new 256-bit key protects just one synthetic value.
+The authenticated metadata binds the library process, owner session,
+random handle, connection generation, expiry, provider, profile, account,
+tier, operation, verb and destination. A replacement is authenticated
+before switching. Removal clears the retained byte buffers. After
+admission the simulated transport can receive the header for one confirmed
+test. Authentication failure cancels the grant and returns the unsent
+reservation. No other operation receives a credential.
+
+The [substitution tests](../../internal/provider/session_secret_test.go)
+check 256 rotations, isolation of two libraries, altered fields, wrong
+destinations, damaged records and cancellation before transport. The
+[restore test](../../internal/provider/provider_restore_test.go) retains
+copies in test memory to model a stale external binding. It checks both
+the data backup and independent restore controls. No test uses a system
+credential store.
+
+The service retains both the temporary key and the encrypted record in
+the same process. This protects the association between the record
+and the session. It cannot guarantee memory erasure or provide an
+independent key boundary. Following the [OWASP key separation guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html#separation-of-keys-and-data),
+keep persistence disabled pending independent storage and security review.
+OS isolation, sync exclusions, backup exclusions and key retirement
+would require evidence on each supported installation.
+
 There is no persistent credential path. Runtime administrators can inspect
 process memory or replace the service. Session-only storage cannot protect
 against such an operator, browser extensions, a compromised device or

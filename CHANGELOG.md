@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Protect [synthetic session tokens](docs/operations/providers.md#check-the-simulated-credential-boundary) with a fresh in-memory key per grant. The simulated test rejects altered records before sending. Live guest access stays keyless and persistence remains disabled.
+
 * Check the [basis for a comparison](docs/methods/interpretation.md#which-fields-identify-the-same-observation). Earlier comparisons could match blank or rounded keys. Uncertain cases now show the positions compared and explain why a match cannot be established.
 
 * Verify [record matching](docs/api.md#matching-records-across-files-and-visits) before using an earlier join or pivot. New checks stop matches on blank identifiers, mixed units and values with a history of binary rounding. Some prior preparations remain available for inspection only.

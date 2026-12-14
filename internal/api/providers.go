@@ -56,6 +56,7 @@ func (s *Service) settings(c *call) answer {
 			return invalid()
 		}
 		key := []byte(x.Secret)
+		x.Secret = ""
 		defer clear(key)
 		view, f := p.Connect(id, c.p.Expires, c.id(), key)
 		if f != nil {

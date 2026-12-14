@@ -146,7 +146,7 @@ func TestSimulatedScopeAndExpiry(t *testing.T) {
 	if _, _, f := second.Do(context.Background(), "owner", preview["confirmation"].(string), Action{Op: "test"}); f == nil {
 		t.Fatal("cross-library confirmation")
 	}
-	old := p.current.key
+	old := p.current.sealed
 	*now = now.Add(6 * time.Second)
 	if p.Status("owner")["connected"] != false || !bytes.Equal(old, make([]byte, len(old))) {
 		t.Fatal("expiry")

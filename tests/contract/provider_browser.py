@@ -62,6 +62,13 @@ def run():
             expect(page.get_by_role("alert")).to_contain_text("PROFILE")
             expect(page.locator("#secret")).to_have_value("")
             storage()
+            expect(page.locator("main")).to_contain_text("16 to 512 visible ASCII characters")
+            page.locator("#secret").fill(canary + " ")
+            with page.expect_response(lambda response: response.url.endswith("/credentials")) as reply:
+                page.locator("#credential").click()
+            assert reply.value.status == 422
+            expect(page.locator("#secret")).to_have_value("")
+            storage()
             page.locator("#secret").fill(canary)
             old = page.locator("#secret").element_handle()
             page.locator("#home").click()

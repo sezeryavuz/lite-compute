@@ -37,7 +37,7 @@ func (p *Manager) Delegation(owner string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire()
-	if owner == "" || p.current.id != owner || len(p.current.key) != 0 || p.eligible("search", p.now()) != nil {
+	if owner == "" || p.current.id != owner || p.credentialed() || p.eligible("search", p.now()) != nil {
 		return ""
 	}
 	return p.current.generation
@@ -49,7 +49,7 @@ func (p *Manager) permits(id, epoch, op string) bool {
 	if epoch == "" {
 		return p.current.id == id
 	}
-	return p.current.generation == epoch && p.current.id != id && len(p.current.key) == 0 && (op == "search" || op == "lookup" || op == "file")
+	return p.current.generation == epoch && p.current.id != id && !p.credentialed() && (op == "search" || op == "lookup" || op == "file")
 }
 
 // Lookup and preflight from a search consume the original allowance,
@@ -114,5 +114,5 @@ func (p *Manager) Linked(epoch string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire()
-	return epoch != "" && p.current.generation == epoch && len(p.current.key) == 0
+	return epoch != "" && p.current.generation == epoch && !p.credentialed()
 }
