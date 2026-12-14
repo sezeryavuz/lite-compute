@@ -209,7 +209,9 @@ def large_spill_guards():
     assert spill(archived)["historicalDrill"] is True
     for row in archived:
         row["revision"] = "9" * 40
-    series = [dict(deepcopy(archived[i % 3]), trial=i, warmup=i == 0) for i in range(31)]
+    series = [
+        dict(deepcopy(archived[i % 3]), trial=i, warmup=i == 0, cpuSeconds=700 + i) for i in range(31)
+    ]
 
     def refused(name, values):
         try:
@@ -225,6 +227,12 @@ def large_spill_guards():
     refused("lost warm-up", series[1:])
     report = spill(series)
     assert report["trials"] == 30 and not report["exceeded"] and "historicalDrill" not in report
+    # A correct number of rows is insufficient if a timed trial was
+    # copied and renumbered. Include copies from the warm-up as well.
+    for source in (0, 17):
+        values = deepcopy(series)
+        values[30] = dict(deepcopy(series[source]), trial=30, warmup=False)
+        refused(("copied into timed sample", source), values)
     changes = [
         lambda r: r[0].update(warmup=1),
         lambda r: r[1].update(trial=True),
@@ -283,6 +291,7 @@ def large_spill_guards():
         extra[:-1],
         extra[:-2],
         extra + [extra[-1]],
+        extra[:30] + [dict(extra[16], trial=30)] + extra[31:],
         extra[:33] + [dict(extra[0], trial=33, warmup=False)],
         extra[:33] + [dict(extra[31], trial=33)],
     ]:

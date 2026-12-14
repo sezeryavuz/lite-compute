@@ -323,15 +323,10 @@ def spill(records, *, require_drills=False):
         assert row["clean"] is True
         combined.append(dict(row, core=stages["sort"]["typed"], source=row["raw"]))
     result = summarize("D", combined)
-    if extended:
-        # Reject a purported extra run copied from the series or another
-        # extra run, even when its trial number has been changed.
-        seen = set()
-        for i, r in enumerate(records):
-            signature = (r["cpuSeconds"], *(x["seconds"] for x in r["events"]))
-            if i >= 31:
-                assert signature not in seen, "Repeated drill timings"
-            seen.add(signature)
+    # Check the warm-up, timed sample and any further drills together.
+    # A new trial number alone does not turn an old observation into a run.
+    signatures = {(r["cpuSeconds"], *(x["seconds"] for x in r["events"])) for r in records}
+    assert len(signatures) == len(records), "Repeated spill timings"
     limit = 540 if profile == "large" else 110
     if any(row["events"][2]["seconds"] > limit for row in records):
         result["exceeded"].append("design refusal")
