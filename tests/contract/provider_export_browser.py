@@ -72,12 +72,30 @@ def transfer(browser, root):
         expect(at(page, "catalogue")).to_contain_text("Table with file receipt")
         assert not sends(seen)
         narrow(page)
+        path = "/datasets/" + dataset + "/versions"
+        wrong = c.get(path + "?view=summary&recordId=1")
+        wrong["items"][0]["recordId"] = "2"
+        page.route("**/api/v1" + path + "?*", lambda route: route.fulfill(json=wrong), times=1)
         enter(page, "Table with file receipt")
         versions = at(page, "versions")
+        expect(versions).to_contain_text("Versions unavailable")
+        expect(versions.locator("article")).to_have_count(0)
+        enter(page, "Retry versions")
         expect(versions).to_contain_text("Record 1")
         expect(versions).to_contain_text("example.csv")
         expect(versions.locator("article")).to_have_count(1)
         expect(at(page, "v0")).to_contain_text(version["id"][:8])
+        for altered in (dict(recordId="2"), dict(fileKey="other.csv")):
+            changed = dict(version, origin=dict(origin, **altered))
+            page.route(
+                "**/api/v1/versions/" + version["id"],
+                lambda route: route.fulfill(json=changed),
+                times=1,
+            )
+            press(page, "v0")
+            expect(page.get_by_role("alert")).to_contain_text("does not match this version")
+            expect(at(page, "preview")).to_have_count(0)
+        print("Wrong record page, changed record number and substituted file name refused")
         review = at(page, "reviewV0")
         review.locator("summary").press("Enter")
         expect(review).to_contain_text(origin["metadataDigest"])

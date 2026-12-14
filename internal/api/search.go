@@ -19,12 +19,13 @@ type catalogueFilter struct {
 }
 
 func (s *Service) searchSpec(q url.Values) (catalogueFilter, bool) {
+	record, ok := recordFilter(q)
+	if !ok {
+		return catalogueFilter{}, false
+	}
 	f := catalogueFilter{
 		needle: strings.ToLower(q.Get("q")), creator: strings.ToLower(q.Get("creator")),
-		tag: q.Get("tag"), right: q.Get("rights"), format: q.Get("format"), record: q.Get("recordId"),
-	}
-	if q.Has("recordId") && (len(q["recordId"]) != 1 || !provider.ValidRecordID(f.record)) {
-		return f, false
+		tag: q.Get("tag"), right: q.Get("rights"), format: q.Get("format"), record: record,
 	}
 	for _, key := range []string{"q", "creator", "tag", "rights", "owner", "format", "method", "from", "to"} {
 		if len(q[key]) > 1 || len(q.Get(key)) > 512 {
@@ -63,6 +64,26 @@ func (s *Service) searchSpec(q url.Values) (catalogueFilter, bool) {
 	}
 	return f, f.until == 0 || f.until > f.from
 }
+func recordFilter(q url.Values) (string, bool) {
+	if !q.Has("recordId") {
+		return "", true
+	}
+	id := q.Get("recordId")
+	return id, len(q["recordId"]) == 1 && provider.ValidRecordID(id)
+}
+
+func (p Principal) acquiredFile(v Version) (string, string) {
+	if !p.has("catalog:read") || len(v.Inputs) != 0 || v.Raw.ID == "" {
+		return "", ""
+	}
+	record, _ := v.Origin["recordId"].(string)
+	file, _ := v.Origin["fileKey"].(string)
+	if file == "" || !provider.ValidRecordID(record) {
+		return "", ""
+	}
+	return record, file
+}
+
 func (f catalogueFilter) permitted(d Dataset) bool {
 	r := d.Rights
 	return (f.tag == "" || slices.Contains(d.Tags, f.tag)) &&
@@ -111,11 +132,7 @@ func (s *Service) matches(c *call, d Dataset, f catalogueFilter) (bool, error) {
 		}
 		// Apply all version filters to the same authorized original. A
 		// manually entered source name or DOI is not a transfer receipt.
-		var record, file string
-		if c.p.has("catalog:read") && len(v.Inputs) == 0 && v.Raw.ID != "" {
-			record, _ = v.Origin["recordId"].(string)
-			file, _ = v.Origin["fileKey"].(string)
-		}
+		record, file := c.p.acquiredFile(v)
 		if f.record != "" && f.record != record {
 			return true
 		}

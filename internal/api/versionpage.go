@@ -3,6 +3,7 @@ package api
 
 import (
 	"encoding/json/jsontext"
+	"net/url"
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
@@ -24,9 +25,13 @@ func versionSummary(v Version) Map {
 // instead of retaining the decoded samples and profiles for 200 versions.
 func (s *Service) versionPage(c *call, dataset string) answer {
 	offset, limit, valid := c.page()
-	q := c.r.URL.Query()
-	if !valid || len(q["view"]) > 1 || q.Has("view") && q.Get("view") != "summary" && q.Get("view") != "full" {
+	q, err := url.ParseQuery(c.r.URL.RawQuery)
+	record, validRecord := recordFilter(q)
+	if err != nil || !validRecord || !valid || len(q["view"]) > 1 || q.Has("view") && q.Get("view") != "summary" && q.Get("view") != "full" {
 		return invalid()
+	}
+	if record != "" && !c.p.has("catalog:read") {
+		return denied()
 	}
 	summary := q.Get("view") == "summary"
 	skip := offset
@@ -42,6 +47,20 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 		if !s.allowed(c.p, id) {
 			return true
 		}
+		var v Version
+		var file string
+		if record != "" {
+			// Unrelated versions do not consume offsets or cause a next
+			// page. Load the full record only once for matching entries.
+			if Get(s.store.DB, id, "version", &v) != nil {
+				return true
+			}
+			saved, name := c.p.acquiredFile(v)
+			if saved != record {
+				return true
+			}
+			file = name
+		}
 		if skip > 0 {
 			skip--
 			return true
@@ -50,8 +69,7 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 			more = true
 			return false
 		}
-		var v Version
-		if Get(s.store.DB, id, "version", &v) != nil {
+		if record == "" && Get(s.store.DB, id, "version", &v) != nil {
 			return true
 		}
 		v = c.p.visibleVersion(v)
@@ -65,6 +83,10 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 		}
 		if summary {
 			item := versionSummary(v)
+			if record != "" {
+				item["recordId"] = record
+				item["fileKey"] = file
+			}
 			hold.annotate(item)
 			payload = item
 		} else if hold.fault() != nil {

@@ -97,11 +97,11 @@ async function datasetPage(filters,offset=0){
     '<div><strong>'+esc(d.rights.license)+'</strong><p>'+esc(rightsSummary(d.rights))+'</p></div></article>').join(""):
     '<p class="empty">'+(filtered?"No matching datasets. Review filters or clear them to see your library.":"No saved datasets yet. Start with a worked study or a permitted local file.")+'</p>')+
     pager("ds",offset,items.length>6);
-  rows.forEach((d,i)=>bind("#dataset"+i,()=>versions(d)));
+  rows.forEach((d,i)=>bind("#dataset"+i,()=>versions(d,filters.get("recordId")||"")));
   turnPage("ds",offset,6,n=>datasetPage(filters,n));
 }
 
-async function versions(dataset){
+async function versions(dataset,record=""){
   show('<div class="row"><div>'+heading("Study · "+smallID(dataset.id),dataset.title)+'</div>'+button("backLibrary","All studies")+'</div>'+
     '<p>'+esc(dataset.rights.creator)+' · '+esc(dataset.rights.citation)+'</p>'+
     '<div class="split"><div><div id="drafts" hidden></div>'+panel('<h2>Immutable versions</h2><div id="versions">Loading…</div>')+
@@ -111,7 +111,7 @@ async function versions(dataset){
     '<details><summary>Inspect jobs</summary><div id="attempts">Loading…</div></details></div></div>');
   bind("#removeReview",()=>deletionReview(dataset));
   bind("#backLibrary",()=>library());
-  await Promise.all([draftPage(dataset),versionPage(dataset),runPage(dataset),jobPage(dataset)]);
+  await Promise.all([draftPage(dataset),versionPage(dataset,0,record),runPage(dataset),jobPage(dataset)]);
 }
 // Panels are independent. An unavailable page must leave a way to retry
 // that page without discarding other history or re-submitting any job.
@@ -168,11 +168,13 @@ function reviewBadge(item){
   if(item.reviewSpread)labels.push("review grouped spread");
   return labels.length?'<p class="notice">Inspect only · '+labels.join(" · ")+'</p>':"";
 }
-function versionEntries({items,nextOffset},d,offset){
+function versionEntries({items,nextOffset},d,offset,record){
   return uniqueEntries(items,4)&&(nextOffset==null||items.length>0&&nextOffset===offset+items.length)&&
     items.every(v=>v.dataset===d.id&&typeof v.note==="string"&&typeof v.format==="string"&&
       studyNumber(v.created)&&v.created<=8640000000000&&studyNumber(v.rows)&&studyNumber(v.columns)&&
       v.columns>0&&typeof v.original==="boolean"&&typeof v.prepared==="boolean"&&
+      (record?v.original&&v.recordId===record&&typeof v.fileKey==="string"&&v.fileKey.length>0&&v.fileKey.length<=200:
+        !Object.hasOwn(v,"recordId")&&!Object.hasOwn(v,"fileKey"))&&
       Array.isArray(v.fields)&&v.fields.length===Math.min(5,v.columns)&&
       v.fields.every(f=>typeof f?.name==="string"&&typeof f.unit==="string"));
 }
@@ -184,27 +186,31 @@ async function reviewedVersion(summary,current){
   const schema=v?.table?.schema,cols=schema?.columns;
   if(!["id","dataset","created","note","reviewUnits","reviewKeys","reviewSpread"].every(k=>v?.[k]===summary[k])||
     summary.original!==Boolean(v.raw?.id)||summary.prepared!==Boolean(v.material?.id)||
+    (summary.recordId&&(v.origin?.recordId!==summary.recordId||v.origin?.fileKey!==summary.fileKey))||
     v.table?.rows!==summary.rows||schema?.format!==summary.format||!Array.isArray(cols)||
     cols.length!==summary.columns||summary.fields.some((f,i)=>
       f.name!==cols[i]?.name||f.unit!==(cols[i]?.unit??"")))
     throw new Error("The table does not match this version entry. Refresh the version list before opening it.");
   return v;
 }
-async function versionPage(d,offset=0){
-  const box=$("#versions");
+async function versionPage(d,offset=0,record=""){
+  const box=$("#versions"),filter=record?"&recordId="+encodeURIComponent(record):"";
   beginRead(main);
-  const page=await studyEntries(box,"/datasets/"+d.id+"/versions?view=summary&limit=4&offset="+offset,
-    "Versions",()=>versionPage(d,offset),p=>versionEntries(p,d,offset));
+  const page=await studyEntries(box,"/datasets/"+d.id+"/versions?view=summary&limit=4&offset="+offset+filter,
+    "Versions",()=>versionPage(d,offset,record),p=>versionEntries(p,d,offset,record));
   if(!page||!box.isConnected)return;
   const {items:rows,nextOffset}=page;
-  box.innerHTML=(rows.length?rows.map((v,i)=>'<article>'+
-    reviewBadge(v)+
+  box.innerHTML=(record?'<p>Record '+esc(record)+' · original acquisitions only. Drafts, runs and jobs still cover the whole study.</p>'+
+    button("showAllVersions","Show all versions"):"")+
+    (rows.length?rows.map((v,i)=>'<article>'+
+    reviewBadge(v)+(record?'<p>Saved file · '+esc(reviewText(v.fileKey))+'</p>':"")+
     '<span class="tag">'+esc(v.format)+'</span><h3>'+esc(v.note||"Untitled version")+'</h3>'+
     '<p>'+v.rows.toLocaleString("en")+' rows · '+v.columns+' columns · '+dayStamp(v.created)+'</p>'+
     '<p>'+v.fields.map(c=>esc(c.name)+(c.unit?' ('+esc(c.unit)+')':"")).join(" · ")+(v.columns>5?" …":"")+'</p>'+
     '<details id="reviewV'+i+'"><summary>Column review and lineage</summary><pre></pre></details>'+
     '<div class="actions">'+button("v"+i,"Open "+smallID(v.id),i===0)+button("filterRuns"+i,"Runs for version")+(v.original&&canRead(v.format)?button("replace"+i,"New version"):"")+'</div></article>').join(""):"<p>No frozen versions yet.</p>")+
     pager("versions",offset,nextOffset!=null);
+  if(record)bind("#showAllVersions",()=>versionPage(d));
   rows.forEach((summary,i)=>{
     const review=$("#reviewV"+i);
     bind("#reviewV"+i,async()=>{
@@ -213,7 +219,7 @@ async function versionPage(d,offset=0){
       if(!review.open)return;
       try{
         const v=await reviewedVersion(summary,current);
-        if(v&&current()&&review.open)body.textContent=JSON.stringify({version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,schema:v.table.schema,quality:v.table.quality},null,2);
+        if(v&&current()&&review.open)body.textContent=JSON.stringify({version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,origin:v.origin,schema:v.table.schema,quality:v.table.quality},null,2);
       }catch(err){
         if(!current()||!review.open)return;
         body.textContent="Refresh the version list or close and reopen this review.";
@@ -229,7 +235,7 @@ async function versionPage(d,offset=0){
     bind("#filterRuns"+i,()=>runPage(d,0,summary.id));
     if(summary.original&&canRead(summary.format))bind("#replace"+i,open(importTable));
   });
-  turnPage("versions",offset,4,n=>versionPage(d,n>offset?nextOffset:n));
+  turnPage("versions",offset,4,n=>versionPage(d,n>offset?nextOffset:n,record));
 }
 function runPopulation(c){
   return c.total.toLocaleString("en")+" present · "+c.selected.toLocaleString("en")+
