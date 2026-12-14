@@ -98,7 +98,7 @@ func verify(ref Reference, r Run, diagnostics Map) Map {
 		return report
 	}
 	// A digest alone can establish exact equality, never numerical closeness.
-	var comparison verification.Report
+	comparison := verification.ForRecipe(r.Recipe)
 	comparison.Compare("estimates", ref.Estimates, r.Result.Estimates)
 	report["estimates"] = comparison
 	if diagnostics != nil {

@@ -38,13 +38,35 @@ func TestBounds(t *testing.T) {
 func TestCompareAllRows(t *testing.T) {
 	before := strings.Repeat("{\"residual\":0}\n", 100)
 	after := strings.Repeat("{\"residual\":1e-13}\n", 99) + "{\"residual\":1}\n"
-	r, err := Rows(strings.NewReader(before), strings.NewReader(after), 100)
+	r, err := Rows(strings.NewReader(before), strings.NewReader(after), 100, nil)
 	if err != nil || r.Changed != 100 || r.Failed != 1 || len(r.Sample) != 64 {
 		t.Fatal(r, err)
 	}
 	for _, bad := range []string{after + "{}\n", "null\n", "{\"residual\":0,\"residual\":1}\n", ""} {
-		if _, e := Rows(strings.NewReader(before), strings.NewReader(bad), 100); e == nil {
+		if _, e := Rows(strings.NewReader(before), strings.NewReader(bad), 100, nil); e == nil {
 			t.Error("invalid detail accepted")
+		}
+	}
+}
+
+func TestDiagnosticUnits(t *testing.T) {
+	for _, tc := range []struct {
+		family, operation, before, after, rule string
+		ok                                     bool
+	}{
+		{"binom", "quantile", "4", "4.000000000000001", "exact count", false},
+		{"pois", "quantile", "10000000000", "10000000001", "exact count", false},
+		{"binom", "density", "1e-40", "1.0000001e-40", "absolute log probability", true},
+		{"pois", "cdf", "1e-12", "1.1e-12", "absolute log probability", false},
+		{"norm", "survival", "1e-20", "0", "resolved positive probability", false},
+		{"norm", "density", "2", "2.00000000001", "absolute plus relative", true},
+		{"f", "quantile", "10000000000", "10000000000.5", "absolute plus relative", true},
+	} {
+		recipe := Map{"method": "distribution@1.0.5", "operation": tc.operation, "distribution": tc.family}
+		record := func(v string) *strings.Reader { return strings.NewReader(`{"value":` + v + `}`) }
+		r, e := Rows(record(tc.before), record(tc.after), 1, recipe)
+		if e != nil || r.Changed != 1 || len(r.Sample) != 1 || r.Sample[0]["rule"] != tc.rule || (r.Failed == 0) != tc.ok {
+			t.Errorf("%s %s: %+v %v", tc.family, tc.operation, r, e)
 		}
 	}
 }

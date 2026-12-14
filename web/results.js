@@ -27,6 +27,19 @@ function previousQuantityWarning(e,k){
   if(e.slope.unit!==unit)return "Historical slope label. The response change per predictor change is in "+unit+". Keep the original receipt and check a fresh run before reuse.";
   return "";
 }
+function earlierReplayWarning(r){
+  if(r.verification?.state!=="within tolerance"||!r.recipe.method.startsWith("distribution@"))return "";
+  const rule=r.environment?.tolerances;
+  if(rule?.countCutoffs==="exact"&&rule?.distributionProbabilities==="log tail")return "";
+  const discrete=["binom","pois"].includes(r.recipe.distribution),op=r.recipe.operation;
+  if(op==="quantile"&&discrete){
+    return "Review the original transfer. This earlier replay could accept different integer cutoffs. Compare the original reference again in Replay. Replaying this saved run only checks the local answer.";
+  }
+  if(op==="cdf"||op==="survival"||op==="density"&&discrete){
+    return "Review the original transfer. This earlier replay could accept a change to a tiny probability. Compare the original reference again in Replay. Replaying this saved run only checks the local answer.";
+  }
+  return "";
+}
 function retiredMethod(id){
   if(id==="distribution@1.0.4")return {replacement:"distribution@1.0.5",
     reason:"Retired calculation. Very small degrees of freedom could change F and chi-square cutoffs or leave a tail unresolved. A large location and scale could change the sign of a normal cutoff. Check the parameters before a fresh run."};

@@ -62,7 +62,7 @@ func ExactChild() int {
 		return 0
 	}
 	if q.Action == "compare-diagnostics" {
-		r, e := verification.Rows(os.NewFile(3, "reference"), os.NewFile(4, "observed"), q.Limits.Rows)
+		r, e := verification.Rows(os.NewFile(3, "reference"), os.NewFile(4, "observed"), q.Limits.Rows, q.Recipe)
 		if e != nil {
 			return 74
 		}

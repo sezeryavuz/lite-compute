@@ -24,10 +24,48 @@ const (
 )
 
 func Policy() Map {
-	return Map{"absolute": absolute, "relative": relative, "logTailBelow": tail, "absoluteLog": logLimit, "signedZero": "normalized for JSON, exact core retains binary64 bits"}
+	return Map{
+		"absolute": absolute, "relative": relative, "logTailBelow": tail, "absoluteLog": logLimit,
+		"countCutoffs": "exact", "distributionProbabilities": "log tail",
+		"signedZero": "normalized for JSON, exact core retains binary64 bits",
+	}
+}
+
+// The name "value" is shared by measurements, integer cutoffs and
+// probabilities. Select the unit from the validated job, never from
+// the reference file or its declared comparison thresholds.
+type comparisonUnit uint8
+
+const (
+	measurement comparisonUnit = iota
+	count
+	probability
+)
+
+func ForRecipe(recipe Map) Report {
+	method, _ := recipe["method"].(string)
+	unit := measurement
+	if strings.HasPrefix(method, "distribution@") {
+		family, _ := recipe["distribution"].(string)
+		discrete := family == "binom" || family == "pois"
+		switch recipe["operation"] {
+		case "quantile":
+			if discrete {
+				unit = count
+			}
+		case "cdf", "survival":
+			unit = probability
+		case "density":
+			if discrete {
+				unit = probability
+			}
+		}
+	}
+	return Report{unit: unit}
 }
 
 type Report struct {
+	unit    comparisonUnit
 	Changed int   `json:"changed"`
 	Failed  int   `json:"failed"`
 	Sample  []Map `json:"sample"`
@@ -86,7 +124,7 @@ func (r *Report) compare(path, parent, key string, a, b any) {
 			if x == y {
 				return
 			}
-			pass, rule := numeric(parent, key, x, y)
+			pass, rule := r.numeric(parent, key, x, y)
 			if m := r.record(path, pass, rule); m != nil {
 				m["reference"] = x
 				m["observed"] = y
@@ -105,8 +143,18 @@ func logValue(x float64) float64 {
 	fraction, exponent := math.Frexp(x)
 	return math.Log(fraction) + float64(exponent)*math.Ln2
 }
-func numeric(parent, key string, x, y float64) (bool, string) {
+func (r *Report) numeric(parent, key string, x, y float64) (bool, string) {
+	if key == "value" || key == "values" {
+		switch r.unit {
+		case count:
+			return false, "exact count"
+		case probability:
+			key = "p"
+		}
+	}
 	switch parent {
+	case "parameters":
+		return false, "exact parameter"
 	case "groups", "rowMargins", "columnMargins", "missing":
 		return false, "exact count"
 	}
@@ -128,8 +176,8 @@ func numeric(parent, key string, x, y float64) (bool, string) {
 }
 
 // Rows runs in the confined reader, never in the server process.
-func Rows(a, b io.Reader, limit int) (Report, error) {
-	var r Report
+func Rows(a, b io.Reader, limit int, recipe Map) (Report, error) {
+	r := ForRecipe(recipe)
 	invalid := errors.New("invalid diagnostic rows")
 	left, right := bufio.NewScanner(a), bufio.NewScanner(b)
 	left.Buffer(nil, MiB)

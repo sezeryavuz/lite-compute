@@ -219,7 +219,7 @@ async function wait(job,d,v){
   bind("#cancel",()=>post(path+"/cancel"));
   for(;;){
     const j=await get(path);
-    if(j.state==="succeeded")return result(await get("/runs/"+j.run),d,v);
+    if(j.state==="succeeded")return result(await get("/runs/"+j.run),d,v,true);
     if(["failed","cancelled"].includes(j.state)){
       await prepare(d,v,j.recipe);
       throw new Error(j.error?j.error.code+" · "+j.error.message:"Job cancelled.");
@@ -262,10 +262,14 @@ function linePlot(r){
     '<br>Horizontal · '+esc(e.xUnit)+' from '+esc(left)+' to '+esc(right)+
     '<br>Vertical · '+esc(e.unit)+' from '+esc(bottom)+' to '+esc(top)+'.</figcaption></figure>';
 }
-async function result(r,d,v){
+async function result(r,d,v,fresh=false){
   activeDataset=d;activeVersion=v;
   const a=r.result, e=a.estimates, fit=r.recipe.method==="ols1@1.0.0";
   const match=r.verification;
+  const historyWarning=earlierReplayWarning(r);
+  const outcome=historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
+    match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
+      ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
   let change="";
   if(previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
     const diff=await get("/runs/"+previous.id+"/compare?with="+r.id);
@@ -284,7 +288,7 @@ async function result(r,d,v){
   show('<div class="row"><div>'+heading(r.recipe.method+" · "+v.id.slice(0,8),title)+'</div><div class="actions">'+actions+'</div></div>'+
     '<div class="row"><p>Run '+esc(smallID(r.id))+' · '+esc(d.title)+' · '+dayStamp(r.created)+'</p><div class="actions">'+
       button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
-    (match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">Fresh replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>'+details("Verification report",match):"")+
+    outcome+(match?details("Verification report",match):"")+
     (quantityNotice?'<p class="notice" role="alert">'+esc(quantityNotice)+'</p>':"")+
     (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+

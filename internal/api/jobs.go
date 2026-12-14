@@ -358,7 +358,11 @@ func (q *queue) execute(t *task) {
 				failure = Fail("INCOMPLETE", "Reference diagnostics have expired or changed.")
 				return
 			}
-			outcome := s.engine.Run(ctx, Request{Action: "compare-diagnostics", Limits: limits}, st.Path(reference), st.Path(detail), dir)
+			comparison := Request{Action: "compare-diagnostics", Limits: limits, Recipe: Map{
+				"method": j.Recipe["method"], "operation": j.Recipe["operation"],
+				"distribution": j.Recipe["distribution"],
+			}}
+			outcome := s.engine.Run(ctx, comparison, st.Path(reference), st.Path(detail), dir)
 			if outcome.Error != nil {
 				failure = Fail("CORRUPT", "Check diagnostic reference rows and resource limits.")
 				return
