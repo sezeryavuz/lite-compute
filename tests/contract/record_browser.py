@@ -62,8 +62,16 @@ def run(browser, data):
         expect(alert).to_contain_text("Complete the source")
         at("creator").fill("Synthetic contributors")
         at("basis").fill("Synthetic fixture")
-        for name in ("process", "retain", "confirm"):
+        for name in ("process", "retain"):
             at(name).check()
+        expect(at("agree")).not_to_be_checked()
+        expect(at("confirm")).not_to_be_checked()
+        at("confirm").check()
+        press("acquire")
+        expect(alert).to_contain_text("Review the rights for this file")
+        assert not c.get("/datasets")["items"]
+        assert usage()["metadata"] == 1 and usage()["transfers"] == 0
+        at("agree").press("Space")
         press("acquire")
         expect(at("confirmRemote")).to_contain_text("/api/records/1/files/example.csv/content")
         assert usage()["transfers"] == 0
