@@ -25,22 +25,61 @@ def read(prefix):
     return [json.loads(line) for line in raw.splitlines()]
 
 
+def idle_window(records):
+    # Match the left-endpoint convention of service_meter.summarize.
+    # The last sample closes an interval. It has no invented duration.
+    launch = cold(records)
+    assert not launch["exceeded"]
+    idle = launch["idle"].copy()
+    if "image" in launch:
+        samples = records[-3]["idle"]["readings"]
+        duration = samples[-1][0]
+        assert duration == round(idle["interval"] * 1e9)
+        for field, column in (("meanRSS", 2), ("meanMemory", 3)):
+            total = sum(a[column] * (b[0] - a[0]) for a, b in zip(samples[:-1], samples[1:], strict=True))
+            idle[field] = round(total / duration)
+        assert idle["meanMemory"] <= idle["peakCgroup"]
+        assert idle["meanRSS"] <= idle["peakRSS"]
+    return launch, idle
+
+
+def matching_answers(journeys, service, web):
+    expected = {r["workload"]: r["core"] for r in journeys if r["trial"] == 0}
+    assert all(expected[r["workload"]] == r["core"] for r in journeys)
+    (measurements,) = (r["studies"] for r in service if "studies" in r)
+    assert set(measurements) == set("ABC")
+    assert all(m["core"] == expected[name] for name, m in measurements.items())
+    for action in ("browser", "replay"):
+        (session,) = (r[action] for r in web if action in r)
+        assert session["errors"] == []
+        for name, result in zip("ABC", session["runs"], strict=True):
+            assert result["core"] == expected[name]
+            if action == "replay":
+                assert result["state"] == "exact match"
+
+
 def summary():
-    launches = cold(read("cold"))
-    assert not launches["exceeded"]
+    launches, idle = idle_window(read("cold"))
     journeys = read("run-linux")
+    service = read("hosted-current")
+    web = read("browser-current")
     assert all(r["profile"] == "small" and r["revision"] == revision for r in journeys)
+    if "image" in launches:
+        assert launches["revision"] == revision and launches["profile"] == "small"
+        for observation in journeys:
+            assert observation["target"] == launches["platform"]
+            assert observation["binary"] == launches["binary"]
+    matching_answers(journeys, service, web)
     groups = {}
     for name in validate_journeys(journeys):
         selected = [r for r in journeys if r["workload"] == name]
         assert not summarize(name, selected)["exceeded"]
         groups[name] = combine([r["peak"] for r in selected if not r["warmup"]])
-    for name, source in (("Service recovery", "hosted-current"), ("Browser recovery", "browser-current")):
-        rows = read(source)
+    for name, rows in (("Service recovery", service), ("Browser recovery", web)):
         meter = period(rows)
         (backup,) = (r["backupBytes"] for r in rows if "backupBytes" in r)
         meter["fullBackupBytes"] = backup
-        if source == "browser-current":
+        if name == "Browser recovery":
             sessions = [r[key] for r in rows for key in ("browser", "replay") if key in r]
             assert len(sessions) == 2 and all(not s["errors"] for s in sessions)
             # The proxy reports directions from the service's point of view.
@@ -48,7 +87,9 @@ def summary():
             meter["requestBodyBytes"] = sum(s["receivedBytes"] for s in sessions)
             meter["browserPeakRSS"] = max(s["browserRSS"] for s in sessions)
         groups[name] = meter
-    return dict(revision=revision, idle=launches["idle"], windows=groups)
+    timed = combine([r["peak"] for r in journeys if not r["warmup"]])
+    assert timed["lifetimes"] == 180
+    return dict(revision=revision, idle=idle, windows=groups, timedStudies=timed)
 
 
 def table(groups):

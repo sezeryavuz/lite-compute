@@ -4,8 +4,12 @@
 import json
 import subprocess
 import sys
+from copy import deepcopy
 from fractions import Fraction
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
+import local_usage
 
 
 def trial(payload, target=None):
@@ -46,12 +50,13 @@ assert set(windows) == set(names) | {"Service recovery", "Browser recovery"}
 journeys = Path("docs/evidence/run-linux-6b939a1.jsonl")
 timed = [json.loads(line)["peak"] for line in journeys.read_bytes().splitlines()[len(names) :]]
 assert len(timed) == 180
-for i, name in enumerate(names):
-    rows = timed[i :: len(names)]
-    result = windows[name]
+for i, name in enumerate((*names, "timedStudies")):
+    all_studies = name == "timedStudies"
+    rows = timed if all_studies else timed[i :: len(names)]
+    result = facts[name] if all_studies else windows[name]
     ns = sum(r["elapsedNs"] for r in rows)
     cpu = sum(r["cpuUs"] - r["cpuStartUs"] for r in rows)
-    assert result["elapsedNs"] == ns and result["lifetimes"] == 30
+    assert result["elapsedNs"] == ns and result["lifetimes"] == len(rows)
     assert result["cpuSeconds"] == float(Fraction(cpu, 10**6))
     assert result["meanCPU"] == float(round(Fraction(cpu * 1000, ns), 8))
     for key in ("meanMemory", "meanTrackedBytes"):
@@ -66,6 +71,47 @@ assert web["lifetimes"] == 3 and web["fullBackupBytes"] == 22077474
 assert web["requestBodyBytes"] == 1648261 + 21602962
 assert web["responseBodyBytes"] == 22448178 + 1048557
 assert web["browserPeakRSS"] == 1077547008 and web["peaks"]["cgroupPeak"] == 178216960
-print(
-    "180 timed studies, seven recovery lifetimes, five-minute idle sample and measured body counts checked"
-)
+# The earlier capture only had a final reading. Never synthesize a mean.
+assert "meanRSS" not in facts["idle"] and "meanMemory" not in facts["idle"]
+trace = Path("docs/evidence/cold-d0c93c5.jsonl")
+records = [json.loads(line) for line in trace.read_bytes().splitlines()]
+samples = records[-3]["idle"]["readings"]
+_, idle = local_usage.idle_window(records)
+assert len(samples) == idle["samples"] == 301
+for name, column in (("meanRSS", 2), ("meanMemory", 3)):
+    weighted = sum(
+        Fraction(samples[i + 1][0] - samples[i][0], samples[-1][0]) * row[column]
+        for i, row in enumerate(samples[:-1])
+    )
+    assert round(weighted) == idle[name]
+    final = deepcopy(records)
+    final[-3]["idle"]["readings"][-1][column] -= 1
+    assert local_usage.idle_window(final)[1][name] == idle[name]
+
+
+def check_answers():
+    original = [local_usage.read(name) for name in ("run-linux", "hosted-current", "browser-current")]
+    local_usage.matching_answers(*original)
+    changes = [
+        lambda j, s, w: j[12].update(core="0" * 64),
+        lambda j, s, w: s[1]["studies"]["C"].update(core="0" * 64),
+        lambda j, s, w: w[0]["browser"]["runs"].reverse(),
+        lambda j, s, w: w[5]["replay"]["runs"][1].update(state="different"),
+        lambda j, s, w: w[5]["replay"]["runs"].pop(),
+        lambda j, s, w: w[0]["browser"]["errors"].append(1),
+        lambda j, s, w: s.append(s[1]),
+        lambda j, s, w: w.append(w[0]),
+    ]
+    for mutate in changes:
+        group = deepcopy(original)
+        mutate(*group)
+        try:
+            local_usage.matching_answers(*group)
+        except (AssertionError, ValueError):
+            continue
+        raise AssertionError("Inconsistent studies counted in the usage report")
+    print(len(changes), "inconsistent study and recovery records rejected")
+
+
+check_answers()
+print("180 timed studies, seven recovery lifetimes, idle samples and measured body counts checked")
