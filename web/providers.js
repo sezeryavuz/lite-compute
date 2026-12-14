@@ -120,6 +120,9 @@ async function settings(receipt=null){
       '<div class="actions">'+button("credential",p.credential?"Replace token":"Add fake token")+
         (p.credential?button("remove","Delete token"):"")+button("cancelEntry","Clear entry")+'</div>'):"")+
     '</div><div>'+usagePanel(p)+'</div></div><div id="hits"></div>';
+  const remote=$("#confirmRemote");
+  remote.dataset.destination=p.simulated?"local fixture":"zenodo.org";
+  remote.dataset.access=p.credential?"synthetic session token":"anonymous";
   const refresh=async action=>{await action;if(el.isConnected)await settings()};
   el.addEventListener("input",discardRemote);
   el.addEventListener("change",discardRemote);
@@ -225,6 +228,44 @@ function discardRemote(){
   return current;
 }
 
+// Compare the projected operation to the owner’s current choice before
+// showing any confirmation. The contact itself must never come back.
+function reviewMatches(preview,action,panel){
+  const intent={...action};
+  delete intent.contact;
+  const op=intent.operation,base="/api/records";
+  let path=base+"/1319069";
+  if(op==="search"){
+    const q=intent.term.trim().split(/ +/).map(word=>'"'+word+'"').join(" ");
+    path=base+"?"+new URLSearchParams({access_right:"open",page:intent.page,q,size:intent.size});
+  }else if(op==="file"){
+    path=base+"/"+intent.recordId+"/files/"+encodeURIComponent(intent.file.key)+"/content";
+  }else if(op==="lookup"){
+    path=base+"/"+intent.recordId;
+  }else if(op!=="test")return false;
+  return studyID(preview?.confirmation)&&canonicalJSON(preview.action)===canonicalJSON(intent)&&
+    preview.path===path&&preview.destination===panel.dataset.destination&&
+    preview.access===panel.dataset.access&&preview.contactIncluded===Boolean(action.identify)&&
+    preview.metadataAttempts===1&&preview.fileTransfers===(op==="file"?1:0);
+}
+
+function transferMatches(reply,action){
+  const draft=reply?.data,raw=draft?.raw,file=action.file;
+  const origin={recordId:action.recordId,versionDoi:action.versionDoi,fileKey:file.key,
+    checksum:file.checksum,metadataDigest:action.metadataDigest};
+  // The service checks the provider checksum during transfer. Every
+  // stored object must also have a local SHA-256, including MD5 transfers.
+  return reply?.status===202&&studyID(draft?.id)&&reply.location==="/api/v1/drafts/"+draft.id&&
+    draft.dataset===action.dataset&&!draft.parent&&studyID(raw?.id)&&raw.bytes===file.size&&
+    typeof raw.sha256==="string"&&/^[a-f0-9]{64}$/.test(raw.sha256)&&
+    (file.checksum==="sha256:"+raw.sha256||/^md5:[a-f0-9]{32}$/.test(file.checksum))&&
+    canonicalJSON(draft.origin)===canonicalJSON(origin);
+}
+
+function unconfirmedProviderWrite(err){
+  return !err.status||err.status>=500||err.fault?.code==="UNCERTAIN";
+}
+
 async function previewRemote(action,dataset){
   const op=action.operation,testing=op==="test",file=op==="file";
   const current=discardRemote();
@@ -240,6 +281,10 @@ async function previewRemote(action,dataset){
     throw err;
   }
   if(!current())return;
+  if(!reviewMatches(preview,action,target)){
+    panel.remove();
+    throw new Error("The preview does not match this request. Review the connection and try again.");
+  }
   const {confirmation,...safe}=preview;
   const caps=preview.capacity,bytes=action.file?.size;
   panel.innerHTML='<h3>Review before sending</h3>'+
@@ -268,10 +313,19 @@ async function previewRemote(action,dataset){
     const path=testing?zen+"/tests":op==="search"?online+"/searches":file?"/datasets/"+action.dataset+"/fetches":online+"/records/"+action.recordId;
     let response;
     try{
-      response=op==="lookup"?(await api(path,"GET",undefined,null,{lookup:{confirmation,searchId:action.searchId}})).data:
-        await post(path,{...action,confirmation});
+      const reply=op==="lookup"?await api(path,"GET",undefined,null,{lookup:{confirmation,searchId:action.searchId}}):
+        await api(path,"POST",{...action,confirmation});
+      if(file&&!transferMatches(reply,action))throw new Error("File receipt unavailable.");
+      response=reply.data;
     }catch(err){
       if(!panel.isConnected)return;
+      if(file&&unconfirmedProviderWrite(err)){
+        show(heading("Review the transfer",dataset.title)+
+          '<section class="panel"><p>The request may have completed. A saved draft can be inspected without a new transfer.</p>'+
+          button("transferHistory","Study history",true)+'</section>');
+        bind("#transferHistory",()=>versions(dataset));
+        throw new Error("Check the saved drafts before requesting another file.");
+      }
       await settings();
       throw err;
     }finally{
@@ -327,10 +381,20 @@ function reviewFile(rec,file,searchId){
       fields.forEach(el=>el.disabled=true);
       message.textContent="Saving the local destination…";
       try{
-        d=await post("/datasets",{title,rights:reviewed});
+        const reply=await api("/datasets","POST",{title,rights:reviewed});
+        if(reply.status!==201||!studyID(reply.data?.id)||reply.data.title!==title||
+           canonicalJSON(reply.data.rights)!==canonicalJSON(reviewed))
+          throw new Error("Local destination could not be confirmed.");
+        d=reply.data;
       }catch(err){
         if(!form.isConnected)return;
+        if(unconfirmedProviderWrite(err)){
+          acquire.remove();
+          message.textContent="Check Library before creating another destination. No file has been requested.";
+          return;
+        }
         fields.forEach(el=>el.disabled=false);
+        consent.checked=agreement.checked=false;
         message.textContent="";
         if(!current())return;
         throw err;
