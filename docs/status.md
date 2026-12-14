@@ -47,6 +47,7 @@ history to verify the revision references and count outcomes.
 | Cohorts and frequencies | aa1fcf7 | passed | `populations` and `key_names`. Distinct units, blank identifiers, missing patterns, overflow, proportions and Wilson intervals on macOS and Linux arm64. |
 | Signs of numeric zero | 4a6847f | passed | [Four observations](methods/population.md#which-zero-counts). Shared zero, separate text labels, profile keys, Welch, paired duplicates, Wilson, Fisher and Pearson chi-square. Independent arithmetic and exact replay, including keyboard checks at 320 and 1180 px. |
 | Centre and spread | 960241c | passed | `domain`, `reductions` and `translation`. Grouped results, NumAcc4, shifted inputs. |
+| Mixed-range quartiles | cc56008 | failed | [Nine discrepant groups](methods/translation.md#initial-results-for-mixed-ranges) across both paths. Earlier values and outside flags need review. |
 | Covariance and ranks | 960241c | passed | `matrix` and `ordinal`. Common rows, ties, Fisher intervals and constant columns. |
 | Spearman order at the endpoints | a987bc1 | passed | [Three vector limits](methods/ranks.md#observations-on-apple-silicon) checked. Five rounded associations distinguished from one exact reversal. All 18 pairs replayed exactly, including the million-row case. |
 | Nearly perfect associations | 8bb6e19 | passed | `nearly_affine`, `affine_limits` and three historical upgrades on macOS. [Pearson 1.0.4](methods/centering.md#beyond-a-finite-squared-statistic) retains six formerly refused estimates and checks 45 log tails. |

@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Quartiles and outlier flags with distant values | cc56008 | failed | [Initial comparison](methods/translation.md#initial-results-for-mixed-ranges) on Apple silicon. Nine of 14 groups failed on both paths. Incorrect flags in eight groups. Three source types and two orders, 324 differences against 426ee58. |
 | Timeout at each transfer boundary | 1ee40f9 | passed | [Before dispatch and mid-response](operations/providers.md#a-transfer-interrupted-at-the-deadline) with a simulated transport. Both cases passed 100 times on macOS with the Go race detector. All 47 top-level provider tests passed. Four altered builds each failed one case. |
 | Wall clock deadline in partial transfer test | cc56008 | failed | The [first attempt](https://github.com/sezeryavuz/lite-compute/actions/runs/49275980190/job/151606168056) read zero usage while expecting three bytes. A local delayed reservation reproduced the same result three times. |
 | Archive timeout recovery | 323ec9c | passed | [Interrupted transfer cases](evidence/rebuild.md#interruptions-before-the-first-archive) on two versions of Python. One live build dependency download verified and rechecked offline. No provider requests. |

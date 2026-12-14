@@ -157,3 +157,33 @@ all finite answers before display rounding against the original absolute
 and relative tolerances. For these binary input fixtures also check the
 nearest binary64 representation of each quartile, fence, median, MAD
 and IQR. An unexpected refusal fails the check.
+
+### Initial results for mixed ranges
+
+Run `python3 tests/contract/order_statistics.py ./litecompute`. The
+[client](../../tests/contract/order_statistics.py) compares the first
+40 diagnostic rows to the corresponding export rows. It then checks
+all 96 records by ordinal. Decode measurement values as binary64 before
+comparison. A shortest decimal spelling without a decimal point can
+still represent a floating-point measurement.
+
+Using the `426ee58` targets on macOS arm64 at `cc56008`, **nine of 14
+groups** failed on both paths. Each result repeated across int64,
+decimal and binary64 sources, in both orders. Here are the counts for
+one source and order.
+
+| Check | Descriptive analysis 1.0.1 | Grouped preparation |
+| --- | ---: | ---: |
+| IQR | 9 | 9 |
+| Raw MAD | 4 | 4 |
+| Lower and upper fence | 9 each | — |
+| Set of records beyond the fences | 8 | — |
+| First quartile as a requested quantile | 0 | 2 |
+
+The six trials had 324 discrepancies in total. For the first worked
+sample the reported IQR and raw MAD were both 1. The last record was
+incorrectly flagged. For the second, IQR was 0 and records 2 and 7
+were incorrectly marked outside. Checking a narrow range alone missed
+both errors. The nearest-endpoint shift was disabled by the distant
+values. Subtracting interpolated locations after rounding and taking
+deviations from the rounded median lost information.
