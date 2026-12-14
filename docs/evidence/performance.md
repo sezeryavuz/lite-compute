@@ -1775,3 +1775,85 @@ fresh Motion replays and 15 altered-runtime checks. The reader rejected
 [installer checks](../../tests/maintenance/compiler.py) also reject
 a silent success, failure status, truncated or extra output, unexpected
 diagnostics, a missing executable and a timeout.
+
+## Thirty timed large tables and three additional runs
+
+The [34 observations](spill-large-mac-368aaf3.jsonl) cover the executable
+and six measurement files at `368aaf398d9efa18bbb2fe6f374d48e1ec56cdcc`.
+Every launch used a fresh empty library and a new 5,200,000,150-byte
+source with 10,000,000 records and 40 numeric fields. The large profile
+allowed a 768 MiB query buffer, 1,536 MiB for a heavy worker and 8 GiB
+for scratch. The 16 GiB M1 Pro ran macOS 26.0.1 with low power mode off
+and a local APFS disk. Other builds and tests ran concurrently. File
+caches could be warm. At least 36,331,003,904 bytes were available
+at the start of each launch. Workers denied external connections. The
+host had network access and no cgroup limit. The four-core x86-64
+workstation with an 8 GiB service cap still needs its own run.
+
+Executable SHA-256
+`aa2d6ccc1f1617141ac01db90d53360029c91cae9eb64d382919f96f6ad8b38a`.
+The combined measurement fingerprint was
+`9177729f49c7e86627e22a1adc5395d0fe8cbb3c4c17b81a637eafd12c726d3b`.
+Each launch produced the expected source and typed digests, 100,000
+selected records, all 100 group totals and the ordered output. Every
+dense fit stopped before allocation with `DESIGN_LIMIT` within
+1.522 s. Each scratch directory emptied. No stage exceeded 540 s.
+
+The first launch warmed up the system. The next 30 used 12,615.751
+CPU seconds in child processes after source generation. The table gives
+elapsed seconds across those 30 trials. The p95 is the 29th ordered time.
+
+| Stage | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Upload | 11.307 | 12.711 | 13.249 |
+| Validate | 204.311 | 214.438 | 217.083 |
+| Filter | 55.861 | 58.807 | 59.537 |
+| Group | 11.871 | 12.293 | 12.647 |
+| Sort | 159.967 | 168.405 | 171.102 |
+
+The three further runs used the same executable, inputs, driver and
+checks. The [extended series check](../../tests/performance/report.py)
+includes these launches when looking for resource and deadline excesses.
+They have no effect on the timing percentiles above.
+
+| Trial | Upload | Validate | Design refusal | Filter | Group | Sort | CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 31 | 10.169 | 186.466 | 0.611 | 53.254 | 11.770 | 151.280 | 405.153 |
+| 32 | 11.357 | 193.905 | 0.628 | 54.945 | 11.757 | 153.089 | 412.205 |
+| 33 | 10.699 | 193.290 | 0.638 | 54.155 | 11.824 | 144.215 | 406.873 |
+
+The following maxima are in bytes. The process tree includes workers.
+The child high-water mark is for a single process. Samples can miss short
+peaks, and the maxima need not coincide. Scratch includes spill. Library
+allocation excludes the separate generated source, which the driver removes
+after the upload.
+
+| Trials | Tree RSS | Worker RSS | Child high water | Scratch | Spill | Staging | Library peak | Steady |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| All 34 | 1,482,883,072 | 1,455,865,856 | 1,467,695,104 | 3,964,477,440 | 1,091,665,920 | 5,213,528,064 | 9,597,022,208 | 5,648,363,520 |
+| 31 | 1,074,380,800 | 1,046,708,224 | 1,046,708,224 | 3,893,501,952 | 1,077,280,768 | 5,200,986,112 | 9,459,544,064 | 5,632,585,728 |
+| 32 | 1,243,512,832 | 1,215,758,336 | 1,215,758,336 | 3,892,719,616 | 1,069,252,608 | 5,188,354,048 | 9,463,345,152 | 5,636,730,880 |
+| 33 | 1,206,140,928 | 1,179,598,848 | 1,179,598,848 | 3,893,526,528 | 1,091,665,920 | 5,209,358,336 | 9,467,572,224 | 5,640,957,952 |
+
+The peak worker sample used 90.39% of its reservation and the peak scratch
+sample used 46.15%. These measurements cover one active calculation at
+a time. They cannot establish whole-service memory use with four workers.
+
+### Verify the large series
+
+Use the [independent generators](#ten-million-records-with-active-maintenance-checks)
+for the two large reference files. With the current source and full Git
+history, run the following checks.
+
+```sh
+python3 -B tests/performance/report.py --require-drills docs/evidence/spill-large-mac-368aaf3.jsonl
+python3 -IB tests/maintenance/evidence.py
+```
+
+The second command compares each capture with a recorded file checksum.
+For measurements that include an instrument fingerprint it also reads
+the corresponding source objects from Git and hashes them in the original
+order. It skips that source comparison in a shallow clone. The series
+check rejects repeated combinations of CPU and stage times even if the
+trial numbers have been edited. These checks detect accidental replacement
+or duplication. Independent measurement and review remain necessary.

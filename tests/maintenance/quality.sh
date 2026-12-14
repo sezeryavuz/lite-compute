@@ -23,6 +23,7 @@ python3 -IB tests/maintenance/suites.py
 python3 tests/performance/guards.py
 python3 tests/performance/exceeded.py
 python3 tests/performance/report.py docs/evidence/cold-*.jsonl docs/evidence/run-*.jsonl docs/evidence/spill-*.jsonl >/dev/null
+python3 tests/performance/report.py --require-drills docs/evidence/spill-large-mac-368aaf3.jsonl >/dev/null
 python3 tests/maintenance/runbooks.py
 python3 tests/maintenance/repository.py
 python3 tests/maintenance/artwork.py

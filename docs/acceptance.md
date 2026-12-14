@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Large spill timing sample and additional trials | 368aaf3 | passed | [Thirty timings plus warm-up and three further full runs](evidence/performance.md#thirty-timed-large-tables-and-three-additional-runs). No stage exceeded 217.084 s. Sampled peak worker RSS 1,455,865,856 bytes and 1,091,665,920 bytes of spill. Native macOS, no cgroup. |
+| Copied warm-up inside the timed series | f012d40 | failed | A copy of the first observation was accepted in place of trial 30 when its trial number and warm-up flag changed. Synthetic test, no observed archive duplication. |
+| Reject copied spill measurements across phases | 2d53396 | passed | Three new substitutions refused, including a renumbered warm-up. The full 34-observation series retained its timing and CPU summary. |
+| Recovered jobs on the native browser | 6cd644f | passed | 16 browser scripts passed on macOS arm64. Accepted replays with lost responses, cancellation, conflicting receipts, historical results, edits, permissions and denied provider traffic. |
 | Four uncertain replay confirmations | 6cd644f | passed | [Job recovery](api.md#recover-a-submitted-calculation) found all four committed replays after dropping a response or substituting the Location, method or reference. Five jobs including the first fit. Every reopened replay was labelled Recorded. |
 | Outstanding and completed calculations | 6cd644f | passed | `jobs_browser.py` withheld four incorrect job statuses and three substituted results. A 429, wrong job and wrong result recovered through reads. One queued analysis cancelled without a run. A later cancellation preserved a completed fit. Reopening choices submitted nothing. |
 | Prior job returned during a new replay | f7da53c | failed | In a loopback browser test, substituting the previous job for a new replay opened the old result. A separate 429 left Queued on screen with no retry. The supported REST service retained both new jobs. The added contract at 145b577 required a way to recheck. |

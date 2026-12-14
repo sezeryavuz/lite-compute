@@ -69,6 +69,58 @@ def check_captures(path, *, full):
     )
 
 
+# Hash the observations independently of the rules that summarize them.
+# Earlier measurements before the driver recorded its sources can still
+# be checked against their exact observations and expected table digests.
+spill_hashes = {
+    "spill-direct-linux-403d624": "1a68e883f51fb6e5bc8447be28f3b8e92a1bc110afd905633790f81a5a1dbf1c",
+    "spill-large-mac-368aaf3": "4cb8f8d00e021470a3d09a2f2ffe9e3931745fa4804bb79a05def2e22acd2d27",
+    "spill-large-mac-a14a4dd": "e7327a7d39cc2d61f45846c89e3d6e999d0ddfe9515e0469a0aa17772ebc2b4e",
+    "spill-large-mac-f301b41": "d86b4d973114dd2901447d6efa1710a9ea294446941e5b25b035973248ac1e6d",
+    "spill-linux-3938a6b": "f6b1abef15a86ac3c39f6581c1ec851263bc04e7c3477f383e9cd38e024dc301",
+    "spill-linux-96218f9": "933d14933bc8d5c3ba60736fda06ccbf61e1e6766271f2e57b0e8c8d6af0778a",
+    "spill-mac-2223e1e": "fb35b14dda2f67a13bedee7eba3ae1f4193209d5f3d8e7bc38ca6918277aee72",
+    "spill-mac-4a08381": "20a9458739e7d52b2429342d66a9f8fe3f428b561bac2d5efc951207a5dc7013",
+    "spill-mac-4cfe54a": "c6b8f156a39b093040af08dcfb3c2328b44e78933ca579f488cb591d096c399d",
+    "spill-mac-96218f9": "7485171e6f8ecc2577b86bbc45e402eea1eea1591e4784d15d030c127b7db6a4",
+    "spill-mac-f301b41": "28837c421ecb5281db3416d423f2c740544fb702c8b693c4f1ab2834ee9a2e75",
+    "spill-raw-linux-6b939a1": "b7d2d2a21c1d25d20ed2f75b34c88261ecc3f25e6521376acec82058d0fb53ac",
+}
+
+
+def check_spills(path, *, full):
+    from report import spill
+
+    assert {p.stem for p in path.glob("spill-*.jsonl")} == spill_hashes.keys()
+    verified = 0
+    for name, expected in spill_hashes.items():
+        raw = (path / (name + ".jsonl")).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == expected
+        rows = [json.loads(line) for line in raw.splitlines()]
+        series = spill(rows, require_drills=name == "spill-large-mac-368aaf3")
+        assert not series["exceeded"] and series["revision"].startswith(name.split("-")[-1])
+        if not full or "instruments" not in rows[0]:
+            continue
+        reader = series["revision"]
+        if name == "spill-mac-4cfe54a":
+            # This executable predates its measurement harness.
+            reader = "5902de03092f0e2fbc8cbe9d162fb68af6207d8d"
+        combined = hashlib.sha256()
+        for file in (
+            "contract/client.py",
+            "contract/formats.py",
+            "performance/sample.py",
+            "performance/spill.py",
+            "performance/spill_series.py",
+            "performance/report.py",
+        ):
+            contents = subprocess.check_output(["git", "cat-file", "blob", reader + ":tests/" + file])
+            combined.update(hashlib.sha256(contents).digest())
+        assert combined.hexdigest() == rows[0]["instruments"]
+        verified += 1
+    print(len(spill_hashes), "spill files checked.", verified, "historical instrument sets verified")
+
+
 def register(data):
     records = {}
     for line in data.splitlines():
@@ -688,6 +740,7 @@ if __name__ == "__main__":
         raise AssertionError("Ambiguous result accepted")
     full = subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false"
     check_captures(Path("docs/evidence"), full=full)
+    check_spills(Path("docs/evidence"), full=full)
     if full:
         commits = subprocess.check_output(["git", "rev-list", "HEAD"]).decode().splitlines()
         assert set(transfers.values()) | hosts <= set(commits)
