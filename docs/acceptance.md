@@ -7,6 +7,14 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Full provider checks on Apple silicon | 0af0637 | passed | Sixteen synthetic scripts passed offline on macOS arm64. `browser`, `interface`, `providers`, `provider_settings`, `provider_access`, `provider_metadata`, `provider_sharing`, `provider_late`, `provider_quarantine`, `canary`, `provider_browser`, `provider_transfer_browser`, `provider_export_browser`, `record_browser`, `provider_edits`, `owner_browser`. `make check` passed including the Go race detector. |
+| Provider pages that lack a usable identity | 723be15 | failed | The new page tests caught missing result lists and duplicate or absent identifiers. The existing next-link handler could also offer page 101. Boundary covered at a99d249. |
+| Wrong lookup and altered preview | 723be15 | failed | The browser accepted an extra preview field and a changed record number with a valid replacement digest in the simulated service. |
+| Provider disconnect after sending | c312f3e | failed | The browser kept results from the previous connection. A refresh could also display inconsistent provider allowances. |
+| Reachability schema before correction | 4019f21 | failed | The 04b205e contract mutation changed a successful test to unreachable. Its previous response schema accepted the result. |
+| First draft browser check at 723be15 | 723be15 | failed | [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49339865937/attempts/1). Five jobs passed. The Motion export check timed out and the required job failed. The other two browser jobs passed on the same tree. |
+| Repeat Motion keyboard export | 723be15 | passed | 34 fresh synthetic Motion sessions using the same Mac binary and the original keyboard sequence got HTTP 200 and reached save. The isolated runner failure remains unexplained. |
+| Export request diagnostics | 031266e | passed | With the 723be15 Mac binary, the browser accepted the complete four-bundle exercise. Separate controls caught a missing request, HTTP 403 and a malformed HTTP 200 response. The five-second wait remained in place. |
 | Paired amd64 installs at 723be15 | 723be15 | passed | [Six builds](evidence/disconnected.md#recovery-on-three-skylakex-jobs) with 2,225 installed entries and 302,735,500 regular file bytes. Each pair matched. Compressed sizes varied. |
 | Numerical comparison across amd64 runners at 723be15 | bcdccb6 | passed | [Three reports for 723be15](evidence/exchange.md#one-target-across-three-more-runners), one CPU target, matching A–C cores and 24 rejected alterations. |
 | Repeated amd64 recovery at 723be15 | 723be15 | passed | [Three service jobs](evidence/disconnected.md#recovery-on-three-skylakex-jobs). Peak 220,741,632 bytes. Two replacements per job and A–C recovery. Incompatible catalogue refused and withdrawal preserved. |
