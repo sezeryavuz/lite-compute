@@ -111,10 +111,43 @@ async function versions(dataset){
   bind("#backLibrary",()=>library());
   await Promise.all([draftPage(dataset),versionPage(dataset),runPage(dataset),jobPage(dataset)]);
 }
+// Panels are independent. An unavailable page must leave a way to retry
+// that page without discarding other history or re-submitting any job.
+async function studyEntries(box,path,label,retry,valid){
+  const current=beginRead(box),pending=document.createElement("p");
+  pending.setAttribute("role","status");
+  pending.textContent="Loading "+label.toLowerCase()+"…";
+  box.replaceChildren(pending);
+  try{
+    const page=await get(path);
+    if(!current())return;
+    if(!Array.isArray(page?.items)||!valid(page))
+      throw new Error("The list of "+label.toLowerCase()+" is unavailable.");
+    return page;
+  }catch(err){
+    if(!current()||err.abandoned)return;
+    box.hidden=false;
+    pending.textContent=label+" unavailable.";
+    const id="retry"+box.id;
+    box.insertAdjacentHTML("beforeend",button(id,"Retry "+label.toLowerCase()));
+    bind("#"+id,retry);
+    throw err;
+  }
+}
+const studyID=id=>typeof id==="string"&&/^[A-Z2-7]{26}$/.test(id);
+const studyNumber=n=>Number.isSafeInteger(n)&&n>=0;
+const uniqueEntries=(rows,limit)=>rows.length<=limit&&rows.every(r=>studyID(r?.id))&&
+  new Set(rows.map(r=>r.id)).size===rows.length;
+
 async function draftPage(d,offset=0){
   const box=$("#drafts");
-  const {items}=await get("/datasets/"+d.id+"/drafts?limit=4&offset="+offset);
-  if(!box.isConnected||!offset&&!items.length)return;
+  const page=await studyEntries(box,"/datasets/"+d.id+"/drafts?limit=4&offset="+offset,
+    "Drafts",()=>draftPage(d,offset),({items})=>uniqueEntries(items,4)&&items.every(u=>
+      (!("parent" in u)||studyID(u.parent))&&studyNumber(u.bytes)&&typeof u.sha256==="string"&&
+      /^[0-9a-f]{64}$/.test(u.sha256)&&typeof u.state==="string"&&studyNumber(u.expires)));
+  if(!page||!box.isConnected)return;
+  const {items}=page;
+  if(!offset&&!items.length){box.hidden=true;box.replaceChildren();return}
   const rows=items.slice(0,3);
   box.innerHTML=panel('<h2>Unfinished imports</h2>'+rows.map((u,i)=>
     '<article><h3>'+esc(u.format||"Source file")+' · '+humanBytes(u.bytes)+'</h3>'+
@@ -123,7 +156,7 @@ async function draftPage(d,offset=0){
     button("draft"+i,"Review "+smallID(u.id))+'</article>').join("")+
     pager("drafts",offset,items.length>3));
   box.hidden=false;
-  rows.forEach((u,i)=>bind("#draft"+i,()=>resumeDraft(d,u.id)));
+  rows.forEach((u,i)=>bind("#draft"+i,()=>resumeDraft(d,u)));
   turnPage("drafts",offset,3,n=>draftPage(d,n));
 }
 function reviewBadge(item){
@@ -133,10 +166,35 @@ function reviewBadge(item){
   if(item.reviewSpread)labels.push("review grouped spread");
   return labels.length?'<p class="notice">Inspect only · '+labels.join(" · ")+'</p>':"";
 }
+function versionEntries({items,nextOffset},d,offset){
+  return uniqueEntries(items,4)&&(nextOffset==null||items.length>0&&nextOffset===offset+items.length)&&
+    items.every(v=>v.dataset===d.id&&typeof v.note==="string"&&typeof v.format==="string"&&
+      studyNumber(v.created)&&v.created<=8640000000000&&studyNumber(v.rows)&&studyNumber(v.columns)&&
+      v.columns>0&&typeof v.original==="boolean"&&typeof v.prepared==="boolean"&&
+      Array.isArray(v.fields)&&v.fields.length===Math.min(5,v.columns)&&
+      v.fields.every(f=>typeof f?.name==="string"&&typeof f.unit==="string"));
+}
+async function reviewedVersion(summary,current){
+  let v;
+  try{v=await get("/versions/"+summary.id)}
+  catch(err){if(current())throw err;return}
+  if(!current())return;
+  const schema=v?.table?.schema,cols=schema?.columns;
+  if(!["id","dataset","created","note","reviewUnits","reviewKeys","reviewSpread"].every(k=>v?.[k]===summary[k])||
+    summary.original!==Boolean(v.raw?.id)||summary.prepared!==Boolean(v.material?.id)||
+    v.table?.rows!==summary.rows||schema?.format!==summary.format||!Array.isArray(cols)||
+    cols.length!==summary.columns||summary.fields.some((f,i)=>
+      f.name!==cols[i]?.name||f.unit!==(cols[i]?.unit??"")))
+    throw new Error("The table does not match this version entry. Refresh the version list before opening it.");
+  return v;
+}
 async function versionPage(d,offset=0){
   const box=$("#versions");
-  const {items:rows,nextOffset}=await get("/datasets/"+d.id+"/versions?view=summary&limit=4&offset="+offset);
-  if(!box.isConnected)return;
+  beginRead(main);
+  const page=await studyEntries(box,"/datasets/"+d.id+"/versions?view=summary&limit=4&offset="+offset,
+    "Versions",()=>versionPage(d,offset),p=>versionEntries(p,d,offset));
+  if(!page||!box.isConnected)return;
+  const {items:rows,nextOffset}=page;
   box.innerHTML=(rows.length?rows.map((v,i)=>'<article>'+
     reviewBadge(v)+
     '<span class="tag">'+esc(v.format)+'</span><h3>'+esc(v.note||"Untitled version")+'</h3>'+
@@ -147,25 +205,29 @@ async function versionPage(d,offset=0){
     pager("versions",offset,nextOffset!=null);
   rows.forEach((summary,i)=>{
     const review=$("#reviewV"+i);
-    const load=()=>get("/versions/"+summary.id);
     bind("#reviewV"+i,async()=>{
-      const body=review.querySelector("pre");
+      const body=review.querySelector("pre"),current=beginRead(review);
       body.textContent=review.open?"Reading the current version…":"";
       if(!review.open)return;
-      const v=await load();
-      if(review.isConnected&&review.open)body.textContent=JSON.stringify({version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,schema:v.table.schema,quality:v.table.quality},null,2);
+      try{
+        const v=await reviewedVersion(summary,current);
+        if(v&&current()&&review.open)body.textContent=JSON.stringify({version:v.id,parent:v.parent,inputs:v.inputs,steps:v.transform,original:v.raw.sha256,schema:v.table.schema,quality:v.table.quality},null,2);
+      }catch(err){
+        if(!current()||!review.open)return;
+        body.textContent="Refresh the version list or close and reopen this review.";
+        throw err;
+      }
     },"toggle");
-    bind("#v"+i,async()=>{
-      const v=await load();
-      if(review.isConnected)await prepare(d,v);
-    });
+    const open=action=>async()=>{
+      const current=studyChoice(review);
+      const v=await reviewedVersion(summary,current);
+      if(v&&current())await action(d,v);
+    };
+    bind("#v"+i,open(prepare));
     bind("#filterRuns"+i,()=>runPage(d,0,summary.id));
-    if(summary.original&&canRead(summary.format))bind("#replace"+i,async()=>{
-      const v=await load();
-      if(review.isConnected)await importTable(d,v);
-    });
+    if(summary.original&&canRead(summary.format))bind("#replace"+i,open(importTable));
   });
-  turnPage("versions",offset,4,n=>versionPage(d,n));
+  turnPage("versions",offset,4,n=>versionPage(d,n>offset?nextOffset:n));
 }
 function runPopulation(c){
   return c.total.toLocaleString("en")+" present · "+c.selected.toLocaleString("en")+
@@ -185,15 +247,20 @@ function beginRead(box){
   return ()=>box.isConnected&&activeReads.get(box)===ticket;
 }
 
+// Opening a table, opening a run and choosing a version filter all compete
+// for the same study. An inline disclosure remains local to its own row.
+function studyChoice(element){
+  const selected=beginRead(main);
+  return ()=>element.isConnected&&selected();
+}
+
 function validHistory(items,dataset,limit,version){
-  const id=s=>typeof s==="string"&&/^[A-Z2-7]{26}$/.test(s);
-  const natural=n=>Number.isSafeInteger(n)&&n>=0;
-  return Array.isArray(items)&&items.length<=limit&&items.every(r=>{
+  return Array.isArray(items)&&uniqueEntries(items,limit)&&items.every(r=>{
     const c=r?.counts;
-    return id(r?.id)&&id(r.version)&&r.dataset===dataset&&(!version||r.version===version)&&
-      typeof r.method==="string"&&r.method.length>0&&natural(r.created)&&r.created<=8640000000000&&
-      c&&[c.total,c.selected,c.used].every(natural)&&c.used<=c.selected&&c.selected<=c.total;
-  })&&new Set(items.map(r=>r.id)).size===items.length;
+    return studyID(r.version)&&r.dataset===dataset&&(!version||r.version===version)&&
+      typeof r.method==="string"&&r.method.length>0&&studyNumber(r.created)&&r.created<=8640000000000&&
+      c&&[c.total,c.selected,c.used].every(studyNumber)&&c.used<=c.selected&&c.selected<=c.total;
+  });
 }
 
 async function savedRuns(box,dataset,offset,limit,version="",retry){
@@ -219,7 +286,7 @@ async function savedRuns(box,dataset,offset,limit,version="",retry){
 }
 
 async function inspectSaved(box,d,row){
-  const current=beginRead(box);
+  const current=studyChoice(box);
   let run,v;
   try{
     [run,v]=await Promise.all([get("/runs/"+row.id),get("/versions/"+row.version)]);
@@ -237,6 +304,7 @@ async function inspectSaved(box,d,row){
 
 async function runPage(d,offset=0,version=""){
   const box=$("#history");
+  beginRead(main);
   const items=await savedRuns(box,d.id,offset,7,version,()=>runPage(d,offset,version));
   if(!items||!box.isConnected)return;
   const rows=items.slice(0,6);

@@ -125,14 +125,31 @@ function importTable(d=null,parent=null){
   });
 }
 
-async function resumeDraft(d,id){
+async function resumeDraft(d,entry){
   show(heading("Private draft",d.title)+panel('<p id="loadingReview" role="status">Checking the latest review…</p>'));
-  const loading=$("#loadingReview");
-  const initial=await api("/drafts/"+id);
-  const u=initial.data, review=u.validation;
-  const parent=u.parent?await get("/versions/"+u.parent):null;
+  const loading=$("#loadingReview"),id=entry.id;
+  let initial,parent=null;
+  try{
+    initial=await api("/drafts/"+id);
+    const u=initial.data;
+    // Validation may have progressed. The draft, source and parent are fixed.
+    if(u?.id!==id||u.dataset!==d.id||u.raw?.sha256!==entry.sha256||
+        u.raw?.bytes!==entry.bytes||u.parent!==entry.parent)
+      throw new Error("The source does not match the selected draft. Check the study history.");
+    if(u.parent){
+      parent=await get("/versions/"+u.parent);
+      if(parent?.id!==u.parent||parent.dataset!==d.id)
+        throw new Error("The parent version does not match the selected draft. Check the study history.");
+    }
+  }catch(err){
+    if(!loading.isConnected||err.abandoned)return;
+    loading.outerHTML='<p>This draft could not be opened. Refresh the study to check which uploads are still available.</p>'+
+      button("backToStudy","Study history");
+    bind("#backToStudy",()=>versions(d));
+    throw err;
+  }
   if(!loading.isConnected)return;
-  if(u.dataset!==d.id||parent&&parent.dataset!==d.id)throw new Error("Check the draft and its source.");
+  const u=initial.data, review=u.validation;
   const required=u.table?.schema.format||review?.schema.format||parent?.table.schema.format;
   if(required&&!canRead(required)){
     show(heading("Private draft",d.title)+panel(columnarOff+
