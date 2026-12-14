@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Compare [standard errors and intervals](docs/api.md#compare-two-variance-choices) for the same fitted coefficients under classical and HC3 covariance. Check the uncertainty under Welch and pooled variance assumptions on the same observations.
+
 * Inspect a [single coefficient interval](docs/methods/regression-units.md#read-one-coefficient) at its own scale. The plot separates different units and shows full precision on request. All of these controls use the saved result.
 
 * Group [both signs of numeric zero](docs/methods/population.md#which-zero-counts) together. Earlier floating-point groups and outcomes could produce a spurious contrast or count too few events. Review those results before reuse. Text labels remain distinct.

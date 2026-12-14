@@ -212,6 +212,66 @@ function compareContrast(a,b,r){
   }
   return html;
 }
+// Only compare the uncertainty directly when that is the sole deliberate
+// change. Unknown implementations, changed rows and unresolved intervals
+// keep the general review message.
+function varianceEvidence(diff){
+  const {before:a,after:b,versions,methods,differences,recipes,counts}=diff;
+  if(![methods,versions,recipes,counts].every(x=>x?.length===2)||
+      diff.first!=="method"||!versions[0]||versions[0]!==versions[1]||
+      diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||
+      a.unit!==b.unit||!a.unit||a.null!==b.null||a.alternative!==b.alternative||
+      canonicalJSON(counts[0])!==canonicalJSON(counts[1])||
+      canonicalJSON(diff.schemas[0])!==canonicalJSON(diff.schemas[1]))return "";
+  const allowed=["method","recipe","uncertainty","summary","core","estimates","warnings"];
+  if(!differences.includes("method")||!differences.includes("recipe")||
+      differences.some(x=>!allowed.includes(x))||recipes.some((r,i)=>r.method!==methods[i]))return "";
+  const model=methods.includes("linear@1.0.4")&&methods.includes("hc3@1.0.4");
+  const groups=methods.includes("welch@1.0.2")&&methods.includes("student@1.0.2");
+  if(!model&&!groups)return "";
+  const settings=recipes.map(r=>{
+    const copy={...r};
+    delete copy.method;
+    if(r.method==="student@1.0.2")delete copy.commonVariance;
+    return copy;
+  });
+  if(canonicalJSON(settings[0])!==canonicalJSON(settings[1]))return "";
+  const finite=p=>Number.isFinite(p.estimate)&&Number.isFinite(p.se)&&p.se>0&&
+    Array.isArray(p.interval)&&p.interval.length===2&&p.interval.every(Number.isFinite)&&p.interval[0]<=p.estimate&&p.estimate<=p.interval[1];
+  const limits=p=>p.interval.join(" to ");
+  const heading="<h3>Uncertainty on the same observations</h3>";
+  const names=methods.map((m,i)=>(i?"Current":"Reference")+" · "+({
+    "linear@1.0.4":"Classical","hc3@1.0.4":"HC3","student@1.0.2":"Pooled","welch@1.0.2":"Welch"
+  })[m]);
+  if(groups){
+    if(recipes.find(r=>r.method==="student@1.0.2").commonVariance!==true||
+        ![a,b].every(p=>finite(p)&&p.confidence===0.95&&p.alternative==="two-sided"&&p.df>0)||
+        !a.direction||!a.groups||a.direction!==b.direction||a.estimate!==b.estimate||canonicalJSON(a.groups)!==canonicalJSON(b.groups))return "";
+    return heading+'<p>Both estimates of '+esc(reviewText(a.direction))+' are '+esc(a.estimate)+' '+esc(a.unit)+
+      '. Review the two estimates separately against their assumptions. The pooled test assumes a common population variance. Welch allows unequal variances.</p>'+
+      responsiveTable("Uncertainty for one contrast",["Quantity",...names],[
+        ["Standard error · "+a.unit,a.se,b.se],["Degrees of freedom",a.df,b.df],
+        ["95% interval · "+a.unit,limits(a),limits(b)],["Two-sided p",probabilityText(a),probabilityText(b)]
+      ])+'<p>Choose the variance assumption from the study design and prior knowledge. Selecting a method by its p-value can bias the result.</p>';
+  }
+  if(["residualDf","r2","rank","sse","rmse","residualSD"].some(k=>a[k]!==b[k]))return "";
+  if(differences.includes("uncertainty")||![a,b].every((e,i)=>
+      e.covariance===(methods[i]==="hc3@1.0.4"?"HC3":"classical")&&e.coefficients?.length&&e.coefficients.every(finite))||
+      a.coefficients.length!==b.coefficients.length||new Set(a.coefficients.map(c=>c.term)).size!==a.coefficients.length)return "";
+  const rows=[],bounds=[];
+  for(const [i,x] of a.coefficients.entries()){
+    const y=b.coefficients[i];
+    if(x.term!==y.term||x.unit!==y.unit||x.estimate!==y.estimate)return "";
+    const term=reviewText(x.term);
+    rows.push([term,x.unit,x.estimate,x.se,y.se]);
+    bounds.push([term,x.unit,limits(x),limits(y)]);
+  }
+  return heading+"<p>Both runs have the same fitted coefficients. The two standard errors use different assumptions. Classical intervals use Student t with "+esc(a.residualDf)+" residual degrees of freedom under a common error variance. HC3 uses a leverage correction and asymptotic normal limits.</p>"+
+    responsiveTable("Uncertainty for one model",["Term","Unit","Estimate",...names.map(x=>x+" SE")],rows)+
+    '<details><summary>Both sets of marginal intervals</summary>'+
+    responsiveTable("Marginal intervals by variance choice",["Term","Unit",...names.map(x=>x+" 95%")],bounds)+'</details>'+
+    '<p>HC3 allows unequal error variances. It does not account for clusters or repeated observations. Its normal approximation can be poor in small samples.</p>';
+}
 function compareFit(a,b){
   const matched=a.coefficients?.length&&a.coefficients.length===b.coefficients?.length&&
     new Set(a.coefficients.map(x=>x.term)).size===a.coefficients.length&&
@@ -356,7 +416,9 @@ function explainDifference(diff){
   if(diff.reviewUnits||diff.reviewKeys){
     evidence=preparationNotice(diff)+evidence;
   }else if(incompatible){
-    if(!diff.reviewSampling&&!diff.reviewFilter&&!diff.reviewLevels)evidence+='<p class="notice">The measurement or analysis definition changed. Review the two estimates separately before comparing their magnitudes.</p>';
+    const comparison=varianceEvidence(diff);
+    if(comparison)evidence+=comparison;
+    else if(!diff.reviewSampling&&!diff.reviewFilter&&!diff.reviewLevels)evidence+='<p class="notice">The measurement or analysis definition changed. Review the two estimates separately before comparing their magnitudes.</p>';
   }else if(before.slope&&after.slope&&before.intercept&&after.intercept&&(has("core")||has("typed")||has("used"))){
     evidence+=lineDifference(before,after,has("used"));
     if(before.slope.value!==after.slope.value||before.intercept.value!==after.intercept.value)

@@ -305,8 +305,10 @@ one 15 mg/L measurement from group B. The mean in A stays at 11 mg/L and
 the mean in B falls from 13 to 37/3 mg/L. Compare the difference, standard
 error, 95% interval, degrees of freedom (5 to 3.2) and two-sided p-value.
 The selection changed after looking at the data. Mark this as exploratory.
-Changing to a pooled variance, reversing the contrast or changing the
-measurement unit calls for a separate interpretation.
+Reversing the contrast or changing the measurement unit calls for a
+separate interpretation. When comparing pooled and unequal variances
+on the original observations, check each set of assumptions separately.
+See [comparing two variance choices](#compare-two-variance-choices).
 
 For Factorial, increase only the final reading from 10 to 18 mV. In this
 balanced design the final design row is (1, 1, 1) and each column has
@@ -353,6 +355,42 @@ a decimal cast alone cannot establish identity.
 
 See [the keyed examples](../tests/contract/compare_keys.py) for additions,
 removals, repeated keys, incompatible units and matching text prefixes.
+
+## Compare two variance choices
+
+From a saved run, choose **Change choices**. If the design justifies
+a second method, keep the variables, reference levels, population and
+all other decisions fixed. Review and confirm the new recipe. In
+**Compare runs**, choose the first result as the reference.
+
+* For ordinary least squares and HC3 the same design can give exactly
+  the same coefficients with different standard errors. Open **Both
+  sets of marginal intervals** to see the classical Student t limits
+  and HC3 asymptotic normal limits. A larger standard error can go
+  with a narrower interval if the critical value changes. In the
+  [eight-row study](methods/regression-units.md#a-calculation-with-known-answers)
+  the intercept SE rises from about 0.408 to 0.471 m. Its classical
+  limits are about 1.001 and 2.999 m. The HC3 limits are about
+  1.076 and 2.924 m. A normal approximation can perform poorly
+  with few observations. Neither estimator resolves dependence.
+* In Assay, the Welch and pooled tests estimate the same group
+  difference of 2 mg/L. The two standard errors are about 0.913 and
+  0.966 mg/L. Both procedures happen to have five degrees of freedom
+  in this example. Use pooled variance only when a common population
+  variance is justified. Choosing whichever test gives a lower
+  p-value biases inference.
+
+The comparison uses `GET /runs/{id}/compare?with={other}`. It reads
+the two stored results. No new fit runs. Both recipes must use the
+same immutable version, design, observations and numerical environment.
+The display recognizes the current `linear` and `hc3` pair or the current
+`welch` and `student` pair. It requires identical point estimates and
+finite uncertainty. Changing the selection, terms or units, or a run
+held for review, prevents this shared display. Inspect both records
+and their full-precision entries separately. The
+[browser comparison tests](../tests/contract/variance_browser.py)
+cover both directions, reordering, incompatible quantities and a
+changed selection.
 
 ## Resume or cancel an import
 
