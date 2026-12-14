@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| First browser answers on Apple silicon | 249ee0a | passed | [Raw results](evidence/first-mac-249ee0a.jsonl) from ea1d0bd. One service and Chrome startup per test. 31 Motion and 31 Assay trials. Every result checked. Service RSS samples up to 54.781 and 153.531 MiB respectively. |
+| Independent first answer report | 7056cdd | passed | [Verifier](../tests/performance/first_report.py) checked the build and test digests, both answer identities, phase totals and table. It refused 19 mutations including p95 over by one nanosecond. |
 | Review flags before row validation | 866e1a1 | failed | Against the new synthetic decisions, the scan accepted four inconsistent exact rows, two relocated numerical flags with unchanged counts and six invalid rank cases after rehashing the stream. |
 | Review checks at two precisions | 8509d85 | passed | `TestExactReviewFlags` and `TestNumericalReviewFlags`. The scan refused those 12 mutations plus two inconsistent rank, term and residual degree combinations. Boundary, just above, tied displays, joint reasons and an undefined distance checked. |
 | Browser flag evidence before cross-checks | 06b8831 | failed | A substituted overview after row 40 passed the old view without a mismatch warning. The saved file and replay were unchanged. |
