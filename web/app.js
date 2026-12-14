@@ -343,10 +343,10 @@ async function result(r,d,v,fresh=false){
   const outcome=historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
     match?'<p class="'+(match.state==="exact match"?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
-  let change="";
+  let change="",comparison;
   if(previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
-    const diff=await get("/runs/"+previous.id+"/compare?with="+r.id);
-    change=explainDifference(diff);
+    comparison=await get("/runs/"+previous.id+"/compare?with="+r.id);
+    change=explainDifference(comparison);
   }
   const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
   const available=selectedMethods.has(r.recipe.method);
@@ -373,6 +373,7 @@ async function result(r,d,v,fresh=false){
       membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+
       details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(a));
+  attachFitComparison($("#comparison"),comparison);
   attachObservations(v,r);
   attachAssociation(r);
   bind("#compareRuns",()=>selectReference(r));

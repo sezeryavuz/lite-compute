@@ -47,6 +47,97 @@ function lineDifference(before,after,usedChanged){
     (usedChanged?"The used positions changed.":"The same row positions were used.")+"</p>"+
     (collision?"<p>Exact fractions distinguish estimates that round to the same value at six decimal places.</p>":"");
 }
+// The comparison is an exact interpolation of two saved lines. The slider
+// never fits a model or extrapolates. Only SVG coordinates use binary64.
+function attachFitComparison(container,diff){
+  const box=container.querySelector(".fitChange");
+  if(!box||!diff)return;
+  const {before:a,after:b,recipes}=diff;
+  if(!recipes.every(r=>r.method==="ols1@1.0.0")||
+    a.xUnit!==b.xUnit||a.unit!==b.unit||[a,b].some(e=>previousQuantityWarning(e,"ols1")))return;
+  const valid=s=>typeof s==="string"&&/^-?\d{1,128}\/[1-9]\d{0,127}$/.test(s);
+  if([a,b].some(e=>!Array.isArray(e.xRange)||e.xRange.length!==2||
+    ![...e.xRange,e.slope.value,e.intercept.value].every(valid)))return;
+  const abs=n=>n<0n?-n:n;
+  function reduce(n,d){
+    let u=abs(n),v=d;
+    while(v)[u,v]=[v,u%v];
+    return [n/u,d/u];
+  }
+  const read=s=>s.split("/").map(BigInt);
+  const add=([n,d],[p,q])=>reduce(n*q+p*d,d*q);
+  const sub=([n,d],[p,q])=>reduce(n*q-p*d,d*q);
+  const multiply=([n,d],[p,q])=>reduce(n*p,d*q);
+  const low=(x,y)=>sub(x,y)[0]<0n?x:y;
+  const high=(x,y)=>sub(x,y)[0]>0n?x:y;
+  function print([n,d]){
+    const micro=abs(n)*1000000n;
+    if(micro%d)return n+"/"+d;
+    const digits=micro/d;
+    const suffix=String(digits%1000000n).padStart(6,"0").replace(/0+$/,"");
+    return (n<0n?"-":"")+String(digits/1000000n)+(suffix?"."+suffix:"");
+  }
+  const left=high(read(a.xRange[0]),read(b.xRange[0]));
+  const right=low(read(a.xRange[1]),read(b.xRange[1]));
+  const span=sub(right,left);
+  if(span[0]<=0n){
+    box.textContent="The predictor ranges share no interval. Compare the fits separately.";
+    return;
+  }
+  function predict(e,x){
+    return add(read(e.intercept.value),multiply(read(e.slope.value),x));
+  }
+  const ends=[a,b].map(e=>[predict(e,left),predict(e,right)]);
+  const min=ends.flat().reduce(low),max=ends.flat().reduce(high);
+  const [size,scale]=sub(max,min);
+  function yPos(v){
+    if(!size)return 80;
+    const [n,d]=sub(v,min);
+    return 142-Number(n*scale*124000n/(d*size))/1000;
+  }
+  const line=([lo,hi])=>"M18 "+yPos(lo)+" L342 "+yPos(hi);
+  const name=measureName(diff,recipes[0].x),response=measureName(diff,recipes[0].y);
+  const quantity=(v,unit)=>print(v)+" "+unit;
+  const bounds=quantity(left,a.xUnit)+" to "+quantity(right,a.xUnit);
+  const extent=quantity(min,a.unit)+" to "+quantity(max,a.unit);
+  const note="Both fits use the same axes. Lines may overlap. Values between observations are fitted estimates.";
+  box.innerHTML='<div><h3>Compare the fitted lines</h3>'+
+    '<figure><svg role="img" aria-label="'+esc("Reference and current fits for "+response+" by "+name)+
+    '" viewBox="0 0 360 160" fill="none">'+
+    '<path d="M18 18V142H342 M18 18H342" stroke="currentColor" stroke-opacity=".35"/>'+
+    '<path d="'+line(ends[0])+'" stroke="var(--teal)" stroke-width="3" stroke-dasharray="7 5"/>'+
+    '<path d="'+line(ends[1])+'" stroke="var(--accent)" stroke-width="2.5"/>'+
+    '<line y1="10" y2="150" stroke="currentColor" stroke-opacity=".65"/>'+
+    '<circle r="6" fill="var(--paper)" stroke="var(--teal)" stroke-width="2.5"/>'+
+    '<rect width="8" height="8" fill="var(--accent)"/></svg>'+
+    '<figcaption>Horizontal · '+esc(name)+' from '+esc(bounds)+'<br>Vertical · '+esc(response)+' from '+esc(extent)+
+    '</figcaption></figure></div><div class="fitReadout"><label>Predictor position · <span></span>'+
+    '<input type="range" min="0" max="100" step="1" value="100" aria-label="Compare fitted values along the shared predictor range"></label>'+
+    '<dl><div><dt>Reference · dashed</dt><dd></dd></div><div><dt>Current · solid</dt><dd></dd></div>'+
+    '<div><dt>Current minus reference</dt><dd></dd></div></dl><p>'+note+'</p></div>';
+  const [ruler,dot,square]=box.querySelectorAll("line,circle,rect");
+  const fields=box.querySelectorAll("label span,dd");
+  const control=box.querySelector("input");
+  function render(){
+    const step=control.valueAsNumber;
+    const x=add(left,multiply(span,[BigInt(step),100n]));
+    const first=predict(a,x),second=predict(b,x);
+    const labels=[quantity(x,a.xUnit),quantity(first,a.unit),quantity(second,b.unit),
+      quantity(sub(second,first),intervalUnit(b.unit))];
+    fields.forEach((el,i)=>el.textContent=labels[i]);
+    control.setAttribute("aria-valuetext",name+" at "+labels[0]+", reference "+labels[1]+", current "+labels[2]+", difference "+labels[3]);
+    const pos=18+324*step/100;
+    ruler.setAttribute("x1",pos);
+    ruler.setAttribute("x2",pos);
+    dot.setAttribute("cx",pos);
+    dot.setAttribute("cy",yPos(first));
+    square.setAttribute("x",pos-4);
+    square.setAttribute("y",yPos(second)-4);
+  }
+  control.addEventListener("input",render);
+  render();
+}
+
 function editCaption(diff){
   const report=diff.rowChanges;
   if(!report)return "";
@@ -197,6 +288,8 @@ function explainDifference(diff){
     evidence+='<p class="notice">The measurement or analysis definition changed. Review the two estimates separately before comparing their magnitudes.</p>';
   }else if(before.slope&&after.slope&&before.intercept&&after.intercept&&(has("core")||has("typed")||has("used"))){
     evidence+=lineDifference(before,after,has("used"));
+    if(before.slope.value!==after.slope.value||before.intercept.value!==after.intercept.value)
+      evidence+='<div class="fitChange"></div>';
   }else if(has("estimates")&&typeof before.estimate==="number"&&typeof after.estimate==="number"){
     const a=before.estimate,b=after.estimate,unit=after.unit?" "+esc(after.unit):"";
     if(a===b)evidence+='<p>Estimate stayed at '+fmt(a)+unit+'.</p>';
@@ -249,6 +342,7 @@ async function selectReference(r,offset=0){
     const diff=await get("/runs/"+id+"/compare?with="+r.id);
     if(!target.isConnected||reference.value!==id)return;
     target.innerHTML=explainDifference(diff);
+    attachFitComparison(target,diff);
     target.scrollIntoView({block:"nearest"});
   });
   reference.focus();

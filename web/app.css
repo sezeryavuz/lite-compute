@@ -111,6 +111,20 @@ figure svg{display:block;width:100%;height:auto;color:var(--quiet);font:14px sys
   .entry{gap:2px}
   .query{grid-template-columns:100%;gap:0}
 }
+.fitChange:not(:empty){margin:18px 0;padding:18px 0 10px;border-block:1px solid var(--rule);
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:10px 38px;align-items:center}
+.fitChange:empty{display:none}
+.fitChange figcaption,.fitReadout p{font-size:.88rem;margin:8px 0}
+.fitChange figcaption{max-width:none}
+.fitReadout label{margin:0}
+.fitReadout input[type=range]{accent-color:var(--teal);cursor:pointer;padding:4px;margin:6px 0;min-height:34px;box-shadow:none}
+.fitReadout dl{margin:6px 0 12px}
+.fitReadout dl>div{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;
+ gap:3px 10px;padding:7px 0;border-bottom:1px solid var(--rule);color:var(--teal)}
+.fitReadout dl>div:nth-child(2){color:var(--accent)}
+.fitReadout dl>div:last-child{color:var(--ink);font-weight:640;border:0}
+.fitReadout dd{margin:0;font-variant-numeric:tabular-nums}
+.fitReadout dt,.fitReadout dd{min-width:0}
 .edit{background:var(--peach);color:var(--accent);padding:10px 18px;border-radius:14px;max-width:max-content}
 .notes{color:var(--quiet);padding-left:1.25rem}
 .notes li+li{margin:.4rem 0}
