@@ -141,3 +141,25 @@ For probabilities below 1e−8 compare log probabilities within
 The ordinary multi-group and ordinal checks against
 [R](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/kruskal.test.html)
 use the [separate R script](../../tests/science/oracle.R).
+
+### Numerical discrepancy in kruskal@1.0.0
+
+At `57c1430` the [seven-case test](../../tests/contract/rank_balance.py)
+missed six limits on macOS arm64. The table shows each affected
+field. Rounding here is only for display.
+
+| Case | Field | Returned | Analytic reference |
+| --- | --- | ---: | ---: |
+| adjacent | H | 0 | 1/206166818816 |
+| almost | H | 0.0006509887009279421 | 24574/37748735 |
+| full | H | 1.9999994583962912 | 2 |
+| full | p | 0.3678795407938906 | exp(−1) |
+| lone | H | 1.99999999668917 | 2 |
+| lone | p | 0.3678794417804356 | exp(−1) |
+
+These examples expose loss of precision when subtracting two large,
+almost equal terms in the uncentred formula. Dividing by a small tie
+correction can magnify the error. Keep the previous receipt and review
+a new calculation before interpreting affected studies. The exact
+probability targets check numerical evaluation of a chi-square tail.
+They do not validate the approximation for rare events.

@@ -53,6 +53,7 @@ history to verify the revision references and count outcomes.
 | Cancellation and units | 965604e | passed | `unit_scale` and `centres` on macOS and disconnected Linux arm64. 55 scale comparisons and 23 cancellation or separation checks. Additional differences have their own check. |
 | Per-unit subtraction | c7b7d03 | passed | `contrast_bounds` on macOS and Linux arm64. One-sample and paired differences, signed ranks and adjacent values. [Known prior failures](methods/centering.md#a-unit-left-out-of-the-total). |
 | Trimmed and rank contrasts | 8475394 | passed | `comparisons`, `ordinal`, `secondary` and `rare_events`. Yuen, U, signed rank and Kruskal–Wallis with tied and separated groups. |
+| Kruskal–Wallis balance | 57c1430 | failed | `rank_balance` found six differences in four cases, including H = 0 after exchanging adjacent ranks. [Numerical discrepancy](methods/ranks.md#numerical-discrepancy-in-kruskal100). |
 | Contingency tables | 8475394 | passed | `secondary` and `comparisons`. Pearson departures and conditional odds. `ordering` enumerated 1,507 tables. `odds_fault` refused 13 solver faults. |
 | Extreme rank and Fisher probabilities | 8475394 | passed | [Independent log probabilities](methods/small-probabilities.md). Fifteen checks on macOS and Linux arm64. `rare_upgrade` verified historical warnings and the three replacement methods. |
 | Very small test probabilities | 53a901e | passed | [Seventeen direct log comparisons](methods/log-tests.md) on macOS and Linux arm64. `subnormal_upgrade` on macOS reopened five earlier results. |

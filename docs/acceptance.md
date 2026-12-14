@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Kruskal–Wallis balance at 57c1430 | 57c1430 | failed | `kruskal@1.0.0` missed four H and two p limits on macOS arm64. Seven analytic targets frozen in `bfe6761` before exercising this build. See [affected values](methods/ranks.md#numerical-discrepancy-in-kruskal100). |
 | Read back the Docker CPU quota | 368aaf3 | passed | [Single smoke trial](evidence/performance.md#check-the-containers-actual-limits) using image 6b939a1. Refused the large workload before generating data. Verified two CPUs, 1 GiB and the original digests. Refused one trial as a timing series. |
 | Linux arm64 repeat with offline inputs at 6b939a1 | 6b939a1 | passed | [Both image inventories](evidence/rebuild.md#linux-arm64-installations-at-6b939a1) matched across 2,222 entries. Repeated build with cache disabled and probe on a read-only root. |
 | Docker spill on a virtual block device | 6b939a1 | passed | [All 31 fresh imports](evidence/performance.md#spill-on-a-dedicated-virtual-disk) matched every digest and cleaned scratch. No custom reclaim threshold. Sorting reached exactly 1 GiB in 29 trials. |
