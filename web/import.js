@@ -210,12 +210,12 @@ function physicalColumn(q,i){
 function columnsReview(p,exact){
   const absent=new Set((p.quality.absent||[]).map(([row,col])=>row+"."+col));
   const visible=p.proposal.columns.slice(0,24);
-  return table(["Record",...visible.map(c=>c.name)],
+  return (exact?"":whitespaceNote(p.sample))+table(["Record",...visible.map(c=>reviewText(c.name))],
     p.sample.map((row,i)=>[i+1,...row.slice(0,visible.length).map((cell,j)=>{
       if(absent.has((i+1)+"."+(j+1)))return "⟨absent⟩";
       if(cell===null)return "⟨null⟩";
       if(cell==="")return exact?"⟨missing⟩":"⟨empty⟩";
-      return cell;
+      return reviewText(cell);
     })]))+
     (visible.length<p.proposal.columns.length?"<p>Showing the first 24 columns. Review other examples by column below.</p>":"")+
     (p.quality.clipped?"<p class=\"notice\">Some field previews are shortened. Full values are checked during validation.</p>":"");
@@ -247,6 +247,10 @@ function schemaReview(d,draft,peek,parent,restore){
   const old=parent?.table.schema;
   const reuse=old&&old.format===format&&old.columns.length===columns.length&&columns.every((c,i)=>c.name===old.columns[i].name);
   const schema=structuredClone(restore||(reuse?old:peek.proposal));
+  // A line-per-entry control cannot round-trip a line break inside a
+  // token or an empty category. Keep the reviewed column as a whole.
+  const preserved=c=>c.levels?.some(s=>s===""||/[\r\n]/.test(s))||
+    c.nulls?.some(s=>/[\r\n]/.test(s))||/[\r\n]/.test(c.reference||"");
   const fields=schema.columns.map(c=>({...c,reasons:new Map(Object.entries(c.nullReasons||{})),blank:c.nulls?.includes("")||false,
     tokens:(c.nulls||[]).filter(Boolean).join("\n"),options:(c.levels||[]).join("\n")}));
   show(heading("Unvalidated draft · "+format,d.title)+
@@ -269,9 +273,12 @@ function schemaReview(d,draft,peek,parent,restore){
     const n=8;
     box.innerHTML=fields.slice(offset,offset+n).map((f,j)=>{
       const i=offset+j, prefix="col"+i+"-";
+      if(preserved(f))return '<fieldset><legend>'+esc(i+1+" · "+reviewText(f.name))+'</legend>'+
+        physicalColumn(peek.quality,i)+'<p>This column has a multiline entry or an empty category. Its settings are preserved exactly. Use Advanced schema to edit them.</p>'+
+        details("Preserved column",schema.columns[i])+'</fieldset>';
       const examples=peek.sample.slice(0,3).map(row=>JSON.stringify(row[i])).join(" · ");
       const tokens=peek.quality.possibleTokens?.[i]||[];
-      return '<fieldset><legend>'+esc(i+1+" · "+f.name)+'</legend>'+physicalColumn(peek.quality,i)+'<p class="examplesText">'+esc(examples)+'</p>'+
+      return '<fieldset><legend>'+esc(i+1+" · "+reviewText(f.name))+'</legend>'+physicalColumn(peek.quality,i)+'<p class="examplesText">'+esc(examples)+'</p>'+
         (tokens.length?'<p>Review possible missing tokens · <code>'+esc(tokens.map(k=>JSON.stringify(k)).join(", "))+'</code></p>':"")+
         '<div class="fields">'+(exact?'<p>Exact decimal · '+esc(f.id)+'</p>':
         field(prefix+"id","Stable ID",f.id)+select(prefix+"type","Type",types))+
@@ -284,6 +291,7 @@ function schemaReview(d,draft,peek,parent,restore){
           label(exact?"One token":"One literal token per line",'<textarea id="'+prefix+'tokens" spellcheck="false">'+esc(f.tokens)+'</textarea>')+'</details>'+(exact?"":'<div id="'+prefix+'reasons"></div>')+'</fieldset>';
     }).join("")+pager("columns",offset,offset+n<fields.length);
     fields.slice(offset,offset+n).forEach((f,j)=>{
+      if(preserved(f))return;
       const p="#col"+(offset+j)+"-";
       const render=()=>{
         $(p+"numeric").hidden=!["int64","decimal","float64"].includes(f.type);
@@ -311,6 +319,7 @@ function schemaReview(d,draft,peek,parent,restore){
   page(0);
   const proposal=()=>{
     const spec={format,columns:fields.map((f,i)=>{
+      if(preserved(f))return schema.columns[i];
       const c={id:f.id,name:f.name,type:f.type};
       if(["int64","decimal","float64"].includes(f.type)){
         c.unit=(f.unit||"").trim();

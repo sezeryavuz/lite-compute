@@ -5,11 +5,11 @@
 // field it names. Browsing an existing result must not rewrite its choices.
 const fieldset=(name,body)=>"<fieldset><legend>"+esc(name)+"</legend>"+body+"</fieldset>";
 const flow=html=>'<div class="fields">'+html+'</div>';
-const typeLabel=c=>[c.name,c.unit,c.type].filter(Boolean).join(" · ");
+const typeLabel=c=>[reviewText(c.name),c.unit,c.type].filter(Boolean).join(" · ");
 const isMeasure=c=>["decimal","int64","float64"].includes(c.type)&&c.unit!=="mixed";
 const isFactor=c=>["ordered","category"].includes(c.type);
 const numbered=cols=>cols.map(c=>[c.id,typeLabel(c)]);
-const labelsOf=values=>values.map(v=>[v,v]);
+const labelsOf=values=>values.map(v=>[v,reviewText(v)]);
 const explicitChoice=["","Choose…"];
 const splitLines=value=>value===""?[]:value.replace(/\r\n/g,"\n").replace(/\n$/,"").split("\n");
 function controls(container,changed,refresh){
@@ -20,6 +20,12 @@ function controls(container,changed,refresh){
     return id;
   }
   function input(id,name,value,action,type="text"){
+    // A single-line input strips line breaks. Keep the stored string
+    // intact until the user deliberately replaces it.
+    if(typeof value==="string"&&/[\r\n]/.test(value)){
+      return label(name+" · exact text",'<input type="text" readonly id="'+id+'" value="'+esc(reviewText(value))+'">')+
+        button(register(id+"Clear",()=>{action("");return id},true),"Clear "+name.toLowerCase());
+    }
     return field(register(id,action,false),name,value??"",type);
   }
   function lines(id,name,value,action){
@@ -29,7 +35,7 @@ function controls(container,changed,refresh){
     if(!items.some(([v])=>String(v)===String(value??"")))
       items=[[value??"",value||"Choose…"],...items];
     return label(name,'<select id="'+register(id,action,redraw)+'">'+items.map(([v,t])=>
-      '<option value="'+esc(v)+'"'+(String(v)===String(value??"")?" selected":"")+'>'+esc(t)+'</option>').join("")+"</select>");
+      '<option value="'+optionValue(v)+'"'+(String(v)===String(value??"")?" selected":"")+'>'+esc(t)+'</option>').join("")+"</select>");
   }
   function toggle(id,name,checked,action,redraw=false){
     return check(register(id,action,redraw),name,checked);
@@ -63,7 +69,7 @@ function controls(container,changed,refresh){
 const filterTypes=[["between","Between, inclusive"],["eq","Equal to"],["ne","Different from"],
   ["lt","Less than"],["le","Less than or equal"],["gt","Greater than"],["ge","Greater than or equal"],
   ["isNull","Is missing"],["notNull","Is present"]];
-function selectionControls(ui,r,cols,exact){
+function selectionControls(ui,r,cols,exact,sample=[]){
   const max=exact?4:32;
   const rules=r.where||[];
   const col=id=>cols.find(c=>c.id===id);
@@ -80,14 +86,32 @@ function selectionControls(ui,r,cols,exact){
     const id="filter"+i;
     const bounds=f.op==="between",none=["isNull","notNull"].includes(f.op);
     const unit=f.unit?" ("+f.unit+")":"";
+    const index=cols.findIndex(c=>c.id===f.column);
+    const textColumn=["id","category","ordered","text"].includes(cols[index]?.type);
+    // Only full, short values from the stored prefix are eligible. Use
+    // an ordinal in the control, never its display string as the filter.
+    const options=textColumn?sample.map(row=>row[index]):[];
+    const choices=options.flatMap((v,j)=>typeof v==="string"&&v.length<=256&&options.indexOf(v)===j?
+      [[String(j+1),"Record "+(j+1)+" · "+reviewText(v)]]:[]);
+    const offer=choices.some(([n])=>reviewText(options[n-1])!==options[n-1]);
+    function literal(key,title,value,change){
+      const input=ui.input(key,title,value,change);
+      if(!offer)return input;
+      return input+'<details id="'+key+'Source"><summary>Copy '+esc(title.toLowerCase())+
+        ' from the sample · filter '+(i+1)+'</summary><div class="actions">'+
+        choices.map(([n,text])=>ui.action(key+"Record"+n,text,()=>{
+          change(options[Number(n)-1]);
+          return key;
+        })).join("")+'</div></details>';
+    }
     return '<div class="rule">'+flow(ui.choose(id+"Key","Column "+(i+1),numbered(cols),f.column,v=>{
       rules[i]=fresh(v,f.op);
     },true)+ui.choose(id+"Op","Select if",exact?filterTypes.slice(0,1):filterTypes,f.op,v=>{
       rules[i]=fresh(f.column,v);
     },true))+(none?"":bounds?flow(
-      ui.input(id+"Lo","From"+unit,f.bounds[0],v=>{f.bounds[0]=v})+
-      ui.input(id+"Hi","Through"+unit,f.bounds[1],v=>{f.bounds[1]=v})):
-      ui.input(id+"Value","Literal value"+unit,f.value,v=>{f.value=v}))+
+      literal(id+"Lo","From"+unit,f.bounds[0],v=>{f.bounds[0]=v})+
+      literal(id+"Hi","Through"+unit,f.bounds[1],v=>{f.bounds[1]=v})):
+      literal(id+"Value","Literal value"+unit,f.value,v=>{f.value=v}))+
       ui.action(id+"Remove","Remove filter "+(i+1),()=>{
         rules.splice(i,1);
         if(!rules.length)delete r.where;
@@ -339,7 +363,7 @@ function analysisChoices(m,v,r,invalidate){
     const ui=controls(root,changed,render);
     const family=["holm","bh"].includes(m.id.split("@")[0]);
     root.innerHTML='<h3>Measurements</h3>'+variableControls(ui,r,m,cols)+
-      (family?"":selectionControls(ui,r,cols,exact)+'<div id="filterLimits" aria-live="polite">'+thresholdNotice(r,cols)+'</div>')+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
+      (family?"":selectionControls(ui,r,cols,exact,v.table.sample||[])+'<div id="filterLimits" aria-live="polite">'+thresholdNotice(r,cols)+'</div>')+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
       (m.design!=="descriptive"||r.inference?check("designReview","I reviewed the design and assumptions for this analysis."):"");
   }
   function load(){
@@ -397,8 +421,8 @@ function describeWork(m){
 function filterDescriptions(r,col){
   return (r.where||[]).map(f=>{
     const op=filterTypes.find(([k])=>k===f.op)?.[1]||f.op;
-    if(f.op==="between")return col(f.column)+" from "+f.bounds[0]+" to "+f.bounds[1]+(f.unit?" "+f.unit:"")+", inclusive";
-    const val=f.value??"";
+    if(f.op==="between")return col(f.column)+" from "+reviewText(f.bounds[0])+" to "+reviewText(f.bounds[1])+(f.unit?" "+f.unit:"")+", inclusive";
+    const val=f.value==null?"":reviewText(f.value);
     return [col(f.column),op.toLowerCase(),val,f.unit].filter(s=>s!==""&&s!=null).join(" ");
   });
 }
@@ -418,7 +442,7 @@ function reviewSelection(r,v,policy,pop,estimate){
   if(r.exploratory)terms.push(["Analysis intent","Exploratory"]);
   if(r.columns)terms.push(["Variables",r.columns.map(col).join(", ")]);
   if(r.predictors)terms.push(["Predictors",r.predictors.map(col).join(", ")]);
-  if(r.contrast)terms.push(["Ordered levels",r.contrast.join(" then ")]);
+  if(r.contrast)terms.push(["Ordered levels",r.contrast.map(reviewText).join(" then ")]);
   return '<h2>'+esc($("#method").selectedOptions[0].textContent)+'</h2>'+
     (terms.length?table(["Role","Column or level"],terms):"")+
     '<h3>Selection</h3><p>'+esc(filters.join(" and ")||"All records")+'</p>'+

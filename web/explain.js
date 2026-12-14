@@ -19,7 +19,7 @@ const reasons={
 const fixed=value=>value?.display?value.display.replace(/\.?0+$/,"")||"0":fmt(value?.value);
 // Keep a nonzero term visible when its six-decimal display is zero.
 const visibleTerm=x=>fixed(x)==="0"&&x.value!=="0/1"?x.value:fixed(x);
-const written=x=>x==null?"missing":String(x);
+const written=x=>x==null?"missing":String(reviewText(x));
 const editValue=(row,side)=>written(row[side])+(row[side+"Clipped"]?"… (prefix)":"");
 function measureName(diff,id){
   const [old,current]=diff.schemas.map(s=>s.columns.find(c=>c.id===id));
@@ -310,6 +310,7 @@ function explainDifference(diff){
   const incompatible=diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
     (has("uncertainty")&&!intentOnly)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
+  const point=["norm","dot"].includes(diff.recipes[0].method.split("@")[0])?"value":"estimate";
   const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
   const changes=edits.length?edits:bytesOnly?diff.sampleEdits:[];
   const record=changes[0];
@@ -357,8 +358,8 @@ function explainDifference(diff){
     evidence+=lineDifference(before,after,has("used"));
     if(before.slope.value!==after.slope.value||before.intercept.value!==after.intercept.value)
       evidence+='<div class="fitChange"></div>';
-  }else if(has("estimates")&&typeof before.estimate==="number"&&typeof after.estimate==="number"){
-    const a=before.estimate,b=after.estimate,unit=after.unit?" "+esc(after.unit):"";
+  }else if(has("estimates")&&typeof before[point]==="number"&&typeof after[point]==="number"){
+    const a=before[point],b=after[point],unit=after.unit&&after.unit!=="1"?" "+esc(after.unit):"";
     if(a===b)evidence+='<p>Estimate stayed at '+fmt(a)+unit+'.</p>';
     else if(fmt(a)===fmt(b))evidence+='<p>Estimate changed from '+esc(a)+' to '+esc(b)+unit+'. The two values round to the same value at display precision.</p>';
     else evidence+='<p>Estimate changed from '+fmt(a)+' to '+fmt(b)+unit+'.</p>';

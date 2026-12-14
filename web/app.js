@@ -6,6 +6,23 @@ const main = $("main");
 const escapeText = value => String(value ?? "").replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const esc = escapeText;
+// The HTML parser canonicalizes raw CR and CRLF before a control receives
+// its value. Numeric character references preserve each code point.
+const optionValue=value=>esc(value).replace(/\r/g,"&#13;").replace(/\n/g,"&#10;");
+function reviewText(value){
+  if(typeof value!=="string")return value;
+  // Make layout characters and apparent null markers distinguishable
+  // from ordinary text. Use the recipe spelling for copy and comparison.
+  if(value===""||value==="missing"||/^⟨.*⟩$/.test(value)||
+     /(^\s|\s$|  |["\\\x00-\x1f\x7f-\x9f\u2028\u2029])/.test(value))
+    return JSON.stringify(value).replace(/ {2,}/g,s=>"\\u0020".repeat(s.length))
+      .replace(/[\x7f-\x9f\u2028\u2029]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+  return value;
+}
+function whitespaceNote(rows){
+  if(!rows?.some(row=>row.some(cell=>cell!==reviewText(cell))))return "";
+  return '<p class="examplesText">Quoted text shows exact characters. Read <code>\\r\\n</code> as CRLF, <code>\\n</code> as LF and <code>\\t</code> as a tab. <code>""</code> is empty text.</p>';
+}
 const pretty = x => esc(JSON.stringify(x,null,2));
 const details = (title,x) => "<details><summary>"+esc(title)+"</summary><pre>"+pretty(x)+"</pre></details>";
 const button = (id,label,primary=false) => '<button type="button" id="'+id+'"'+(primary?' class="primary"':'')+'>'+esc(label)+'</button>';
@@ -15,7 +32,7 @@ const label = (title,field) => '<label>'+esc(title)+field+'</label>';
 const field = (id,title,value="",type="text") => label(title,'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'">');
 const check = (id,title,checked=false) => '<label><input type="checkbox" id="'+id+'"'+(checked?" checked":"")+'>'+esc(title)+'</label>';
 const editor = (id,title,v) => label(title,'<textarea id="'+id+'" spellcheck="false">'+pretty(v)+'</textarea>');
-const select = (id,title,items) => label(title,'<select id="'+id+'">'+items.map(([v,name])=>'<option value="'+esc(v)+'">'+esc(name)+'</option>').join("")+'</select>');
+const select = (id,title,items) => label(title,'<select id="'+id+'">'+items.map(([v,name])=>'<option value="'+optionValue(v)+'">'+esc(name)+'</option>').join("")+'</select>');
 const numeric = x => {const [n,d=1]=String(x).split("/");return Number(n)/Number(d)};
 function fmt(x){
   if(x==null)return "unavailable";
@@ -236,9 +253,18 @@ function sourceUnitNote(t){
   const steps=kept.map(h=>"step "+h.step+" ("+esc(h.unitColumn)+")").join(", ");
   return '<p>Source labels retained at '+steps+'. Read the converted units in the measurement headings.</p>';
 }
+function sampleCell(t,value,i){
+  // The exact reader shows original decimal tokens. Its blank field
+  // always denotes missingness, unlike a general text column.
+  if(t.schema.format==="csv@1.0.0"){
+    if(value==="")return "⟨missing⟩";
+    if(t.schema.columns[i].nulls?.includes(value))return reviewText(value)+" ⟨missing⟩";
+  }
+  return reviewText(value);
+}
 function sample(t,status){
-  return sourceUnitNote(t)+table(["Record",...t.schema.columns.map(c=>c.name+(c.unit?" ("+c.unit+")":"")),...(status?["Decision"]:[])],
-    t.sample.map((r,i)=>[i+1,...r,...(status?[status(i+1)]:[])]),i=>status&&status(i+1)!=="Used");
+  return sourceUnitNote(t)+(t.schema.format==="csv@1.0.0"?"":whitespaceNote(t.sample))+table(["Record",...t.schema.columns.map(c=>reviewText(c.name)+(c.unit?" ("+c.unit+")":"")),...(status?["Decision"]:[])],
+    t.sample.map((r,i)=>[i+1,...r.map((x,j)=>sampleCell(t,x,j)),...(status?[status(i+1)]:[])]),i=>status&&status(i+1)!=="Used");
 }
 async function ingest(title,bytes,schema,rights,d=null,parent=null){
   d=d||await post("/datasets",{title,rights});
@@ -315,7 +341,7 @@ async function prepare(d,v,initial){
       if(population.isConnected&&generation===revision&&err.fault?.code==="MISSING_REQUIRED"){
         const ids=err.fault.records||[];
         population.innerHTML='<p class="notice">Missing required values. Review the highlighted records and choose how to proceed.</p>'+
-          table(["Record",...v.table.schema.columns.map(c=>c.name)],v.table.sample.map((row,i)=>[i+1,...row]),i=>ids.includes(i+1));
+          table(["Record",...v.table.schema.columns.map(c=>reviewText(c.name))],v.table.sample.map((row,i)=>[i+1,...row.map((x,j)=>sampleCell(v.table,x,j))]),i=>ids.includes(i+1));
       }
       throw err;
     });

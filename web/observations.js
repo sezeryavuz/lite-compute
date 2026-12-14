@@ -53,8 +53,8 @@ function attachObservations(version,run=null){
       (path.length?button("backRecord","Back to prepared records"):"")+
       (v.note?'<p>'+esc(v.note)+'</p>':"")+
       '<div class="actions">'+field("recordNumber","First record",start,"number")+button("recordGo","Show records")+'</div>'+
-      sourceUnitNote(v.table)+table(["Record","Source",...v.table.schema.columns.map(c=>c.name+(c.unit?" ("+c.unit+")":""))],
-        rows.map(r=>[r.ordinal,span(r),...r.values.map((value,i)=>r.clipped?.includes(i+1)?value+"…":value===""?"⟨empty text⟩":value)]))+
+      sourceUnitNote(v.table)+whitespaceNote(rows.map(r=>r.values))+table(["Record","Source",...v.table.schema.columns.map(c=>reviewText(c.name)+(c.unit?" ("+c.unit+")":""))],
+        rows.map(r=>[r.ordinal,span(r),...r.values.map((value,i)=>r.clipped?.includes(i+1)?reviewText(value)+"…":value===""?"⟨empty text⟩":reviewText(value))]))+
       (rows.some(r=>r.missing?.length)?table(["Record","Field","Missing reason"],rows.flatMap(r=>
         (r.missing||[]).map(m=>[r.ordinal,v.table.schema.columns[m.column-1].name,m.reason.replaceAll("_"," ")]))):"")+
       (rows.some(r=>r.offsets)?table(["Record","Time column","Original offset"],rows.flatMap(r=>
