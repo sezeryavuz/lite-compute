@@ -308,7 +308,9 @@ lost the response, open the saved draft from the library before trying
 a new download. Check the selected format, record number, version DOI,
 file, provider checksum, local SHA-256 and metadata digest. Schema
 validation, freezing, analysis and repeat runs preserve this evidence.
-Reviewing the saved information uses no request allowance.
+Reviewing the saved information uses no request allowance. After freezing,
+[find the version by record number](../api.md#find-a-saved-acquisition)
+even with the provider disconnected.
 
 A new export leaves the record out. In **Export**, select **Recipe** or
 **Full**, check the option to include provider records and use **Review

@@ -141,7 +141,10 @@ use five identically titled studies to check this distinction.
 All paths below are relative to `/api/v1`. Preserve opaque identifiers as
 received. For ordinary lists use `offset` from zero and `limit` from 1 to 200
 (default 50). The `q` search accepts metadata fragments or a complete
-dataset or version ID. The provider page size is separate. Use a fresh random
+dataset or version ID. It also recognizes complete saved record numbers
+and file keys, ignoring case. Use the [record filter](#find-a-saved-acquisition)
+to distinguish an acquisition from a manually entered citation.
+The provider page size is separate. Use a fresh random
 `Idempotency-Key` for each new mutation after pairing. A 32-character
 lowercase hexadecimal random value works. Use `application/json` for
 structured requests up to 1 MiB. Send only known request members.
@@ -353,6 +356,39 @@ one larger individual record. Even if a page is shorter than requested,
 follow `nextOffset` when it appears. Use the same view and limit and set
 `offset` to that value. Lists run from newest to oldest. Save immutable
 version IDs for a study and refresh the list if the library changes.
+
+## Find a saved acquisition
+
+In **Filter local studies**, enter a **Saved Zenodo record ID** and
+choose **Apply filters**. The number comes from a saved file receipt.
+A title, citation or DOI alone cannot establish a file's origin.
+Drafts become searchable by acquisition only after freezing. These
+controls read the private catalogue and work with the provider disconnected.
+
+On opening a match, the list of versions shows only the acquired originals
+for that record. Inspect **Column review and lineage** for the source digest,
+receipt and column information. **Show all versions** also lists local
+changes, prepared tables and reimports. Run history, jobs and unfinished
+imports always start with the whole study. Use **Runs for version** to
+follow the calculations on one input.
+
+With `catalog:read` and `data:read`, query `GET /datasets?recordId=1`
+for the synthetic first record. Combine it with `format=csv` or a compatible
+method to test those criteria against the same version. Dataset fields such
+as title can still match the text query. Use the complete record number,
+one to eighteen digits with no leading zero. The filter itself never
+searches the citation or the contents of the rows.
+
+For that study, call
+`GET /datasets/{id}/versions?view=summary&recordId=1`. This list filters
+on the record only. Compare `recordId` and `fileKey` on the returned
+summaries with `origin` on the chosen full version. Omit the filter to
+read the earlier summary shape. A row-only grant cannot apply a version
+record filter. Page offsets count authorized matches. The
+[contract](../tests/contract/provider_metadata.py) repeats the search
+after restart with no provider transport. The
+[browser exercise](../tests/contract/provider_export_browser.py)
+rejects substituted record numbers and file names before opening.
 
 ## Account for a changed measurement
 

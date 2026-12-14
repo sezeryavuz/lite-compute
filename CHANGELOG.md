@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* [Find a saved acquisition](docs/api.md#find-a-saved-acquisition) by its Zenodo record number or full file key. Inspect the evidence offline even after a lost response. The record filter distinguishes a frozen transfer from an identical local copy.
+
+* [Choose whether to include file receipts](docs/operations/providers.md#review-and-share-a-file-receipt) in a recipe or full export. This defaults to off. Stored receipts now require catalogue access in addition to data access. Review existing grants before sharing.
+
+* Confirm file acquisition again after editing processing rights. The browser checks the selected record, version, file and permissions before a transfer or import. A late reply cannot replace a newer review.
+
 * [Recover an accepted calculation](docs/api.md#recover-a-submitted-calculation) from **Inspect jobs**. Recheck or cancel pending work, open a saved result or review a stopped analysis. The browser verifies job and result identities before showing an answer.
 
 * Reopen an unfinished draft only when its source and parent agree with the selected entry. [Retry a version page](docs/api.md#resume-or-cancel-an-import) without leaving the study.
