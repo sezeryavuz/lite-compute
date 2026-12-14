@@ -79,7 +79,9 @@ Choose **Correct record 5**. Confirm the new source and repeat the same selectio
 
 Move the **Predictor position** slider in **Compare the fitted lines**. At 4 s the recorded distance rose by 1 m. The fitted distance rose by **0.6 m**, from 8 to 8.6 m. At 1 s the two fits agree. At 0 s the current fit is 0.2 m lower. Use the arrow keys to inspect their [shared range](docs/api.md#account-for-a-changed-measurement).
 
-![The fifth distance changes from 8 to 9 m. At 4 s the dashed reference fit is 8 m and the solid current fit is 8.6 m. Both use five observations.](docs/assets/correction.png)
+Click a point or open **Inspect a plotted record** and use the arrow keys. Select **Record 5**. The observation is **9 m** and the new fit is **8.6 m**, so the residual is **+0.4 m**. Choose **Inspect record 5** to check line 6 of the corrected file. The list separates overlapping points. It covers the first 40 used rows. For later records, open **Inspect diagnostic rows**.
+
+![At 4 s the reference line predicts 8 m and the corrected line predicts 8.6 m. The selected fifth observation lies 0.4 m above the corrected line.](docs/assets/correction.png)
 
 For an [exact summary of the same distances](docs/api.md#compare-two-exact-summaries), keep the five available readings in the 0–5 s window. Correcting the last pair raises the mean from 4 to 4.2 m. The sum rises from 20 to 21 m.
 
