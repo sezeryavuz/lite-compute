@@ -1,6 +1,7 @@
 """Test the installed image and its protected scratch reserve, without library access."""
 
 # SPDX-License-Identifier: Apache-2.0
+import json
 import re
 import secrets
 import subprocess
@@ -24,21 +25,24 @@ cases = {
 def identity(tag, inspect):
     if not re.fullmatch(r"lite-compute-dev:(?:offline-|repeat-)?(?:[a-f0-9]{7}|[a-f0-9]{40})", tag):
         raise ValueError("Expected a local development image")
-    report = inspect(
-        [
-            "docker",
-            "image",
-            "inspect",
-            "--format",
-            "{{.Id}} {{.Config.User}} {{json .Config.Entrypoint}} {{json .Config.Volumes}}",
-            tag,
-        ]
-    )
-    match = re.fullmatch(
-        rb'(sha256:[0-9a-f]{64}) 65532:65532 \["/app/litecompute"\] (null|\{\})\n',
-        report,
-    )
-    if not match:
+    # Some Docker versions omit Volumes entirely when a Dockerfile has
+    # no VOLUME declaration. Accessing a missing map key in a Go template
+    # fails before we can check the image. Inspect the config as JSON and
+    # never print its contents, including any environment entries.
+    report = inspect(["docker", "image", "inspect", "--format", "{{.Id}} {{json .Config}}", tag])
+    match = re.fullmatch(rb"(sha256:[0-9a-f]{64}) ([^\n]+)\n", report)
+    config = None
+    if match:
+        try:
+            config = json.loads(match[2])
+        except (ValueError, RecursionError):
+            pass
+    if (
+        type(config) is not dict
+        or config.get("User") != "65532:65532"
+        or config.get("Entrypoint") != ["/app/litecompute"]
+        or config.get("Volumes") not in (None, {})
+    ):
         raise ValueError("Unexpected image identity, user, entrypoint or volumes")
     return match[1].decode()
 
@@ -101,9 +105,19 @@ def exercise(tag):
 def controls():
     name = "lite-compute-dev:offline-" + "a" * 40
     digest = "sha256:" + "b" * 64
-    report = digest.encode() + b' 65532:65532 ["/app/litecompute"] null\n'
-    assert identity(name, lambda _: report) == digest
     canary = b"private-synthetic-value"
+
+    def description(**fields):
+        config = dict(User="65532:65532", Entrypoint=["/app/litecompute"], Env=[canary.decode()])
+        config.update(fields)
+        return digest.encode() + b" " + json.dumps(config).encode() + b"\n"
+
+    report = description()
+    for allowed in (report, description(Volumes=None), description(Volumes={})):
+        assert (
+            identity(name, lambda cmd: allowed if cmd[-2:] == ["{{.Id}} {{json .Config}}", name] else b"")
+            == digest
+        )
     for size, (code, out, err) in cases.items():
         assert not verify(size, code, out, err, False)
         assert verify(size, code, out, swap_warning + err, True)
@@ -126,20 +140,30 @@ def controls():
         except ValueError:
             continue
         raise AssertionError("A silent or inappropriate probe passed")
-    for tag, data in [
+    invalid = [
         ("--help", report),
         ("lite-compute-dev:latest", report),
-        (name, report.replace(b"65532:65532", b"0:0")),
-        (name, report.replace(b"null", b'{"/data":{}}')),
-        (name, report.replace(b"litecompute", b"other")),
+        (name, description(User="0:0")),
+        (name, description(Volumes={"/data": {}})),
+        (name, description(Volumes=[])),
+        (name, description(Volumes=False)),
+        (name, description(Entrypoint=["/app/other"])),
+        (name, description(Entrypoint=["/app/litecompute", "other"])),
+        (name, report.replace(b'"User"', b'"Other"')),
+        (name, report.replace(b'"Entrypoint"', b'"Other"')),
+        (name, report.replace(b"sha256:", b"sha256:.")),
+        (name, digest.encode() + b" []\n"),
+        (name, digest.encode() + b" {\n"),
         (name, report + canary),
-    ]:
+    ]
+    for tag, data in invalid:
         try:
             identity(tag, lambda _: data)
-        except ValueError:
+        except ValueError as exc:
+            assert canary.decode() not in str(exc)
             continue
         raise AssertionError("Invalid image accepted")
-    print("Six invalid image identities and 19 probe mismatches refused")
+    print(len(invalid), "invalid image identities and 19 probe mismatches refused")
 
 
 if __name__ == "__main__":
