@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Prior binary64 values and current results | 4b60a09 | passed | Fresh native macOS build. Independent references and full agreement with the [compact Apple silicon sample](evidence/exchange.md#compare-a-later-build-with-apple-silicon). Six invalid field changes rejected. No-cache, restricted and changed-input checks passed. |
+| Three amd64 service recoveries | 8463f08 | passed | [All three container jobs](evidence/disconnected.md#three-disconnected-services-on-standard-runners). Four service windows per job under the 1 GiB limit, 20 duplicates, 125,000-row boundary, readbacks and rollback. Cross-platform differences recorded separately. |
 | Incomplete accounting in the browser | 71a0421 | passed | Fresh macOS build. Ten provider, recovery and API suites including a damaged ledger, hidden balances, provider shutdown, local Motion, 64 operations and 149 schemas. 60 provider and catalogue Go tests under the race detector. |
 | Uncertain balance shown after damage | 51c0cce | failed | `provider_settings` found a full displayed allowance for a damaged installation ledger. No real request was made. |
 | Reservation and control integrity | 51c0cce | passed | 59 provider and catalogue tests under the Go race detector including 13 damaged ledgers and six conflicting controls. Nine fresh macOS contract suites included full export comparison and the 120,000-row model. |

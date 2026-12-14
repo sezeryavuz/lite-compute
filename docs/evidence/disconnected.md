@@ -455,3 +455,40 @@ request must save all 66 MiB. The earlier study must still replay and
 export byte for byte. Both cut points passed on Linux arm64 at `1af6b65`
 and on macOS arm64 at `75c6f78`. This checks process loss only. A power
 interruption or physical disk failure requires separate testing.
+
+## Three disconnected services on standard runners
+
+The [observations](runner-8463f08.jsonl) correspond to separate jobs
+on GitHub-hosted Ubuntu 24.04 amd64 for the development head
+`8463f08bfdd2a05c97f818a004cbf775417d58d4`. Each row records the run,
+job, local Docker image ID, four sets of service resource counters and
+the synthetic trial results. These runners had more than 82 GiB of
+free disk at the final observation. The restricted disk experiment is
+the separate Linux arm64 trial above.
+
+| Job | Ready (s) | C fit (s) | Replacements (s) | Rollback (s) | Peak bytes | Mean bytes | CPU s / elapsed s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49194428970/job/151336932697) | 0.788 | 4.165 | 0.966, 2.878 | 2.967 | 221,794,304 | 89,457,617 | 66.497 / 72.968 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49194432414/job/151336944149) | 0.682 | 3.546 | 0.789, 1.741 | 1.831 | 220,549,120 | 89,660,325 | 58.414 / 62.382 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49194440973/job/151336972789) | 0.761 | 3.934 | 0.910, 2.985 | 3.069 | 219,430,912 | 89,141,217 | 62.055 / 68.800 |
+
+Mean memory weights each service interval by its duration. The service
+cgroup includes workers. Client memory is separate. All three jobs
+enforced the shape and slot limits and revalidated four waiting jobs
+after 20 duplicate submissions. Cancellation stopped the active job
+in at most 0.043 s. Each backup contained 138,304,359 bytes. Backup
+time is included in the second replacement. After rollback and replay,
+the service reported 157,808,070 saved bytes and zero remaining scratch,
+staging and reservations.
+
+Within this set of amd64 trials every study had the same core digest
+across jobs and each no-cache replay reproduced its original. Comparing
+against Linux arm64, only Motion had the same digest. Assay and Factorial
+need separate [field comparisons](exchange.md#compare-a-later-build-with-apple-silicon).
+Matching summary estimates do not establish identical results. The job
+image IDs also differ. No image reproducibility or deployed service
+claim follows from these tests.
+
+Run `python3 -IB tests/maintenance/evidence.py` to recheck the observations.
+The verifier rejects incomplete trials, duplicate job IDs, missing
+readbacks, excessive memory, changed study digests and incomplete cleanup.

@@ -1,11 +1,15 @@
 """Validate the evidence register offline. Old results never imply a new pass."""
 
 # SPDX-License-Identifier: Apache-2.0
+import contextlib
+import io
 import json
+import math
 import re
 import subprocess
 import sys
 from collections import Counter
+from copy import deepcopy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
@@ -30,13 +34,19 @@ def register(data):
 
 def host_trial(path, browser=False):
     rows = [json.loads(line) for line in path.read_text().splitlines()]
-    assert rows[-1]["status"] == "verified", path.name
+    return summarize(path.name, rows, browser)
+
+
+def summarize(label, rows, browser=False):
+    assert rows[-1]["status"] == "verified", label
     expected = 3 if browser else 4
     usage = [r["resources"] for r in rows if "resources" in r]
     assert len(usage) == expected and all(0 < t["cgroupPeak"] <= 2**30 for t in usage)
+    assert all(math.isfinite(t["duration"]) and t["duration"] > 0 for t in usage)
+    assert all(0 < t["meanMemory"] <= t["cgroupPeak"] and t["cpuUs"] > 0 for t in usage)
     total = sum(t["duration"] for t in usage)
     print(
-        path.name,
+        label,
         "cgroup mean",
         round(sum(t["duration"] * t["meanMemory"] for t in usage) / total),
         "peak",
@@ -47,6 +57,109 @@ def host_trial(path, browser=False):
         round(total, 5),
     )
     return {key: value for row in rows for key, value in row.items() if key != "resources"}
+
+
+def runner_stages(rows):
+    stages = (
+        "initialBytes ready",
+        "studies usage",
+        "boundaries",
+        "dimensions",
+        "overload",
+        "resources",
+        "recovered replacement1",
+        "verification",
+        "resources",
+        "backupBytes backupSeconds replacement2",
+        "updatedReadback",
+        "resources",
+        "replays rollbackSeconds usage",
+        "resources",
+        "executions memoryMeasured status",
+    )
+    assert [sorted(row) for row in rows] == [stage.split() for stage in stages]
+    for row in rows:
+        if "resources" in row:
+            obj = row["resources"]
+            for k in ("cgroupPeak", "meanMemory", "rss", "cpuUs", "processes"):
+                assert type(obj[k]) is int and obj[k] > 0
+            assert 0 < obj["rss"] and obj["workerHighWater"] >= obj["worker"] >= 0
+        if "usage" in row:
+            u = row["usage"]
+            assert 0 < u["saved"] <= 2**30
+    for i, key in ((7, "verification"), (10, "updatedReadback"), (12, "replays")):
+        t = rows[i][key]
+        assert set(t) == set("ABC") and all(math.isfinite(v) and v > 0 for v in t.values())
+
+
+def runner_series(path, series):
+    assert len(series) == len({s["run"] for s in series}) == len({s["job"] for s in series}) == 3
+    revision = series[0]["revision"]
+    assert path.stem == "runner-" + revision[:7] and re.fullmatch("[0-9a-f]{40}", revision)
+    previous = {}
+    for obs in series:
+        assert obs["revision"] == revision and re.fullmatch("[0-9a-f]{64}", obs["image"])
+        assert all(type(obs[k]) is int and obs[k] > 0 for k in ("run", "job"))
+        rows = obs["observations"]
+        runner_stages(rows)
+        s = summarize(str(obs["job"]), rows)
+        assert s["executions"] == 4 and s["memoryMeasured"] is True
+        assert 0 < s["ready"] <= 5 and s["recovered"]["revalidated"] == 4
+        assert s["overload"]["capacity"] == {"active": 1, "queued": 4, "slotsUsed": 1}
+        assert s["overload"]["duplicates"] == 20
+        assert 0 < s["overload"]["ack"] <= 1 and 0 < s["overload"]["stopped"] <= 2
+        assert s["boundaries"] == {"designRows": 125000, "cells": 1000000, "sourceWidth": 128}
+        assert s["dimensions"] == dict(
+            designColumns=32, matrixColumns=16, vectorRows=150000, vectorCells=1000000
+        )
+        assert all(0 < s[k] <= 1800 for k in ("replacement1", "replacement2", "rollbackSeconds"))
+        assert 0 < s["backupSeconds"] <= 600 and s["backupBytes"] > 0
+        assert set(s["studies"]) == set(s["replays"]) == set("ABC")
+        assert s["usage"]["scratch"] == s["usage"]["staging"] == s["usage"]["reserved"] == 0
+        for k, entry in s["studies"].items():
+            assert re.fullmatch("[0-9a-f]{64}", entry["core"])
+            assert 0 < entry["fit"] <= entry["elapsed"] and s["replays"][k] > 0
+            assert entry["core"] == previous.setdefault(k, entry["core"])
+    assert previous["A"] == json.loads(Path("testdata/vectors.json").read_bytes())["core"][0]
+    return revision
+
+
+def runner_faults(path, series):
+    # Mutate disposable in-memory copies only.
+    faults = (
+        lambda s: s.pop(),
+        lambda s: s[1].update(job=s[0]["job"]),
+        lambda s: s[2].update(revision="f" * 40),
+        lambda s: s[0]["observations"].pop(6),
+        lambda s: s[0]["observations"][1]["studies"]["C"].update(core="f" * 64),
+        lambda s: s[1]["observations"][2]["boundaries"].update(designRows=125001),
+        lambda s: s[1]["observations"][4]["overload"].update(duplicates=19),
+        lambda s: s[1]["observations"][5]["resources"].update(cgroupPeak=2**30 + 1),
+        lambda s: s[2]["observations"][8]["resources"].update(duration=float("nan")),
+        lambda s: s[2]["observations"][10]["updatedReadback"].pop("B"),
+        lambda s: s[2]["observations"][12]["usage"].update(scratch=1),
+        lambda s: s[2]["observations"][14].update(status="cancelled"),
+    )
+    for fault in faults:
+        damaged = deepcopy(series)
+        fault(damaged)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                runner_series(path, damaged)
+        except AssertionError:
+            continue
+        raise AssertionError("Malformed hosted trial accepted")
+    print(len(faults), "invalid runner comparisons rejected")
+
+
+def check_runner(directory):
+    commits = set()
+    for path in sorted(directory.glob("runner-*.jsonl")):
+        series = [json.loads(line) for line in path.read_text().splitlines()]
+        commits.add(runner_series(path, series))
+        runner_faults(path, series)
+    assert commits
+    return commits
 
 
 def check_replacements(replays, revision):
@@ -144,6 +257,7 @@ def check_recovery(directory):
 
 
 if __name__ == "__main__":
+    hosts = check_runner(Path("docs/evidence"))
     observed = check_recovery(Path("docs/evidence"))
     transfers = review(Path("docs/evidence"))
     data = Path("docs/acceptance.md").read_text()
@@ -173,7 +287,7 @@ if __name__ == "__main__":
         raise AssertionError("Ambiguous result accepted")
     if subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false":
         commits = subprocess.check_output(["git", "rev-list", "HEAD"]).decode().splitlines()
-        assert set(transfers.values()) <= set(commits)
+        assert set(transfers.values()) | hosts <= set(commits)
         for revision in {rev for rev, _ in (*rows.values(), *current.values())}:
             assert sum(c.startswith(revision) for c in commits) == 1, revision
     print("Current checks by status", dict(Counter(status for _, status in current.values())))
