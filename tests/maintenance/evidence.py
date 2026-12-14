@@ -626,11 +626,56 @@ def check_admin(directory):
 # A current-to-current update and an older format migration have
 # different invariants. Never infer which one to check from a test result.
 unchanged_schema = {
+    "6cd644f": (
+        "d1a1e6f26e7121651c6a8c6e3ebdba2c7e5f412b072f52dd637b15f7ec8085c0",
+        "7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7",
+    ),
     "6b939a1": (
         "a922240c189918dbb6253525000effb879b4d21ff6840041eef2a9f8d0e0212c",
         "f448e330f0d6f58ec1b5ff4b06a1e333352027609a79a8137451a2bdf0e00311",
     ),
 }
+
+
+# Pair the transfer and rollback observations with the numerical cores
+# checked in a separate timed study on this target.
+def guest_receipts(directory):
+    from study_dispatch import studies
+
+    expected = {
+        "browser-current": "3abe4dd14f14c0ba0eb5a4db546ad96a7bf6da4451e4aa9fadca3dcb44ddd67b",
+        "browser-upgrade": "d53f479de27ea0188908f8fb0bba10dd0b08f2169e392506a6e23845922af3a5",
+        "hosted": "e667d6fd8f097829143284537b84f5172acbe17b036d306727e96b10c5b9fddf",
+        "hosted-current": "5b27da2ed91600155dc9da34fa1aa42148bcfceb857cc1fa3bf5bb9e4c7502cd",
+    }
+    trials = directory / "run-linux-d0c93c5.jsonl"
+    reference = {
+        entry["workload"]: entry["core"]
+        for line in trials.read_bytes().splitlines()
+        if (entry := json.loads(line))["trial"] == 0
+    }
+    for key, digest in expected.items():
+        raw = (directory / f"{key}-6cd644f.jsonl").read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == digest
+        if key.startswith("browser"):
+            continue
+        index = 1 if key == "hosted-current" else 2
+        batch = json.loads(raw.splitlines()[index])["studies"]
+        assert batch == studies(
+            {
+                name: dict(
+                    **{k: value for k, value in item.items() if k != "core"},
+                    hashes={"core": item["core"]},
+                )
+                for name, item in batch.items()
+            }
+        )
+        for name, item in batch.items():
+            assert reference[name] == item["core"]
+            if name in ("B", "C"):
+                assert item["numerics"]["targets"] == ["NeoverseN1", "NeoverseN1"]
+                assert item["numerics"]["arch"] == "arm64"
+        assert batch["C"]["numerics"]["solverBits"] == "3c52ae2b782ae29a"
 
 
 def same_format_trial(rows, images):
@@ -776,6 +821,7 @@ if __name__ == "__main__":
         raise AssertionError("Ambiguous result accepted")
     full = subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false"
     check_captures(Path("docs/evidence"), full=full)
+    guest_receipts(Path("docs/evidence"))
     check_spills(Path("docs/evidence"), full=full)
     if full:
         commits = subprocess.check_output(["git", "rev-list", "HEAD"]).decode().splitlines()

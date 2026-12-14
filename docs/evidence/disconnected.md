@@ -1341,3 +1341,68 @@ Each workflow failed its browser and aggregate checks on the same
 revision. The browser test imported a reference calculator with the
 same filename as a test helper. The [dispatcher test](../../tests/maintenance/suites.py)
 now also checks for this ambiguity.
+
+## Recovery with the same study recipes and new implementation digests
+
+We repeated the [paired exercise](#reproduce-the-paired-test)
+using `6cd644f` alone, then upgrading from `18bbfb5` to `6cd644f`
+and restoring the older snapshot with the older build. The same
+[offline guest](rebuild.md#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest)
+provided one CPU and 1 GiB per service. An ext4 test volume started
+with 3,281,964 KiB available. No external network or swap was present.
+The operator must still check the installation and mount on a real
+target.
+
+| Build | Docker image ID |
+| --- | --- |
+| `18bbfb5` | `d1a1e6f26e7121651c6a8c6e3ebdba2c7e5f412b072f52dd637b15f7ec8085c0` |
+| `6cd644f` | `7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7` |
+
+Times are seconds. Service peak includes workers. The first replacement
+follows interruption. The second REST replacement includes downtime and
+backup. Browser update measures readiness after backup. The last column
+times the scripted visits before backup and after rollback separately.
+
+| Test | Ready | First replacement | Second replacement or browser update | Rollback | Peak service bytes | Browser study / replay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-6cd644f.jsonl) | 0.625 | 0.922 | 2.004 | 2.091 | 232,038,400 | — |
+| [REST upgrade](hosted-6cd644f.jsonl) | 0.673 | 0.759 | 2.190 | 2.113 | 247,304,192 | — |
+| [Chromium](browser-current-6cd644f.jsonl) | 1.027 | — | 0.884 | 0.802 | 179,736,576 | 15.053 / 12.074 |
+| [Chromium upgrade](browser-upgrade-6cd644f.jsonl) | 1.197 | — | 0.864 | 0.935 | 180,670,464 | 13.087 / 12.182 |
+
+Across 14 service lifetimes and 7,018 readings, the sampled windows
+totaled 214.293 s and 175.996 CPU s. The duration-weighted mean charge
+was about 88.6 MB. Worker RSS peaked at 197,124,096 bytes. Scratch
+reached 26,116,096 bytes, staging 19,857,408 bytes and the catalogue
+journal 57,344 bytes. The separate Chromium and ChromeDriver client
+used version 159.0.8154.58. Browser tree RSS peaked at 1,082,564,608
+bytes, **outside the service budget**. The first browser observation
+counted 22,628,037 response body bytes and 1,648,261 request body bytes,
+excluding protocol overhead.
+
+In both REST trials, 20 retries shared one slot. The four waiting
+jobs were revalidated on restart. The slowest cancellation took
+7.98 ms for acknowledgment and 11.17 ms to stop. Tests included
+125,000 versus 125,001 design rows, the million-cell and width limits,
+refusal of a newer catalogue format and retention of withdrawals. The backups
+measured 140,398,726 bytes in 0.779 s for the single build and
+101,677,068 bytes in 0.555 s for the upgrade. The upgrade exercised
+the large boundaries after replacement. Backup sizes therefore refer
+to different library contents.
+
+No catalogue format change was needed. On the upgraded service,
+Motion retained all 27 computation checks and reported an environment
+change. Assay retained 24. Its parser, transformation and method
+implementations changed. Factorial retained 25, with changes to the
+parser and method. Repeating each calculation on the new build gave
+an exact match. Restoring the original build and data also gave exact
+matches to the original A, B and C results. Each browser visit confirmed
+the same counts and numerical hashes as the corresponding REST test.
+Both statistical receipts reported NeoverseN1 twice. The Factorial
+solver difference had bits `3c52ae2b782ae29a`.
+
+Run `python3 -IB tests/maintenance/evidence.py` to check these
+measurements, their file digests and the numerical comparison with
+the [timed series](performance.md#six-studies-in-a-disconnected-arm64-container).
+The browser files omit an empty verification state on a first run.
+They retain all replay states. These local tests did not deploy a service.
