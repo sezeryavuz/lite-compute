@@ -13,6 +13,14 @@ cancelled and skipped jobs. See
 [GitHub workflow dependencies](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)
 and [secure use](https://docs.github.com/en/actions/reference/security/secure-use).
 
+Distinguish the source head reported by the run API from the revision
+in the checkout step. On a push require the reviewed commit itself.
+On a pull request record the actual test merge, both parents and its
+tree. If it differs from the approved tree, inspect the difference
+before drawing any conclusions about that build. See the [example
+comparison](../evidence/disconnected.md#three-disconnected-services-on-standard-runners).
+The archive and executable include the checkout revision.
+
 Only the separate issue job has `issues: write`. It runs a fixed script from
 the default branch with no checkout. See [triage](triage.md). The tag workflow
 requires a platform-verified signed annotated tag and reruns validation

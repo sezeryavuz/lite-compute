@@ -97,7 +97,11 @@ def runner_series(path, series):
     revision = series[0]["revision"]
     assert path.stem == "runner-" + revision[:7] and re.fullmatch("[0-9a-f]{40}", revision)
     previous = {}
+    assert series[0]["checkout"] == revision
+    assert series[1]["checkout"] == series[2]["checkout"] != revision
+    assert len({obs["tree"] for obs in series}) == 1
     for obs in series:
+        assert all(re.fullmatch("[0-9a-f]{40}", obs[k]) for k in ("checkout", "tree"))
         assert obs["revision"] == revision and re.fullmatch("[0-9a-f]{64}", obs["image"])
         assert all(type(obs[k]) is int and obs[k] > 0 for k in ("run", "job"))
         rows = obs["observations"]
@@ -129,6 +133,8 @@ def runner_faults(path, series):
     faults = (
         lambda s: s.pop(),
         lambda s: s[1].update(job=s[0]["job"]),
+        lambda s: s[1].update(checkout=s[0]["checkout"]),
+        lambda s: s[2].update(tree="0" * 40),
         lambda s: s[2].update(revision="f" * 40),
         lambda s: s[0]["observations"].pop(6),
         lambda s: s[0]["observations"][1]["studies"]["C"].update(core="f" * 64),
@@ -156,7 +162,11 @@ def check_runner(directory):
     commits = set()
     for path in sorted(directory.glob("runner-*.jsonl")):
         series = [json.loads(line) for line in path.read_text().splitlines()]
-        commits.add(runner_series(path, series))
+        revision = runner_series(path, series)
+        if subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false":
+            tree = subprocess.check_output(["git", "rev-parse", revision + "^{tree}"]).decode().strip()
+            assert series[0]["tree"] == tree
+        commits.add(revision)
         runner_faults(path, series)
     assert commits
     return commits

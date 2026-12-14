@@ -461,8 +461,14 @@ interruption or physical disk failure requires separate testing.
 The [observations](runner-8463f08.jsonl) correspond to separate jobs
 on GitHub-hosted Ubuntu 24.04 amd64 for the development head
 `8463f08bfdd2a05c97f818a004cbf775417d58d4`. Each row records the run,
-job, local Docker image ID, four sets of service resource counters and
-the synthetic trial results. These runners had more than 82 GiB of
+job, actual checkout, tree, local Docker image ID, four sets of service
+resource counters and the synthetic trial results. The branch run built
+the head itself. Both draft runs built GitHub's test merge
+`e764d30e31a163c56463e4db1d778925e8e84c2e`. Its parents were the unchanged
+base and that branch head. The GitHub commit API and local Git both reported
+tree `a34e01e46d06439706ffc464fa55f11360f05007`. The same tree can have
+different binary build IDs because they include the commit ID.
+These runners had more than 82 GiB of
 free disk at the final observation. The restricted disk experiment is
 the separate Linux arm64 trial above.
 
