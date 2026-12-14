@@ -198,17 +198,39 @@ func (s *Service) newDraft(c *call, hold *Reservation, d Dataset, raw Object, or
 		return problem(e)
 	}
 	c.w.Header().Set("Location", "/api/v1/drafts/"+u.ID)
-	c.tag(Digest(u))
-	return answer{status, u}
+	return c.draftResponse(u, status)
 }
+
+// A row grant lets a client inspect measurements. Provider identifiers,
+// file names and acquisition receipts require catalogue access as well.
+// Project copies only. The stored evidence must survive client edits.
+func (p Principal) visibleDraft(d Draft) Draft {
+	if !p.has("catalog:read") {
+		d.Origin = nil
+	}
+	return d
+}
+
+func (p Principal) visibleVersion(v Version) Version {
+	if !p.has("catalog:read") {
+		v.Origin = nil
+	}
+	return v
+}
+
+func (c *call) draftResponse(d Draft, status int) answer {
+	d = c.p.visibleDraft(d)
+	c.tag(Digest(d))
+	return answer{status, d}
+}
+
 func (s *Service) draft(c *call) answer {
 	var u Draft
 	if !s.get(c, c.id(), "draft", &u) {
 		return hidden()
 	}
 	if c.r.Method == "GET" {
-		c.tag(Digest(u))
-		return ok(u)
+		return c.draftResponse(u, 200)
 	}
 	var schema Schema
 	if !c.decode(&schema) || !KnownReader(schema.Format) || len(schema.Columns) == 0 {
@@ -293,8 +315,7 @@ func (s *Service) draft(c *call) answer {
 	if e := save(); e != nil {
 		return problem(e)
 	}
-	c.tag(Digest(u))
-	return ok(u)
+	return c.draftResponse(u, 200)
 }
 func (s *Service) versions(c *call) answer {
 	id := c.id()
@@ -327,7 +348,7 @@ func (s *Service) versions(c *call) answer {
 		if Get(tx, x.Draft, "draft", &u) != nil || u.Dataset != id {
 			return ErrInvisible
 		}
-		if (u.Parent != "" && u.Parent != x.Parent) || u.Table == nil || u.Validation != nil && u.Validation.State != "succeeded" || !c.match(Digest(u)) {
+		if (u.Parent != "" && u.Parent != x.Parent) || u.Table == nil || u.Validation != nil && u.Validation.State != "succeeded" || !c.match(Digest(c.p.visibleDraft(u))) {
 			return ErrConflict
 		}
 		if x.Parent != "" {
@@ -348,7 +369,7 @@ func (s *Service) versions(c *call) answer {
 	if e != nil {
 		return problem(e)
 	}
-	return created(v)
+	return created(c.p.visibleVersion(v))
 }
 func (s *Service) freeze(tx *sql.Tx, v Version) error {
 	if f := s.engine.CheckReader(v.Table.Schema.Format); f != nil {
@@ -391,6 +412,7 @@ func (s *Service) version(c *call) answer {
 	return s.versionResponse(c, v, 200)
 }
 func (s *Service) versionResponse(c *call, v Version, status int) answer {
+	v = c.p.visibleVersion(v)
 	var body any = v
 	if len(v.Inputs) > 0 {
 		if hold, err := s.reviewPreparation(c.p, v.ID); err != nil {

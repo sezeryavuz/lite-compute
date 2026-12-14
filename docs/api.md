@@ -79,8 +79,9 @@ invalidates all temporary grants.
 | Retrieve one permitted file | `provider:discover`, `provider:fetch`, `data:read`, `data:write` | Includes reading and writing the named destination datasets |
 | Full transfer | `run:read`, `data:read`, `export:result`, `export:data` | Every original byte including unused measurements, plus available diagnostics |
 
-Add `catalog:read` for dataset searches or `run:cancel` with `run:read` for
-cancellation. Provider settings, keys, connection tests, grant administration
+Add `catalog:read` for dataset searches and stored provider provenance
+in a draft or version. The dataset must also allow metadata sharing.
+Cancellation requires `run:cancel` with `run:read`. Provider settings, keys, connection tests, grant administration
 and deletion stay with the owner. [Provider access](operations/providers.md#client-access)
 needs a separate, already enabled anonymous connection. A new connection
 requires new provider grants. The [disposable example](../examples/receipt_client.py) accepts a

@@ -54,10 +54,9 @@ func (s *Service) startValidation(c *call, d Draft, schema Schema) answer {
 		}
 		return problem(err)
 	}
-	c.tag(Digest(d))
 	c.w.Header().Set("Preference-Applied", "respond-async")
 	c.w.Header().Set("Location", "/api/v1/drafts/"+d.ID)
-	return answer{202, d}
+	return c.draftResponse(d, 202)
 }
 
 var queueFull = errors.New("no pending slot")
@@ -252,8 +251,7 @@ func (s *Service) cancelValidation(c *call) answer {
 		return problem(e)
 	}
 	q.cancelLocked(x.Validation)
-	c.tag(Digest(d))
-	return ok(d)
+	return c.draftResponse(d, 200)
 }
 
 // Only a still-authorized local queued review may restart. A partly run

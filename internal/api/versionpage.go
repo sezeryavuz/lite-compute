@@ -54,6 +54,7 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 		if Get(s.store.DB, id, "version", &v) != nil {
 			return true
 		}
+		v = c.p.visibleVersion(v)
 		var payload any = v
 		var hold preparationReview
 		if len(v.Inputs) > 0 {

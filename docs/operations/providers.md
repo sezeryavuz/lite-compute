@@ -276,6 +276,14 @@ remaining capacity, known release times and fee information.
   `POST /api/v1/datasets/{id}/fetches` consumes the separate confirmation.
   The preflight and any resulting file debit use the installation ledger.
   Nothing is fetched when issuing the token.
+* Row access alone omits the stored provider `origin` from draft and
+  version responses. The owner can read it. A client reading the data
+  also needs `catalog:read` and permission to share metadata to see it.
+  A client that performs an authorized lookup still sees its own
+  search results. Use the `ETag` returned to the client that reviewed
+  the schema when freezing. A validator from a view that includes
+  undisclosed metadata will fail with `412`. Validation, retries and
+  freezing keep the complete acquisition record in the private library.
 * Same-origin browser GETs can omit
   [Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin).
   Only the confirmed record GET accepts an absent Origin with both

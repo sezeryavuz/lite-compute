@@ -129,9 +129,8 @@ func (s *Service) prior(c *call, status int, target string) answer {
 		if kind == "validation" && (d.Validation == nil || d.Validation.ID != job) {
 			return expired
 		}
-		c.tag(Digest(d))
 		c.w.Header().Set("Location", "/api/v1/drafts/"+id)
-		return answer{status, d}
+		return c.draftResponse(d, status)
 	case "version":
 		var v catalog.Version
 		if !s.get(c, id, "version", &v) {
