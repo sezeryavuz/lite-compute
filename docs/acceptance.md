@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Offline exchange with full diagnostics | 050a1eb | passed | `exchange.py` and `exchange_review.py`. First dual-export transfer between macOS and Linux arm64, all 97 estimate fields and 840,035 diagnostic fields independently checked. |
+| Offline exchange with full diagnostics | 8463f08 | passed | [Transfers](evidence/exchange.md). Exact Motion and Assay. Every one of 240,019 changed Factorial fields met the original tolerance. 550 examples across seven transfers checked. |
+| Local and public clone packages | 8463f08 | passed | [Output digests](evidence/rebuild.md#the-browser-comparison-build) and two rebuilds, installation, service restart, independent client and fresh replay on macOS arm64. |
 | Spill on direct loop storage | 403d624 | passed | [31 trials](evidence/performance.md#direct-io-on-the-same-loop-volume) with 1.5 million rows, two CPUs and 1 GiB. All result digests agreed. Peak reached the ceiling on 30 sorts. The separate buffered configuration still fails. |
 | Earlier startup record verification | 8463f08 | failed | `report.py` accepted each of six altered records. Missing, duplicate, internally inconsistent and over-budget resource data could pass. |
 | Startup record verification | d083b71 | passed | `guards.py` rejected 12 malformed guest series, five invalid native series and resource excesses. Four historical guest archives still passed. |

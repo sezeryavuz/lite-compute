@@ -1,6 +1,6 @@
 # Replaying synthetic exports across systems
 
-Five trials moved full exports from macOS arm64 into a fresh Linux arm64
+Seven trials moved full exports from macOS arm64 into a fresh Linux arm64
 library. The Linux client and service ran inside a disconnected network
 namespace in a separate virtual machine. Both machines used one numerical
 thread and the same dependency versions. The operating systems, BLAS
@@ -16,6 +16,8 @@ the source and transfer. It does not establish authorship.
 | [559e6dc](exchange-559e6dc.json) | `dae6cd3f7f2ae457be2270e5c4db0411a68b8427f66b308f687f217483390659` | Exact | Within tolerance | Within tolerance |
 | [88ceb69](exchange-88ceb69.json) | `268375709930facdc382374c8fbd6f5cb7ab9f466ff6b0ea092a8f35b6edc684` | Exact | Exact | Within tolerance |
 | [4cfe54a](exchange-4cfe54a.json) | `3476271ae492d8773a7c9b114a0997c2b8911a31fff1c01e48efce6d6fb3b3dc` | Exact | Exact | Within tolerance |
+| [050a1eb](exchange-050a1eb.json) | `401563411fe6ecd062ee21bb49256af1b8196819fe95658348d938df5fc6bcd0` | Exact | Exact | Within tolerance |
+| [8463f08](exchange-8463f08.json) | `767c88a51e42c51b0f765be22080e15eb5c8f36de3a22e661d7d51b72a9705db` | Exact | Exact | Within tolerance |
 
 The first harness was committed at `e05c499`. The second ran at `a365502`.
 The third repeated the transfer after the [large baseline correction](../methods/translation.md).
@@ -43,12 +45,22 @@ bytes and 56.688 seconds including verification under concurrent load.
 [Repeated timings](performance.md#repeated-fits-after-reducing-input-copies)
 give the separate results on the two platforms.
 
+The last two trials exported the recomputed result back out of the
+destination library. The independent client checked both sides from the
+full exports. Motion retained all 22 estimate fields, Assay all 26 estimate
+and 35 diagnostic fields. Factorial had 13 differences in 49 estimate
+fields and 240,006 in 840,000 diagnostic fields on each transfer. Both
+checks agreed with the reported totals and the original tolerances.
+The service cgroup recorded 177,250,304 bytes over 17.301 s at `050a1eb`
+and 233,717,760 bytes over 15.840 s at `8463f08`. The client shared the
+network namespace and had a separate memory budget.
+
 ## Independent checks
 
 The [offline audit](../../tests/performance/exchange_review.py) recalculates
 the decision for each **recorded example** using decimal arithmetic on
-the unrounded binary64 inputs. For the five trials above this is 396
-examples. The historical reports provide totals, not every changed
+the unrounded binary64 inputs. It checked 550 examples across the seven
+trials, including 396 from the first five. The historical reports provide totals, not every changed
 measurement. The audit checks the earlier failure explicitly and
 rejects inconsistent examples. On `a365502` and `4cfe54a` it also
 compares the source and destination core digests with the warm-up and

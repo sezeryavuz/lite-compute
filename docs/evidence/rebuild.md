@@ -82,6 +82,21 @@ installed runtime. The package remains unsigned.
 | `sbom.spdx.json` | `e7dfbcf0f2eae2cff686c817b9e620309772c1b103946ec4f731a302384802c9` |
 | `provenance.json` | `3182d39166990036b7130b16d9ff4a84b596072898affc29d486be77c7009f94` |
 
+## The browser comparison build
+
+At `8463f08bfdd2a05c97f818a004cbf775417d58d4` the local and public
+clones each produced a 175,013,330-byte installation on the M1 Pro.
+Each passed a fresh local rebuild. Both output directories including
+checksums matched. The public clone also completed startup, a restart,
+two fresh offline replays and an independent client receipt check.
+
+| File | SHA-256 |
+| --- | --- |
+| `litecompute` | `9d123e530a1447d167a6b93393a4da5e2f20e26fa8010308e12e02e2a425f52b` |
+| `litecompute-darwin-arm64.tar.gz` (57,554,136 bytes) | `d84386617c006002e66664817cafc66388363a105eeab26fd1c8d71490a42e1c` |
+| `sbom.spdx.json` | `92431c93b7d21ff735f389d14265cf3e39ef481af13afed2622ce08b92c0e2ed` |
+| `provenance.json` | `1021ffaa9e16de03e5c291f111c0e6cca2b88e6b18706c5448f78fcf5c9feddb` |
+
 ## Installed files
 
 With the `37388cc` launcher on macOS, five out of 15 alterations escaped

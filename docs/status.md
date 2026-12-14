@@ -61,7 +61,7 @@ history to verify the revision references and count outcomes.
 | Offline transfer | ebdd9ac | passed | `replay`. Recomputed from originals, same and differing inputs, mandatory diagnostics. |
 | Discrete and tail comparisons | 4d8184f | passed | [Historical verdicts and new comparisons](methods/precision.md#review-a-distribution-transfer). Five altered references, one upgrade from 403d624 and worker sample checks on macOS. |
 | Complete export check | 4d8184f | passed | [Two macOS libraries](evidence/exchange.md#independent-checks) with `exchange_check` at b41db31. 840,035 diagnostic fields, one changed final record refused. |
-| Recomputation between systems | 4cfe54a | passed | [macOS to Linux arm64](evidence/exchange.md). Exact core digests for Motion and Assay. All 13 changed Factorial estimates and 240,006 diagnostic differences within tolerance. |
+| Recomputation between systems | 8463f08 | passed | [macOS to disconnected Linux arm64](evidence/exchange.md). Both exports checked. Motion and Assay matched exactly. All 13 changed Factorial estimates and 240,006 diagnostic differences met the fixed tolerances. |
 | Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
 | Browser exchange | 9f3c4ec | passed | `replay_browser` and `component_browser`. Restricted recipe, bad frames and retained summaries at 320 px. |
 | REST and operator policy | ebdd9ac | passed | `interface`, `components` and `reduced_limits`. 64 successful operations. No launch after component removal. |
@@ -88,7 +88,7 @@ history to verify the revision references and count outcomes.
 | Interrupted source intake | 1af6b65 | passed | Linux arm64 `upload_crash` using tmpfs. [Two cuts](evidence/disconnected.md#interrupted-source-intake), one uncertain retry per cut, fresh upload and exact replay. |
 | Catalogue integrity | ebdd9ac | passed | `damage` and `TestPrivatePaths`. Six schema changes, 25 link failures and 12 file layouts. |
 | Migration across formats | 0d58338 | passed | `upgrade` from ea834f9. Previous receipts, incompatible schema refusal and rollback. |
-| Repeated software builds | 050a1eb | passed | Two clean macOS arm64 checkouts and their rebuilds produced a matching 57,552,419-byte [archive](evidence/rebuild.md#after-tightening-the-file-checks), executable, inventory, provenance and checksums. |
+| Repeated software builds | 8463f08 | passed | Two macOS arm64 clones and their fresh rebuilds produced the same [57,554,136-byte archive](evidence/rebuild.md#the-browser-comparison-build), executable, inventory, provenance and checksum list. |
 | Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
