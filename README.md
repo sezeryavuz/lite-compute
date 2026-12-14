@@ -85,6 +85,8 @@ In **Assay**, review the category correction and the conversion from µg/L to mg
 
 Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep the specimen rule and add **sample** → **Different from** → `008`. Mark the choice as exploratory, review the design, then preview and run. The selection drops to eight and the analysis to six. **What changed?** shows group B losing one observation and the difference falling to **1.333333 mg/L**. Compare both intervals before interpreting the shift.
 
+For categorical data, [inspect the full table](docs/methods/population.md#inspect-a-long-result) or [follow a corrected response](docs/api.md#one-corrected-response). One correction can change percentages in groups whose counts stayed the same.
+
 For a descriptive study, [compare the groups side by side](docs/api.md#one-changed-temperature). Changing one reading can raise the mean and leave the median unchanged. With a family of tests, [inspect each adjusted probability](docs/api.md#one-changed-test). One changed input can affect other hypotheses.
 
 ### Check a model at full size
@@ -134,6 +136,7 @@ Keep the earlier export. Open the saved run and review the suggested method vers
 | A join, pivot or sampling key | [Check which records could match](docs/api.md#matching-records-across-files-and-visits). A blank ID can look like a participant. Two distinct integers can have the same floating-point representation. |
 | Multiple measurements sharing one column of per-row units | [Keep source labels when converting each measurement](docs/methods/units.md#two-measurements-share-one-unit-column). Check affected calculations against the original records. |
 | Means, covariance, correlations or ANOVA | [Cancellation, large changes of scale and nearly straight lines](docs/methods/centering.md) |
+| Two Fisher results | [Check the event and other outcome](docs/api.md#when-the-other-outcome-changes). Earlier comparisons could report equal estimates when the reference labels differed. |
 | Fisher 1.0.0 or rank tests | [Very small probabilities and missing tails](docs/methods/small-probabilities.md) |
 | Regression or HC3 through 1.0.3 | [Residual spread, rank and intervals under extreme measurement scales](docs/methods/regression-units.md) |
 | Regression, Pearson or ANOVA | [Logarithms of very small test probabilities](docs/methods/log-tests.md) |

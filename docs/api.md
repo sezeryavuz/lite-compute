@@ -356,6 +356,64 @@ a decimal cast alone cannot establish identity.
 See [the keyed examples](../tests/contract/compare_keys.py) for additions,
 removals, repeated keys, incompatible units and matching text prefixes.
 
+## Compare counts and outcomes
+
+Use **Compare runs** on a saved result. Select the reference and choose
+**Compare with current**. Check the study choices first. Each comparison
+uses the complete saved counts, independent of the record preview.
+**Change choices** can make a new study run. Filtering or paging a
+[result table](methods/population.md#inspect-a-long-result) cannot.
+
+### One corrected response
+
+Consider [20 groups of 12 observations](../tests/contract/count_changes.py).
+Each starts with seven yes answers and five no answers. One correction
+changes a yes to a no in the final group.
+
+* Look at **Changed cells and denominators**. The two counts that
+  changed appear first. For the last group the yes fraction falls from
+  7/12 to 6/12. There are 240 eligible observations in both runs.
+* Select **Column · value** under **Denominator**. The yes total across
+  groups falls from 140 to 139. Each of the other 19 groups still has
+  seven yes answers. Its share of all yes answers rises from 7/140 to
+  7/139. Both column totals changed, so 38 unchanged counts have
+  different denominators.
+* In the Pearson comparison the expected yes count in every group
+  falls from 7 to 139/20. The final group now has a negative residual.
+  Use **Residuals** to inspect its Pearson and standardized values.
+  Each reported p-value concerns independence in one table. A difference
+  between those p-values does not test a difference between studies.
+* For a Wilson interval with event yes, compare 140/240 with 139/240.
+  Review both limits. Changing the event to no changes the question.
+
+Labels, including spaces and case, identify the group and response.
+The comparison distinguishes a label **Absent** from one result, a
+cell with count zero and a fraction with **No denominator**. Reversing
+the run order reverses the two sets of numbers. An exploratory selection
+can change which labels are present. For missing data, compare profiles
+first. Check distinct units, repeated rows, unknown keys and counts
+present and missing for each column.
+
+### When the other outcome changes
+
+For a fixed-margin Fisher test, look at the ordered group contrast,
+event **and** other outcome. The event can remain yes even when a
+corrected file replaces no with deferred. For example, the two rows
+[1, 1] and [1, 2] both before and after relabelling produce the same
+conditional odds ratio √3. The comparison shows the changed reference
+outcome and withholds a direct interpretation. Read the two studies
+separately. Earlier browser versions could call this estimate unchanged
+or report a change between incompatible odds. Reopen both saved runs
+and compare their labels. The stored values and method are unchanged.
+
+The [keyboard checks](../tests/contract/count_changes_browser.py)
+exercise both orders, including a run on the second history page,
+a zero boundary, the named reference change and omitted observations.
+The API compares authorized results with `GET /runs/{id}/compare?with={other}`.
+Check `before.reference` and `after.reference` as well as `event`,
+`rows`, `columns` and the two recipes. A summary receipt omits those
+labels and cannot establish comparability.
+
 ## Compare grouped measurements and adjusted probabilities
 
 Open a saved run, choose **Compare runs**, select the reference, then

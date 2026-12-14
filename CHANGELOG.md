@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* [Compare counts by group and outcome](docs/api.md#compare-counts-and-outcomes). See which denominators changed and whether a category was absent. Earlier comparisons could describe a Fisher odds ratio as unchanged after its other outcome changed. Check both labels before interpreting the comparison.
+
+* [Search and page through full count tables](docs/methods/population.md#inspect-a-long-result), retained missing patterns and Pearson residuals. Import now shows the active column limit and returns `WIDTH` when a known schema exceeds it.
+
 * Compare [group sizes, quartiles and outlier counts](docs/api.md#one-changed-temperature) across two runs. For a [family of tests](docs/api.md#one-changed-test), see which adjustments changed even when the original input stayed the same. The browser keeps the declared order and flags incompatible choices.
 
 * Read [very small Benjamini–Hochberg adjustments](docs/methods/design.md#log-adjustments-by-hypothesis) on the natural log scale. Version 1.0.0 could lose precision before the logarithm. Review the complete family and repeat with 1.0.1. API clients should [handle both representations](docs/api.md#read-an-adjusted-family).
