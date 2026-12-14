@@ -50,7 +50,10 @@ def active(c, page, seen):
     finally:
         for draft in reversed(pending):
             cancel(c, draft)
-    print("One queued calculation cancelled after leaving the study. No run or repeated submission")
+    enter(page, "Review choices")
+    expect(page.locator("#preview")).to_be_enabled()
+    assert len(c.get("/jobs?dataset=" + d)["items"]) == 1
+    print("One queued calculation cancelled from history. Choices reopened without submission")
 
 
 def history(c, page, seen):
@@ -122,6 +125,87 @@ def retry(c, page, seen):
     print("Late result, wrong job and 429 recovered without a second calculation")
 
 
+def uncertain(c, page, seen):
+    d = c.dataset("Motion")
+    a = c.fit(c.upload(d, raw, schema), recipe)
+    path = "**/api/v1/runs/" + a["id"] + "/replays"
+    for fault in ("disconnected", "location", "method", "reference"):
+        open_run(page, d, a)
+        enter(page, "Replay here")
+        submitted = []
+
+        def interrupt(route):
+            response = route.fetch(max_redirects=0)
+            assert response.status == 202
+            job = response.json()
+            submitted.append(job["id"])
+            if fault == "disconnected":
+                route.abort("failed")
+                return
+            if fault == "location":
+                route.fulfill(
+                    response=response,
+                    headers={**response.headers, "location": "/api/v1/jobs/" + a["job"]},
+                )
+                return
+            if fault == "method":
+                job["recipe"]["method"] = "another@1"
+            if fault == "reference":
+                job["referenceRun"] = a["job"]
+            route.fulfill(response=response, json=job)
+
+        page.route(path, interrupt, times=1)
+        enter(page, "Confirm local replay")
+        expect(page.get_by_role("alert")).to_contain_text("could not be confirmed", timeout=3000)
+        expect(page.locator("#localReplay,#cancel,#checkJob")).to_have_count(0)
+        assert len(submitted) == 1
+        saved = c.wait(dict(id=submitted[0]))
+        assert saved["verification"]["state"] == "exact match"
+        enter(page, "Study history")
+        page.get_by_text("Inspect jobs", exact=True).press("Enter")
+        enter(page, "Review job " + submitted[0][:8])
+        enter(page, "Open saved result")
+        expect(page.locator("main")).to_contain_text("Recorded replay · exact match")
+        expect(page.locator("main")).to_contain_text("Run " + saved["id"][:8])
+        narrow(page)
+    assert len(c.get("/jobs?dataset=" + d)["items"]) == 5
+    print("Recovered four accepted replays after losing or changing the confirmation")
+
+
+def completion(c, page, seen):
+    d = c.dataset("Motion")
+    v = c.upload(d, raw, schema)
+    r = c.fit(v, recipe)
+    job = c.get("/jobs/" + r["job"])
+    assert job["state"] == "succeeded"
+    before = dict(job, state="running", progress=10)
+    del before["run"]
+    # Preserve the earlier view, then let the real cancellation read the
+    # committed result. Finishing first must never look like cancellation.
+    summary = dict(
+        id=job["id"],
+        created=job["created"],
+        version=v["id"],
+        dataset=d,
+        method=recipe["method"],
+        state="running",
+        run="",
+    )
+    page.route("**/api/v1/jobs?*", lambda route: route.fulfill(json={"items": [summary]}), times=1)
+    page.route("**/api/v1/jobs/" + r["job"], lambda route: route.fulfill(json=before), times=1)
+    jobs(page, d)
+    enter(page, "Review job " + r["job"][:8])
+    expect(page.locator("#jobState")).to_have_text("Running")
+    enter(page, "Cancel job")
+    expect(page.locator("#jobState")).to_have_text("Succeeded")
+    expect(page.locator("#cancel")).to_have_count(0)
+    enter(page, "Open saved result")
+    expect(page.locator("main")).to_contain_text("Run " + r["id"][:8])
+    assert c.get("/runs/" + r["id"]) == r and c.get("/jobs/" + r["job"]) == job
+    narrow(page)
+    print("A completed run remained available when cancellation arrived too late")
+
+
 def run(browser, test):
     with lab() as c:
         seen, errors = [], []
@@ -141,7 +225,7 @@ if __name__ == "__main__":
             args=["--disable-background-networking", "--disable-component-update"],
         )
         try:
-            for test in (retry, history, active):
+            for test in (retry, history, active, uncertain, completion):
                 run(browser, test)
         finally:
             browser.close()
