@@ -1,6 +1,6 @@
 # Replaying synthetic exports across systems
 
-Four trials moved full exports from macOS arm64 into a fresh Linux arm64
+Five trials moved full exports from macOS arm64 into a fresh Linux arm64
 library. The Linux client and service ran inside a disconnected network
 namespace in a separate virtual machine. Both machines used one numerical
 thread and the same dependency versions. The operating systems, BLAS
@@ -15,6 +15,7 @@ the source and transfer. It does not establish authorship.
 | [a365502](exchange-a365502.json) | `8c969fef4aff675b0136772142ee216f4fa8dc9c8d3646e1a278740eea367a7e` | Exact | Within tolerance | Within tolerance |
 | [559e6dc](exchange-559e6dc.json) | `dae6cd3f7f2ae457be2270e5c4db0411a68b8427f66b308f687f217483390659` | Exact | Within tolerance | Within tolerance |
 | [88ceb69](exchange-88ceb69.json) | `268375709930facdc382374c8fbd6f5cb7ab9f466ff6b0ea092a8f35b6edc684` | Exact | Exact | Within tolerance |
+| [4cfe54a](exchange-4cfe54a.json) | `3476271ae492d8773a7c9b114a0997c2b8911a31fff1c01e48efce6d6fb3b3dc` | Exact | Exact | Within tolerance |
 
 The first harness was committed at `e05c499`. The second ran at `a365502`.
 The third repeated the transfer after the [large baseline correction](../methods/translation.md).
@@ -31,6 +32,16 @@ over the complete data. See the [solver comparison
 and review boundary](../methods/factorial.md). The second result leaves
 the first unresolved for independent review. Other architectures require
 separate tests.
+
+The fifth trial followed the change to projected input. The client
+recreated all three sources and rebuilt the preparation for Assay.
+Motion and Assay matched exactly. Factorial again had 13 changed estimate
+fields and 240,006 changed diagnostics. All were within tolerance. The
+first reported difference was the environment. Each result had the
+cache flag set to false. The guest recorded a cgroup peak of 189,403,136
+bytes and 56.688 seconds including verification under concurrent load.
+[Repeated timings](performance.md#repeated-fits-after-reducing-input-copies)
+give the separate results on the two platforms.
 
 ## Reproduce
 

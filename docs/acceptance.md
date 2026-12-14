@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Full transfer after the projection change | 4cfe54a | passed | [Synthetic exports](evidence/exchange-4cfe54a.json) from macOS to a new disconnected Linux arm64 service. Equal A and B core hashes. C within tolerance. Peak 189,403,136 bytes, 56.688 s. |
+| Eleven extra Linux arm64 contracts | 4cfe54a | passed | One CPU, 1 GiB memory and no swap in a disconnected Docker guest. `tiny_t`, `inversion`, `wide_t`, `quantiles`, `count_limits`, `tails`, `affine_limits`, `nearly_affine`, `stages`, `math_checks` and `design_rules`. |
 | Translated normal cutoffs | 403d624 | passed | `normal_offsets` on macOS matched 45 signed offsets and three medians. All 34 injected faults and two range failures in `scaled_fault.py` stopped the calculation. [Method and checks](methods/precision.md). |
 | Normal offset history | 403d624 | passed | `offset_upgrade` from b4ea390 with 75c6f78 on macOS. Original export retained. Three new signed results, replay and 320 px keyboard review. Repeated review with 4cfe54a, 08612c0, 184f487 and ea834f9. |
 | Gaussian cancellation | 75c6f78 | failed | 42 of 45 [translated quantiles](methods/precision.md#three-adjacent-probabilities) missed the independent signed reference from 1506b59. The first result reversed sign. |
