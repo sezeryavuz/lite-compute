@@ -34,6 +34,15 @@ def exercise(browser, root):
 
         page = local(browser, c, errors, seen)
 
+        def fits(summary):
+            narrow(page)
+            overflow = summary.locator(".scroll").evaluate_all("""tables => tables
+                .filter(t => t.clientWidth && t.scrollWidth > t.clientWidth + 1)
+                .map(t => t.getAttribute("aria-label"))""")
+            require("read without horizontal scrolling", not overflow)
+            if overflow:
+                print("overflow", *overflow, flush=True)
+
         def compare(name, before, after):
             enter(page, "Library")
             enter(page, name)
@@ -43,7 +52,7 @@ def exercise(browser, root):
             enter(page, "Compare with current")
             summary = page.locator("#difference")
             expect(summary.get_by_text("What changed?", exact=True)).to_be_visible(timeout=45000)
-            narrow(page)
+            fits(summary)
             return summary
 
         def require(name, condition):
@@ -65,6 +74,9 @@ def exercise(browser, root):
         text = detail.inner_text()
         assert "Estimate changed from 2 to 1.333333 mg/L" in text
         require("filter changed", "sample different from 008" in text)
+        named = detail.get_by_role("region", name="Contrast comparison")
+        expect(named.get_by_role("columnheader", name="Current", exact=True)).to_have_count(1)
+        require("row headers", named.get_by_role("rowheader").count() == 4)
         contrast = terms(detail, "Contrast comparison")
         require(
             "Welch interval and degrees of freedom",
@@ -122,7 +134,9 @@ def exercise(browser, root):
                 "R²" in metrics and metrics.get("Influential observations") == ["0", "1"],
             )
             require("interval changes", len(rows(detail, "Coefficient intervals")) == 3)
-            narrow(page)
+            detail.get_by_text("Changed positions", exact=True).press("Enter")
+            fits(detail)
+            expect(detail.get_by_role("columnheader", name="Reference row")).to_have_count(1)
         else:
             require("diagnostic changes", False)
 

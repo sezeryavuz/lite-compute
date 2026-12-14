@@ -23,7 +23,7 @@ function fmt(x){
   // Avoid presenting a near-perfect fit or probability as the endpoint.
   return String(Math.abs(rounded)===1&&n!==rounded?n:rounded);
 }
-const table = (headers,rows,flag=()=>false,name="Data table") => '<div class="scroll" tabindex="0" role="region" aria-label="'+esc(name)+'"><table><thead><tr>'+
+const table = (headers,rows,flag=()=>false) => '<div class="scroll" tabindex="0" role="region" aria-label="Data table"><table><thead><tr>'+
   headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+
   rows.map((row,i)=>'<tr'+(flag(i)?' class="excluded"':"")+'>'+row.map(x=>'<td>'+esc(x??"missing")+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
 let csrf = "", previous, activeDataset, activeVersion;

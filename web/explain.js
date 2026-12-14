@@ -54,12 +54,23 @@ function editCaption(diff){
   let html='<p>'+esc(changed)+' '+(changed===1?'edit':'edits')+' in comparable fields and row positions'+
     (alignment==="unique"?' · matched by <b>'+esc(key)+'</b>':'')+'.</p>';
   if(skipped.length)html+='<p>Review these shared columns separately. Their definitions differ.</p>'+
-    table(["Column","Changed definition"],skipped.map(c=>[c.column,c.reason]));
+    comparisonTable("Definitions requiring review",["Column","Changed definition"],skipped.map(c=>[c.column,c.reason]));
   if(edits.some(r=>r.beforeClipped||r.afterClipped))html+='<p>Long text shows its first 256 characters. The full values differ even when their prefixes match.</p>';
   return html;
 }
 function comparisonTable(name,headers,rows){
-  return table(headers,rows,undefined,name);
+  // Keep explicit table roles when narrow panels stack the cells. The visual
+  // labels repeat the column names, so only the real headers are announced.
+  function cell(value,i){
+    const label='<span class="compactLabel" aria-hidden="true" data-label="'+esc(headers[i])+'"></span>';
+    const data=label+"<span>"+esc(value??"missing")+"</span>";
+    return i===0?'<th role="rowheader" scope="row">'+data+'</th>':'<td role="cell">'+data+'</td>';
+  }
+  return '<div class="scroll compared" tabindex="0" role="region" aria-label="'+esc(name)+'">'+
+    '<table role="table"><thead role="rowgroup"><tr role="row">'+
+    headers.map(h=>'<th role="columnheader" scope="col">'+esc(h)+'</th>').join("")+
+    '</tr></thead><tbody role="rowgroup">'+
+    rows.map(row=>'<tr role="row">'+row.map(cell).join("")+'</tr>').join("")+'</tbody></table></div>';
 }
 // The recipe stores identifiers. Display the column name from the same
 // version so a later rename cannot change what an earlier filter meant.
@@ -198,12 +209,12 @@ function explainDifference(diff){
   }
   if(layers.length){
     if(has("used")||has("method")||has("mapping")||has("design")){
-      evidence+=table(["Run","Method","Version","Present","Selected","Used"],population);
+      evidence+=comparisonTable("Study populations",["Run","Method","Version","Present","Selected","Used"],population);
     }
     if(has("exclusions"))evidence+=details("Exclusion decisions",diff.exclusions);
     evidence+=editCaption(diff);
     if(changes.length)evidence+='<details><summary>'+ (bytesOnly?"Preview spelling differences":"Changed positions")+'</summary>'+
-      table(["Reference row","Current row","Column","Reference","Current"],changes.map(r=>[
+      comparisonTable("Record changes",["Reference row","Current row","Column","Reference","Current"],changes.map(r=>[
         r.record??"absent",r.otherRecord===undefined?r.record:(r.otherRecord??"absent"),
         r.operation?"Row "+r.operation:measureName(diff,r.column),
         r.record==null?"—":editValue(r,"before"),r.otherRecord===null?"—":editValue(r,"after")
