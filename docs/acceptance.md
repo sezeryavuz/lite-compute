@@ -7,6 +7,11 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Transfer warnings and diagnostic evidence | 4d8184f | passed | `count_review_upgrade` compared with 403d624 at 320 px. List and detail notices, no automatic analysis, preserved previous run and different verdict on a new comparison. `count_replay` rejected five changed transfers. Go tests excluded inconsistent comparison evidence. |
+| Typed comparison of count and probability values | a117870 | passed | [Transfer tests](methods/precision.md#review-a-distribution-transfer). Four changed counts and a doubled tiny probability refused. `replay`, `interface`, `private_replay` and `replay_browser` on macOS arm64. |
+| Worker sample validation | 4ab20aa | failed | `TestDiagnosticReport` from 5d01828. The IPC boundary accepted malformed sample entries and inconsistent totals from the test stub. No changed worker was installed. |
+| Comparison units in estimates | a4647a5 | failed | `TestDistributionComparisonUnits` from 5473992. Five of eight comparison decisions were wrong. These included two count changes, an altered mass and two small probabilities. |
+| Count cutoffs at the transfer boundary | 403d624 | failed | `count_replay` from a4647a5. All four changes to Poisson and binomial cutoffs incorrectly matched within tolerance at the first or 41st diagnostic row. |
 | Linux staging with buffered loop storage | 403d624 | failed | [One warm-up and one timed trial](evidence/performance.md#buffered-loop-storage-after-windowed-writes). Input and result digests agreed, scratch empty. Peak 1,074,651,136 bytes during upload, 909,312 above the ceiling. |
 | Full transfer after the projection change | 4cfe54a | passed | [Synthetic exports](evidence/exchange-4cfe54a.json) from macOS to a new disconnected Linux arm64 service. Equal A and B core hashes. C within tolerance. Peak 189,403,136 bytes, 56.688 s. |
 | Eleven extra Linux arm64 contracts | 4cfe54a | passed | One CPU, 1 GiB memory and no swap in a disconnected Docker guest. `tiny_t`, `inversion`, `wide_t`, `quantiles`, `count_limits`, `tails`, `affine_limits`, `nearly_affine`, `stages`, `math_checks` and `design_rules`. |

@@ -56,6 +56,7 @@ history to verify the revision references and count outcomes.
 | Integer cutoffs and probabilities | 322808c | passed | [Discrete jumps and R grids](methods/distributions.md#integer-cutoffs). 1,754 targets, 1,302 direct sums, vector limits, tails and two archived studies. |
 | Design refusals | 960241c | passed | `design_rules`, `thresholds` and `populations`. Unsupported dependence, rank loss and missingness. |
 | Offline transfer | ebdd9ac | passed | `replay`. Recomputed from originals, same and differing inputs, mandatory diagnostics. |
+| Discrete and tail comparisons | 4d8184f | passed | [Historical verdicts and new comparisons](methods/precision.md#review-a-distribution-transfer). Five altered references, one upgrade from 403d624 and worker sample checks on macOS. |
 | Recomputation between systems | 4cfe54a | passed | [macOS to Linux arm64](evidence/exchange.md). Exact core digests for Motion and Assay. All 13 changed Factorial estimates and 240,006 diagnostic differences within tolerance. |
 | Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
 | Browser exchange | 9f3c4ec | passed | `replay_browser` and `component_browser`. Restricted recipe, bad frames and retained summaries at 320 px. |
