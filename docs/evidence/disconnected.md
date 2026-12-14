@@ -1267,3 +1267,39 @@ Cancellation took at most 50.3 ms to acknowledge and 65.13 ms to stop.
 Scratch, staging and outstanding reservations returned to zero.
 See the [separate cross-machine comparison](exchange.md#solver-reports-from-the-restored-containers)
 before using any digest as a reference.
+
+## Repeating the amd64 recovery after the browser job split
+
+The [three captures](dispatch-18bbfb5.jsonl) at `18bbfb5` follow the
+[previous procedure](#restoring-the-same-amd64-installation) with one
+CPU, a 1 GiB service ceiling and no container network. Within each
+job both images contained the same executable and installed files,
+2,225 entries totaling 302,603,676 bytes. There were six different
+image IDs. Compressed image exports ranged from 100,318,831 to
+100,336,516 bytes.
+
+| Job | Samples | Measured s | CPU s | Mean bytes | Peak bytes | Worker high water, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49299294005/job/151687000084) | 2,086 | 63.839 | 59.510 | 90,078,496 | 219,004,928 | 195,014,656 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49299306012/job/151687042990) | 2,065 | 62.826 | 58.522 | 89,957,707 | 220,778,496 | 196,853,760 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49299318245/job/151687086454) | 2,573 | 86.851 | 79.932 | 89,951,545 | 220,561,408 | 197,562,368 |
+
+| Job | Initial ready s | Replacement one s | Backup s | Backup bytes | Replacement two s | Rollback s | A / B / C replay s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Push | 0.653 | 0.803 | 0.544 | 138,304,359 | 1.806 | 1.870 | 0.043 / 2.448 / 4.390 |
+| Draft update | 0.653 | 0.776 | 0.529 | 138,304,359 | 1.746 | 1.817 | 0.044 / 2.393 / 4.376 |
+| Draft edit | 0.916 | 1.086 | 1.266 | 138,304,359 | 2.986 | 3.108 | 0.074 / 3.347 / 6.000 |
+
+The mean weights four disjoint service lifetimes per job by elapsed
+sampling time. Peaks include workers. Startup before sampling consumed
+another 0.233–0.341 CPU s per job. Only the replacement and rollback
+intervals include downtime. The service resource figures exclude the
+client and the separate backup and migration commands.
+
+Twenty duplicate submissions took a single slot. Four waiting jobs
+filled the queue. Cancellation took at most 38.86 ms to acknowledge
+and 43.01 ms to stop. On each interruption the active job failed without
+a partial run. The four waiting jobs completed after restart. The checks
+also covered two readbacks of A–C and the fresh replays. The
+[solver comparison](exchange.md#when-all-three-target-reports-agree)
+limits the conclusions one can draw about another machine.

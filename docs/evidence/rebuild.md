@@ -607,3 +607,43 @@ The hash comparison cannot establish publisher identity.
 | `sbom.spdx.json` SHA-256 | `566da77eb01e9e8eeae77e17d89ebb20447ad3bcc8edb35f8daf5ccc75462253` |
 | `provenance.json` SHA-256 | `6f65aece6959935ed8081ba8f9149d75594f92e422a44f60c94214ca037e817b` |
 | Executable SHA-256 | `e893b90e9f0f10ee4b26162affd8497c3bef11bcbd3b88b933bc39bdc398d257` |
+
+## Two clean checkouts after the browser job split
+
+At `18bbfb5cba6d41eb11adca3d19991e832288ab9f` a local and a public
+standalone clone each ran 129 contract scripts on a 16 GiB M1 Pro.
+The 58 service, 37 browser, 23 estimator and 11 distribution scripts
+passed in both. The public clone also ran the documented installation,
+startup and restart, Motion correction and independent client.
+
+| Source | Motion (s) | Assay (s) | Factorial (s) |
+| --- | ---: | ---: | ---: |
+| Local | 2.574 | 5.537 | 7.307 |
+| Public | 2.998 | 5.422 | 7.289 |
+
+These are [individual browser journeys](../../tests/contract/browser.py)
+during concurrent tests. The setup measurements below used
+[these timing rules](#two-rank-updates-on-apple-silicon). Each first
+install downloaded 135,441,540 bytes plus Go modules. The offline
+builds used the verified inputs again. This revision predates the
+[additional numerical probe](performance.md#measuring-installation-separately).
+
+Each clone verified the other's archive against its own unsigned index,
+SHA-256 `ae457730b5297a3e8fd560adc258f9561b830133f25c7833461406ea95ffe5cb`.
+Both readers checked 2,162 entries and 16 packages and refused 80 changes
+each. The checks establish identical content for these builds. They do
+not establish publisher identity.
+
+| Revision | Source | Downloads (s) | Go modules (s) | Total to probe (s) | Offline install (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `18bbfb5` | Local | 3.181 | 2.839 | 41.354 | 35.425 |
+| `18bbfb5` | Public | 2.825 | 2.550 | 44.959 | 34.259 |
+
+| Output | `18bbfb5` |
+| --- | --- |
+| Archive bytes | 57,660,599 |
+| Extracted bytes | 175,309,309 |
+| `litecompute-darwin-arm64.tar.gz` SHA-256 | `a022a3ce537e77bc83a4f4ce61c9710a110044c6cdfd66bf1141799303c48371` |
+| `sbom.spdx.json` SHA-256 | `a251452260e55015ea74b81f835cd763ec221ace3fc90b029abece2263c5bea0` |
+| `provenance.json` SHA-256 | `1dfa1f1620788c0a6008f8836f591076e55dca12832d11c2382b76c9bf8d02d8` |
+| Executable SHA-256 | `2d94dfc3c2da44d58109f29e10ee1a8b61502f32f55428e7f854435246d3e42c` |

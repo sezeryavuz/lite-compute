@@ -620,3 +620,18 @@ repository root. It checks the saved measurements against the earlier
 numerical references, requires the recorded exact mismatch and rejects
 24 alterations, including replacing the last core with a matching one.
 Like the other development records, these observations are unsigned.
+
+### When all three target reports agree
+
+At `18bbfb5` the [three container jobs](disconnected.md#repeating-the-amd64-recovery-after-the-browser-job-split)
+all reported SkylakeX for both libraries in Assay and Factorial.
+The draft jobs built `41d99c5` with the branch tree. A–C matched
+exactly across [these observations](dispatch-18bbfb5.jsonl).
+Factorial returned solver bits `3c726e625fd5b07f`, about
+1.599 × 10⁻¹⁷, and a core beginning `a9cdddb5` in each case.
+
+The earlier Haswell observation is still a counterexample to universal
+bit equality. Run `python3 -IB tests/maintenance/dispatch_observations.py`
+to compare both sets with the independent references. It checks 24
+alterations per set, including an otherwise consistent substitution of
+the other observed solver value and its corresponding core.
