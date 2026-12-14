@@ -52,13 +52,16 @@ def summarize(name, records):
     if name in {"legacy", "near-limit"}:
         assert records[0]["core"] == json.loads((root / "legacy.json").read_bytes())["digest"]
     historical = profile == "large" and len(records) == 3
+    extended = name == "D" and profile == "large" and len(records) == 34
     if historical:
         assert name == "D" and [r["trial"] for r in records] == [1, 2, 3]
         timed = records
     else:
-        assert [size(r["trial"], 0) for r in records] == list(range(31))
+        assert [size(r["trial"], 0) for r in records] == list(range(34 if extended else 31))
         assert all(r["warmup"] is (r["trial"] == 0) for r in records)
-        timed = records[1:]
+        # Additional full runs check reproducibility and worst-case usage.
+        # Keep them out of the predeclared sample of 30 for timing and CPU.
+        timed = records[1:31]
     result = dict(
         workload=name, trials=len(timed), errors=0, profile=profile, revision=records[0]["revision"]
     )
@@ -118,6 +121,19 @@ def summarize(name, records):
             failures.append("processHighWater")
         if not all(r["withinTarget"] for r in records):
             failures.append("stage deadline")
+        if extended:
+            result["extraDrills"] = [
+                dict(
+                    trial=r["trial"],
+                    seconds=r["seconds"],
+                    cpuSeconds=r["cpuSeconds"],
+                    peakBytes=r["peak"],
+                    processHighWater=r["processHighWater"],
+                    steady=r["steady"],
+                    designLimitSeconds=r["events"][2]["seconds"],
+                )
+                for r in records[31:]
+            ]
     if name != "D" and "ready" in records[0]:
         result["readiness"] = aggregate(r["ready"] for r in timed)
         if result["readiness"]["p95"] > 5:
@@ -238,7 +254,10 @@ def pressure(records):
     return None
 
 
-def spill(records):
+def spill(records, *, require_drills=False):
+    extended = len(records) == 34 and records[0]["profile"] == "large"
+    if require_drills:
+        assert extended, "Expected one warm-up, 30 large trials and three additional drills"
     assert records and all("failed" not in row for row in records)
     if len(records) == 3:
         # Two archived drills predate full timing series. Recognize only
@@ -249,7 +268,7 @@ def spill(records):
             "6af164c36a65114ba02cebbb09ac2cfe7316c4bb899e9dbd696f8ae3ebff0cb0",
         }
     else:
-        assert len(records) == 31
+        assert len(records) == 31 or extended
         if records[0]["profile"] == "large":
             assert all("instruments" in r and "binary" in r for r in records)
     if any("binary" in r or "image" in r or "instruments" in r for r in records):
@@ -297,6 +316,18 @@ def spill(records):
         assert row["clean"] is True
         combined.append(dict(row, core=stages["sort"]["typed"], source=row["raw"]))
     result = summarize("D", combined)
+    if extended:
+        # Reject a purported extra run copied from the series or another
+        # extra run, even when its trial number has been changed.
+        seen = set()
+        for i, r in enumerate(records):
+            signature = (r["cpuSeconds"], *(x["seconds"] for x in r["events"]))
+            if i >= 31:
+                assert signature not in seen, "Repeated drill timings"
+            seen.add(signature)
+    limit = 540 if profile == "large" else 110
+    if any(row["events"][2]["seconds"] > limit for row in records):
+        result["exceeded"].append("design refusal")
     policy = pressure(records)
     if policy:
         result["reclaim"] = policy
@@ -454,9 +485,11 @@ def validate_journeys(rows):
     return names
 
 
-def report(path):
+def report(path, *, require_drills=False):
     rows = [json.loads(line) for line in path.read_bytes().splitlines()]
-    if "launch" in rows[0]:
+    if require_drills:
+        yield spill(rows, require_drills=True)
+    elif "launch" in rows[0]:
         yield cold(rows)
     elif "status" in rows[-1]:
         from service_meter import period
@@ -474,9 +507,15 @@ if __name__ == "__main__":
         raise SystemExit("Assertions must be enabled")
     cli = argparse.ArgumentParser()
     cli.add_argument("path", nargs="+", type=Path)
+    cli.add_argument(
+        "--require-drills",
+        action="store_true",
+        help="Require all 34 large-table measurements in each file",
+    )
+    args = cli.parse_args()
     problems = []
-    for path in cli.parse_args().path:
-        for result in report(path):
+    for path in args.path:
+        for result in report(path, require_drills=args.require_drills):
             print(json.dumps(result, separators=(",", ":")))
             problems.extend(result["exceeded"])
     if problems:

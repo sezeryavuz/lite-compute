@@ -154,7 +154,11 @@ def main():
         raise SystemExit("Assertions must be enabled")
     cli = argparse.ArgumentParser()
     cli.add_argument("target", help="Revision-stamped executable or local lite-compute-dev:image")
-    cli.add_argument("--large", action="store_true", help="Use 10 million rows and 40 columns")
+    cli.add_argument(
+        "--large",
+        action="store_true",
+        help="Use 10 million rows and 40 columns, including three extra full drills",
+    )
     cli.add_argument("--reclaim", action="store_true", help="Use the preconfigured Docker pressure group")
     cli.add_argument(
         "--smoke", action="store_true", help="Run only the first trial, without a series verdict"
@@ -162,10 +166,11 @@ def main():
     args = cli.parse_args()
     if args.large and args.reclaim:
         cli.error("--reclaim applies only to the laptop Docker study")
-    sequence = range(31)
+    # Keep the three extra large runs after the timing sample.
+    sequence = range(34 if args.large else 31)
     records = [measure(args, i) for i in (sequence[:1] if args.smoke else sequence)]
     if not args.smoke:
-        assert not spill(records)["exceeded"]
+        assert not spill(records, require_drills=args.large)["exceeded"]
 
 
 if __name__ == "__main__":

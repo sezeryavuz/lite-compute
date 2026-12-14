@@ -23,8 +23,8 @@ other machines from these trials.
 Run from the repository root with Python 3.12 or newer. A missing observation,
 inconsistent digest or excessive measurement fails the check. A cold series
 has 20 launches. Timed groups have one recorded warm-up and 30 new libraries.
-The summary excludes warm-ups from timing and includes them in resource maxima.
-P95 uses sorted position ⌈0.95 n⌉. The two historical large series each
+The summary excludes warm-ups and additional drills from timing and
+includes them in resource maxima. P95 uses sorted position ⌈0.95 n⌉. The two historical large series each
 contain three drills. The checker recognizes only those exact records
 as `historicalDrill` and excludes them from new timing evidence. Use the [failed observation check](#measured-worker-limits)
 to verify the rejection of a retained over-budget series.
@@ -52,9 +52,9 @@ LC_LARGE_DRILL=1 python3 -B tests/performance/spill.py "$exe"
 
 Run the last command only with adequate free space for the 5.2 GB raw
 fixture, its temporary files, the large-profile reserve and the saved data.
-The test writes only to its own temporary library. For replicated spill
-measurements run the laptop command 31 times including warm-up and the
-large command three times. The per-run JSONL contains the source fields,
+The test writes only to its own temporary library. The two individual
+commands exercise the fixture. Use the [series runner](#capture-a-new-spill-series)
+for timing and separate large drills. The per-run JSONL contains the source fields,
 six stage events and the final resource record. The archived line joins
 the source and resource fields, wraps the events in `events` and adds
 `revision`, `trial` and `warmup`.
@@ -102,8 +102,13 @@ a new process and library per trial. Redirect output to a **new** file
 in private test storage. Recompute the report there. An interruption
 or an incomplete warm-up cannot produce a passing report. With `--smoke`
 the runner stops after one trial and makes no series assessment.
-Allow 31 fresh libraries in succession, even for `--large`. A single
-late stage, scratch above the profile cap or a process high-water mark
+Allow 31 fresh libraries in succession for the laptop. With `--large`
+the runner measures three additional full drills for **34 fresh libraries**.
+Each uses a new process and freshly generated input. Read `extraDrills`
+for trials 31, 32 and 33 individually. Only trials 1 through 30 enter the
+median, p95 and CPU sum. Check all 34 for resource use and cleanup.
+The time to reject a dense model appears in the third stage event.
+A late stage, scratch above the profile cap or a process high-water mark
 above the application budget fails the series. Each large source is
 about 5.2 GB. Budget for repeated writes during generation, upload,
 validation and sorting. Check free space and system load first.
@@ -112,8 +117,13 @@ validation and sorting. Check free space and system load first.
 python3 -B tests/performance/spill_series.py "$exe" > "$work/native.jsonl"
 python3 -B tests/performance/report.py "$work/native.jsonl"
 python3 -B tests/performance/spill_series.py "$exe" --large > "$work/large.jsonl"
-python3 -B tests/performance/report.py "$work/large.jsonl"
+python3 -B tests/performance/report.py --require-drills "$work/large.jsonl"
 ```
+
+Keep `--require-drills` for the large result. Without it the reader can
+also inspect an earlier timing series of 31 launches or one of two
+archived three-run exercises. Neither qualifies as a full set of drills.
+Do not relabel earlier timings to fill an incomplete file.
 
 The Docker variant requires a disposable local Linux cgroup v2 guest
 with the cgroupfs driver, the image already present, no swap and
@@ -137,7 +147,7 @@ establish Linux containment or workstation performance.
 python3 -B tests/performance/spill_series.py lite-compute-dev:local > "$work/maximum.jsonl"
 python3 -B tests/performance/report.py "$work/maximum.jsonl"
 python3 -B tests/performance/spill_series.py lite-compute-dev:local --large > "$work/workstation.jsonl"
-python3 -B tests/performance/report.py "$work/workstation.jsonl"
+python3 -B tests/performance/report.py --require-drills "$work/workstation.jsonl"
 ```
 
 To reproduce the [earlier reclaim test](#spill-with-earlier-reclaim)

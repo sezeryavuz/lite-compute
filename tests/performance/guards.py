@@ -2,11 +2,14 @@
 
 # SPDX-License-Identifier: Apache-2.0
 import json
+import sys
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 
 from report import MIB, check_charge, cold, spill, summarize, validate_journeys
 from spill_series import docker_command
+from spill_series import main as run_spill
 
 
 def fixture():
@@ -243,6 +246,71 @@ def large_spill_guards():
         change(values)
         refused(i, values)
 
+    for truncated in [series, series[:3]]:
+        try:
+            spill(truncated, require_drills=True)
+        except AssertionError:
+            continue
+        raise AssertionError("Incomplete series counted as three extra drills")
+    extra = deepcopy(series)
+    for k in range(31, 34):
+        r = deepcopy(series[k - 30])
+        r.update(trial=k, cpuSeconds=1000 + k)
+        r["events"][1]["seconds"] = r["seconds"]["validate"] = 450 + k
+        r["processHighWater"] = 4 * 2**30 + k
+        extra.append(r)
+    details = spill(extra, require_drills=True)
+    assert details["trials"] == 30 and not details["exceeded"]
+    # Exercise the CLI's actual sequencing without starting a worker.
+    for options, runs in ((["--large"], 34), (["--large", "--smoke"], 1)):
+        with (
+            patch.object(sys, "argv", ["spill_series.py", "synthetic", *options]),
+            patch("spill_series.measure", side_effect=lambda args, i: extra[i]) as measure,
+            patch("spill_series.spill", wraps=spill) as review,
+        ):
+            run_spill()
+        assert [step.args[1] for step in measure.call_args_list] == list(range(runs))
+        if runs == 1:
+            review.assert_not_called()
+        else:
+            review.assert_called_once_with(extra, require_drills=True)
+    assert details["seconds"] == report["seconds"] and details["cpuSeconds"] == report["cpuSeconds"]
+    assert details["peakBytes"]["processHighWater"] == 4 * 2**30 + 33
+    assert [v["seconds"]["validate"] for v in details["extraDrills"]] == [481, 482, 483]
+    assert [v["trial"] for v in details["extraDrills"]] == [31, 32, 33]
+    assert [v["cpuSeconds"] for v in details["extraDrills"]] == [1031, 1032, 1033]
+    for wrong in [
+        extra[:-1],
+        extra[:-2],
+        extra + [extra[-1]],
+        extra[:33] + [dict(extra[0], trial=33, warmup=False)],
+        extra[:33] + [dict(extra[31], trial=33)],
+    ]:
+        refused("extra trial count or copy", wrong)
+    for index, fault in enumerate(
+        (
+            lambda x: x[31].update(warmup=True),
+            lambda x: x[32].update(revision="a" * 40),
+            lambda x: x[33].update(binary="1" * 64),
+            lambda x: x[31].update(instruments="7" * 64),
+            lambda x: x[33].update(clean=False),
+            lambda x: x[31].update(steady=201 * 2**30),
+            lambda x: x[32]["peak"].update(rss=8 * 2**30 + 1),
+            lambda x: x[33]["peak"].update(scratch=8 * 2**30 + 1),
+            lambda x: x[31]["events"][4].update(typed="0" * 64),
+            lambda x: x[33]["events"][2].update(seconds=540.00000001),
+            lambda x: x[20]["events"][2].update(seconds=540.00000001),
+        )
+    ):
+        values = deepcopy(extra)
+        fault(values)
+        refused(("drill", index), values)
+    extra[33]["events"][2]["seconds"] = 540
+    assert not spill(extra)["exceeded"]
+    extra[33]["events"][3]["seconds"] = extra[33]["seconds"]["filter"] = 540.0001
+    extra[33]["withinTarget"] = False
+    refused("extra filter over deadline", extra)
+
     sample = deepcopy(series)
     sample[0]["peak"]["scratch"] = 8 * 2**30
     sample[0]["processHighWater"] = 8 * 2**30
@@ -282,7 +350,7 @@ def large_spill_guards():
         refused(key, values)
     del series[0]["charges"]["sort"]["cpuQuota"]
     refused("missing cpu quota", series)
-    print("Large study trial count, exact limits, historical drills and private cgroup checks passed")
+    print("Large study timing sample, three extra drills, exact limits and private cgroup checks passed")
 
 
 def cold_guards():
