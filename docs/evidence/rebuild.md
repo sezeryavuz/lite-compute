@@ -408,3 +408,53 @@ including the aggregate. The [evidence check](../../tests/maintenance/target_obs
 rejects 24 alterations to this record, including substitution of
 earlier client reports and installation sizes. The results establish
 neither signatures nor byte-identical compressed images.
+
+## Rebuilding 6b939a1 on Apple silicon
+
+The two clean checkouts of `6b939a1c30a74189d03590ba34ca4bcf08934467`
+came from a local repository and the public branch. Both
+followed the [Apple silicon setup](#setup-on-apple-silicon).
+The measured times below exclude cloning. Other checks shared this
+16 GiB M1 Pro. Each installation downloaded 135,441,540 bytes plus
+module setup.
+
+| Checkout | Installation (s) | Downloads (s) | Module setup (s) |
+| --- | ---: | ---: | ---: |
+| Local | 36.324 | 3.549 | 2.511 |
+| GitHub | 37.051 | 3.088 | 2.853 |
+
+The README startup, reopen and Motion test worked on the public clone.
+Two builds from each checkout produced four matching unsigned archives
+of 57,634,988 bytes and 175,220,547 bytes of unpacked files. The checksums,
+software inventory and provenance files also matched.
+
+| File | SHA-256 |
+| --- | --- |
+| `litecompute-darwin-arm64.tar.gz` | `ec99c0909f90e4bb20d2b40f8865b43fc5d1eca82a67197a29131689f7f15d9a` |
+| `sbom.spdx.json` | `366d53ca2d27d22154306748bf2f47f5c93c4c43b26bc22f73f3e29f8de3345f` |
+| `provenance.json` | `9b6ab1dfafcecdf46c3bfc499e28c5042779d18c3be22b4c1667f923869a5097` |
+| Executable | `3563dea8d645ee98ae04d58bc77ca8ee42a6e1b09a2db43ec69eaeda6bdbc3a3` |
+
+## Linux installations at 6b939a1
+
+The [installation reports](targets-6b939a1.json) cover six Linux amd64
+images. Each pair had the same installed inventory and executable across
+the normal and disconnected builds, with 2,225 entries and 302,515,554
+installed bytes. Each Docker image ID was distinct. The compressed
+Docker saves differed in size.
+
+| GitHub run | Tested commit | First (bytes) | Disconnected (bytes) |
+| --- | --- | ---: | ---: |
+| [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49254682744) | `6b939a1` | 100,292,398 | 100,299,753 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49254691115) | `1bedc37` | 100,296,199 | 100,288,661 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49254706804) | `1bedc37` | 100,301,339 | 100,299,025 |
+
+All six jobs in each run passed, including the aggregate. The two PR
+runs checked `1bedc3726776fae8c1852fbf7df00bc474a2b304`.
+The branch and test commit both used tree
+`b801394c3d844a41747d472507e1e0e9dbedb59d`.
+The [offline verifier](../../tests/maintenance/target_observations.py)
+checks 27 alterations to the record including substitution of older
+installed files. Repeat with `python3 -IB tests/maintenance/target_observations.py`.
+See the [numerical comparison](exchange.md#linux-reports-at-6b939a1)
+for differences between machines.

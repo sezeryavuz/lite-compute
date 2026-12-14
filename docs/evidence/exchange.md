@@ -508,3 +508,21 @@ changed the typed and used-row hashes and preserved the estimate.
 The new library survived restart. Restoring the verified snapshot
 into another directory kept a withdrawal, reproduced the earlier export
 byte for byte and passed replay under the earlier executable.
+
+### Linux reports at 6b939a1
+
+All three [GitHub clients](targets-6b939a1.json) recorded SkylakeX
+for both libraries in Assay and Factorial. Each reproduced the
+Factorial diagnostic encoded as `3c726e625fd5b07f`. The separate
+solver checks reproduced that value on automatic dispatch and
+`3c18048ca73b75cb` on requested Haswell dispatch. Both satisfy the
+existing tolerances. The difference remains visible in exact comparisons.
+
+Across the three separate [container trials](rebuild.md#linux-installations-at-6b939a1)
+Motion and Assay retained the same core digests. Factorial gave
+`ff7058fc` on the branch and `a9cdddb5` on the two PR runs
+(first eight hexadecimal digits). The container logs did not include
+the dispatch target. Report the observed digests separately from the
+other jobs' library labels. The verification script checks the reader
+change for Assay and Factorial and the preparation change for Assay
+against the archived comparison.

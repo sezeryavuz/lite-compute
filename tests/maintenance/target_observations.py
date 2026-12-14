@@ -57,6 +57,21 @@ updated = Series(
     reader_changed=True,
     sha="6f8a894ff0bb374b0e39addf82b5e3b575ecdd3f9262b558fa4c4b2ea660a778",
 )
+levels = Series(
+    revision="6b939a1c30a74189d03590ba34ca4bcf08934467",
+    merge="1bedc3726776fae8c1852fbf7df00bc474a2b304",
+    tree="b801394c3d844a41747d472507e1e0e9dbedb59d",
+    jobs=[
+        [49254682744, 151533234793, 151533235351, 151533235203],
+        [49254691115, 151533265454, 151533264936, 151533265349],
+        [49254706804, 151533319044, 151533319073, 151533319127],
+    ],
+    installed=302515554,
+    clients=["SkylakeX"] * 3,
+    cores=["alternate", "observed", "observed"],
+    reader_changed=True,
+    sha="f029ef97c95ea365a59838eaa8d2c610986c61f7f202dc883a070d80f0f63283",
+)
 TRACES = [[("auto", "SkylakeX"), ("Haswell", "Haswell")]] * 3
 samples = {"Haswell": "alternate", "SkylakeX": "observed"}
 
@@ -139,7 +154,7 @@ def verify():
     earlier = json.loads((directory / "deltas-6529b00.json").read_bytes())["observations"]
     previous = {k: json.loads(stored(k)["result.json"]) for k in "ABC"}
     verify_prior(prior, series, previous, earlier)
-    for group in (initial, updated):
+    for group in (initial, updated, levels):
         verify_jobs(group, prior)
 
 
@@ -181,7 +196,16 @@ def verify_jobs(group, prior):
         faults += (
             lambda r: r["jobs"][0].update(studies=prior_reports["jobs"][0]["studies"]),
             lambda r: r["jobs"][0]["primary"].update(installedBytes=initial.installed),
-            lambda r: r["jobs"][2].update(hosted=r["jobs"][1]["hosted"]),
+            lambda r: r["jobs"][2].update(hosted=r["jobs"][1 if group == updated else 0]["hosted"]),
+        )
+    if group == levels:
+        # Both implementations produced the same estimates on these
+        # studies. Catch substitution of an old installation for a new one.
+        previous = json.loads((directory / "targets-ba396c7.json").read_bytes())
+        faults += (
+            lambda r: r["jobs"][0].update(primary=previous["jobs"][0]["primary"]),
+            lambda r: r["jobs"][0].update(offline=previous["jobs"][0]["offline"]),
+            lambda r: r["jobs"][0].update(hosted=r["jobs"][1]["hosted"]),
         )
     for change in faults:
         damaged = deepcopy(report)

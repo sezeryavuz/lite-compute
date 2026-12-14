@@ -7,6 +7,15 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Same schema evidence corruption | 9e3aa19 | passed | 36 browser trials. Rejected all 181 changed records across recent trials and 15 alterations to the new paired service report. |
+| Unsigned macOS archives with the zero correction | 6b939a1 | passed | Two builds in each of two independent source clones. Identical checksums, software inventory and provenance. See [rebuild](evidence/rebuild.md#rebuilding-6b939a1-on-apple-silicon). |
+| Branch checks with corrected levels | 6b939a1 | passed | [Branch](https://github.com/sezeryavuz/lite-compute/actions/runs/49254682744) ran six jobs on this exact commit. |
+| PR update with corrected levels | 6b939a1 | passed | [draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49254691115) ran all six jobs on the identical tree at test merge `1bedc37`. |
+| PR edit with corrected levels | 6b939a1 | passed | [draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49254706804) ran all six jobs on the same test merge. |
+| Linux paired builds with corrected levels | 6b939a1 | passed | [Six installation reports](evidence/rebuild.md#linux-installations-at-6b939a1), each with 302,515,554 bytes and 2,225 entries. Paired executable and inventory hashes matched. |
+| Linux synthetic comparisons with corrected levels | 6b939a1 | passed | Three clients observed SkylakeX. Three separate paired comparisons also reproduced the previously observed Haswell result. |
+| Exact equality between Factorial container trials | 6b939a1 | failed | [Two distinct core hashes](evidence/exchange.md#linux-reports-at-6b939a1) on three amd64 services. Within numerical tolerances. Container dispatch targets unknown. |
+| Initial Linux observation extraction | 6b939a1 | failed | An older local comparison script expected the earlier parser digest. The product reported the new parser in B and C. Rechecked using both recorded changes. |
 | Short initial volume on arm64 | 6b939a1 | failed | Precondition measured 3,133,032 KiB usable on a new disk. Replaced before initialization. |
 | Arm64 disconnected contracts with numeric levels | 6b939a1 | passed | 17 scripts on the new guest. Includes 65 operations, SHA-256 verification, canary, journal pressure and interrupted upload. |
 | REST replacement on a fresh arm64 volume | 6b939a1 | passed | 3,147,460 KiB initially free. Two replacements, cancellation and 20 retries. Accepted 125,000 model rows and rejected the next. |
