@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Spill after a warm-up below the pressure threshold | 3938a6b | passed | [31 new launches](evidence/performance.md#repeat-after-the-quiet-warm-up). Earlier reclaim, same dedicated parent on Linux arm64. Counter rose from 16,237 to 35,991. Every study checked, dense fits refused, scratch cleaned. Highest stage p95 26.383 s. No max or out-of-memory events. |
+| Cross-checking import consent and preview decisions | 3f331f1 | passed | 12 macOS arm64 scripts including `consent_browser`, `runtime_identity`, `exchange_check`, `verification_browser`, `browser`, `import_browser`, `record_browser` and `provider_edits`. Button and drop changes, comparison limits, pending worker choice and component removal. |
 | File consent across four asynchronous boundaries | 3f331f1 | passed | `consent_browser` on macOS. Seven changes before capacity review, three while hashing and three after metadata submission. No file sent in any case. Three confirmed metadata records remained. One in-flight file saved with the correct parent. |
 | Editing import consent during a capacity check | cfd536b | failed | The delayed review case in `consent_browser` at 3f331f1 reproduced an upload to a private test library after confirmation was cleared. Synthetic data only. The test stops on that first failure. |
 | Independent checks of reported execution settings | 07a34df | passed | `exchange_review.py` rejected 14 altered execution records. `exchange_check` against cfd536b on macOS independently checked all fields and the matching environment digests in each study. |

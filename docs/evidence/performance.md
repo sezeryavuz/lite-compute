@@ -1007,3 +1007,44 @@ warm-up, service and worker RSS reached 555,139,072 bytes together.
 Worker RSS reached 525,991,936 bytes. Scratch peaked at 319,696,896
 bytes, including up to 31,948,800 bytes of spill. Library allocation
 reached 739,102,720 bytes and steady storage 436,211,712 bytes.
+
+## Repeat after the quiet warm-up
+
+At `3938a6b` all [31 fresh launches](spill-linux-3938a6b.jsonl)
+increased the pressure counter. The same parent started at 16,237
+and reached 35,991. The warm-up added 489 events. The series added
+19,754 in total, with zero hard-limit and out-of-memory events.
+The [previous failure](#a-warm-up-below-the-pressure-threshold)
+is a separate series. Earlier reclaim remains material to this result.
+
+Each child consumed up to two CPUs with a 1 GiB memory limit and an
+896 MiB `memory.high` threshold on its dedicated parent. Docker warned
+that the guest lacked swap accounting. The guest had no swap devices.
+The disconnected arm64 guest used direct I/O to the same 6 GiB
+disposable volume. The macOS host ran other tests concurrently.
+Image SHA-256 was
+`a8dcacca4a5528b28261d15b8a86685065b670109d44b5d075a591db4674bbe3`.
+The [harness](../../tests/performance/spill_series.py) and executable
+share the revision. Each record includes the two distinct file digests.
+
+All sources had 1.5 million rows and 390,000,070 bytes. Every trial
+matched the expected grouping, sort, counts and typed hashes, refused
+the dense fit before allocation, spilled to disk and cleaned up. Times
+in seconds exclude the one warm-up. The 30 measured trials consumed
+1,625.733 CPU-seconds in total.
+
+| Stage | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Upload | 1.343 | 3.108 | 3.922 |
+| Validate | 22.912 | 26.383 | 30.644 |
+| Filter | 8.155 | 8.860 | 9.354 |
+| Group | 2.547 | 3.068 | 3.154 |
+| Sort | 18.072 | 21.470 | 22.897 |
+
+Peaks include warm-up. The largest cgroup charge, including generator,
+client, file cache, workers and service, was **968,830,976 bytes**.
+Peak sampled process-tree RSS was 518,311,936 bytes. Sampled worker
+RSS reached 486,346,752 bytes. Scratch reached 309,284,864 bytes
+including up to 60,526,592 spill bytes. Staging peaked at 390,004,736
+bytes, steady storage at 423,489,536 bytes and total allocated storage
+at 722,345,984 bytes. These peaks need not be simultaneous.
