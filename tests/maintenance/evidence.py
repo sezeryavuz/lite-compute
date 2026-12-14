@@ -627,6 +627,10 @@ def check_admin(directory):
 # A current-to-current update and an older format migration have
 # different invariants. Never infer which one to check from a test result.
 unchanged_schema = {
+    "723be15": (
+        "7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7",
+        "224f3528a73b0d36e4c8c5027309529be50dabd9174b449325d7f97c551b7a95",
+    ),
     "6cd644f": (
         "d1a1e6f26e7121651c6a8c6e3ebdba2c7e5f412b072f52dd637b15f7ec8085c0",
         "7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7",
@@ -641,14 +645,31 @@ unchanged_schema = {
 # Pair the transfer and rollback observations with the numerical cores
 # checked in a separate timed study on this target.
 def guest_receipts(directory):
+    check_guest(
+        directory,
+        "6cd644f",
+        {
+            "browser-current": "3abe4dd14f14c0ba0eb5a4db546ad96a7bf6da4451e4aa9fadca3dcb44ddd67b",
+            "browser-upgrade": "d53f479de27ea0188908f8fb0bba10dd0b08f2169e392506a6e23845922af3a5",
+            "hosted": "e667d6fd8f097829143284537b84f5172acbe17b036d306727e96b10c5b9fddf",
+            "hosted-current": "5b27da2ed91600155dc9da34fa1aa42148bcfceb857cc1fa3bf5bb9e4c7502cd",
+        },
+    )
+    check_guest(
+        directory,
+        "723be15",
+        {
+            "browser-current": "76429ca6b5c68e61f06a376b37a22c101b5b97e616bbf918d3ff08c5eeb9bda4",
+            "browser-upgrade": "e4ee5e054c080c1d07e4de28b4e7248fac10bc0d7ff0a3418ad6b490c9ca7bc7",
+            "hosted": "13da270202ab5c7bd690e35720cd7565a5f7ec6b2b4e2ae210b767310ca89a17",
+            "hosted-current": "e2597c52b20db27daf429a00e8e4e3eac2be7fbd5d6e2fa25e3048b904847963",
+        },
+    )
+
+
+def check_guest(directory, revision, expected):
     from study_dispatch import studies
 
-    expected = {
-        "browser-current": "3abe4dd14f14c0ba0eb5a4db546ad96a7bf6da4451e4aa9fadca3dcb44ddd67b",
-        "browser-upgrade": "d53f479de27ea0188908f8fb0bba10dd0b08f2169e392506a6e23845922af3a5",
-        "hosted": "e667d6fd8f097829143284537b84f5172acbe17b036d306727e96b10c5b9fddf",
-        "hosted-current": "5b27da2ed91600155dc9da34fa1aa42148bcfceb857cc1fa3bf5bb9e4c7502cd",
-    }
     trials = directory / "run-linux-d0c93c5.jsonl"
     reference = {
         entry["workload"]: entry["core"]
@@ -656,7 +677,7 @@ def guest_receipts(directory):
         if (entry := json.loads(line))["trial"] == 0
     }
     for key, digest in expected.items():
-        raw = (directory / f"{key}-6cd644f.jsonl").read_bytes()
+        raw = (directory / f"{key}-{revision}.jsonl").read_bytes()
         assert hashlib.sha256(raw).hexdigest() == digest
         if key.startswith("browser"):
             continue
@@ -679,13 +700,45 @@ def guest_receipts(directory):
         assert batch["C"]["numerics"]["solverBits"] == "3c52ae2b782ae29a"
 
 
+# This pair changes the coordinator and browser, with identical worker
+# sources. Bind that expectation to both image IDs before reading the report.
+same_implementation_pairs = {
+    unchanged_schema["723be15"]: (
+        "6cd644f6d76a1027c7f0c9386d07f4c232369ea8",
+        "723be15e57fd389b60b3c48611126fa7567ba9ed",
+    )
+}
+
+
+def confirm_workers():
+    if subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() != b"false":
+        return
+    for previous, current in same_implementation_pairs.values():
+        subprocess.run(
+            [
+                "git",
+                "diff",
+                "--quiet",
+                "--no-ext-diff",
+                previous,
+                current,
+                "--",
+                "workers",
+                "internal/exact",
+                "packaging/runtime.lock.json",
+                "internal/runner/implementation.go",
+            ],
+            check=True,
+        )
+
+
 def same_format_trial(rows, images):
     assert len(rows) == 18
     assert rows[0] == {"images": list(images)}
     assert set(rows[8]) == {"migration"}
     browser_records.retained_format(rows[8]["migration"])
     assert set(rows[11]) == {"migrationReplays"}
-    check_layers(rows[11]["migrationReplays"])
+    check_layers(rows[11]["migrationReplays"], same_implementation=images in same_implementation_pairs)
     # Boundaries run on the new image, after checking the source records.
     runner_stages(rows[1:3] + rows[12:14] + rows[3:8] + rows[9:11] + rows[14:])
     assert rows[3].keys() == {"overload"} and rows[12].keys() == {"boundaries"}
@@ -713,14 +766,29 @@ def pair_faults(rows, images):
         lambda r: r[8]["migration"].update(seconds=0),
         lambda r: r[11]["migrationReplays"]["A"].update(retained=26),
         lambda r: r[11]["migrationReplays"]["B"].update(first="method"),
-        lambda r: r[11]["migrationReplays"]["B"]["differences"].reverse(),
         lambda r: r[11]["migrationReplays"]["C"].update(repeat="different"),
         lambda r: r[11]["migrationReplays"]["C"].update(seconds=float("nan")),
-        lambda r: r[11]["migrationReplays"]["C"]["changedImplementations"].pop(),
         lambda r: r[9].update(backupSeconds=601),
         lambda r: r.pop(13),
         lambda r: r.insert(4, r[4]),
     ]
+    if images in same_implementation_pairs:
+        # A one-item list cannot be reversed and an empty list has no last item.
+        changes.append(lambda r: r[11]["migrationReplays"]["B"]["differences"].insert(0, "method"))
+        changes.append(
+            lambda r: r[11]["migrationReplays"]["C"]["changedImplementations"].append("parser")
+        )
+        changes.append(
+            lambda r: r[11]["migrationReplays"]["B"].update(
+                changedImplementations=["method", "parser", "transform"],
+                retained=24,
+                first="parser",
+                differences=["parser", "transform", "method", "environment"],
+            )
+        )
+    else:
+        changes.append(lambda r: r[11]["migrationReplays"]["B"]["differences"].reverse())
+        changes.append(lambda r: r[11]["migrationReplays"]["C"]["changedImplementations"].pop())
     for change in changes:
         bad = deepcopy(rows)
         change(bad)
@@ -733,6 +801,7 @@ def pair_faults(rows, images):
 
 
 def check_recovery(directory):
+    confirm_workers()
     observed = []
     for service in sorted(directory.glob("hosted-current-*.jsonl")):
         revision = service.stem.split("-")[-1]

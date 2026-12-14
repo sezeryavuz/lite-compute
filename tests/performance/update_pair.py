@@ -15,12 +15,13 @@ def historical_methods(baseline, updated):
     return False
 
 
-def check_layers(replays):
+def check_layers(replays, *, same_implementation=False):
     """Pin the changes expected between the two reviewed builds."""
     assert set(replays) == set("ABC")
-    for case, fields in zip(
-        "ABC", [[], ["parser", "transform", "method"], ["parser", "method"]], strict=True
-    ):
+    expected = [[], ["parser", "transform", "method"], ["parser", "method"]]
+    if same_implementation:
+        expected = [[], [], []]
+    for case, fields in zip("ABC", expected, strict=True):
         result = replays[case]
         seconds = result["seconds"]
         assert type(seconds) in (int, float) and 0 < seconds <= 1800 and math.isfinite(seconds)
