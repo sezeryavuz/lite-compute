@@ -82,6 +82,9 @@ function choiceComparison(diff){
     ["linear","Classical"],["hc3","HC3"],["welch_anova","Welch"],["anova","Pooled variance"]]);
   if(kind(left)!==kind(right))add("Variance assumption",variance.get(kind(left)),variance.get(kind(right)));
   add("Direction",diff.before.direction,diff.after.direction);
+  add("Hypothesis family",left.family,right.family);
+  const intent=r=>r.exploratory?"Exploratory":"No exploratory flag";
+  add("Analysis intent",intent(left),intent(right));
   if(diff.differences.includes("predicate")){
     const descriptions=diff.recipes.map((r,i)=>{
       const col=id=>diff.schemas[i].columns.find(c=>c.id===id)?.name||id;
@@ -157,21 +160,33 @@ function compareFit(a,b){
     comparisonTable("Fit comparison",["Quantity","Reference","Current"],fit)+"</details>";
 }
 
+// The uncertainty digest includes the exploratory flag. If that flag is
+// the only change outside selection and missingness, the two estimates
+// still measure the same effect. Treat all other differences conservatively.
+function changedIntent([a,b]){
+  if(Boolean(a.exploratory)===Boolean(b.exploratory))return false;
+  const keys=new Set([...Object.keys(a),...Object.keys(b)]);
+  return [...keys].every(k=>["exploratory","where","missing"].includes(k)||
+    JSON.stringify(a[k])===JSON.stringify(b[k]));
+}
 function explainDifference(diff){
   const {before,after,differences:layers,first}=diff;
   const has=key=>layers.includes(key);
+  const intentOnly=has("uncertainty")&&changedIntent(diff.recipes);
+  const reason=k=>intentOnly&&k==="uncertainty"?"The exploratory flag changed.":reasons[k]||k;
   const edits=diff.rowChanges?.edits||[];
   const unitChanges=diff.schemas[0].columns.flatMap(a=>{
     const b=diff.schemas[1].columns.find(c=>c.id===a.id);
     return b&&a.unit!==b.unit?[[a.name,a.unit||"Not declared",b.unit||"Not declared"]]:[];
   });
-  const incompatible=unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method","uncertainty"].some(has)||
+  const incompatible=unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
+    (has("uncertainty")&&!intentOnly)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
   const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
   const changes=edits.length?edits:bytesOnly?diff.sampleEdits:[];
   const record=changes[0];
   const population=diff.counts.map((c,i)=>[i?"Current":"Reference",diff.methods[i],smallID(diff.versions[i]),c.total,c.selected,c.used]);
-  let evidence=first?'<p>'+esc(reasons[first])+'</p>':'<p>All compared layers match.</p>';
+  let evidence=first?'<p>'+esc(reason(first))+'</p>':'<p>All compared layers match.</p>';
   if(bytesOnly)evidence+='<p>The ordered typed values match despite different source bytes.</p>';
   if(record?.operation){
     const description={
@@ -188,6 +203,7 @@ function explainDifference(diff){
   }
   if(unitChanges.length)evidence+=comparisonTable("Measurement units",["Measure","Reference unit","Current unit"],unitChanges);
   if(layers.length)evidence+=choiceComparison(diff);
+  if(intentOnly)evidence+='<p class="notice">Treat a choice made after seeing the data as exploratory. The flag records intent and leaves the calculation unchanged.</p>';
   if(has("predicate")||has("missing")){
     evidence+=details("Selection and missing-value changes",diff.recipes.map(r=>({where:r.where||[],missing:r.missing||"stop"})));
   }
@@ -226,7 +242,7 @@ function explainDifference(diff){
   }
   return panel('<span class="kicker">First difference · '+esc(first||"none")+'</span><h2>What changed?</h2>'+
     evidence+(layers.length?'<details><summary>'+layers.length+' differing layers</summary><ol>'+
-        layers.map(k=>'<li>'+esc(reasons[k]||k)+'</li>').join("")+'</ol></details>':"")+
+        layers.map(k=>'<li>'+esc(reason(k))+'</li>').join("")+'</ol></details>':"")+
     details("Compare all layers",diff));
 }
 async function selectReference(r,offset=0){

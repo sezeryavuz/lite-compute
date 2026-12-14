@@ -292,6 +292,7 @@ async function result(r,d,v,fresh=false){
     (quantityNotice?'<p class="notice" role="alert">'+esc(quantityNotice)+'</p>':"")+
     (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
+    (r.recipe.family?'<p>Hypothesis family · '+esc(r.recipe.family)+'</p>':"")+
     '<div id="comparison">'+change+'</div><div class="split"><div>'+
     panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(visibleTerm(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+

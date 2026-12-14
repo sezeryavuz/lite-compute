@@ -28,6 +28,7 @@ def exercise(browser, root):
         close(reduced["result"]["estimates"]["df"], 3.2)
         pooled = c.fit(v, dict(welch, method=method_id("student"), commonVariance=True))
         reverse = c.fit(v, dict(welch, contrast=["A", "B"]))
+        regrouped = c.fit(v, dict(welch, exploratory=True, family="Exploratory <b>family</b>"))
         micro = c.transform(source, [clean[0], dict(clean[1], to="ug/L")])
         relabel = c.fit(micro, welch)
         assert relabel["result"]["estimates"]["estimate"] == 2000
@@ -95,6 +96,7 @@ def exercise(browser, root):
         for changed, title, words in (
             (pooled, "variance assumption", ["Welch", "Pooled variance"]),
             (reverse, "contrast direction", ["A minus B", "B minus A"]),
+            (regrouped, "new family", ["Hypothesis family", "Exploratory <b>family</b>"]),
             (relabel, "prepared measure", ["mg/L", "ug/L", "level", "Reference unit", "Current unit"]),
         ):
             detail = compare("Assay decisions", nominal, changed)
@@ -102,6 +104,8 @@ def exercise(browser, root):
             assert "Review the two estimates separately" in text
             assert "Estimate changed from" not in text and not rows(detail, "Contrast comparison")
             require(title, all(word in text for word in words))
+            if changed is regrouped:
+                assert not detail.locator("b").count()
 
         m = c.dataset("Factorial edit")
         sessions = []

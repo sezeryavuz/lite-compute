@@ -89,8 +89,7 @@ def journey(browser, root):
         assert not jobs
         select("designKind", "independent")
         expect(el("independent")).not_to_be_checked()
-        el("exploratory").check()
-        el("testFamily").fill("Post hoc differences")
+        el("testFamily").fill("Assay contrasts")
         el("designReview").check()
         el("allocation").fill("Independent specimen")
         expect(el("designReview")).not_to_be_checked()
@@ -101,7 +100,7 @@ def journey(browser, root):
         select("missing", "complete_cases")
         press("preview")
         expect(el("population")).to_contain_text("10present9selected7used")
-        expect(el("execute")).to_contain_text("Exploratory")
+        expect(el("execute")).not_to_contain_text("Exploratory")
         cost = page.locator(".cost", has_text="Worker memory limit")
         expect(cost).to_contain_text("704 MiB including a query buffer up to 192 MiB")
         expect(cost).to_contain_text("Scratch space limit · 512 MiB")
@@ -117,7 +116,7 @@ def journey(browser, root):
         assert jobs[0]["where"] == [dict(column="role", op="eq", value="specimen")]
         assert jobs[0]["design"]["unitKey"] == "sample"
         assert jobs[0]["design"]["studyType"] == "assigned"
-        assert jobs[0]["exploratory"] and jobs[0]["family"] == "Post hoc differences"
+        assert not jobs[0].get("exploratory") and jobs[0]["family"] == "Assay contrasts"
         # Make exactly one exploratory exclusion in the UI. The old group
         # definition and three-digit identifier must survive the round trip.
         press("again")
@@ -125,9 +124,11 @@ def journey(browser, root):
         select("filter1Key", "sample")
         select("filter1Op", "ne")
         el("filter1Value").fill("008")
+        el("exploratory").check()
         el("designReview").check()
         press("preview")
         expect(el("population")).to_contain_text("10present8selected6used")
+        expect(el("execute")).to_contain_text("Exploratory")
         press("run")
         expect(el("comparison")).to_contain_text("sample different from 008", timeout=20000)
         expect(el("comparison")).to_contain_text("Estimate changed from 2 to 1.333333 mg/L")
@@ -135,7 +136,8 @@ def journey(browser, root):
             *jobs[0]["where"],
             dict(column="sample", op="ne", value="008"),
         ]
-        assert dict(jobs[1], where=jobs[0]["where"]) == jobs[0]
+        expect(el("comparison")).to_contain_text("Exploratory")
+        assert jobs[1] == dict(jobs[0], where=jobs[1]["where"], exploratory=True)
         press("again")
         press("filter1Remove")
         el("methodSearch").fill("Grouped moments")
