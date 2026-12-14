@@ -1543,3 +1543,40 @@ series. For a repeat, use `--smoke` with the
 `cpuQuota`, `cpuPeriod`, `affinity` and `limit` at every stage.
 A four-core, 16 GiB x86-64 system is still needed for the large
 profile under its full 8 GiB application limit.
+
+## Apple silicon startup with distribution comparisons
+
+The [20 launches at b522595](cold-mac-b522595.jsonl) used an Apple M1
+Pro with 16 GiB of RAM, APFS and macOS 26.0.1. Low power mode was off.
+Other checks, including the large spill series, ran concurrently. Each
+launch used a new laptop library. Filesystem caches could be warm.
+Minimum free space before launch was 29,924,249,600 bytes. The
+executable SHA-256 was
+`eaab808afccd6e1304802e76d901d93d7d6e8c2dee4f18fab60468a612385aa7`.
+
+| Measure | Observation |
+| --- | ---: |
+| Readiness median / p95 / maximum, seconds | 0.536469 / 0.556004 / 0.569719 |
+| Largest empty library, allocated bytes | 102,400 |
+| Maximum sampled launch RSS, bytes | 32,210,944 |
+| Maximum process high-water RSS, bytes | 63,946,752 |
+| CPU for all launches including idle, seconds | 10.720653 |
+| Failed launches / exceeded limits | 0 / 0 |
+
+After the twentieth start, 300 samples over 300.649 seconds found
+no worker processes. Idle CPU used 0.100849 seconds, 0.03354% of a
+core. Service RSS peaked at 32,129,024 bytes in this interval and ended
+at 9,191,424 bytes.
+
+The client used loopback with providers off. Normal worker isolation
+passed the executable probe. The physical host had network access.
+A separate attempt to apply a second network sandbox to the entire
+process tree stopped at the probe with `exact isolation unavailable`.
+No data were submitted under that configuration. Keep that refusal.
+For network isolation at the machine boundary see the
+[disconnected guest](disconnected.md).
+
+```sh
+python3 -B tests/performance/native_cold.py ./litecompute > cold.jsonl
+python3 -B tests/performance/report.py cold.jsonl
+```
