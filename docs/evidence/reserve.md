@@ -49,7 +49,7 @@ Run as the disposable guest administrator, from that checkout.
 ```sh
 set -eu
 test "$(wc -l </proc/swaps)" = 1
-test "$(findmnt -nro FSTYPE -M /study)" = ext4
+grep -q '^[^ ]* /study ext4 ' /proc/mounts
 test "$(stat -c %d /study)" != "$(stat -c %d .)"
 test "$(stat -c %d /study)" != "$(stat -c %d "$(docker info -f '{{.DockerRootDir}}')")"
 test -z "$(docker ps -q)"
@@ -75,7 +75,9 @@ rmdir "$trial"
 ```
 
 Our runs mounted the required test subdirectories and the script
-individually. All inputs were read-only. Docker warned that the kernel
+individually. A fourth run used the command above with the full test tree.
+After the image ID and architecture line, all 14 records matched the
+saved probe output byte for byte. All inputs were read-only. Docker warned that the kernel
 lacked swap limit support. The VM's swap list contained only its header.
 The [probe](../../tests/performance/free_disk.py) requires a separate
 mount, explicit opt-in, the sentinel as its only entry, a dedicated UID,

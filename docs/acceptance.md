@@ -7,6 +7,12 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| REST recovery with block checks | aa13a37 | passed | [REST](evidence/hosted-current-aa13a37.jsonl) Linux arm64. Two replacements, 20 duplicate requests, cancellation, capacity, current backup and rollback. Three studies replayed. |
+| REST migration with block checks | aa13a37 | passed | [Migration and rollback](evidence/hosted-aa13a37.jsonl) from 559e6dc. Snapshot 101,509,802 bytes in 0.575 s. Verified migration and restored all three originals. |
+| Browser recovery with block checks | aa13a37 | passed | [Browser](evidence/browser-current-aa13a37.jsonl) Linux arm64. Initial export 14.099 s. 309 requests. Three exact replays after rollback. |
+| Browser migration with block checks | aa13a37 | passed | [Browser](evidence/browser-upgrade-aa13a37.jsonl) from 559e6dc with restore. 311 requests. Three exact replays after rollback. Separate browser and driver RSS peak 1,099,935,744 bytes. |
+| Measurement checks after block checks | aa13a37 | passed | [Disconnected tests](evidence/disconnected.md#disconnected-recovery-at-aa13a37) 7,026 samples. Fourteen service lifetimes, cgroup peak 275,578,880 bytes. Browser audit covers 34 trials and rejects 132 changed records. |
+| Documented physical pressure command | aa13a37 | passed | Isolated arm64 Docker. Ran the [command](evidence/reserve.md#repeat-the-check) with the complete read-only test tree. The 14 records matched the preceding three runs byte for byte. |
 | One GiB migration after copy checks | aa13a37 | passed | From format 1 on macOS. [Migration](evidence/admin-aa13a37.json) 4.675 s, backup and checks 4.479 s. Complete 42.222 s cycle. Two explicit method replacements, 11 version checks and surviving withdrawal. |
 | Catalogue interruption repeat with destination checks | aa13a37 | passed | On macOS all 128 forced process exits on the development build passed the integrity checks after restart. |
 | Disconnected capacity and rights contracts | aa13a37 | passed | 13 Linux arm64 suites in the disconnected guest. Recovery, pressure, reduced limits, retention policy, damage, upload crash, provider settings, access, quarantine, canary, interface, stages and independent export checks. |
