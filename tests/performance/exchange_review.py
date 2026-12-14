@@ -13,7 +13,7 @@ relative = Decimal("1e-10")
 log_limit = Decimal("1e-6")
 counts = {"A": (7, 6, 5), "B": (10, 9, 7), "C": (120000,) * 3}
 measurements = set(
-    "df estimate mean variance se interval statistic sse tss r2 adjustedR2 "
+    "df estimate mean min max variance skewness se interval statistic sse tss r2 adjustedR2 "
     "residualSD rmse orthogonality qrDifference scaledCondition rawCondition "
     "fitted cook leverage normalQuantile residual".split()
 )

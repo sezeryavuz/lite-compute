@@ -7,6 +7,7 @@ from pathlib import Path
 
 import workloads
 from client import lab, sha
+from exchange_details import compare, reference
 from transform import clean
 
 cases = ("A", "B", "C")
@@ -30,6 +31,7 @@ def generate(dest):
                 v = client.transform(v, clean)
             result = client.fit(v, recipe)
             parts, sums = client.export(result)
+            reference(name, parts)
             path = dest / name
             path.mkdir()
             for label, data in parts.items():
@@ -73,7 +75,11 @@ def inspect(client, folder):
         result = client.wait(client.post("/replays", body, match=h["ETag"]))
         report = result["verification"]
         assert report["cache"] is False
+        assert body["environment"]["build"] == result["environment"]["build"]
+        destination, _ = client.export(result)
+        audit = compare(name, parts, destination, report)
         results[name] = dict(
+            independent=audit,
             source=body["environment"]["build"],
             destination=result["environment"]["build"],
             manifest=sha(parts["manifest.json"]),
