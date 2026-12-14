@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Inspect a [single coefficient interval](docs/methods/regression-units.md#read-one-coefficient) at its own scale. The plot separates different units and shows full precision on request. All of these controls use the saved result.
+
 * Group [both signs of numeric zero](docs/methods/population.md#which-zero-counts) together. Earlier floating-point groups and outcomes could produce a spurious contrast or count too few events. Review those results before reuse. Text labels remain distinct.
 
 * Keep [quoted line breaks](docs/methods/interpretation.md#when-two-labels-look-the-same) in the first record. Earlier versions could inspect the value and then stop during validation. Try the unmodified source again. Replays of older general tables can identify a [reader change](docs/evidence/exchange.md#quoted-text-across-a-reader-update). Exact decimal CSV is unchanged.

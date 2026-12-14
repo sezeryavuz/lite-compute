@@ -87,9 +87,9 @@ Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep
 
 ### Check a model at full size
 
-**Factorial** fits all **120,000 observations**. The intercept and two coefficients are **10, 2 and −3**. R² is **13/14**. Open the table for the narrow intervals. Expand **Inspect diagnostic rows** and select **Scan all fitted rows** to [locate unusual observations](docs/api.md#locate-unusual-fitted-rows) across the whole fit. Choose a block with the arrow keys, go to a diagnostic row and select **Inspect input record** to trace it back to the measurements.
+**Factorial** fits all **120,000 observations**. The intercept and two coefficients are **10, 2 and −3**. R² is **13/14**. Choose **Inspect one interval → x** to see the narrow 95% interval around 2 mV. Switch to **z** to find the interval around −3 mV. The [individual view](docs/methods/regression-units.md#read-one-coefficient) expands each interval to the full plot width. Expand **Inspect diagnostic rows** and select **Scan all fitted rows** to [locate unusual observations](docs/api.md#locate-unusual-fitted-rows) across the whole fit. Choose a block with the arrow keys, go to a diagnostic row and select **Inspect input record** to trace it back to the measurements.
 
-![Coefficient plot and numerical intervals for the intercept, x and z, with the same 120,000 rows present, selected and used](docs/assets/factorial.png)
+![The x coefficient is 2 mV. Its 95% interval spans approximately 1.99434 to 2.00566 mV. All 120,000 observations are present, selected and used](docs/assets/factorial.png)
 
 ## Reproduce or share
 

@@ -11,6 +11,29 @@ from client import service
 from playwright.sync_api import expect, sync_playwright
 
 
+def inspect_intervals(page):
+    # The balanced design gives SE = 1/sqrt(119997) for all three terms.
+    # These are the full-precision R limits, independently checked in Decimal.
+    data = Path(__file__).resolve().parents[1] / "science" / "factorial_tails.tsv"
+    vectors = [list(map(float, line.split())) for line in data.read_text().splitlines()]
+    box = page.locator("#coefficientFocus")
+    box.locator("summary").press("Enter")
+    picker = box.get_by_role("combobox", name="Coefficient to inspect")
+    for i in (0, 2, 1):
+        picker.select_option(str(i))
+        view = box.get_by_role("status")
+        name = ("Intercept", "x", "z")[i]
+        expect(view).to_contain_text(name + " · mV")
+        expect(view).to_contain_text("below zero" if i == 2 else "above zero")
+        b, s, _, _, lo, hi = vectors[i]
+        for observed, expected in zip(
+            view.locator("dd").all_text_contents(), (lo, b, hi, s), strict=True
+        ):
+            assert abs(float(observed) - expected) <= 1e-12 + 1e-10 * abs(expected)
+    picker.focus()
+    picker.blur()
+
+
 def run(browser, root, attempt, bundle):
     start = time.monotonic()
     with service(root / ("lab%d" % attempt)) as (host, code, _):
@@ -148,6 +171,8 @@ def run(browser, root, attempt, bundle):
                 press("Run analysis")
                 expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible(timeout=30000)
                 print(name, "browser", round(time.monotonic() - began, 3))
+                if name == "Factorial":
+                    inspect_intervals(page)
                 capture(name.lower())
                 export(name.lower() + ".lcr")
         else:

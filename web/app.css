@@ -174,6 +174,19 @@ input[type=file]::file-selector-button{background:var(--paper);color:var(--teal)
 .counts.large b{font-size:clamp(1.4rem,2.1vw,1.75rem)}
 .measure+.big{margin-top:6px}
 .scroll+h3,figure+h3{margin-top:18px}
+.coefficientPlot figcaption{text-align:center;margin-top:0}
+.coefficientPlot+.coefficientPlot{border-top:1px solid var(--rule);padding-top:8px}
+.coefficientKey,#coefficientReadout{font-size:.9rem}
+#coefficientFocus{border-bottom:1px solid var(--rule)}
+#coefficientChoice{max-width:100%;text-overflow:ellipsis}
+#coefficientReadout{overflow-wrap:anywhere;background:var(--page);border-radius:16px;padding:16px}
+#coefficientReadout h3{font-size:1.18rem;margin-bottom:0}
+#coefficientReadout p,#coefficientReadout figcaption{margin:4px 0 10px}
+#coefficientReadout dl{margin:0}
+#coefficientReadout dl div{display:flex;align-items:baseline;justify-content:space-between;
+ flex-wrap:wrap;gap:0 8px;padding:6px 0;border-top:1px solid var(--rule)}
+#coefficientReadout dl div:nth-child(2){color:var(--teal);font-weight:670}
+#coefficientReadout dd{margin:0;min-width:0;max-width:100%}
 .operand{border-left:2px solid var(--teal);padding-left:12px;margin:10px 0}
 .operand .operand{border-color:var(--accent)}
 .operand .operand .operand{border-color:var(--rule)}

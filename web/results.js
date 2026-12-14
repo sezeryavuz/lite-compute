@@ -123,25 +123,70 @@ function regressionScale(e){
   return '<h3>Scale factors</h3><p>For each column the solver divided the original values by 2 raised to the exponent shown here. Zero leaves the column unchanged. Coefficients and intervals above use your original units.</p>'+
     table(["Column","Exponent"],rows.map(([name,p])=>[name,String(p)]));
 }
+function coefficientDetail(p,intervalType){
+  const head='<h3>'+esc(reviewText(p.term))+' · '+esc(p.unit)+'</h3><p>'+esc(intervalType)+'</p>';
+  const single='<p>Estimate · '+esc(p.estimate)+'</p>';
+  if(!p.interval)return head+single+'<p>'+esc(p.reason||"Interval unavailable.")+'</p>';
+  const [lo,hi]=p.interval;
+  const labels=[["Lower limit",lo],["Estimate",p.estimate],["Upper limit",hi],["Standard error",p.se]];
+  const values='<dl>'+labels.map(([name,value])=>
+    '<div><dt>'+name+'</dt><dd>'+esc(value??"unavailable")+'</dd></div>').join("")+"</dl>";
+  if(lo===hi)return head+values+'<p>Both limits have the same stored value. A plot cannot resolve this interval.</p>';
+  const px=x=>16+328*scaledPosition(x,lo,hi);
+  const crosses=lo<=0&&hi>=0;
+  const zero=crosses?'<path d="M'+px(0)+' 3V57" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>':"";
+  const direction=crosses?"includes zero. A dashed line marks zero":hi<0?"lies below zero":"lies above zero";
+  const chart='<svg viewBox="0 0 360 60" role="img" aria-label="Interval for '+esc(reviewText(p.term))+' in '+esc(p.unit)+'">'+
+    '<path d="M16 19V41M16 30H344M344 19V41" stroke="var(--accent)" stroke-width="3"/>'+zero+
+    '<circle cx="'+px(p.estimate)+'" cy="30" r="7" fill="var(--teal)" stroke="var(--paper)" stroke-width="2"/></svg>';
+  return head+'<figure>'+chart+'<figcaption>This view spans the two limits. The interval '+direction+'.</figcaption></figure>'+values;
+}
+function attachCoefficientFocus(e){
+  const choice=$("#coefficientChoice"),out=$("#coefficientReadout");
+  if(!choice||!out)return;
+  choice.addEventListener("change",()=>{
+    const point=e.coefficients[choice.selectedIndex];
+    if(point)out.innerHTML=coefficientDetail(point,e.intervalType);
+  });
+}
+function coefficientName(p,i,short=false){
+  const name=reviewText(p.term);
+  if(name==="Intercept"||Array.from(name).length<=7)return name;
+  return short?"Term "+(i+1):(i+1)+". "+name;
+}
+function coefficientPlot(unit,items){
+  const bound=Math.max(...items.flatMap(([p])=>(p.interval||[p.estimate]).map(Math.abs)))||1;
+  const px=x=>279+167*(x/bound);
+  const h=items.length*44+40;
+  return '<figure class="coefficientPlot"><svg viewBox="0 0 470 '+h+'" role="img" aria-label="Coefficient estimates in '+esc(unit)+'">'+
+    '<path d="M279 6V'+(h-30)+'" stroke="currentColor" stroke-dasharray="4 4"/>'+
+    items.map(([p,i],j)=>{
+      const y=23+44*j;
+      const ci=p.interval?'<path d="M'+px(p.interval[0])+' '+y+'H'+px(p.interval[1])+'" stroke="var(--accent)" stroke-width="4"/>':"";
+      const text=coefficientName(p,i,true);
+      return '<text x="2" y="'+(y+4)+'" fill="currentColor">'+esc(text)+'</text>'+ci+
+        '<circle cx="'+px(p.estimate)+'" cy="'+y+'" r="5" fill="var(--teal)"/>';
+    }).join("")+'<text x="279" y="'+(h-7)+'" text-anchor="middle" fill="currentColor">0</text></svg>'+
+    '<figcaption>'+esc(unit)+' · Scale from '+esc(fmt(-bound))+' to '+esc(fmt(bound))+'</figcaption></figure>';
+}
 function coefficientView(e){
   const points=e.coefficients;
-  const bound=Math.max(...points.flatMap(p=>(p.interval||[p.estimate]).map(Math.abs)))||1;
-  const px=x=>279+167*(x/bound);
-  const h=points.length*48+44;
-  const chart='<svg viewBox="0 0 470 '+h+'" role="img" aria-label="Coefficient estimates and marginal intervals">'+
-    '<path d="M279 8V'+(h-30)+'" stroke="currentColor" stroke-dasharray="4 4"/>'+
-    points.map((p,i)=>{
-      const y=26+48*i;
-      const ci=p.interval?'<path d="M'+px(p.interval[0])+' '+y+'H'+px(p.interval[1])+'" stroke="var(--accent)" stroke-width="4"/>':"";
-      return '<text x="2" y="'+(y+4)+'" fill="currentColor">'+esc(p.term.length>10?(i+1)+". "+p.term.slice(0,6)+"…":p.term)+'</text>'+ci+
-       '<circle cx="'+px(p.estimate)+'" cy="'+y+'" r="5" fill="var(--teal)"/>';
-    }).join("")+'<text x="279" y="'+(h-7)+'" text-anchor="middle" fill="currentColor">0</text></svg>';
+  // Coefficients expressed in different units cannot share a scale.
+  const groups=new Map();
+  points.forEach((p,i)=>{
+    if(!groups.has(p.unit))groups.set(p.unit,[]);
+    groups.get(p.unit).push([p,i]);
+  });
+  const chart=Array.from(groups,([unit,items])=>coefficientPlot(unit,items)).join("");
+  const focus='<details id="coefficientFocus"><summary>Inspect one interval</summary>'+
+    select("coefficientChoice","Coefficient to inspect",points.map((p,i)=>[i,(i+1)+". "+reviewText(p.term)+" · "+p.unit]))+
+    '<div id="coefficientReadout" role="status" aria-live="polite" aria-atomic="true">'+coefficientDetail(points[0],e.intervalType)+'</div></details>';
   return '<h2>Coefficients</h2><p>'+esc(e.covariance)+' covariance · R² '+fmt(e.r2)+' · adjusted R² '+fmt(e.adjustedR2)+'</p>'+
-    '<figure>'+chart+'<figcaption>'+esc(e.intervalType)+'. Axis zero is dashed. Interpret each coefficient in its own units. Short intervals may fall inside the markers.</figcaption></figure>'+
-    table(["Term","Estimate","Unit","SE","95% interval"],points.map(p=>[
-      p.term,fmt(p.estimate),p.unit,fmt(p.se),p.interval?rangeText(p.interval):p.reason]))+
-    '<details><summary>Coefficient tests</summary>'+table(["Term",e.covariance==="HC3"?"z":"t","Two-sided p"],points.map(p=>[
-      p.term,fmt(p.statistic),probabilityText(p)]))+'</details>'+
+    chart+'<p class="coefficientKey">'+esc(e.intervalType)+'. Each unit has its own scale. The dashed line marks zero. Short intervals can hide behind the points.</p>'+focus+
+    table(["Term","Estimate","Unit","SE","95% interval"],points.map((p,i)=>[
+      coefficientName(p,i),fmt(p.estimate),p.unit,fmt(p.se),p.interval?rangeText(p.interval):p.reason]))+
+    '<details><summary>Coefficient tests</summary>'+table(["Term",e.covariance==="HC3"?"z":"t","Two-sided p"],points.map((p,i)=>[
+      coefficientName(p,i),fmt(p.statistic),probabilityText(p)]))+'</details>'+
     '<p>RMSE '+fmt(e.rmse)+' '+esc(intervalUnit(e.unit))+' · residual SD '+fmt(e.residualSD)+' '+esc(intervalUnit(e.unit))+' · residual df '+esc(e.residualDf)+' · rank '+esc(e.rank)+'</p>'+
     '<p>SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>'+
     '<p>Condition number '+estimateNumber(e.rawCondition)+' before scaling, '+fmt(e.scaledCondition)+' after scaling. '+esc(e.influences)+' observations flagged for review.</p>'+

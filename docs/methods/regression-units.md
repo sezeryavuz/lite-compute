@@ -7,6 +7,39 @@ intervals and any claim of an exact fit. Confirm the units, sampling
 design and model again. Earlier records remain readable. LiteCompute
 cannot silently substitute a newer method for a historical replay.
 
+## Read one coefficient
+
+A slope in metres per second and an intercept in metres need
+separate axes. The overview groups coefficients by their unit
+label. Numbered terms refer to the same positions in the full table.
+Even coefficients with matching units can answer different questions.
+
+Choose **Inspect one interval**, then select the coefficient by
+name or number. The browser reads the saved estimate, endpoints and
+standard error without making a request. The detail plot expands to
+the two limits and marks zero with a dashed line if it falls inside
+the interval. Compare the numbers when switching terms. The apparent
+width stays the same by design. If both limits rounded to the same
+stored value, inspect the numbers and review the scale. When the
+variance is unresolved, the view gives the reason for withholding
+the interval.
+
+In the Factorial example, the coefficient for x is 2 mV per unit of x
+at fixed z. Its marginal 95% Student interval is about 1.99434 to
+2.00566 mV. Switch to z to see an interval entirely below zero.
+These intervals cover individual coefficients. They give no joint
+95% guarantee and the picture alone cannot establish causation.
+
+The [R reference](../../tests/science/factorial_tails.R) uses
+119,997 residual degrees of freedom and a standard error of
+1/√119997 for each term. The [independent check](../../tests/science/factorial_tails.py)
+uses each half-width h to evaluate the central Student probability
+as the regularized incomplete beta function at h²/(1+h²), with
+parameters 1/2 and 119997/2. At both ends of every frozen interval
+this probability agrees with 0.95 to within 10⁻¹². Increasing
+each width by one part in a thousand breaks that check. The browser
+contract compares the displayed numbers to the full R values.
+
 ## A calculation with known answers
 
 At each of two predictor levels, −1 and 1 second, use four independent

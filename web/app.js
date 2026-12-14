@@ -457,6 +457,7 @@ async function result(r,d,v,fresh=false){
   const openRecord=attachObservations(v,r);
   attachDiagnosticOverview(r,openRecord);
   attachAssociation(r);
+  attachCoefficientFocus(e);
   bind("#compareRuns",()=>selectReference(r));
   bind("#reopen",()=>versions(d));
   if($("#diagnose")){
