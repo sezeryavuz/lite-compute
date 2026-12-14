@@ -1,0 +1,35 @@
+name: Product issue
+description: Report a reproducible product, documentation or accessibility problem.
+title: "[bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use invented data only. Keep security reports private and read SECURITY.md.
+        For a documentation issue use [docs] in the title. For an accessibility issue use [accessibility].
+  - type: input
+    id: version
+    attributes:
+      label: Commit, platform and browser
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps using synthetic inputs
+      description: Name the screen or route, options and minimal example. Omit credentials, exports and logs.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected behaviour, observed behaviour and impact
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Safety and rights
+      options:
+        - label: I have the right to share this material under the project terms. It contains no private data.
+          required: true

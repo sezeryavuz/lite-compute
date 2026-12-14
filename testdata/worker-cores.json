@@ -1,0 +1,34 @@
+[
+  {
+    "input": "{\"value\":2}",
+    "core": "49c987621f206f09e5fbe23b516b55a36f838cb14867961f1d84a554d3a35b6b"
+  },
+  {
+    "input": "{\"value\":2.0}",
+    "core": "3d131321c42d0df68135da3e6757c1d167be28d1ca3c276f181c29e77db094a1"
+  },
+  {
+    "input": "{\"value\":-0.0}",
+    "core": "e22ab294196c6f95cc330fdebd9121bf06bd8079040a1043c3a58516b8c52c83"
+  },
+  {
+    "input": "{\"value\":0.0}",
+    "core": "5de1bf70ccf6ed7f88f5c9b95af27121a63fd9e05f0aab806305f1b39c061ed8"
+  },
+  {
+    "input": "{\"n\":9007199254740992,\"values\":[-3,-9007199254740992,1.0,5e-324,1.7976931348623157e+308]}",
+    "core": "b9de5a0cd3ba4767aeff2e7dbdab8cadd62b233f605a6602a9f62474966eaec8"
+  },
+  {
+    "input": "{\"groups\":{\"\ue000\":{\"n\":3,\"se\":0.5},\"\ud800\udc00\":{\"n\":5,\"se\":0.0}}}",
+    "core": "86aab5a714a57c4cb1e29d526aa668a82d2eb0502b774a4a982c2191d03b7a25"
+  },
+  {
+    "input": "{\"nested\":[false,null,true,{\"empty\":[],\"t\":\"\u00c5 & <K>\\n\\t\\\\\\\" \u2028\u2029\\u0000\"}]}",
+    "core": "0a2eaa1452a316c05b9f85198be5ddcd1d75439919081c2ddc2659bbc52d3e7d"
+  },
+  {
+    "input": "{\"measure\":{\"logP\":-138157.672427118,\"p\":null,\"values\":[{},[],[1.1,-0.25]]}}",
+    "core": "9336b9d7bd5170010cbfc89644d3922785352f66fcadbefc8b526bb514cf4ce6"
+  }
+]

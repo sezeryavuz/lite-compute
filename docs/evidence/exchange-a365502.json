@@ -1,0 +1,620 @@
+{
+  "A": {
+    "after": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+    "before": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+    "destination": "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604",
+    "manifest": "1f41f558831c57df6e83f11bf4193e521b8f996a77314343ca4b890daf19baa2",
+    "report": {
+      "cache": false,
+      "differences": [
+        "environment"
+      ],
+      "environmentChanged": true,
+      "first": "environment",
+      "state": "exact match"
+    },
+    "source": "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604"
+  },
+  "B": {
+    "after": "ee96e127bde0a85ee6748797fe6c9fe3b803236bf945252081af7ccd95e091ff",
+    "before": "358594fb1c6298f373e65109d66b288574fd8846baa49ca46abbbde55ef9d04a",
+    "destination": "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604",
+    "manifest": "b34170b2b932461c3fe6e2bf6ac9a8c6ae38b109b975c57c08b7d53d959e87fa",
+    "report": {
+      "cache": false,
+      "differences": [
+        "environment",
+        "core",
+        "estimates",
+        "summary"
+      ],
+      "environmentChanged": true,
+      "estimates": {
+        "changed": 1,
+        "failed": 0,
+        "sample": [
+          {
+            "observed": 0.08000685895839305,
+            "path": "estimates/p",
+            "reference": 0.080006858958393,
+            "rule": "absolute plus relative",
+            "within": true
+          }
+        ]
+      },
+      "first": "environment",
+      "state": "within tolerance"
+    },
+    "source": "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604"
+  },
+  "C": {
+    "after": "69acfb4676d13da9a0b7fa46a6429dd16ae2d1a21486f1f5781ca77fa154084a",
+    "before": "f25fe2257097e68f497ee674f931ecbdc7ded9bdb68c05d3e43ad063bb69a41f",
+    "destination": "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604",
+    "manifest": "20c61dfe656875743ea6c8e8bdec9fd09af6a9ed8c3d7c697c1293f6df3e8904",
+    "report": {
+      "cache": false,
+      "diagnostics": {
+        "changed": 240006,
+        "failed": 0,
+        "sample": [
+          {
+            "observed": 8.33354167109931e-06,
+            "path": "diagnostics/0/cook",
+            "reference": 8.333541671876049e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999997672707e-05,
+            "path": "diagnostics/0/leverage",
+            "reference": 2.5000000000002752e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541672036928e-06,
+            "path": "diagnostics/1/cook",
+            "reference": 8.333541671877272e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.5000000000485354e-05,
+            "path": "diagnostics/1/leverage",
+            "reference": 2.5000000000006422e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872544e-06,
+            "path": "diagnostics/2/cook",
+            "reference": 8.333541671875824e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999224e-05,
+            "path": "diagnostics/2/leverage",
+            "reference": 2.5000000000002078e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872571e-06,
+            "path": "diagnostics/3/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999232e-05,
+            "path": "diagnostics/3/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/4/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/4/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/5/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/5/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/6/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/6/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/7/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/7/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671869456e-06,
+            "path": "diagnostics/8/cook",
+            "reference": 8.333541671875852e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999982976e-05,
+            "path": "diagnostics/8/leverage",
+            "reference": 2.5000000000002163e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671869456e-06,
+            "path": "diagnostics/9/cook",
+            "reference": 8.333541671875852e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999982976e-05,
+            "path": "diagnostics/9/leverage",
+            "reference": 2.5000000000002163e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872571e-06,
+            "path": "diagnostics/10/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999232e-05,
+            "path": "diagnostics/10/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872571e-06,
+            "path": "diagnostics/11/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999232e-05,
+            "path": "diagnostics/11/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/12/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/12/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/13/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/13/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/14/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/14/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/15/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/15/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671869456e-06,
+            "path": "diagnostics/16/cook",
+            "reference": 8.333541671875852e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999982976e-05,
+            "path": "diagnostics/16/leverage",
+            "reference": 2.5000000000002163e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671869456e-06,
+            "path": "diagnostics/17/cook",
+            "reference": 8.333541671875852e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999982976e-05,
+            "path": "diagnostics/17/leverage",
+            "reference": 2.5000000000002163e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872571e-06,
+            "path": "diagnostics/18/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999232e-05,
+            "path": "diagnostics/18/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872571e-06,
+            "path": "diagnostics/19/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999232e-05,
+            "path": "diagnostics/19/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/20/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/20/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/21/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/21/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/22/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/22/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/23/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/23/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671869456e-06,
+            "path": "diagnostics/24/cook",
+            "reference": 8.333541671875852e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999982976e-05,
+            "path": "diagnostics/24/leverage",
+            "reference": 2.5000000000002163e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671869456e-06,
+            "path": "diagnostics/25/cook",
+            "reference": 8.333541671875852e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999982976e-05,
+            "path": "diagnostics/25/leverage",
+            "reference": 2.5000000000002163e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872571e-06,
+            "path": "diagnostics/26/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999232e-05,
+            "path": "diagnostics/26/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872571e-06,
+            "path": "diagnostics/27/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.499999999999232e-05,
+            "path": "diagnostics/27/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/28/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/28/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671872295e-06,
+            "path": "diagnostics/29/cook",
+            "reference": 8.333541671875844e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999991494e-05,
+            "path": "diagnostics/29/leverage",
+            "reference": 2.500000000000214e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/30/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/30/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 8.333541671873962e-06,
+            "path": "diagnostics/31/cook",
+            "reference": 8.33354167187585e-06,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.4999999999996494e-05,
+            "path": "diagnostics/31/leverage",
+            "reference": 2.500000000000216e-05,
+            "rule": "absolute plus relative",
+            "within": true
+          }
+        ]
+      },
+      "differences": [
+        "environment",
+        "core",
+        "estimates",
+        "diagnostics"
+      ],
+      "environmentChanged": true,
+      "estimates": {
+        "changed": 13,
+        "failed": 0,
+        "sample": [
+          {
+            "observed": 1.9943419435335041,
+            "path": "estimates/coefficients/1/interval/0",
+            "reference": 1.9943419435335015,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 2.005658056466496,
+            "path": "estimates/coefficients/1/interval/1",
+            "reference": 2.0056580564664985,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": -96569.8224239631,
+            "path": "estimates/coefficients/1/logP",
+            "reference": -96569.82242391967,
+            "rule": "absolute log probability",
+            "within": true
+          },
+          {
+            "observed": 0.0028867874310156056,
+            "path": "estimates/coefficients/1/se",
+            "reference": 0.0028867874310169114,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 692.8116627196124,
+            "path": "estimates/coefficients/1/statistic",
+            "reference": 692.811662719299,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": -3.0056580564664963,
+            "path": "estimates/coefficients/2/interval/0",
+            "reference": -3.0056580564664976,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": -2.9943419435335037,
+            "path": "estimates/coefficients/2/interval/1",
+            "reference": -2.9943419435335024,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": -138157.67242714216,
+            "path": "estimates/coefficients/2/logP",
+            "reference": -138157.67242711762,
+            "rule": "absolute log probability",
+            "within": true
+          },
+          {
+            "observed": 0.002886787431015904,
+            "path": "estimates/coefficients/2/se",
+            "reference": 0.00288678743101656,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": -1039.217494079311,
+            "path": "estimates/coefficients/2/statistic",
+            "reference": -1039.2174940790749,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 4.050655381964219e-18,
+            "path": "estimates/qrDifference",
+            "reference": 2.014745261885905e-17,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 1.0000000000003633,
+            "path": "estimates/rawCondition",
+            "reference": 1.0000000000001257,
+            "rule": "absolute plus relative",
+            "within": true
+          },
+          {
+            "observed": 1.0000000000003675,
+            "path": "estimates/scaledCondition",
+            "reference": 1.0000000000001257,
+            "rule": "absolute plus relative",
+            "within": true
+          }
+        ]
+      },
+      "first": "environment",
+      "state": "within tolerance"
+    },
+    "source": "a365502865d3f4b7e1730a3c41b4c2b7fbaa3604"
+  }
+}

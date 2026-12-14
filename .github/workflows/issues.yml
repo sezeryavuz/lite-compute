@@ -1,0 +1,59 @@
+name: Issue classification
+on:
+  issues:
+    types: [opened, edited]
+permissions: {}
+jobs:
+  label:
+    name: Classify issue metadata
+    if: github.repository == 'sezeryavuz/lite-compute'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: Add a known category without running submitted content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I -S - <<'PY'
+          import http.client, json, os
+
+          def classify(event):
+              if event.get("action") not in ("opened", "edited"):
+                  return None
+              issue = event.get("issue", {})
+              if (event.get("repository", {}).get("full_name") != "sezeryavuz/lite-compute"
+                      or "pull_request" in issue or "pull_request" in event):
+                  return None
+              n = issue.get("number")
+              if type(n) is not int or not 1 <= n <= 2147483647:
+                  return None
+              mapping = {"[science]": "bug", "[bug]": "bug", "[docs]": "documentation",
+                         "[accessibility]": "accessibility", "[request]": "enhancement"}
+              prefix = issue.get("title", "")[:40].strip().lower().partition(" ")[0]
+              label = mapping.get(prefix)
+              existing = {v.get("name") for v in issue.get("labels", [])}
+              if not label or label in existing:
+                  return None
+              return n, label
+
+          def main():
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+                  decision = classify(json.load(f))
+              if not decision:
+                  return
+              number, label = decision
+              api = http.client.HTTPSConnection("api.github.com", timeout=10)
+              headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                         "User-Agent": "LiteCompute-issue-classifier", "Content-Type": "application/json"}
+              api.request("POST", f"/repos/sezeryavuz/lite-compute/issues/{number}/labels",
+                          json.dumps({"labels": [label]}), headers)
+              status = api.getresponse().status
+              api.close()
+              if status != 200:
+                  raise SystemExit("Could not add the issue label")
+
+          if __name__ == "__main__":
+              main()
+          PY

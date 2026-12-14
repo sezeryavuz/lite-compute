@@ -1,0 +1,11 @@
+sample,arm,level,unit,role
+001,A,10,mg/L,specimen
+002,A,11,mg/L,specimen
+003,A,12,mg/L,specimen
+004,A,NA,mg/L,specimen
+005,B,12000,ug/L,specimen
+006,"B ",12,mg/L,specimen
+007,B,1.3e1,mg/L,specimen
+008,B,15,mg/L,specimen
+009,B,,mg/L,specimen
+010,B,90,mg/L,control

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Cite the software commit, method version and dataset separately. Include a manifest digest only if disclosure is permitted."
+type: software
+title: LiteCompute
+authors:
+  - name: "sezeryavuz"
+repository-code: "https://github.com/sezeryavuz/lite-compute"
+license: Apache-2.0
+abstract: "A self-hosted library for inspecting, analysing and replaying versioned tabular studies."
+keywords:
+  - reproducibility
+  - statistics
+  - data provenance

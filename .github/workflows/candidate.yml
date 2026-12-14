@@ -1,0 +1,42 @@
+name: Candidate verification
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  signed:
+    name: Require a verified annotated version tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check the tag object and immutable target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I -S - <<'PY'
+          import http.client, json, os, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          if not re.fullmatch(r"v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)", tag):
+              raise SystemExit("Expected an annotated semantic version tag")
+          def get(path):
+              c = http.client.HTTPSConnection("api.github.com", timeout=10)
+              c.request("GET", "/repos/sezeryavuz/lite-compute/git/" + path,
+                        headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                                 "User-Agent": "LiteCompute-candidate"})
+              response = c.getresponse()
+              if response.status != 200:
+                  raise SystemExit("Cannot confirm tag")
+              return json.load(response)
+          ref = get("ref/tags/" + tag)["object"]
+          if ref["type"] != "tag" or not re.fullmatch("[0-9a-f]{40}", ref["sha"]):
+              raise SystemExit("A signed annotated tag is required")
+          obj = get("tags/" + ref["sha"])
+          if (obj["tag"] != tag or obj["object"]["type"] != "commit"
+                  or obj["object"]["sha"] != os.environ["GITHUB_SHA"]
+                  or obj["verification"]["verified"] is not True):
+              raise SystemExit("Tag verification failed")
+          PY
+  verify:
+    needs: signed
+    uses: ./.github/workflows/checks.yml

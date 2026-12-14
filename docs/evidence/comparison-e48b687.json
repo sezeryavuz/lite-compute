@@ -1,0 +1,244 @@
+{
+  "jobs": [
+    {
+      "checkout": "e48b68791fed65665018c062c3781e2d9d5a16a9",
+      "client": 151394318203,
+      "container": 151394318188,
+      "offline": {
+        "compressedSaveBytes": 100232626,
+        "entries": 2225,
+        "executable": "73aeea47496048c2105cad6fa8092daff007a07acdc190356bc74cb2ea43c06a",
+        "image": "e48fa013e5f0f327682baee55a170cb6451c022f49709f58d79bd5fa06a6212e",
+        "installedBytes": 302333483,
+        "inventory": "fa62e0413433480895e25ca93377ac8b797365ee809c7a67cc0aadfbc5cd86cf"
+      },
+      "primary": {
+        "compressedSaveBytes": 100233027,
+        "entries": 2225,
+        "executable": "73aeea47496048c2105cad6fa8092daff007a07acdc190356bc74cb2ea43c06a",
+        "image": "90f0211372ec95d61c4680a9e21d838f2b5ca1c3f33f01ce6f9b02d076ba0e77",
+        "installedBytes": 302333483,
+        "inventory": "fa62e0413433480895e25ca93377ac8b797365ee809c7a67cc0aadfbc5cd86cf"
+      },
+      "run": 49212219788
+    },
+    {
+      "checkout": "d76355c2b71ae4068316468a8b9ef169786c8109",
+      "client": 151394329191,
+      "container": 151394329518,
+      "offline": {
+        "compressedSaveBytes": 100219934,
+        "entries": 2225,
+        "executable": "df4ed1ac506e7563ae0f43410bb87d9965025bf859f3fa21e5cfeedd0b73c538",
+        "image": "08c62ab0929dd9a344a37f32108d91a3a34775c5d5c69795c1d007e993e4cbe2",
+        "installedBytes": 302333483,
+        "inventory": "6b447d305e73fe5be0934438733c35bef1f4ee91aabfdfd3754a1f9a665ae62f"
+      },
+      "primary": {
+        "compressedSaveBytes": 100222762,
+        "entries": 2225,
+        "executable": "df4ed1ac506e7563ae0f43410bb87d9965025bf859f3fa21e5cfeedd0b73c538",
+        "image": "277254a717ca1c62e9d38e15fc90174d8f710361d8549a8f5d54c8fdf8ec9ba9",
+        "installedBytes": 302333483,
+        "inventory": "6b447d305e73fe5be0934438733c35bef1f4ee91aabfdfd3754a1f9a665ae62f"
+      },
+      "run": 49212223488
+    },
+    {
+      "checkout": "d76355c2b71ae4068316468a8b9ef169786c8109",
+      "client": 151394350764,
+      "container": 151394350541,
+      "offline": {
+        "compressedSaveBytes": 100232711,
+        "entries": 2225,
+        "executable": "df4ed1ac506e7563ae0f43410bb87d9965025bf859f3fa21e5cfeedd0b73c538",
+        "image": "ef26b067cb30fd6de306f8328b5d76cf6e637e092768e69f01913590d7e594fd",
+        "installedBytes": 302333483,
+        "inventory": "6b447d305e73fe5be0934438733c35bef1f4ee91aabfdfd3754a1f9a665ae62f"
+      },
+      "primary": {
+        "compressedSaveBytes": 100232392,
+        "entries": 2225,
+        "executable": "df4ed1ac506e7563ae0f43410bb87d9965025bf859f3fa21e5cfeedd0b73c538",
+        "image": "f26ca2bd984a45db5cb5ba9b945696c99885e538428663aa55deb1a81c42e6ca",
+        "installedBytes": 302333483,
+        "inventory": "6b447d305e73fe5be0934438733c35bef1f4ee91aabfdfd3754a1f9a665ae62f"
+      },
+      "run": 49212229998
+    }
+  ],
+  "merge": "d76355c2b71ae4068316468a8b9ef169786c8109",
+  "observed": {
+    "A": {
+      "configuration": {
+        "blas": "OpenBLAS",
+        "enabled": [
+          "avx2",
+          "avx512f",
+          "fma"
+        ],
+        "target": "linux-amd64"
+      },
+      "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+      "diagnostics": {
+        "changed": 0,
+        "differences": {},
+        "fields": 0
+      },
+      "diagnosticsSHA256": "0db5676667314bcf2f20d87952365d64e4802ff3496854c80781727323aded70",
+      "estimateBits": {},
+      "estimates": {
+        "changed": 0,
+        "differences": {},
+        "fields": 22
+      },
+      "layers": []
+    },
+    "B": {
+      "configuration": {
+        "blas": "OpenBLAS",
+        "enabled": [
+          "avx2",
+          "avx512f",
+          "fma"
+        ],
+        "target": "linux-amd64"
+      },
+      "core": "0c810937a7a2b3936c766f3e7d70e454851dbb3f26ce2007c0ef881be01debf0",
+      "diagnostics": {
+        "changed": 2,
+        "differences": {
+          "normalQuantile": {
+            "changed": 2,
+            "maxAbsolute": 1.1102230246251565e-16
+          }
+        },
+        "fields": 35
+      },
+      "diagnosticsSHA256": "7805ae66b44f702aed471c3b76c0537d106399869bcca152f5c17a0890c34104",
+      "estimateBits": {
+        "estimates/p": "3fb47b545aae966e"
+      },
+      "estimates": {
+        "changed": 1,
+        "differences": {
+          "estimates/p": {
+            "changed": 1,
+            "maxAbsolute": 2.7755575615628914e-17
+          }
+        },
+        "fields": 26
+      },
+      "layers": [
+        "core",
+        "diagnostics",
+        "estimates",
+        "method",
+        "summary"
+      ]
+    },
+    "C": {
+      "configuration": {
+        "blas": "OpenBLAS",
+        "enabled": [
+          "avx2",
+          "avx512f",
+          "fma"
+        ],
+        "target": "linux-amd64"
+      },
+      "core": "a9cdddb5ff4e295dd33ce79407fc65064b8d475b841c0b2c87806860755a0ff1",
+      "diagnostics": {
+        "changed": 259405,
+        "differences": {
+          "cook": {
+            "changed": 120000,
+            "maxAbsolute": 2.0210206121487606e-18
+          },
+          "leverage": {
+            "changed": 120000,
+            "maxAbsolute": 6.0647559023407904e-18
+          },
+          "normalQuantile": {
+            "changed": 19405,
+            "maxAbsolute": 8.881784197001252e-16
+          }
+        },
+        "fields": 840000
+      },
+      "diagnosticsSHA256": "698cd4fbf3044e73abee62cd14c9267f4cbb38dfe080b542893ac08a514d3774",
+      "estimateBits": {
+        "estimates/coefficients/1/interval/0": "3fffe8d319084790",
+        "estimates/coefficients/1/interval/1": "40000b96737bdc38",
+        "estimates/coefficients/1/logP": "c0f7939d28a5ff21",
+        "estimates/coefficients/1/se": "3f67a608336a3fee",
+        "estimates/coefficients/1/statistic": "4085a67e49061928",
+        "estimates/coefficients/2/logP": "c100dd6d61217806",
+        "estimates/coefficients/2/se": "3f67a608336a3fef",
+        "estimates/coefficients/2/statistic": "c0903cdeb6c492dd",
+        "estimates/qrDifference": "3c726e625fd5b07f",
+        "estimates/rawCondition": "3ff0000000000001",
+        "estimates/scaledCondition": "3ff0000000000001"
+      },
+      "estimates": {
+        "changed": 11,
+        "differences": {
+          "estimates/coefficients/1/interval/0": {
+            "changed": 1,
+            "maxAbsolute": 8.881784197001252e-16
+          },
+          "estimates/coefficients/1/interval/1": {
+            "changed": 1,
+            "maxAbsolute": 8.881784197001252e-16
+          },
+          "estimates/coefficients/1/logP": {
+            "changed": 1,
+            "maxAbsolute": 1.201988197863102e-08
+          },
+          "estimates/coefficients/1/se": {
+            "changed": 1,
+            "maxAbsolute": 3.616898447411643e-16
+          },
+          "estimates/coefficients/1/statistic": {
+            "changed": 1,
+            "maxAbsolute": 8.685674401931465e-11
+          },
+          "estimates/coefficients/2/logP": {
+            "changed": 1,
+            "maxAbsolute": 3.7834979593753815e-10
+          },
+          "estimates/coefficients/2/se": {
+            "changed": 1,
+            "maxAbsolute": 9.974659986866641e-18
+          },
+          "estimates/coefficients/2/statistic": {
+            "changed": 1,
+            "maxAbsolute": 3.637978807091713e-12
+          },
+          "estimates/qrDifference": {
+            "changed": 1,
+            "maxAbsolute": 4.1609448645362864e-18
+          },
+          "estimates/rawCondition": {
+            "changed": 1,
+            "maxAbsolute": 1.254552017826427e-13
+          },
+          "estimates/scaledCondition": {
+            "changed": 1,
+            "maxAbsolute": 1.254552017826427e-13
+          }
+        },
+        "fields": 49
+      },
+      "layers": [
+        "core",
+        "diagnostics",
+        "estimates",
+        "method",
+        "recipe"
+      ]
+    }
+  },
+  "revision": "e48b68791fed65665018c062c3781e2d9d5a16a9",
+  "tree": "c4904725c9a4f55d01c30468afe0f9316c9a225d"
+}

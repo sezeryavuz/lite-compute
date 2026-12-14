@@ -1,0 +1,14 @@
+{"initialBytes":102400,"ready":0.57302}
+{"studies":{"A":{"core":"f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424","elapsed":0.04849,"fit":0.02469},"B":{"core":"fe6089443e01ffce63b303c5243963fc0841abefec8610a9f8cbdf522c2bb6b4","elapsed":2.30552,"fit":1.79501},"C":{"core":"69acfb4676d13da9a0b7fa46a6429dd16ae2d1a21486f1f5781ca77fa154084a","elapsed":4.82294,"fit":3.92378}},"usage":{"attempts":3,"available":1043292805,"cache":0,"catalogue":143360,"control":8388608,"detail":19855900,"diagnostics":0,"diskAvailable":2658021376,"drafts":0,"free":3203280896,"journal":0,"journalReserved":0,"material":386930,"membership":30008,"objects":21917051,"physical":0,"raw":1644213,"reserved":0,"saved":22060411,"savedControl":8388608,"scratch":0,"scratchReserved":0,"staging":0,"unreferenced":0,"versions":4,"warning":""}}
+{"boundaries":{"cells":1000000,"designRows":125000,"sourceWidth":128}}
+{"overload":{"ack":0.00495,"capacity":{"active":1,"queued":4,"slotsUsed":1},"duplicates":20,"stopped":0.00844}}
+{"resources":{"catalog.sqlite":200704,"catalog.sqlite-journal":16384,"cgroupPeak":241086464,"cpuUs":14975156,"duration":17.20663,"meanCPU":0.86764,"meanMemory":88212665,"memory":240300032,"objects":47218688,"processes":2,"rss":231104512,"scratch":27131904,"staging":8650752}}
+{"recovered":{"revalidated":4},"replacement1":0.67185}
+{"verification":{"A":0.00096,"B":0.00113,"C":0.00128}}
+{"resources":{"catalog.sqlite":253952,"catalog.sqlite-journal":53248,"cgroupPeak":227573760,"cpuUs":15039631,"duration":15.3829,"meanCPU":0.9752,"meanMemory":119248643,"memory":226787328,"objects":126779392,"processes":2,"rss":191741952,"scratch":23474176,"staging":11272192}}
+{"backupBytes":126956366,"backupSeconds":0.51691,"replacement2":1.60455}
+{"updatedReadback":{"A":0.00135,"B":0.00118,"C":0.0013}}
+{"resources":{"catalog.sqlite":253952,"catalog.sqlite-journal":0,"cgroupPeak":48275456,"cpuUs":526796,"duration":1.07947,"meanCPU":0.4487,"meanMemory":25826860,"memory":44736512,"objects":126779392,"processes":2,"rss":71766016,"scratch":4096,"staging":0}}
+{"replays":{"A":0.04966,"B":1.99956,"C":4.53251},"rollbackSeconds":1.64264,"usage":{"attempts":17,"available":918466369,"cache":0,"catalogue":303104,"control":8388608,"detail":139674945,"diagnostics":0,"diskAvailable":2279022592,"drafts":0,"free":2824282112,"journal":0,"journalReserved":0,"material":835214,"membership":211264,"objects":146583743,"physical":0,"raw":5862320,"reserved":0,"saved":146886847,"savedControl":8388608,"scratch":0,"scratchReserved":0,"staging":0,"unreferenced":0,"versions":7,"warning":""}}
+{"resources":{"catalog.sqlite":303104,"catalog.sqlite-journal":0,"cgroupPeak":165531648,"cpuUs":7013936,"duration":7.39479,"meanCPU":0.94274,"meanMemory":69725743,"memory":164233216,"objects":146677760,"processes":2,"rss":190181376,"scratch":23859200,"staging":0}}
+{"executions":4,"memoryMeasured":true,"status":"verified"}

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="310" viewBox="0 0 1120 310" role="img" aria-labelledby="title detail">
+  <!-- SPDX-License-Identifier: CC-BY-4.0 -->
+  <title id="title">Three export boundaries</title>
+  <desc id="detail">A receipt contains approved summaries. A recipe supports replay with the recipient's matching inputs. A full export includes original records, including those excluded from analysis.</desc>
+  <rect width="1120" height="310" rx="24" fill="#f7f4e9"/>
+  <g fill="#162f30" font-family="system-ui, sans-serif" font-size="21">
+    <path d="M36 102H1084M36 184H1084" stroke="#9fb2a5" stroke-width="2"/>
+    <g font-size="30" font-family="Georgia, serif" font-weight="600">
+      <text x="44" y="70">Receipt</text>
+      <text x="44" y="153">Recipe</text>
+      <text x="44" y="241">Full</text>
+    </g>
+    <g fill="#d5eee5">
+      <rect x="205" y="35" width="177" height="51" rx="12"/>
+      <rect x="205" y="119" width="177" height="51" rx="12"/>
+      <rect x="205" y="204" width="177" height="51" rx="12"/>
+    </g>
+    <g fill="#00645e" font-weight="600">
+      <text x="226" y="68">Summary</text>
+      <text x="226" y="152">Summary</text>
+      <text x="226" y="237">Results</text>
+    </g>
+    <g fill="#193c3b">
+      <rect x="397" y="119" width="183" height="51" rx="12"/>
+      <rect x="397" y="204" width="183" height="51" rx="12"/>
+    </g>
+    <g fill="#fff7e6">
+      <text x="419" y="152">Instructions</text>
+      <text x="419" y="237">Instructions</text>
+    </g>
+    <rect x="595" y="204" width="168" height="51" rx="12" fill="#ffd9bd"/>
+    <text x="615" y="237" font-weight="650" fill="#813613">Originals</text>
+    <path d="M798 23V285" stroke="#3c5854" stroke-width="2" stroke-dasharray="5 5"/>
+    <text x="829" y="68">Read only</text>
+    <text x="829" y="138">Replay with</text>
+    <text x="829" y="164">matching inputs</text>
+    <text x="829" y="222">Replay with</text>
+    <text x="829" y="248">supplied inputs</text>
+    <text x="205" y="288" fill="#813613" font-size="19">Originals include every excluded record.</text>
+  </g>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="346" viewBox="0 0 1120 346" role="img" aria-labelledby="title detail">
+  <!-- SPDX-License-Identifier: CC-BY-4.0 -->
+  <title id="title">A single owner and one coordinator</title>
+  <desc id="detail">The browser and scoped clients use the versioned API. The Go service manages access and the queue, a private library, and short-lived confined calculation processes. Only the coordinator can opt into approved public reads.</desc>
+  <rect width="1120" height="346" rx="26" fill="#10272a"/>
+  <g stroke="#83e4cf" stroke-width="3" fill="none">
+    <path d="M274 159H367m-11-10 11 10-11 10"/>
+    <path d="M672 159H711Q725 159 725 145V99Q725 85 739 85H779m-11-10 11 10-11 10"/>
+    <path d="M711 159Q725 159 725 173V219Q725 233 739 233H779m-11-10 11 10-11 10"/>
+  </g>
+  <path d="M519 241v42" stroke="#ff9868" stroke-width="3" stroke-dasharray="5 5"/>
+  <g font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+    <g fill="#193c3b" stroke="#526c69" stroke-width="2">
+      <rect x="28" y="93" width="245" height="132" rx="20"/>
+      <rect x="781" y="26" width="310" height="118" rx="20"/>
+      <rect x="781" y="171" width="310" height="124" rx="20"/>
+    </g>
+    <rect x="370" y="77" width="300" height="164" rx="20" fill="#d5eee5"/>
+    <g fill="#fff7e6">
+      <text x="150" y="137" font-weight="700" font-size="25">Browser</text>
+      <text x="150" y="171">or a scoped client</text>
+      <text x="150" y="199" fill="#83e4cf">REST · /api/v1</text>
+      <text x="936" y="66" font-weight="700" font-size="25">Private library</text>
+      <text x="936" y="96">SQLite catalogue</text>
+      <text x="936" y="123">Originals · tables · runs</text>
+      <text x="936" y="210" font-weight="700" font-size="25">Isolated worker</text>
+      <text x="936" y="241">Exact Go or DuckDB</text>
+      <text x="936" y="271">NumPy · SciPy</text>
+      <text x="520" y="312" fill="#ffb990">Optional provider reads · off by default</text>
+    </g>
+    <g fill="#162f30">
+      <text x="520" y="123" font-size="26" font-weight="700">Go coordinator</text>
+      <text x="520" y="161">Rights · validation</text>
+      <text x="520" y="193">Queue · resource limits</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+{"initialBytes":98304,"ready":0.61889}
+{"studies":{"A":{"core":"f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424","elapsed":0.05666,"fit":0.0298},"B":{"core":"fe6089443e01ffce63b303c5243963fc0841abefec8610a9f8cbdf522c2bb6b4","elapsed":2.62601,"fit":2.0542},"C":{"core":"69acfb4676d13da9a0b7fa46a6429dd16ae2d1a21486f1f5781ca77fa154084a","elapsed":5.36562,"fit":4.35746}},"usage":{"attempts":3,"available":1051719613,"cache":0,"catalogue":135168,"detail":19855900,"diagnostics":0,"diskAvailable":2666459136,"drafts":0,"free":3203330048,"journal":0,"material":386930,"objects":21887043,"physical":0,"raw":1644213,"reserved":0,"saved":22022211,"scratch":0,"staging":0,"unreferenced":0,"versions":4,"warning":""}}
+{"boundaries":{"cells":1000000,"designRows":125000,"sourceWidth":128}}
+{"overload":{"ack":0.08039,"capacity":{"active":1,"queued":4,"slotsUsed":1},"duplicates":20,"stopped":0.096}}
+{"resources":{"catalog.sqlite":188416,"catalog.sqlite-journal":45056,"cgroupPeak":239403008,"cpuUs":18086144,"duration":21.68001,"meanCPU":0.8319,"meanMemory":88678368,"memory":238616576,"objects":47144960,"processes":2,"rss":231841792,"scratch":27099136,"staging":20545536}}
+{"recovered":{"revalidated":4},"replacement1":1.15013}
+{"verification":{"A":0.00156,"B":0.00165,"C":0.00125}}
+{"resources":{"catalog.sqlite":237568,"catalog.sqlite-journal":12288,"cgroupPeak":221143040,"cpuUs":15582202,"duration":16.21899,"meanCPU":0.95739,"meanMemory":115366321,"memory":220880896,"objects":126574592,"processes":2,"rss":186900480,"scratch":23441408,"staging":14974976}}
+{"backupBytes":126753626,"backupSeconds":0.67768,"replacement2":2.11063}
+{"updatedReadback":{"A":0.00135,"B":0.00123,"C":0.00113}}
+{"resources":{"catalog.sqlite":237568,"catalog.sqlite-journal":16384,"cgroupPeak":50012160,"cpuUs":606574,"duration":1.32401,"meanCPU":0.41758,"meanMemory":27631491,"memory":46473216,"objects":126574592,"processes":2,"rss":78069760,"scratch":4096,"staging":0}}
+{"replays":{"A":0.07161,"B":2.52427,"C":5.16397},"rollbackSeconds":2.65467,"usage":{"attempts":17,"available":927090817,"cache":0,"catalogue":278528,"detail":139674945,"diagnostics":0,"diskAvailable":2288128000,"drafts":0,"free":2824998912,"journal":0,"material":835214,"objects":146372479,"physical":0,"raw":5862320,"reserved":0,"saved":146651007,"scratch":0,"staging":0,"unreferenced":0,"versions":7,"warning":""}}
+{"resources":{"catalog.sqlite":278528,"catalog.sqlite-journal":57344,"cgroupPeak":160505856,"cpuUs":8215000,"duration":8.90456,"meanCPU":0.91632,"meanMemory":66159897,"memory":160501760,"objects":146436096,"processes":2,"rss":182644736,"scratch":23826432,"staging":0}}
+{"executions":4,"memoryMeasured":true,"status":"verified"}

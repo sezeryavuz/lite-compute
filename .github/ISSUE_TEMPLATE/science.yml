@@ -1,0 +1,50 @@
+name: Scientific discrepancy
+description: Report a numerical, eligibility, unit or replay difference using a synthetic example.
+title: "[science] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic observations only. Do not attach studies, exports, credentials, paths or logs.
+        For a security concern, keep details private and read SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Application revision, platform and method version
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Study question and design
+      description: Describe the unit of observation, pairing, direction, units, eligibility and missing-value rules.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Safe synthetic reproduction
+      description: Give a few invented rows, the selection, method options and replay steps. Exclude personal identifiers.
+    validations:
+      required: true
+  - type: textarea
+    id: expectation
+    attributes:
+      label: Independent expectation
+      description: Include a derivation or source, full precision, predetermined tolerance and expected counts.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed result and impact
+      description: State the first differing layer, quantity or warning and which conclusions might change.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Safety and rights
+      options:
+        - label: I may share these synthetic inputs under the stated terms and included no sensitive information.
+          required: true

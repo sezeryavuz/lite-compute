@@ -1,0 +1,136 @@
+{
+  "binaries": [
+    "ccaf16d5f64d5bc409ef09df8d00643a1981bcc7903c08ec644968d56d5fe7b5",
+    "3563dea8d645ee98ae04d58bc77ca8ee42a6e1b09a2db43ec69eaeda6bdbc3a3"
+  ],
+  "candidate": "6b939a1c30a74189d03590ba34ca4bcf08934467",
+  "cpuSeconds": 69.199686,
+  "free": 41710510080,
+  "layers": {
+    "A": [
+      "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689",
+      "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689"
+    ],
+    "B": [
+      "52d42a630728035abe77e2b30545fd7db86d8f32a3d6b5a77c18a7df14abc139",
+      "749ae11fd00fea9de4a6f9afd581917a0c1cbb649925409f75baabbc650d2f4d"
+    ],
+    "C": [
+      "c434e2843899d161a017ebacb1001816adbca207fe41bbc29b350ca517c4d397",
+      "08d982c8147408b1366b4c4a79f54ce51b5cc7ea43fcc12521960fd4a22f89b3"
+    ]
+  },
+  "migrated": false,
+  "peak": {
+    "rss": 337444864,
+    "scratch": 151068672,
+    "spill": 262144,
+    "staging": 134217728,
+    "total": 1233170432,
+    "worker": 303398912
+  },
+  "prior": "ba396c77571297cdbe33b1dfb0bee87b22c7e379",
+  "processHighWater": 304070656,
+  "restoredReplays": {
+    "A": {
+      "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+      "diagnostic": "0db5676667314bcf2f20d87952365d64e4802ff3496854c80781727323aded70",
+      "digest": "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689",
+      "environmentChanged": false,
+      "environments": [
+        "c8763bef2a653fc8d5702490da6b10a1268c6cca3551515d0462af33716182c5",
+        "c8763bef2a653fc8d5702490da6b10a1268c6cca3551515d0462af33716182c5"
+      ],
+      "fields": 27,
+      "localSeconds": 0.089418,
+      "transferSeconds": 0.1075
+    },
+    "B": {
+      "core": "87b890056aeb592fb286282884962e15ebecc1728b7916f1127bdb6a437c99c0",
+      "diagnostic": "e9d0f1f647be1aa132ab379ec908b8bbc71092bc9dba5f769627b01c5a4fc8bd",
+      "digest": "52d42a630728035abe77e2b30545fd7db86d8f32a3d6b5a77c18a7df14abc139",
+      "environmentChanged": false,
+      "environments": [
+        "c8763bef2a653fc8d5702490da6b10a1268c6cca3551515d0462af33716182c5",
+        "c8763bef2a653fc8d5702490da6b10a1268c6cca3551515d0462af33716182c5"
+      ],
+      "fields": 27,
+      "localSeconds": 2.462928,
+      "transferSeconds": 2.505384
+    },
+    "C": {
+      "core": "1abbb04965593b684177b138804bba21ceae638f977b54009c5d6313ddb86501",
+      "diagnostic": "194b92d9f1394786d80a5ea62a745912acf852d40cd73a2a4b133c7b8188fbec",
+      "digest": "c434e2843899d161a017ebacb1001816adbca207fe41bbc29b350ca517c4d397",
+      "environmentChanged": false,
+      "environments": [
+        "c8763bef2a653fc8d5702490da6b10a1268c6cca3551515d0462af33716182c5",
+        "c8763bef2a653fc8d5702490da6b10a1268c6cca3551515d0462af33716182c5"
+      ],
+      "fields": 27,
+      "localSeconds": 3.968986,
+      "transferSeconds": 4.534968
+    }
+  },
+  "saved": 1097960216,
+  "seconds": {
+    "backup": 3.34752,
+    "backupAndChecks": 4.750999,
+    "independentRead": 0.585816,
+    "migration": 0.767412,
+    "prepare": 36.911898,
+    "rollbackToReady": 6.078439,
+    "updateAndRollback": 40.393478,
+    "updateToReady": 7.098203,
+    "verify": 0.807997
+  },
+  "snapshotBytes": 1097785344,
+  "sourceBytes": 1073741824,
+  "updatedReplays": {
+    "A": {
+      "changedImplementations": [],
+      "differences": [
+        "environment"
+      ],
+      "first": "environment",
+      "repeat": "exact match",
+      "retained": 27,
+      "seconds": 0.1772
+    },
+    "B": {
+      "changedImplementations": [
+        "method",
+        "parser",
+        "transform"
+      ],
+      "differences": [
+        "parser",
+        "transform",
+        "method",
+        "environment"
+      ],
+      "first": "parser",
+      "repeat": "exact match",
+      "retained": 24,
+      "seconds": 5.03373
+    },
+    "C": {
+      "changedImplementations": [
+        "method",
+        "parser"
+      ],
+      "differences": [
+        "parser",
+        "method",
+        "environment"
+      ],
+      "first": "parser",
+      "repeat": "exact match",
+      "retained": 25,
+      "seconds": 8.05204
+    }
+  },
+  "verifiedBytes": 1097714456,
+  "versionChecks": 11,
+  "withdrawalPreserved": true
+}

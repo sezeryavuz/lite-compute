@@ -1,0 +1,50 @@
+{
+  "rows": {
+    "rows": 8193,
+    "ends": [
+      8192,
+      8193
+    ],
+    "bytes": [
+      40960,
+      5
+    ],
+    "hash": "25e35f47fae28ce96487ae3302d763d15234fe72e77efaba453b98805e7d020f"
+  },
+  "bytes": {
+    "rows": 9,
+    "ends": [
+      8,
+      9
+    ],
+    "bytes": [
+      8388608,
+      5
+    ],
+    "hash": "9ce954d15c3eba36fe8ebe4c0661cd4bb46cdd69e9b015806d3eef5704193193"
+  },
+  "utf8": {
+    "rows": 4097,
+    "ends": [
+      4096,
+      4097
+    ],
+    "bytes": [
+      8388608,
+      5
+    ],
+    "hash": "fd33c5fd5cc0872ce915eee65d50fe9b752561c28a905d6a735879439c24c040"
+  },
+  "one-over": {
+    "rows": 4097,
+    "ends": [
+      4095,
+      4097
+    ],
+    "bytes": [
+      8386560,
+      2054
+    ],
+    "hash": "b3eeb32d8df5f4c4e9819d26449fe41f77ce7538da7d451eb455bc9d862b7f22"
+  }
+}

@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Source checkout launcher. Never download or build anything during a run.
+set -eu
+case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) target=darwin-arm64 ;;
+    Linux-x86_64) target=linux-amd64 ;;
+    Linux-aarch64|Linux-arm64) target=linux-arm64 ;;
+    *) echo 'No matching build target.' >&2; exit 1 ;;
+esac
+base=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd)
+binary="$base/build/$target/litecompute"
+if ! test -x "$binary"; then
+    echo 'Build from the project directory with python3 -B packaging/install.py' >&2
+    exit 1
+fi
+exec "$binary" "$@"

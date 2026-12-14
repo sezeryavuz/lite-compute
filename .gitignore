@@ -1,0 +1,9 @@
+/.codex/
+/.local/
+/build/
+/dist/
+/offline/*.tar
+/data/
+*.pyc
+__pycache__/
+.DS_Store

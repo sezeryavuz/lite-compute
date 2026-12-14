@@ -1,0 +1,1 @@
+{"method":"ols1@1.0.0","x":"c1","y":"c2","where":[{"column":"c1","op":"between","bounds":["0","5"],"unit":"s"}],"missing":"complete_pairs"}
