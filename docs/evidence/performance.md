@@ -1249,3 +1249,46 @@ and substituting only the new build and executable hashes gave the
 predicted environment SHA-256 `a2a6bd9e757629f0c0683c8dc4632dc7a001af0135fa1ef3540926d28afabc79`.
 The [offline checker](../../tests/maintenance/evidence.py) compares
 both identities and refuses 21 altered continuity records.
+
+## Ten million records with active maintenance checks
+
+At `a14a4dd`, [three independent launches](spill-large-mac-a14a4dd.jsonl)
+processed 10,000,000 rows and 40 numeric columns. Each source occupied
+5,200,000,150 bytes. The service used the large profile on the 16 GiB
+M1 Pro with other builds and tests in progress. Initial free space
+ranged from 49,996,709,888 to 50,520,502,272 bytes. Executable SHA-256
+`cb74a3d238ca39f720497a5e77bf2b626dd1c8b3963f6148c4341da6d5036b44`.
+The worker sandbox denied outbound connections. These native launches
+had no cgroup limit or host-wide egress block.
+
+All stages met the 540 s target. The dense model stopped before allocation
+with `DESIGN_LIMIT`. The filter kept 100,000 records. All 100 group sums
+and the external sort agreed with the independent checksums, and all
+three scratch checks passed. The following times are in seconds.
+
+| Trial | Upload | Validate | Design refusal | Filter | Group | Sort | CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10.406 | 207.300 | 0.619 | 55.200 | 11.760 | 160.053 | 419.676 |
+| 2 | 9.830 | 212.331 | 0.658 | 57.619 | 12.242 | 164.049 | 425.519 |
+| 3 | 11.560 | 205.990 | 0.638 | 55.690 | 12.015 | 163.777 | 423.082 |
+
+Memory and allocated storage are in bytes. The service RSS includes
+workers and scratch includes spill. Peak samples need not coincide.
+The generated source file outside the library is extra.
+
+| Trial | Service RSS | Worker RSS | Scratch | Spill | Staging | Library peak | Steady |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1,129,414,656 | 1,100,922,880 | 3,893,633,024 | 1,049,133,056 | 5,203,361,792 | 9,461,743,616 | 5,634,961,408 |
+| 2 | 1,154,449,408 | 1,127,251,968 | 3,893,899,264 | 1,073,414,144 | 5,184,184,320 | 9,459,175,424 | 5,632,561,152 |
+| 3 | 1,174,454,272 | 1,146,994,688 | 3,893,370,880 | 1,065,451,520 | 5,209,341,952 | 9,468,313,600 | 5,640,941,568 |
+
+Recompute the frozen digests and the three-trial report separately.
+Use the [capture procedure](#capture-a-new-spill-series) for a new run.
+The four-core x86-64 workstation with an 8 GiB service cap still needs
+its own measurements.
+
+```sh
+python3 -B tests/science/spill_bytes.py --large | cmp - testdata/spill-bytes-large.json
+python3 -B tests/science/spill_reference.py --large | cmp - testdata/spill-large.json
+python3 -B tests/performance/report.py docs/evidence/spill-large-mac-a14a4dd.jsonl
+```

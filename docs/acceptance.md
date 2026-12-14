@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Reader change in the earlier filter harness | 2223e1e | failed | The earlier upgrade assertion expected the corrected run on an old table to match on the first replay. The reader changed at 5eea65c. The check needed to distinguish the stored table from the reconstructed input. |
+| Correction on an earlier CSV version | d040d34 | passed | [Upgrade test](methods/population.md#reproduce-the-discrepancy) with ba396c7 and 2223e1e on macOS. 26 result hashes identical. The parser was the first difference. The environment was the only other difference. Exact reconstructed replay before and after restart. All eight selected browser suites at 2223e1e passed. |
+| Three 10-million-row trials with repeated builds | a14a4dd | passed | [Measurements](evidence/performance.md#ten-million-records-with-active-maintenance-checks) on a 16 GiB M1 Pro. All four output digests, 100 sums, design rejection and cleanup. Maximum 1,174,454,272 bytes including workers. 42 reported cells checked. No cgroup. |
 | Replacement staging earlier checks | 0998ada | passed | An isolated macOS build completed 109 contract suites including the test that opened record 120,000. This run predates the additional controls destination tests and does not clear that defect. |
 | GitHub branch and two draft events at ba396c7 | ba396c7 | passed | [All 18 jobs](evidence/rebuild.md#linux-installations-at-ba396c7) including three aggregates on Linux amd64. Verified branch head, matching test tree on both draft runs and six image inventories. |
 | Diagnostic evidence with separate reader identity | 7c763b2 | passed | [Six paired reports](evidence/exchange.md#linux-reports-at-ba396c7) on two revisions. Earlier and updated checks reject 23 and 24 changes, respectively. The forced Haswell comparison still differs from automatic SkylakeX. |
