@@ -359,9 +359,20 @@ removals, repeated keys, incompatible units and matching text prefixes.
 ## Compare two variance choices
 
 From a saved run, choose **Change choices**. If the design justifies
-a second method, keep the variables, reference levels, population and
-all other decisions fixed. Review and confirm the new recipe. In
-**Compare runs**, choose the first result as the reference.
+a second method, use the **Review** button under the design choices.
+On the first switch, the form copies the variables, reference levels,
+filters, missing-value policy, sampling details and family. It clears
+the independence and numeric conversion confirmations. Check them
+again. Pooled variance needs its own justification. Mark an unplanned
+comparison as exploratory.
+
+**Return to** restores that method's separate draft, including its
+edits. Review the choices side by side before drawing a conclusion.
+If you edited the JSON, **Return to form** discards those text edits
+before switching. The [keyboard test](../tests/contract/variance_controls_browser.py)
+checks both directions and verifies that previewing does not fit a model.
+Confirm the new recipe and run it. In **Compare runs**, choose the
+first result as the reference.
 
 * For ordinary least squares and HC3 the same design can give exactly
   the same coefficients with different standard errors. Open **Both

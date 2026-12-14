@@ -350,7 +350,7 @@ function thresholdNotice(r,cols,recorded=false){
   return '<p class="notice"'+(recorded?' role="alert"':'')+'><b>Review filter precision.</b> '+text+'</p>'+
     (rows.length?responsiveTable("Rounded thresholds",["Column and comparison","Entered","Binary64 limit"],rows):"");
 }
-function analysisChoices(m,v,r,invalidate){
+function analysisChoices(m,v,r,invalidate,alternate){
   const root=$("#choices"),json=$("#recipe"),missing=$("#missing");
   const cols=v.table.schema.columns;
   const exact=m.category==="C0";
@@ -367,7 +367,9 @@ function analysisChoices(m,v,r,invalidate){
     const family=["holm","bh"].includes(m.id.split("@")[0]);
     root.innerHTML='<h3>Measurements</h3>'+variableControls(ui,r,m,cols)+
       (family?"":selectionControls(ui,r,cols,exact,v.table.sample||[])+'<div id="filterLimits" aria-live="polite">'+thresholdNotice(r,cols)+'</div>')+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
-      (m.design!=="descriptive"||r.inference?check("designReview","I reviewed the design and assumptions for this analysis."):"");
+      (m.design!=="descriptive"||r.inference?check("designReview","I reviewed the design and assumptions for this analysis."):"")+
+      (alternate?'<div class="actions">'+button("switchVariance",alternate.label)+'</div>':"");
+    if(alternate)bind("#switchVariance",alternate.show);
   }
   function load(){
     const [key,title]=allowedMissing(m);

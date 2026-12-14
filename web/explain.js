@@ -226,9 +226,8 @@ function varianceEvidence(diff){
   const allowed=["method","recipe","uncertainty","summary","core","estimates","warnings"];
   if(!differences.includes("method")||!differences.includes("recipe")||
       differences.some(x=>!allowed.includes(x))||recipes.some((r,i)=>r.method!==methods[i]))return "";
-  const model=methods.includes("linear@1.0.4")&&methods.includes("hc3@1.0.4");
-  const groups=methods.includes("welch@1.0.2")&&methods.includes("student@1.0.2");
-  if(!model&&!groups)return "";
+  if(variancePairs.get(methods[0])!==methods[1])return "";
+  const groups=methods.includes("welch@1.0.2");
   const settings=recipes.map(r=>{
     const copy={...r};
     delete copy.method;

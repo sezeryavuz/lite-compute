@@ -91,6 +91,8 @@ Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep
 
 ![The x coefficient is 2 mV. Its 95% interval spans approximately 1.99434 to 2.00566 mV. All 120,000 observations are present, selected and used](docs/assets/factorial.png)
 
+To check a different variance assumption, choose **Change choices** followed by **Review Linear regression with HC3**. Check the predictors, independence and numeric conversion again, then [compare the intervals](docs/api.md#compare-two-variance-choices). Mark the analysis exploratory if you chose it after seeing the results.
+
 ## Reproduce or share
 
 **Replay here** checks the original bytes, rebuilds derived inputs and recomputes without a result cache. For another library, review the recipient, the contributing sources and their current permissions before exporting.

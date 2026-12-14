@@ -73,6 +73,21 @@ function template(m,v) {
   if(needsFloat(m))r.floatReview=false;
   return r;
 }
+const variancePairs = new Map([
+  ["linear@1.0.4","hc3@1.0.4"],["hc3@1.0.4","linear@1.0.4"],
+  ["student@1.0.2","welch@1.0.2"],["welch@1.0.2","student@1.0.2"]
+]);
+function varianceDraft(previous,method){
+  if(variancePairs.get(previous?.method)!==method.id)return null;
+  // Copy the form, never unconfirmed edits in the manual JSON field.
+  const draft=structuredClone(previous);
+  draft.method=method.id;
+  draft.floatReview=false;
+  if(draft.design)draft.design.independent=false;
+  if(method.required.includes("commonVariance"))draft.commonVariance=false;
+  else delete draft.commonVariance;
+  return draft;
+}
 async function methodPicker(d,v,recipe,invalidate){
   const el=$("#picker");
   const {items}=await get("/methods?limit=200&version="+v.id);
@@ -95,6 +110,13 @@ async function methodPicker(d,v,recipe,invalidate){
     for(const box of [$("#missing").parentElement,$("#advanced"),$("#preview")])box.hidden=!m?.available;
     $("#manual").hidden=true;
     if(!m?.available)return;
+    if(!drafts.has(id)&&!$("#choices").hidden){
+      const draft=varianceDraft(drafts.get(current),m);
+      if(draft){
+        drafts.set(id,draft);
+        $("#assumptions").insertAdjacentHTML("beforeend",'<p class="notice">Review the same measurements and filters with a different variance assumption. Confirm the sampling design and conversion again. Mark the comparison exploratory if you chose it after seeing the data.</p>');
+      }
+    }
     if(!drafts.has(id)){
       const r=template(m,v);
       const old=drafts.get(current);
@@ -108,7 +130,16 @@ async function methodPicker(d,v,recipe,invalidate){
       drafts.set(id,r);
     }
     current=id;
-    analysisChoices(m,v,drafts.get(id),invalidate);
+    const other=matching.find(x=>x.id===variancePairs.get(id)&&x.available);
+    const alternate=other&&{
+      label:(drafts.has(other.id)?"Return to ":"Review ")+other.name,
+      show:()=>{
+        $("#methodSearch").value="";
+        filter(other.id);
+        selectMethod.focus();
+      }
+    };
+    analysisChoices(m,v,drafts.get(id),invalidate,alternate);
   }
   function filter(id){
     const query=$("#methodSearch").value.trim().toLowerCase();
