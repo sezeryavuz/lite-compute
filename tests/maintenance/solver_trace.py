@@ -136,7 +136,7 @@ def run(target=""):
     env = {key: "1" for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")}
     env["OPENBLAS_VERBOSE"] = "2"
     if target:
-        assert target == "Haswell"
+        assert target in {"Haswell", "SkylakeX"}
         env["OPENBLAS_CORETYPE"] = target.upper()
     proc = subprocess.run(
         [sys.executable, "-IB", Path(__file__).resolve(), "--trial"],
@@ -164,19 +164,47 @@ def run(target=""):
     return labels
 
 
+def alternatives(labels, flags):
+    # Every logical CPU accessible in this Linux test must advertise the
+    # complete feature set, even if the current process was moved to another
+    # processor. Unknown labels and missing feature lists get no override.
+    if not labels or not set(labels) <= {"Cooperlake", "SkylakeX", "SapphireRapids", "Zen", "Haswell"}:
+        return []
+    basic = {"avx", "avx2", "fma", "bmi1", "bmi2", "xsave"}
+    wide = {"avx512f", "avx512bw", "avx512dq", "avx512vl", "avx512cd"}
+    if not flags or not all(basic <= f for f in flags):
+        return []
+    result = [] if set(labels) == {"Haswell"} else ["Haswell"]
+    if set(labels) != {"SkylakeX"} and all(wide <= f for f in flags):
+        result.append("SkylakeX")
+    return result
+
+
 def check():
     sample = "Core: neoversen1\nCore: SkylakeX\nCore: Unknown\nextra\nCore: not a target\n"
     assert reported_targets(sample) == ["NeoverseN1", "SkylakeX", "unclassified"]
+    wide = set("avx avx2 fma bmi1 bmi2 xsave avx512f avx512bw avx512dq avx512vl avx512cd".split())
+    assert alternatives([], [wide]) == alternatives(["Zen"], []) == []
+    assert alternatives(["unclassified"], [wide]) == []
+    assert alternatives(["SkylakeX"], [wide]) == ["Haswell"]
+    assert alternatives(["Haswell"], [wide]) == ["SkylakeX"]
+    assert alternatives(["Cooperlake"], [wide]) == ["Haswell", "SkylakeX"]
+    for flag in wide:
+        partial = [wide, wide - {flag}]
+        assert "SkylakeX" not in alternatives(["Haswell"], partial)
+        assert bool(alternatives(["SkylakeX"], partial)) == flag.startswith("avx512")
     labels = run()
     if sys.platform != "linux" or os.uname().machine != "x86_64":
         return
-    # Only try the documented Haswell target on capable Linux x86-64 CPUs.
-    # No flags or host identities are printed. A request need not be honored.
-    if labels and all(x in {"Cooperlake", "SkylakeX", "SapphireRapids", "Zen"} for x in labels):
+    # No CPU flags or host identities are printed. A request need not be honored.
+    flags = []
+    try:
         with Path("/proc/cpuinfo").open() as stream:
-            flags = [set(line.split(":", 1)[1].split()) for line in stream if line.startswith("flags")]
-        if flags and all({"avx2", "fma", "bmi1", "bmi2"} <= f for f in flags):
-            run("Haswell")
+            flags = [set(line.partition(":")[2].split()) for line in stream if line.startswith("flags")]
+    except OSError:
+        pass
+    for target in alternatives(labels, flags):
+        run(target)
 
 
 if __name__ == "__main__":
