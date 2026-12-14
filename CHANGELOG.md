@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Review [very small degrees of freedom and translated normal cutoffs](docs/methods/precision.md) from distribution 1.0.4 or earlier. Adjacent probabilities can give cutoffs with different signs. Version 1.0.5 checks the remaining precision after scaling.
+* Reject unreviewed workers, linked files, altered notices and changed dependency locks during offline assembly. A conflicting repeat preserves the first candidate. Check [local runtime storage](docs/operations/local.md#choose-the-boundary) before startup.
+* Synchronize each complete 32 MiB window during large Linux uploads and preserve the final integrity and durability checks.
 * Recheck [extreme F, chi-square and normal values](docs/methods/distributions.md#extreme-f-chi-square-and-normal-values) from distribution 1.0.3 or earlier. Keep each original receipt and use the explicit review action for a new calculation.
 * Respect overlapping provider limits and retry delays, including a pause received after a backup. Import the latest control record during recovery to preserve those restrictions.
 

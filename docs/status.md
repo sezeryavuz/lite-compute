@@ -22,7 +22,7 @@ history to verify the revision references and count outcomes.
 | Correction explanations | edd4a21 | passed | `owner_browser`, `result_browser` and `differences`. Exact fractions, small shifts in floating-point estimates, stable estimates and edits outside the selection. |
 | Visible precision | 0e7b95f | passed | `digits_browser` and `result_browser` at 320 px on macOS. Adjacent probabilities, intervals, skew and near-perfect associations. Renderer checks from b297cc9. |
 | Historical calculations | d4360f4 | passed | Seven numerical two-build checks, library upgrade and historical browser review on macOS. Pearson 1.0.4 has a separate comparison. |
-| Calculator history | 0e7b95f | passed | `scaled_upgrade`, `continuous_upgrade`, `quantile_upgrade` and `retired_browser` on macOS with b297cc9 scripts. Four earlier versions, saved exports, manual review and keyboard navigation. |
+| Calculator history | 403d624 | passed | Five historical browser and REST comparisons with 75c6f78, 4cfe54a, 08612c0, 184f487 and ea834f9. Explicit keyboard review of previous calculations and preserved exports. |
 | Walkthrough images | 42f3144 | passed | `artwork.py` verified seven [captures](assets/README.md), four responsive variants and invalid files. New Assay and Factorial results and selection limits. |
 | Reader interpretations | 960241c | passed | `formats`, `interpretation`, `text_bounds`, `parquet_pages` and `partitions`. Five general readers. |
 | Binary input limits | 322808c | passed | `binary_edges` on macOS and Linux arm64. 2,055 values per text format and nine invalid cases, including rounding collisions. |
@@ -51,6 +51,7 @@ history to verify the revision references and count outcomes.
 | Mathematical quantities | 960241c | passed | `quantities`, `math_checks` and `translation`. Units, domain checks, norm and dot product. |
 | Distribution operations | 0e7b95f | passed | `math_checks`, `tails`, `inversion`, `quantiles` on macOS. Six families and four operations, including boundaries. Separate scale checks below. |
 | Extreme F, chi-square and normal values | 0e7b95f | passed | [463 scaled comparisons](methods/distributions.md#extreme-f-chi-square-and-normal-values), seven rational F cutoffs and two required refusals. Two offline Linux R runs and independent decimal checks. |
+| Translated normal cutoffs | 403d624 | passed | [Adjacency and sign](methods/precision.md#three-adjacent-probabilities). 45 values, three medians, 34 injected faults and two range failures. |
 | Student tails and cutoffs | d4360f4 | passed | `tiny_t`, `wide_t`, `inversion` and `student_fault.py`. [Closed-form and decimal checks](methods/distributions.md#extreme-student-cutoffs) and direct R discrepancies retained. |
 | Integer cutoffs and probabilities | 322808c | passed | [Discrete jumps and R grids](methods/distributions.md#integer-cutoffs). 1,754 targets, 1,302 direct sums, vector limits, tails and two archived studies. |
 | Design refusals | 960241c | passed | `design_rules`, `thresholds` and `populations`. Unsupported dependence, rank loss and missingness. |

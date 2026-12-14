@@ -7,9 +7,7 @@
 
 **LiteCompute** keeps local dataset versions and shows which measurements, decisions and methods produced a result you can replay offline.
 
-**Development build for a single owner.** Use the [current checks and platform limits](docs/status.md) before installing. The build targets Apple silicon and Linux arm64 or amd64. The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns, with lower analysis limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion. Independent scientific, security and distribution reviews remain open.
-
-**Returning to an earlier result?** Check the [retired methods](docs/methods/compatibility.md#comparison-notes). [Review means, covariance, correlations and ANOVA](docs/methods/centering.md) if values nearly cancel, vary widely in scale or lie close to a line. Fisher 1.0.0 could omit one tail of a very small two-sided probability. [Review the example](docs/methods/small-probabilities.md) and check [log probabilities in earlier regression, Pearson and ANOVA results](docs/methods/log-tests.md) before reuse. For the distribution calculator, recheck [extreme F, chi-square or normal values](docs/methods/distributions.md#extreme-f-chi-square-and-normal-values) through 1.0.3, [extreme Student results](docs/methods/distributions.md#extreme-student-cutoffs) through 1.0.2 and [binomial or Poisson cutoffs](docs/methods/distributions.md#integer-cutoffs) through 1.0.1.
+**Single-owner development build.** Run the examples locally on Apple silicon or Linux arm64 or amd64. Check the [tested platforms and open reviews](docs/status.md) before installing. Independent scientific, security and distribution reviews remain open. If you have an earlier result, [check for calculation changes](#review-an-earlier-result).
 
 ## Run your first study
 
@@ -87,11 +85,27 @@ Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dar
 
 One Go coordinator serves the embedded UI and [`/api/v1`](docs/api.md), validates grants, manages the private catalogue and bounds work. It starts isolated workers for parsing and computation. If the isolation check fails, the job stops. Research inputs cannot supply executable code, SQL or a network destination.
 
+The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns. Each analysis has its own lower limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion.
+
 * Import CSV, TSV, flat JSON, JSONL and flat Parquet. Review source rights, stable IDs, [types, missing tokens and units](docs/methods/interpretation.md). [Resume an unfinished check](docs/api.md#resume-or-cancel-an-import) in the library.
 * Prepare a derived table with typed expressions, grouping, joins or reshaping. Use [Explore records and sources](docs/api.md#trace-observations) to follow a transformed value through both tables in a join.
 * Search the [method catalogue](internal/api/methods.go) for summaries, association, group tests, linear models, family adjustments and distribution calculations. Check [withdrawn versions](docs/methods/compatibility.md#comparison-notes) before reusing older calculations. [Choose the sampling unit](docs/methods/design.md) before using a test with repeated, clustered or weighted observations. **Tukey/Kramer and Games–Howell are unavailable** during [numerical review](docs/methods/discrepancies.md).
 * [Provider settings](docs/operations/providers.md) open offline. Optional public discovery requires separate configuration and confirmation. The numerical runtimes are pinned build inputs. The reference suite and maintainer tools are separate downloads.
 * Review the [scientific checks](docs/methods/verification.md), [measured performance](docs/evidence/performance.md), [disconnected container rehearsal](docs/evidence/disconnected.md), [hosting requirements and costs](docs/operations/hosting.md), [operator recovery procedure](docs/maintenance/release.md) and [standalone receipt client](examples/receipt_client.py). Simulation does not certify hosted operation.
+
+## Review an earlier result
+
+Keep the earlier export. Open the saved run and review the suggested method version before starting a new calculation. The [compatibility notes](docs/methods/compatibility.md#comparison-notes) list the affected versions.
+
+| If the study used… | Check before reuse |
+| --- | --- |
+| Means, covariance, correlations or ANOVA | [Cancellation, large changes of scale and nearly straight lines](docs/methods/centering.md) |
+| Fisher 1.0.0 or rank tests | [Very small probabilities and missing tails](docs/methods/small-probabilities.md) |
+| Regression, Pearson or ANOVA | [Logarithms of very small test probabilities](docs/methods/log-tests.md) |
+| Distribution through 1.0.4 | [Very small degrees of freedom and the sign of normal cutoffs](docs/methods/precision.md) |
+| Distribution through 1.0.3 | [Extreme F, chi-square and normal inputs](docs/methods/distributions.md#extreme-f-chi-square-and-normal-values) |
+| Distribution through 1.0.2 | [Extreme Student t results](docs/methods/distributions.md#extreme-student-cutoffs) |
+| Distribution through 1.0.1 | [Binomial and Poisson cutoffs](docs/methods/distributions.md#integer-cutoffs) |
 
 ## Stewardship
 

@@ -30,7 +30,9 @@ are about −3823.74 and −869.53. Chi-square and F values in the same
 check had no usable log result. Treat extreme tails from
 `distribution@1.0.0` as unreliable. That contract is withdrawn.
 Keep the original receipt and run a new, explicitly selected calculation
-with `distribution@1.0.4`. All four earlier versions are retired.
+with `distribution@1.0.5`. All five earlier versions are retired.
+See the [precision examples](precision.md) for previously unavailable F
+and chi-square outputs and possible sign changes in normal cutoffs.
 
 Since version 1.0.1 the calculation calls the survival function directly. It records
 natural logarithms for tiny positive values and withholds normal-scale
@@ -52,7 +54,7 @@ at genuine boundaries and refusal of the old contract.
 
 **Recheck very small F and chi-square values and very large normal
 measurements or parameters calculated with version 1.0.3 or earlier.**
-Open the archived result, select **Review distribution@1.0.4**, check
+Open the archived result, select **Review distribution@1.0.5**, check
 the operation, parameters and units, then choose to run a new analysis.
 The original receipt, data and export stay available. The old calculation
 cannot run as the new one.
@@ -142,7 +144,7 @@ binary64 input. Select **Quantile**. The values here are rounded for reading.
 
 The matching numbers in the middle column are a numerical error. Other
 studies may show an unavailable tail or refuse a finite cutoff. Keep
-the earlier receipt and select **Review distribution@1.0.4**. Compare
+the earlier receipt and select **Review distribution@1.0.5**. Compare
 the probability column, degrees of freedom and method before running again.
 An older version cannot be selected for a new calculation or replayed
 as the current one.

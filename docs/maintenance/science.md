@@ -49,6 +49,8 @@ python3 -IB tests/science/continuous.py
 python3 -IB tests/science/scaled_limits.py
 python3 tests/contract/scaled_inputs.py "$exe"
 python3 tests/contract/tiny_f.py "$exe"
+python3 tests/contract/small_shapes.py "$exe"
+python3 tests/contract/normal_offsets.py "$exe"
 python3 tests/contract/inversion.py "$exe"
 python3 tests/contract/tiny_t.py "$exe"
 python3 tests/contract/wide_t.py "$exe"

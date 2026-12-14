@@ -1,0 +1,124 @@
+# When the sign of a cutoff can change
+
+If you used `distribution@1.0.4` or earlier, keep the saved result and
+export. Review a new calculation when the location and scaled normal score
+nearly cancel, or when F or chi-square degrees of freedom are very small.
+
+1. Open the saved run and select **Review distribution@1.0.5**.
+2. Check the source unit, operation, parameters and stored probabilities.
+   Confirm the binary64 conversion only if those are the intended inputs.
+3. Preview, run and compare the two receipts. Verify the new calculation
+   from its own export. A retired calculation cannot silently run under
+   the new definition.
+
+## Three adjacent probabilities
+
+Take a normal distribution with scale 2⁹⁰⁰ m and location 37 times the
+scale. The standardized score is nearly −37. Rounding this score first
+can turn three distinct outcomes into one, even with a fused multiply
+and add. For the first input the earlier macOS calculation returned
+about **+6.006 × 10²⁵⁶ m**. The corrected sign is negative.
+
+| Stored lower-tail probability | Corrected cutoff (m) |
+| ---: | ---: |
+| 5.7255712225245764e−300 | −1.5187104103166822e253 |
+| 5.725571222524577e−300 | 1.125240785621031e253 |
+| 5.725571222524578e−300 | 3.769191981558744e253 |
+
+This example deliberately magnifies a difference in the last place.
+Precision of the calculation cannot recover a probability that was
+rounded during data collection. Inspect the original measurements.
+
+[The worker](../../workers/normal_cutoff.py) checks the sign and
+forward probability of the standard score. Close to the median it
+compares the signed area directly. If the translated value vanishes
+or its magnitude is below 1/1024 of the location magnitude, the worker
+refines the score before applying the location and scale. The exact
+median is the location. Refinement uses 86 decimal digits and a
+[positive series](https://dlmf.nist.gov/7.6.E2) through magnitude 10.
+Beyond 10 it brackets the
+[continued fraction](https://dlmf.nist.gov/7.9.E1) for the ratio of the
+smaller normal tail to the density. It accepts a correction below 1e−46
+within four evaluations and checks the precision left after translation
+and binary rounding. A failed check stops that calculation.
+
+The [independent values](../../tests/science/normal_offsets.py) use
+Machin's formula for π, [alternating integration](https://dlmf.nist.gov/7.6.E1)
+or [integration by parts](https://dlmf.nist.gov/7.12.E1), then bisection
+of the local probability difference. They bracket each displacement
+until both limits round to the same binary64 value. The independent
+code does not load the numerical runtime. At `75c6f78`, 42 of 45 scaled
+cutoffs disagreed on macOS. At `403d624` all 45 and three median checks
+passed. The [two-build test](../../tests/contract/offset_upgrade.py)
+also verified the old export, three new values, a fresh replay and
+keyboard review at a width of 320 pixels.
+
+## Small degrees of freedom
+
+For F with degrees of freedom 2a and 2b, transform x to z = ax/(ax+b).
+The regularized incomplete beta integral gives the CDF. When x is
+extreme and z is interior, evaluate the appropriate beta tail directly
+on the smaller argument. For tiny z use logarithms to keep its value.
+If a is small, subtracting the logs of a and its reciprocal in the
+normalizing factor can erase the tail. A similar issue affects the
+chi-square integral with a equal to half the degrees of freedom.
+
+The [scaled calculation](../../workers/scaled.py) uses the gamma recurrence
+and a [log gamma series](https://dlmf.nist.gov/5.7.E3) through fourth
+order for a ≤ 2⁻¹⁰. It uses
+[polygamma differences](https://dlmf.nist.gov/5.15) for log(a B(a,b)).
+The bound on the next term divided by a is below 2e−13. A very small
+cutoff must recover its log probability. With tiny shape it must also
+match the predicted log cutoff to within 1e−10. A CDF alone can round
+to one for quite different positive cutoffs.
+
+### Independent comparisons
+
+* [Decimal integrals](../../tests/science/shape_limits.py) with two
+  different recurrence lengths give 335 reference probabilities.
+  Reversing F and taking the reciprocal of the input gives 615 checks.
+  For b = 1 the CDF is zᵃ. For b = 2 it is zᵃ(1+a−az). These identities
+  also check 84 interior beta arguments independently.
+* [Bisection of the integrals](../../tests/science/shape_inverses.py)
+  gives 60 positive cutoffs. A fixed 80 steps left an ambiguous bracket
+  during reference preparation. No comparison used that attempt.
+  The committed reference requires both limits to round identically
+  and a second recurrence to straddle the probability. Both generations
+  of that table gave SHA-256
+  `32ab004180ebd9e3772d43159395fbe664f2af2adce27713627546da921c36f9`.
+* The [R 4.6.2 script](../../tests/science/small_shapes.R) produced the same
+  [table](../../tests/science/small_shapes.tsv) twice on Linux arm64.
+  Direct `pf` and `pchisq` calls missed 35 comparisons, all for F
+  at x = 2⁻¹⁰²³ or the reciprocal. R issued five underflow warnings.
+  For example, with 2 and 2⁻²⁴ degrees of freedom at x = 2¹⁰²³,
+  `pf` gave 1. The closed form gives 0.000021648716395710823.
+  The script separately integrates the change of the log gamma
+  function via its derivative. That check agrees with the decimal
+  reference at every affected point. The direct-call diagnostic
+  remains a failure. Do not use those 35 calls as reference values.
+* At `75c6f78`, 380 probability comparisons and 36 inverse comparisons
+  were unavailable because a batch was refused. Eight more probabilities
+  and nine cutoffs missed the stricter relative comparison. All 84
+  interior cases were unavailable. The absolute plus relative tolerance
+  is 1e−12 + 1e−10 times the absolute target. These cases also require
+  relative error below 1e−10 and a log difference no greater than
+  1e−6 for small probabilities.
+
+## Reproduce
+
+Use [maintainer setup](../maintenance/implementation.md) and an isolated
+copy of the earlier executable for `previous`. The R command uses the
+separately pinned local image. The last diagnostic deliberately returns
+a nonzero status on a direct R disagreement.
+
+```sh
+python3 -IB tests/science/normal_offsets.py | cmp - tests/science/normal_offsets.json
+python3 -IB tests/science/shape_limits.py | cmp - tests/science/shape_limits.json
+python3 -IB tests/science/shape_inverses.py | cmp - tests/science/shape_inverses.json
+sh tests/science/reference.sh shapes | cmp - tests/science/small_shapes.tsv
+python3 -IB tests/science/check_shapes.py
+python3 tests/contract/small_shapes.py "$exe"
+python3 tests/contract/normal_offsets.py "$exe"
+python3 tests/contract/offset_upgrade.py "$previous" "$exe"
+python3 -IB tests/science/check_shapes.py --diagnose
+```

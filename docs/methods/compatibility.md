@@ -53,6 +53,10 @@ load implementation code from an export.
 * [Rank and Fisher 1.0.1](small-probabilities.md) preserve small log
   probabilities and compare exact integer weights for Fisher. The 1.0.0
   contracts are retired. Recheck old small probabilities before reuse.
+* [Distribution 1.0.5](precision.md) resolves some previously unavailable
+  small-shape probabilities and cutoffs. Near cancellation a translated
+  normal quantile can change sign. Keep earlier versions through 1.0.4
+  and compare the input probabilities and scale before recalculating.
 * [Distribution 1.0.4](distributions.md#extreme-f-chi-square-and-normal-values)
   checks extreme F and chi-square cutoffs, tails and densities. A normal
   calculation can now retain a finite result when an intermediate quantity
