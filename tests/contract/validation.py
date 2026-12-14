@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Poll, retry, supersede, cancel and recover validation through the supported API."""
 
+import json
+import signal
+import sqlite3
 import tempfile
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
 from client import Client, service
@@ -125,7 +129,49 @@ def simple(c, d):
     assert v2["parent"] == v["id"] and c.get(path)["items"] == []
 
 
-def occupied(c, d):
+def parsing(c, root, heavy):
+    """Wait for actual numeric rows, not just admission of the validation."""
+    spec = dict(format="csv", columns=[col("x", "int64", unit="1")])
+    task, _ = submit(c, heavy, spec)
+    wait_for(c, task, "running", False)
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        for path in (root / "scratch").glob("lc-*/normalized.tsv"):
+            try:
+                if path.stat().st_size:
+                    return task, spec
+            except FileNotFoundError:
+                pass
+        row = c.get("/drafts/" + task["id"])["validation"]
+        assert row["id"] == task["validation"]["id"]
+        assert row["state"] == "running", (row["state"], row.get("error", {}).get("code"))
+        time.sleep(0.01)
+    raise AssertionError("No normalized rows available")
+
+
+def interrupt(c, root, process, active, pending, *jobs):
+    """Hold a read snapshot of this synthetic catalogue across the crash."""
+    assert c.get("/storage")["queue"] == dict(active=1, queued=1 + len(jobs), slotsUsed=1)
+    url = (root / "catalog.sqlite").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(url, uri=True)) as db:
+        # DELETE-mode SQLite requires an exclusive lock to commit. Keep the
+        # read transaction open until the coordinator has stopped so there
+        # can be no intervening state change after the last observation.
+        assert db.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+        db.execute("BEGIN")
+        for draft, state in [(active, "running"), (pending, "queued")]:
+            row = db.execute("SELECT doc FROM records WHERE id=? AND kind='draft'", (draft["id"],))
+            v = json.loads(row.fetchone()[0])["validation"]
+            assert v["id"] == draft["validation"]["id"]
+            assert v["state"] == state, (v["state"], v.get("error", {}).get("code"))
+        for job in jobs:
+            row = db.execute("SELECT doc FROM records WHERE id=? AND kind='job'", (job["id"],))
+            assert json.loads(row.fetchone()[0])["state"] == "queued"
+        process.kill()
+        assert process.wait(10) == -signal.SIGKILL
+
+
+def occupied(c, d, root):
     path = "/datasets/" + d + "/drafts"
     heavy = c.post(path, b"x\n" + b"1234567\n" * 290000)
     more = [c.post(path, raw) for _ in range(5)]
@@ -133,9 +179,12 @@ def occupied(c, d):
     assert [row["id"] for row in items] == [u["id"] for u in reversed(more[:-1])][:3]
     assert all(row["state"] == "uploaded" for row in items)
     c.get(path + "?limit=0", expected=422)
-    spec = dict(format="csv", columns=[col("x", "int64")])
-    active, _ = submit(c, heavy, spec)
-    wait_for(c, active, "running", False)
+    # A missing unit rejects this same file before the first row.
+    wrong, _ = submit(c, heavy, dict(format="csv", columns=[col("x", "int64")]))
+    invalid, _ = wait_for(c, wrong, "failed")
+    assert invalid["validation"]["error"]["code"] == "UNIT"
+    assert "table" not in invalid and not invalid["material"]["id"]
+    active, spec = parsing(c, root, heavy)
     queued = [submit(c, item, schema)[0] for item in more[:4]]
     assert all(d["validation"]["state"] == "queued" for d in queued)
     assert c.get("/storage")["queue"] == dict(active=1, queued=4, slotsUsed=1)
@@ -154,13 +203,13 @@ def occupied(c, d):
         "/clients", dict(grants=["data:write", "data:read"], datasets=[d], expires=int(time.time()) + 120)
     )
     guest = Client(c.host, bearer=token["token"])
-    check, _ = submit(guest, heavy, spec)
-    wait_for(c, check, "running", False)
+    check, _ = parsing(guest, root, heavy)
     c.call("DELETE", "/clients/" + token["client"]["id"])
     failed, _ = wait_for(c, check, "failed")
     assert "table" not in failed and not failed["material"]["id"]
     guest.get("/drafts/" + heavy["id"], expected=401)
-    return heavy, spec, more[-1]
+    assert failed["validation"]["error"]["code"] == "INTERRUPTED"
+    return heavy, more[-1]
 
 
 def main():
@@ -170,17 +219,16 @@ def main():
             c = Client(host, code)
             d = c.dataset("Review")
             simple(c, d)
-            heavy, spec, small = occupied(c, d)
-            active, _ = submit(c, heavy, spec)
-            wait_for(c, active, "running", False)
+            heavy, small = occupied(c, d, path)
+            active, spec = parsing(c, path, heavy)
             queued, _ = submit(c, small, schema)
             assert queued["validation"]["state"] == "queued"
-            server.kill()
-            server.wait(10)
+            interrupt(c, path, server, active, queued)
         with service(path, fresh=False) as (host, code, _):
             c = Client(host, code)
             recovery = c.get("/storage")["recovery"]
-            assert recovery["queued"] == 1 and recovery["running"] == 1
+            assert recovery["queued"] == 1 and recovery["running"] == 1, recovery
+            assert recovery["scratch"] == 1 and recovery["cancelling"] == 0
             assert set(recovery) == {
                 "time",
                 "queued",
@@ -192,12 +240,19 @@ def main():
             }
             failed, _ = wait_for(c, active, "failed")
             assert failed["validation"]["error"]["code"] == "INTERRUPTED"
+            assert "table" not in failed and not failed["material"]["id"]
             complete, _ = wait_for(c, queued, "succeeded")
             assert complete["table"]["rows"] == 7
             assert c.get("/storage")["usage"]["reserved"] == 0
-    print(
-        "Validation retries, supersession, queue bounds, cancellation, access expiry and recovery passed"
-    )
+            # The interrupted source remains available for an explicit new
+            # review. Completing it proves the interrupted schema was valid.
+            restarted, _ = submit(c, heavy, spec)
+            assert restarted["validation"]["id"] != active["validation"]["id"]
+            typed, _ = wait_for(c, restarted, "succeeded")
+            assert typed["table"]["rows"] == 290000 and typed["material"]["id"]
+            assert typed["raw"] == heavy["raw"]
+            assert c.get("/storage")["usage"]["reserved"] == 0
+    print("Validation retries, queue bounds, cancellation, access expiry and 290,000-row recovery passed")
 
 
 if __name__ == "__main__":

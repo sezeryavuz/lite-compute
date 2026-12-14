@@ -8,10 +8,9 @@ from pathlib import Path
 
 from client import Client, rights, service
 from comparisons import welch
-from formats import col
 from motion import check, raw, recipe, schema
 from transform import assay, assay_schema, clean
-from validation import submit, wait_for
+from validation import interrupt, parsing, submit, wait_for
 
 
 def rejected(root):
@@ -87,13 +86,10 @@ def main(root):
         _, review = c.call("POST", work + "/preview", welch)
         heavy = c.post(path, b"x\n" + b"1234567\n" * 290000)
         short = c.post(path, assay)
-        active, _ = submit(c, heavy, dict(format="csv", columns=[col("x", "int64")]))
-        wait_for(c, active, "running", False)
+        active, _ = parsing(c, root, heavy)
         pending, _ = submit(c, short, assay_schema())
         job = c.post(work + "/jobs", welch, match=review["ETag"], expected=202)
-        assert c.get("/storage")["queue"]["queued"] == 2
-        process.kill()
-        process.wait(8)
+        interrupt(c, root, process, active, pending, job)
 
     with service(root, fresh=False, extra=("--components=core", "--simulate-providers")) as (
         host,
@@ -104,6 +100,8 @@ def main(root):
         status = c.get("/session")
         assert status["components"] == ["core"]
         assert set(status["methods"]) == {"summary@1.0.0", "ols1@1.0.0"}
+        recovery = c.get("/storage")["recovery"]
+        assert recovery["queued"] == 2 and recovery["running"] == recovery["scratch"] == 1, recovery
         for draft in (active, pending):
             item, _ = wait_for(c, draft, "failed")
             assert item["validation"]["error"]["code"] == "INTERRUPTED"
