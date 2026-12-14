@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"io"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -190,8 +191,16 @@ func verify(ref Reference, r Run, diagnostics Map) Map {
 }
 
 func (s *Service) compare(c *call) answer {
+	params, err := url.ParseQuery(c.r.URL.RawQuery)
+	study := params.Has("match")
+	if err != nil || len(params["with"]) != 1 || len(params) > 2 || len(params) == 2 && !study {
+		return invalid()
+	}
+	if study && (len(params["match"]) != 1 || params.Get("match") != "study") {
+		return invalid()
+	}
 	var a, b Run
-	if !s.get(c, c.id(), "run", &a) || !s.get(c, c.r.URL.Query().Get("with"), "run", &b) {
+	if !s.get(c, c.id(), "run", &a) || !s.get(c, params.Get("with"), "run", &b) {
 		return hidden()
 	}
 	if !c.p.has("data:read") {
@@ -206,11 +215,12 @@ func (s *Service) compare(c *call) answer {
 	}
 	defer s.queue.release(v.Table.Schema.Format, "")
 	checked := map[string]Object{}
-	g, source1, unsafeLeft, err := s.compareGraph(c.p, a, checked)
+	key, visit := comparisonFields(a, b, study)
+	g, source1, unsafeLeft, err := s.compareGraph(c.p, a, visit, checked)
 	if err != nil {
 		return problem(err)
 	}
-	h, source2, unsafeRight, err := s.compareGraph(c.p, b, checked)
+	h, source2, unsafeRight, err := s.compareGraph(c.p, b, visit, checked)
 	if err != nil {
 		return problem(err)
 	}
@@ -274,30 +284,17 @@ func (s *Service) compare(c *call) answer {
 				return problem(f)
 			}
 		}
-		left, _ := a.Recipe["design"].(Map)
-		right, _ := b.Recipe["design"].(Map)
-		key, _ := left["unitKey"].(string)
-		if key != right["unitKey"] {
-			key = ""
-		}
 		q := Request{Action: "compare", Schema: v.Table.Schema, Right: &w.Table.Schema, Recipe: Map{"key": key, "unsafeKey": unsafeLeft || unsafeRight, "leftRows": v.Table.Rows, "rightRows": w.Table.Rows}}
+		if visit != "" {
+			q.Recipe["visit"] = visit
+		}
 		return s.requestWork(c, []string{a.ID, b.ID}, q, s.store.Path(v.Input()), s.store.Path(w.Input()), func(out Output, _ string) answer {
 			if !s.auth.valid(c.p) || !s.allowed(c.p, a.ID) || !s.allowed(c.p, b.ID) {
 				return hidden()
 			}
 			response["rowChanges"] = out.Result.Estimates
-			switch out.Result.Estimates["alignment"] {
-			case "unique":
-				response["basis"] = "Matched rows by the complete, unique sampling key. Each added, removed or moved row counts once, plus edits to shared values."
-			case "non_unique":
-				response["basis"] = "A sampling key was missing, blank or repeated. Compared positions only. A different row may occupy the same position."
-			case "unverified":
-				response["basis"] = "The sampling key lacks a verified exact identity. Check for rounding, censoring or mixed units. Compared positions only. A different row may occupy the same position."
-			case "incompatible":
-				response["basis"] = "The key definitions differ. Compared positions only. A different row may occupy the same position."
-			default:
-				response["basis"] = "Compared source positions. Check row order before attributing an edit to an observation."
-			}
+			useVisits := study && (pairedOrder(a.Recipe["method"]) || pairedOrder(b.Recipe["method"]))
+			response["basis"] = comparisonBasis(out.Result.Estimates["alignment"], useVisits)
 			return ok(response)
 		})
 	}

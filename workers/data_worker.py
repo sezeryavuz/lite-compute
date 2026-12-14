@@ -14,7 +14,7 @@ from decimal import Decimal
 import inspection
 import precision
 import provenance
-from common import MIB, Reject, canonical, digest, exact_bits, identified_unit, need, unit
+from common import MIB, Reject, canonical, digest, exact_bits, need, unit, unknown_unit
 from readers import MISSING, censored, convert, records, schema_check
 
 TYPES = {
@@ -289,10 +289,41 @@ def incompatible(a, b):
     return None
 
 
-def changed_positions(db, paths, left, rhs, key, shared):
+def record_match(db, recipe, shared, sides):
+    """Match complete, exact identities over the whole input, including excluded rows."""
+    key, visit = recipe.get("key"), recipe.get("visit")
+    if not key:
+        return (), "ordinal"
+    keys = (key, visit) if visit else (key,)
+    if any(k not in shared for k in keys) or key == visit:
+        return (), "incompatible"
+    for _, schema, _ in sides:
+        for k in keys:
+            field = schema[k]
+            if (
+                recipe.get("unsafeKey")
+                or field["type"] == "float64"
+                or unit(field) == "mixed"
+                or censored(field)
+            ):
+                return (), "unverified"
+    for cols, schema, path in sides:
+        # Physical names are generated from column positions. A native
+        # tuple avoids delimiter collisions, casts and text normalization.
+        missing = " OR ".join(unknown_unit(cols[k], schema[k]) for k in keys)
+        field = cols[key] if not visit else f"row({cols[key]},{cols[visit]})"
+        query = (
+            f"SELECT count(*)=count(DISTINCT {field}) FILTER (WHERE NOT ({missing})) FROM read_parquet(?)"
+        )
+        if not db.execute(query, [path]).fetchone()[0]:
+            return (), "non_unique"
+    return keys, "unit_visit" if visit else "unique"
+
+
+def changed_positions(db, paths, left, rhs, keys, shared):
     """Only ordinals and flags enter the sort. Values stay in the two files."""
-    i, j = (left[key], rhs[key]) if key else ("ordinal", "ordinal")
-    join = f" FROM read_parquet(?) l FULL JOIN read_parquet(?) r ON l.{i}=r.{j}"
+    match = " AND ".join(f"l.{left[k]}=r.{rhs[k]}" for k in keys) or "l.ordinal=r.ordinal"
+    join = " FROM read_parquet(?) l FULL JOIN read_parquet(?) r ON " + match
     found = []
     changed = 0
     # Bound the width of intermediate joins independently of the input width.
@@ -349,6 +380,7 @@ def display_values(db, path, indexed, physical, fields, edits, side):
 
 
 def compare(q, db, source, right):
+    schema_check(q["right"], q["limits"], stored=True)
     cols = q["schema"]["columns"]
     other = q["right"]["columns"]
     left = {c["id"]: f for c, f in zip(cols, sql_cols(cols))}
@@ -364,33 +396,8 @@ def compare(q, db, source, right):
             skipped.append(dict(column=k, reason=reason))
         else:
             shared.append(k)
-    key = q["recipe"].get("key") or None
-    alignment = "ordinal"
-    if key and key not in shared:
-        key = None
-        alignment = "incompatible"
-    if key and (
-        q["recipe"].get("unsafeKey")
-        or a[key]["type"] == "float64"
-        or unit(a[key]) == "mixed"
-        or censored(a[key])
-        or censored(b[key])
-    ):
-        key = None
-        alignment = "unverified"
-    if key:
-        alignment = "unique"
-        for col, path in [(left[key], source), (rhs[key], right)]:
-            if not db.execute(
-                "SELECT count(*)=count(DISTINCT "
-                + identified_unit(col, a[key])
-                + ") FROM read_parquet(?)",
-                [path],
-            ).fetchone()[0]:
-                key = None
-                alignment = "non_unique"
-                break
-    changed, positions = changed_positions(db, [source, right], left, rhs, key, shared)
+    keys, alignment = record_match(db, q["recipe"], shared, [(left, a, source), (rhs, b, right)])
+    changed, positions = changed_positions(db, [source, right], left, rhs, keys, shared)
     before = display_values(db, source, a, left, shared, positions, 0)
     after = display_values(db, right, b, rhs, shared, positions, 1)
     edits = []
@@ -413,8 +420,9 @@ def compare(q, db, source, right):
             "hashes": {"used": digest([])},
             "estimates": dict(
                 edits=edits,
-                key=key,
+                key=keys[0] if keys else None,
                 alignment=alignment,
+                **({"visit": keys[1]} if len(keys) == 2 else {}),
                 skipped=skipped,
                 changed=changed,
                 truncated=changed > len(edits),

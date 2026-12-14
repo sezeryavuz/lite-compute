@@ -83,3 +83,85 @@ func TestEditReport(t *testing.T) {
 		t.Fatal("accepted repeated edit")
 	}
 }
+
+func TestVisitReport(t *testing.T) {
+	schema := func() Schema {
+		return Schema{Format: "csv", Columns: []Column{
+			{ID: "sample", Type: "id"}, {ID: "visit", Type: "text"}, {ID: "note", Type: "text"},
+		}}
+	}
+	right := schema()
+	q := Request{Action: "compare", Schema: schema(), Right: &right, Limits: Profiles["small"], Recipe: Map{"leftRows": 4, "rightRows": 4, "key": "sample", "visit": "visit"}}
+	move := func(from, to int) Map {
+		return Map{"operation": "moved", "column": "ordinal", "record": from, "otherRecord": to, "before": from, "after": to}
+	}
+	cell := func(from, to int, field string) Map {
+		return Map{"record": from, "otherRecord": to, "column": field, "before": "x", "after": "y"}
+	}
+	check := func(fields Map, edits ...Map) bool {
+		report := Map{"alignment": "unit_visit", "key": "sample", "visit": "visit", "edits": edits, "changed": len(edits), "skipped": []Map{}, "truncated": false}
+		for k, v := range fields {
+			if v == false {
+				delete(report, k)
+			} else {
+				report[k] = v
+			}
+		}
+		r := &Result{Estimates: report, Hashes: map[string]string{"used": Digest([]any{})}}
+		return validOutput(q, Output{Result: r})
+	}
+	good := []Map{move(1, 2), cell(1, 2, "note"), move(2, 1)}
+	if !check(nil, good...) {
+		t.Fatal("refused matching visit")
+	}
+	for _, f := range []Map{
+		{"alignment": "unique"}, {"visit": nil}, {"visit": false}, {"visit": "sample"}, {"visit": "note"},
+		{"key": "visit"}, {"key": nil}, {"key": false}, {"visit": "visit", "extra": 1},
+		{"alignment": "non_unique", "key": nil}, {"alignment": "ordinal", "key": nil},
+	} {
+		if check(f, good...) {
+			t.Fatal("changed visit proof", f)
+		}
+	}
+	for _, edits := range [][]Map{
+		{cell(1, 1, "sample")}, {cell(1, 1, "visit")}, {cell(1, 2, "note")},
+		{move(1, 2), cell(1, 2, "visit")}, {move(1, 2), move(1, 3)},
+		{move(1, 2), move(3, 2)}, {move(1, 3), cell(3, 3, "note")},
+		{move(1, 2), cell(2, 2, "note")}, {move(1, 2), cell(1, 3, "note")},
+	} {
+		if check(nil, edits...) {
+			t.Fatal("invalid record binding", edits)
+		}
+	}
+	for _, reason := range []string{"rounded", "mixed", "censor-left", "censor-right", "history"} {
+		switch reason {
+		case "rounded":
+			q.Schema.Columns[1].Type = "float64"
+			right.Columns[1].Type = "float64"
+		case "mixed":
+			q.Schema.Columns[1].Unit = "mixed"
+			right.Columns[1].Unit = "mixed"
+		case "censor-left":
+			q.Schema.Columns[1].NullReasons = map[string]string{"L": "left_censored"}
+		case "censor-right":
+			right.Columns[1].NullReasons = map[string]string{"R": "right_censored"}
+		case "history":
+			q.Recipe["unsafeKey"] = true
+		}
+		if check(nil, good...) || !check(Map{"key": nil, "visit": false, "alignment": "unverified"}, cell(1, 1, "note")) {
+			t.Fatal("identity under review", reason)
+		}
+		q.Schema, right = schema(), schema()
+		delete(q.Recipe, "unsafeKey")
+	}
+	for _, invalid := range []any{"", "sample", false, nil} {
+		q.Recipe["visit"] = invalid
+		if check(nil, good...) {
+			t.Fatal("invalid visit request", invalid)
+		}
+	}
+	delete(q.Recipe, "visit")
+	if check(nil, good...) {
+		t.Fatal("unexpected visit proof")
+	}
+}

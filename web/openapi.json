@@ -2458,6 +2458,16 @@
             "schema": {
               "$ref": "#/components/schemas/Identifier"
             }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "required": false,
+            "description": "Use the saved unit and visit together when both analyses are paired. Omit to check the sampling key alone. Inspect rowChanges.alignment for position-only comparisons.",
+            "schema": {
+              "type": "string",
+              "const": "study"
+            }
           }
         ]
       }
@@ -11248,6 +11258,7 @@
           "alignment": {
             "enum": [
               "unique",
+              "unit_visit",
               "ordinal",
               "incompatible",
               "unverified",
@@ -11284,6 +11295,9 @@
               "$ref": "#/components/schemas/CellChange"
             },
             "maxItems": 64
+          },
+          "visit": {
+            "$ref": "#/components/schemas/ColumnId"
           }
         },
         "additionalProperties": false,
@@ -11294,6 +11308,56 @@
           "alignment",
           "skipped",
           "edits"
+        ],
+        "oneOf": [
+          {
+            "properties": {
+              "alignment": {
+                "const": "unit_visit"
+              },
+              "key": {
+                "$ref": "#/components/schemas/ColumnId"
+              }
+            },
+            "required": [
+              "visit"
+            ]
+          },
+          {
+            "properties": {
+              "alignment": {
+                "const": "unique"
+              },
+              "key": {
+                "$ref": "#/components/schemas/ColumnId"
+              }
+            },
+            "not": {
+              "required": [
+                "visit"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "alignment": {
+                "enum": [
+                  "ordinal",
+                  "incompatible",
+                  "unverified",
+                  "non_unique"
+                ]
+              },
+              "key": {
+                "type": "null"
+              }
+            },
+            "not": {
+              "required": [
+                "visit"
+              ]
+            }
+          }
         ]
       },
       "Difference": {

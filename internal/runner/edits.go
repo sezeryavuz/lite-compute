@@ -37,6 +37,7 @@ type rowEdit struct {
 
 type rowChanges struct {
 	Key       *string         `json:"key"`
+	Visit     *string         `json:"visit,omitzero"`
 	Alignment string          `json:"alignment"`
 	Changed   int64           `json:"changed"`
 	Truncated bool            `json:"truncated"`
@@ -44,11 +45,62 @@ type rowChanges struct {
 	Edits     []rowEdit       `json:"edits"`
 }
 
+func validAlignment(q Request, c rowChanges, allowed, others map[string]Column) bool {
+	key, _ := q.Recipe["key"].(string)
+	raw, present := q.Recipe["visit"]
+	visit, _ := raw.(string)
+	if present && (key == "" || visit == "" || visit == key) {
+		return false
+	}
+	if c.Alignment != "unit_visit" && c.Visit != nil {
+		return false
+	}
+	if key == "" {
+		return c.Alignment == "ordinal" && c.Key == nil
+	}
+
+	fields := []string{key}
+	if present {
+		fields = append(fields, visit)
+	}
+	// Both endpoints independently enforce exact key eligibility. Unknown
+	// or repeated values within a file are checked by the bounded worker.
+	unverified := q.Recipe["unsafeKey"] == true
+	for _, name := range fields {
+		col, usable := allowed[name]
+		if !usable {
+			return c.Alignment == "incompatible" && c.Key == nil
+		}
+		if col.Type == "float64" || col.Unit == "mixed" {
+			unverified = true
+		}
+		for _, field := range []Column{col, others[name]} {
+			for _, reason := range field.NullReasons {
+				if reason == "left_censored" || reason == "right_censored" {
+					unverified = true
+				}
+			}
+		}
+	}
+	if unverified {
+		return c.Alignment == "unverified" && c.Key == nil
+	}
+	if c.Key == nil {
+		return c.Alignment == "non_unique"
+	}
+	if *c.Key != key {
+		return false
+	}
+	if !present {
+		return c.Alignment == "unique"
+	}
+	return c.Alignment == "unit_visit" && c.Visit != nil && *c.Visit == visit
+}
+
 // The response crosses the worker boundary. Only admit bounded, typed
 // changes from the supplied row domains. Recompute which columns could
 // be compared without a cast, category remapping or unit conversion.
 func validChanges(q Request, r *Result) bool {
-	key, _ := q.Recipe["key"].(string)
 	left, _ := q.Recipe["leftRows"].(int)
 	right, _ := q.Recipe["rightRows"].(int)
 	if q.Right == nil || min(left, right) < 1 || max(left, right) > q.Limits.Rows || r.Counts != (Counts{}) ||
@@ -56,7 +108,7 @@ func validChanges(q Request, r *Result) bool {
 		return false
 	}
 	var c rowChanges
-	if Decode(Canon(r.Estimates), &c) != nil || len(r.Estimates) != 6 || c.Skipped == nil || c.Edits == nil || len(c.Edits) > 64 ||
+	if Decode(Canon(r.Estimates), &c) != nil || c.Skipped == nil || c.Edits == nil || len(c.Edits) > 64 ||
 		c.Changed < 0 || int64(len(c.Edits)) != min(c.Changed, 64) || c.Truncated != (c.Changed > 64) {
 		return false
 	}
@@ -78,36 +130,18 @@ func validChanges(q Request, r *Result) bool {
 	if !slices.Equal(omitted, c.Skipped) || c.Changed > int64(left+right)+int64(min(left, right))*int64(len(allowed)) {
 		return false
 	}
-	col, usable := allowed[key]
-	// Both endpoints independently enforce exact key eligibility. Unknown
-	// or repeated values within a file are checked by the bounded worker.
-	unverified := q.Recipe["unsafeKey"] == true || col.Type == "float64" || col.Unit == "mixed"
-	for _, field := range []Column{col, others[key]} {
-		for _, reason := range field.NullReasons {
-			if reason == "left_censored" || reason == "right_censored" {
-				unverified = true
-			}
-		}
-	}
-	switch c.Alignment {
-	case "unique":
-		if key == "" || !usable || unverified || c.Key == nil || *c.Key != key {
-			return false
-		}
-	case "ordinal":
-		if key != "" || c.Key != nil {
-			return false
-		}
-	case "incompatible":
-		if key == "" || usable || c.Key != nil {
-			return false
-		}
-	case "non_unique", "unverified":
-		if key == "" || !usable || unverified != (c.Alignment == "unverified") || c.Key != nil {
-			return false
-		}
-	default:
+	if !validAlignment(q, c, allowed, others) {
 		return false
+	}
+	// One source position cannot have two partners. A moved row is
+	// always listed before any changes to that same observation.
+	forward, reverse := map[int]int{}, map[int]int{}
+	bind := func(index map[int]int, i, j int) bool {
+		if n, ok := index[i]; ok {
+			return n == j
+		}
+		index[i] = j
+		return true
 	}
 	var prev [3]int
 	rank := map[string]int{}
@@ -126,6 +160,9 @@ func validChanges(q Request, r *Result) bool {
 		}
 		if b != nil {
 			current[1] = *b
+		}
+		if a != nil && !bind(forward, *a, current[1]) || b != nil && !bind(reverse, *b, current[0]) {
+			return false
 		}
 		if e.Operation != "" {
 			if e.Column != "ordinal" || e.BeforeClipped || e.AfterClipped ||
@@ -150,7 +187,9 @@ func validChanges(q Request, r *Result) bool {
 			}
 		} else {
 			col, ok := allowed[e.Column]
-			if !ok || a == nil || b == nil || c.Key == nil && *a != *b || c.Key != nil && e.Column == *c.Key ||
+			moved := a != nil && b != nil && *a != *b
+			if !ok || a == nil || b == nil || moved && (c.Key == nil || prev[0] != *a || prev[1] != *b) ||
+				c.Key != nil && e.Column == *c.Key || c.Visit != nil && e.Column == *c.Visit ||
 				!validField(col, e.Before, e.BeforeClipped) || !validField(others[e.Column], e.After, e.AfterClipped) ||
 				!e.BeforeClipped && !e.AfterClipped && Digest(e.Before) == Digest(e.After) {
 				return false

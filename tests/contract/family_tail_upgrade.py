@@ -33,11 +33,11 @@ def verify_sources(older, latest):
     # contains the corrected preparation. Neither study grouped any rows.
     earlier = {
         pins.before_spread: pins.previous_spread,
-        pins.before_adjustment: pins.new_preparation,
+        pins.before_adjustment: pins.pre_visit_preparation,
     }
     start = older["environment"]["implementations"]
     assert start == dict(
-        parser=pins.reader, transform=earlier[start["analysis"]], analysis=start["analysis"]
+        parser=pins.pre_visit_reader, transform=earlier[start["analysis"]], analysis=start["analysis"]
     )
     end = latest["environment"]["implementations"]
     assert (
