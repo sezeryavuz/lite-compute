@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* [Inspect one record by field](docs/api.md#trace-observations). Search by field name, ID or unit. Check source offsets, missing reasons and shortened values. A joined record keeps its source selection after a lookup.
+
+* [Read small decimals](docs/methods/interpretation.md#check-a-small-decimal-after-import) at the reviewed scale. This fixes a 503 error on saved observations and changed cells. General-table replays report new implementation identifiers.
+
 * [Trace a fitted point](docs/api.md#read-a-diagnostic-page) to its saved observation and return by keyboard. Diagnostic pages check the run, version and source digest. The original API response remains available.
 
 * Read group labels with visible line endings. Diagnostic plots separate groups when normal scores depend on the group. The diagnostic table keeps units with each observation on narrow screens.

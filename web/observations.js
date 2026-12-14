@@ -35,6 +35,65 @@ function matchesPlottedPair(v,run,point,row){
   });
 }
 
+// Inspect one typed row without another request. Field numbers continue
+// to refer to the saved schema when the reader narrows the list.
+function fieldReader(v,rows,source,choose){
+  const toggle=$("#byField"),area=$("#recordFields");
+  const columns=v.table.schema.columns,limit=8;
+  const fields=columns.map((c,i)=>{
+    const name=reviewText(c.name)+(c.name===c.id?"":" ("+reviewText(c.id)+")");
+    return {c,i,name,keys:[name,c.name,c.id,c.unit||""].map(s=>s.toLowerCase())};
+  });
+  let offset=0;
+  function showFields(move=false){
+    const query=$("#fieldFind").value.trim().toLowerCase();
+    const row=rows[$("#fieldRecord").selectedIndex];
+    const found=fields.filter(f=>f.keys.some(s=>s.includes(query)));
+    const end=Math.min(offset+limit,found.length);
+    const display=found.slice(offset,end).map(({c,i,name})=>{
+      const value=row.values[i],missing=row.missing?.find(m=>m.column===i+1);
+      let note="—";
+      if(missing)note=missing.reason.replaceAll("_"," ")+(missing.kind!==missing.reason?" ("+missing.kind+")":"");
+      else if(value===null)note="No reason recorded";
+      else if(row.clipped?.includes(i+1))note="Prefix only · 256 characters";
+      else if(row.offsets&&Object.hasOwn(row.offsets,c.id))note="Source offset "+row.offsets[c.id];
+      return [(i+1)+" · "+name,reviewText(value),c.type,c.unit||"—",note];
+    });
+    const amount=found.length?(offset+1)+"–"+end+" of "+found.length+(found.length===1?" field":" fields"):"No matching fields";
+    $("#fieldRows").innerHTML='<p role="status" tabindex="-1" id="fieldPage">Record '+row.ordinal+" · "+
+      esc(source(row))+" · "+amount+'</p>'+
+      (display.length?responsiveTable("Typed fields for record "+row.ordinal,
+        ["Field","Value","Type","Unit","Notes"],display):"")+
+      ((offset||end<found.length)?'<div class="actions pager">'+
+        (offset?button("fieldBack","Previous fields"):"")+
+        (end<found.length?button("fieldNext","Next fields"):"")+'</div>':"");
+    for(const cell of $("#fieldRows").querySelectorAll("td:nth-child(4),td:last-child")){
+      if(cell.textContent==="—")cell.classList.add("quietCell");
+    }
+    turnPage("field",offset,limit,n=>{offset=n;showFields(true)});
+    if(move)$("#fieldPage").focus();
+  }
+  toggle.ontoggle=()=>{
+    if(!toggle.isConnected)return;
+    area.replaceChildren();
+    offset=0;
+    if(!toggle.open)return;
+    area.innerHTML='<div class="fields">'+select("fieldRecord","Record on this page",rows.map(r=>[r.ordinal,"Record "+r.ordinal]))+
+      label("Find by name, ID or unit",'<input type="search" autocomplete="off" spellcheck="false" id="fieldFind">')+'</div>'+
+      '<div id="fieldRows"></div>';
+    if($("#traceChoice"))$("#fieldRecord").value=$("#traceChoice").value;
+    $("#fieldRecord").onchange=()=>{choose($("#fieldRecord").value);showFields()};
+    $("#fieldFind").oninput=()=>{offset=0;showFields()};
+    showFields();
+  };
+  return ordinal=>{
+    if(toggle.open&&area.children.length){
+      $("#fieldRecord").value=ordinal;
+      showFields();
+    }
+  };
+}
+
 function attachObservations(version,run=null){
   const box=$("#observationWindow"),toggle=$("#inspectRecords");
   if(!box||!toggle){
@@ -59,7 +118,7 @@ function attachObservations(version,run=null){
     });
   };
   const count=8;
-  const draw=async(id,start=1,focus=true,point=null)=>{
+  const draw=async(id,start=1,focus=true,point=null,resume=null)=>{
     if(!Number.isSafeInteger(start)||start<1)throw new Error("Choose a positive record number.");
     const ticket=++request;
     box.innerHTML='<p role="status">Reading this version…</p>';
@@ -99,7 +158,9 @@ function attachObservations(version,run=null){
       (path.length?button("backRecord","Back to prepared records"):"")+
       (v.note?'<p>'+esc(v.note)+'</p>':"")+
       '<div class="actions">'+field("recordNumber","First record",start,"number")+button("recordGo","Show records")+'</div>'+
-      sourceUnitNote(v.table)+whitespaceNote(rows.map(r=>r.values))+table(["Record","Source",...v.table.schema.columns.map(c=>reviewText(c.name)+(c.unit?" ("+c.unit+")":""))],
+      sourceUnitNote(v.table)+whitespaceNote(rows.map(r=>r.values))+
+      '<details id="byField"><summary>Read one record by field</summary><div id="recordFields"></div></details>'+
+      table(["Record","Source",...v.table.schema.columns.map(c=>reviewText(c.name)+(c.unit?" ("+c.unit+")":""))],
         rows.map(r=>[r.ordinal,span(r),...r.values.map((value,i)=>r.clipped?.includes(i+1)?reviewText(value)+"…":value===""?"⟨empty text⟩":reviewText(value))]))+
       (rows.some(r=>r.missing?.length)?table(["Record","Field","Missing reason"],rows.flatMap(r=>
         (r.missing||[]).map(m=>[r.ordinal,v.table.schema.columns[m.column-1].name,m.reason.replaceAll("_"," ")]))):"")+
@@ -144,13 +205,20 @@ function attachObservations(version,run=null){
           [i,role+" "+smallID(versionId)+" · record "+n]))+button("followLink","Open source record"):"");
       if(targets.length)bind("#followLink",()=>{
         const [datasetVersion,n]=targets[Number($("#followTarget").value)];
-        path.push([id,start]);
+        path.push([id,start,true,null,{row:r.ordinal,target:$("#followTarget").value}]);
         return draw(datasetVersion,n);
       });
     };
-    if($("#traceChoice")){
-      $("#traceChoice").onchange=trace;
+    const choice=$("#traceChoice");
+    const viewFields=fieldReader(v,rows,span,value=>{
+      if(choice){choice.value=value;trace()}
+    });
+    if(choice){
+      choice.onchange=()=>{trace();viewFields(choice.value)};
+      if(resume&&rows.some(r=>r.ordinal===resume.row))choice.value=String(resume.row);
       trace();
+      if(resume&&choice.value===String(resume.row)&&$("#followTarget")?.options[Number(resume.target)])
+        $("#followTarget").value=resume.target;
     }
     back();
     if(focus)$("#recordHeading").focus();

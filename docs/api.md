@@ -1046,7 +1046,23 @@ field numbers, optional missing reasons and source offsets.
 Open **Explore records and sources** on the analysis or result page.
 Jump to an ordinal, choose an input or lookup record and select **Open
 source record**. Return to the prepared version without editing a recipe.
-The same operation is available at `GET /versions/{id}/records`. It requires
+Choose **Read one record by field** to put each value beside its type,
+unit and notes. Use **Find by name, ID or unit** to search the headings.
+This search ignores case and keeps the original spelling and field numbers.
+Units remain case-sensitive in calculations. Switching records keeps
+the field page so you can compare the same measurement. On a joined
+table the source selector follows the record you choose. Closing the
+field view clears its search. No additional request is needed to search
+or switch between the loaded records.
+
+In [this exercise](../tests/contract/unit_labels_browser.py), sample
+`0001` has a missing concentration. The note says the measurement failed.
+Sample `0002` has a concentration of 12.25 mg/L and the literal comment
+`"missing"`. Both observations have the same UTC timestamp, with
+different source offsets. A **Prefix only** note means the displayed
+value is incomplete. Check the original before comparing identifiers.
+
+The same records are available at `GET /versions/{id}/records`. It requires
 `data:read` and current permission for each ancestor.
 
 * Use `offset` and `limit` as above. Follow `nextOffset` until omitted.

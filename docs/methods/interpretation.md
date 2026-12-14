@@ -109,6 +109,31 @@ Run the [synthetic checks](../../tests/contract/interpretation.py) with
 python3 -B tests/contract/interpretation.py ./litecompute
 ```
 
+### Check a small decimal after import
+
+The general readers preserve the selected number of fractional places.
+At scale 8 a value of `1e-8` appears as `0.00000001` and zero appears as
+`0.00000000`. These are strings in the record and comparison responses.
+Keep the strings or use an exact decimal reader when checking a correction.
+A saved source can have a different spelling from the typed measurement.
+
+Earlier builds through `633e847` could accept those observations but
+return HTTP 503 `INVALID_WORKER_RESULT` on a record page or changed
+cell. The display code could emit an exponent where the coordinator
+required fixed-point text. Open the same library on a corrected build.
+No import or scale change is needed. The code change affects the parser,
+preparation and numerical implementation identifiers for general tables.
+Review those differences during replay. The [upgrade test](../../tests/contract/decimal_upgrade.py)
+checks both the layer changes and the unchanged scientific results.
+
+```sh
+python3 -B tests/contract/formats.py ./litecompute
+python3 -B tests/contract/decimal_upgrade.py "$earlier" ./litecompute
+```
+
+For the second command set `earlier` to a verified executable built
+from `633e847`. Both executables need their matching worker directories.
+
 ## Which fields identify the same observation?
 
 When two files use the same sampling key, a unique value in each one

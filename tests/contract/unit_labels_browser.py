@@ -79,14 +79,135 @@ def convert(page, host):
     el("inspectRecords").locator("summary").first.press("Enter")
     expect(el("observationWindow")).to_contain_text("Source labels retained")
     expect(el("observationWindow")).to_contain_text("near (m)")
+    el("byField > summary").press("Enter")
+    el("fieldRecord").select_option("6")
+    expect(el("traceChoice")).to_have_value("6")
+    fields = el("recordFields").locator("tbody tr")
+    expect(fields.nth(2).locator("td")).to_have_text(["4.200", "decimal", "m", "—"])
+    expect(fields.nth(3).locator("td").first).to_have_text("mm")
     fit(page)
     return w
+
+
+def observation_source(c):
+    from domain import col, source
+
+    fields = [
+        col("sample", "id"),
+        col(
+            "reading",
+            "decimal",
+            scale=2,
+            unit="mg/L",
+            nulls=["NA"],
+            nullReasons={"NA": "failed_measurement"},
+        ),
+        col("when", "timestamp", format="RFC3339"),
+        col("comment", "text"),
+        col("depth", "decimal", scale=8, unit="m"),
+        *(col("replicate" + str(i), "int64", unit="s") for i in range(1, 10)),
+    ]
+    return source(
+        c,
+        [
+            ["0001", "NA", "2024-02-29T23:59:59.123456-06:00", "é" * 256 + "x", "1e-8", *range(1, 10)],
+            ["0002", "12.25", "2024-03-01T05:59:59.123456Z", "missing", "-1e-8", *range(10, 19)],
+            ["0003", "0", "2024-03-01T05:59:59Z", "<em>data</em>", "0", *range(19, 28)],
+        ],
+        fields,
+        "Measurements",
+    )
+
+
+def review_fields(browser, host, code, width):
+    page, errors = open_page(browser, host, code, width, "Measurements")
+    local_reads = []
+    page.on(
+        "request",
+        lambda r: (
+            local_reads.append(urlsplit(r.url).path.rsplit("/", 1)[-1]) if "/records?" in r.url else None
+        ),
+    )
+    at = lambda name: page.locator("#" + name)
+    key = lambda name: at(name).press("Enter")
+    key("v0")
+    key("inspectRecords>summary")
+    expect(at("recordHeading")).to_contain_text("1–3 of 3")
+    expect(at("recordFields")).to_be_empty()
+    key("byField>summary")
+    pos = at("fieldPage")
+    expect(pos).to_contain_text("Record 1 · Line 2 · 1–8 of 14 fields")
+    region = page.get_by_role("region", name="Typed fields for record 1", exact=True)
+    records = at("recordFields").locator("tbody tr")
+
+    def cells(i):
+        return records.nth(i).locator("th,td").all_text_contents()
+
+    assert cells(0) == ["1 · sample", "0001", "id", "—", "—"], cells(0)
+    assert cells(1) == ["2 · reading", "missing", "decimal", "mg/L", "failed measurement (sentinel)"], (
+        cells(1)
+    )
+    assert cells(2) == [
+        "3 · when",
+        "2024-03-01T05:59:59.123456+00:00",
+        "timestamp",
+        "—",
+        "Source offset -06:00",
+    ]
+    assert cells(3) == ["4 · comment", "é" * 256, "text", "—", "Prefix only · 256 characters"]
+    assert cells(4) == ["5 · depth", "0.00000001", "decimal", "m", "—"]
+    expect(records).to_have_count(8)
+    assert region.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    fit(page)
+    key("fieldNext")
+    expect(pos).to_be_focused()
+    expect(pos).to_contain_text("9–14 of 14 fields")
+    assert cells(-1) == ["14 · replicate9", "9", "int64", "s", "—"]
+    expect(at("fieldNext")).to_have_count(0)
+    key("fieldBack")
+    expect(pos).to_be_focused()
+    search = at("fieldFind")
+    search.fill("RePLiCate")
+    expect(pos).to_contain_text("1–8 of 9 fields")
+    key("fieldNext")
+    expect(pos).to_contain_text("9–9 of 9 fields")
+    assert cells(0)[0] == "14 · replicate9"
+    at("fieldRecord").select_option("2")
+    expect(pos).to_contain_text("Record 2 · Line 3 · 9–9 of 9 fields")
+    assert cells(0)[1] == "18"
+    search.fill("<em>")
+    expect(pos).to_contain_text("No matching fields")
+    expect(records).to_have_count(0)
+    expect(at("fieldBack")).to_have_count(0)
+    search.fill("MG/L")
+    expect(records).to_have_count(1)
+    assert cells(0) == ["2 · reading", "12.25", "decimal", "mg/L", "—"]
+    search.fill("when")
+    assert cells(0)[1::3] == ["2024-03-01T05:59:59.123456+00:00", "Source offset Z"]
+    search.fill("depth")
+    assert cells(0)[1] == "-0.00000001"
+    search.fill("comment")
+    assert cells(0)[1] == '"missing"'
+    at("fieldRecord").select_option("3")
+    assert cells(0)[1] == "<em>data</em>"
+    expect(at("recordFields").locator("em")).to_have_count(0)
+    key("byField>summary")
+    expect(at("recordFields")).to_be_empty()
+    key("byField>summary")
+    expect(search).to_have_value("")
+    expect(pos).to_contain_text("Record 1 · Line 2 · 1–8 of 14 fields")
+    fit(page)
+    assert not errors and local_reads == ["records"]
+    page.close()
 
 
 def journey(browser, folder, width):
     with service(folder) as (host, code, _):
         c = Client(host, code)
         source(c)
+        observation_source(c)
+    with service(folder, False) as (host, code, _):
+        review_fields(browser, host, code, width)
     with service(folder, False) as (host, code, _):
         page, errors = open_page(browser, host, code, width)
         page.locator("#v0").press("Enter")
@@ -96,7 +217,9 @@ def journey(browser, folder, width):
     with service(folder, False) as (host, code, _):
         c = Client(host, code)
         check(c, c.get("/versions/" + w["id"]))
-    print("Input labels, review invalidation and two keyboard conversions passed at", width)
+    print(
+        "Record fields, input labels, review invalidation and two keyboard conversions passed at", width
+    )
 
 
 if __name__ == "__main__":

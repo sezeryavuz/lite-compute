@@ -154,6 +154,28 @@ figure svg{display:block;width:100%;height:auto;color:var(--quiet);font:14px sys
  .responsive .compactLabel{display:inline-block;color:var(--quiet);font-size:.86rem;font-weight:450}
  .responsive .compactLabel::before{content:attr(data-label)}
 }
+/* Keep each field next to its value in the record explorer. On a
+   narrow screen, supporting details follow the value in reading order. */
+@container (max-width:46rem) {
+ #fieldRows tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:12px 0}
+ #fieldRows th[scope=row],#fieldRows td{
+   grid-column:1/-1;min-width:0;justify-content:start;gap:0 8px;padding:0
+ }
+ #fieldRows th[scope=row]{color:var(--teal)}
+ #fieldRows th[scope=row] .compactLabel{display:none}
+ #fieldRows tr td:nth-child(3){grid-column:1}
+ #fieldRows tr td:nth-child(4){grid-column:2}
+ #fieldRows tr td:nth-child(3),#fieldRows tr td:nth-child(4){font-size:.87rem}
+ #fieldRows tr td:last-child{color:var(--quiet);font-size:.87rem}
+ #fieldRows tr td.quietCell{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@container (min-width:27rem) and (max-width:46rem) {
+ #fieldRows tr{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
+ #fieldRows th[scope=row]{grid-column:1;grid-row:1/4}
+ #fieldRows tr td:nth-child(2),#fieldRows tr td:last-child{grid-column:2/4}
+ #fieldRows tr td:nth-child(3){grid-column:2}
+ #fieldRows tr td:nth-child(4){grid-column:3}
+}
 fieldset{min-width:0;max-width:100%;border:1px solid var(--rule);border-radius:18px;padding:14px 20px;margin:20px 0}
 legend{font-weight:650;max-width:100%;color:var(--teal);padding:0 8px}
 fieldset#limitEdits{margin:0;padding:0;border:0}
