@@ -16,6 +16,7 @@ import motion
 from client import Client, service, sha
 from comparisons import close, references, welch
 from formats import assay_schema, col
+from journey_integrity import observed
 from transform import assay, clean
 
 now = time.monotonic
@@ -60,7 +61,7 @@ def study(name):
     return data, spec, dict(motion.recipe, where=[])
 
 
-def evaluate(c, name):
+def evaluate(c, name, executable):
     raw, spec, method = study(name)
     start = now()
     v = c.upload(c.dataset("Synthetic " + name), raw, spec)
@@ -101,6 +102,7 @@ def evaluate(c, name):
         size=len(raw),
         core=result["hashes"]["core"],
         revision=r["environment"]["build"],
+        **observed(name, r, executable),
         seconds={
             k: round(v, 6)
             for k, v in dict(
@@ -126,7 +128,7 @@ def native(name, profile):
             c = Client(host, code)
             empty = allocated(data)["total"]
             with Sample(p.pid, data) as s:
-                result = evaluate(c, name)
+                result = evaluate(c, name, sys.argv[1])
             peak = s.peak
             steady = allocated(data)["total"] - empty
         cpu, process = usage()
@@ -146,10 +148,14 @@ def native(name, profile):
 def container(name):
     import hosted as h
 
+    # Pin the local image for this whole trial, including its client.
+    h.image = h.docker("image", "inspect", "--format", "{{.Id}}", h.image)
+    assert h.image.startswith("sha256:") and len(h.image) == 71
     data = h.volume("timed")
     try:
         ready = h.start(data, True)
         empty = h.size(data)
+        assert h.docker("inspect", "-f", "{{.Image}}", h.service) == h.image
         result = h.trial("benchmark", name)
         saved, free = h.size(data, with_free=True)
         steady = saved - empty

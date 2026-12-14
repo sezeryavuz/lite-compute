@@ -85,7 +85,17 @@ def docker(*args, data=None, ok=True, seconds=300, silent=False):
 
 def once(label, *args, mounts=(), network="none", data=None, ok=True, python=False, resource=None):
     name = prefix + "-" + label
-    cmd = ["run", "--name", name, "--rm", "-i", "--network", network, *(resource or flags)]
+    cmd = [
+        "run",
+        "--pull=never",
+        "--name",
+        name,
+        "--rm",
+        "-i",
+        "--network",
+        network,
+        *(resource or flags),
+    ]
     if python:
         cmd += ["--entrypoint", "/app/python/bin/python3"]
     for pair in mounts:
@@ -207,6 +217,7 @@ def start(volume, initial=False):
     containers.add(service)
     docker(
         "run",
+        "--pull=never",
         "-d",
         "--name",
         service,

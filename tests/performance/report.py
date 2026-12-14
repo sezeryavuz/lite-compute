@@ -423,7 +423,9 @@ def cold(records):
     )
 
 
-def validate_journeys(rows):
+def validate_journeys(rows, *, require_current=False):
+    from journey_integrity import series, unique_observations
+
     expected = json.loads((root / "study-bytes.json").read_bytes())
     names = ("A", "B", "legacy", "near-limit", "C", "C64")
     assert [r["workload"] for r in rows] == list(names) * 31
@@ -482,11 +484,15 @@ def validate_journeys(rows):
         else:
             assert number(row["cpuSeconds"]) > 0 and size(row["processHighWater"])
             assert size(peak["spill"], 0) <= peak["scratch"] <= size(peak["total"])
+    unique_observations(rows)
+    series(rows, require_current=require_current)
     return names
 
 
-def report(path, *, require_drills=False):
+def report(path, *, require_drills=False, require_current=False):
     rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+    if require_current:
+        assert not require_drills and rows and rows[0].get("workload") == "A"
     if require_drills:
         yield spill(rows, require_drills=True)
     elif "launch" in rows[0]:
@@ -498,8 +504,12 @@ def report(path, *, require_drills=False):
     elif "events" in rows[0]:
         yield spill(rows)
     else:
-        for name in validate_journeys(rows):
-            yield summarize(name, [row for row in rows if row["workload"] == name])
+        for name in validate_journeys(rows, require_current=require_current):
+            measurements = [row for row in rows if row["workload"] == name]
+            result = summarize(name, measurements)
+            if "binary" in rows[0]:
+                result.update({k: rows[0][k] for k in ("binary", "target", "instruments")})
+            yield result
 
 
 if __name__ == "__main__":
@@ -512,10 +522,17 @@ if __name__ == "__main__":
         action="store_true",
         help="Require all 34 large-table measurements in each file",
     )
+    cli.add_argument(
+        "--require-current",
+        action="store_true",
+        help="Require new journey records checked against the local measurement sources",
+    )
     args = cli.parse_args()
     problems = []
     for path in args.path:
-        for result in report(path, require_drills=args.require_drills):
+        for result in report(
+            path, require_drills=args.require_drills, require_current=args.require_current
+        ):
             print(json.dumps(result, separators=(",", ":")))
             problems.extend(result["exceeded"])
     if problems:

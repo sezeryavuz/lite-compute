@@ -337,7 +337,7 @@ def main(request):
     if step == "benchmark":
         from workloads import evaluate
 
-        return evaluate(c, prior)
+        return evaluate(c, prior, "/app/litecompute")
     if step == "primary":
         return {
             "items": primary(c, historical=prior["historical"], observe=True),

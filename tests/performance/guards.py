@@ -507,8 +507,110 @@ def journey_guards():
     print(count, "invalid journey records and two performance limits checked")
 
 
+def numerical_journeys():
+    """In-memory test mutations. These copies are never exported as trial results."""
+    from estimate_digest import exported
+    from journey_integrity import instruments
+
+    root = Path(__file__).resolve().parents[2]
+    archive = root / "docs/evidence/run-mac-6b939a1.jsonl"
+    rows = [json.loads(line) for line in archive.read_bytes().splitlines()]
+    testdata = root / "testdata/replay-8463f08"
+    old = {k: json.loads((testdata / (k + ".json")).read_bytes()) for k in "BC"}
+    rejected = 0
+
+    def refuse(damaged, current=False):
+        nonlocal rejected
+        try:
+            validate_journeys(damaged, require_current=current)
+        except (AssertionError, KeyError, ValueError, TypeError):
+            rejected += 1
+            return
+        raise AssertionError("Invalid numerical report accepted")
+
+    def copied(seq, source):
+        seq[-1] = dict(seq[source], trial=30, warmup=False)
+
+    def changed(seq, name):
+        for row in seq:
+            if row["workload"].startswith(name):
+                row["core"] = "f" * 64
+
+    archive_faults = [
+        lambda seq: copied(seq, 5),
+        lambda seq: copied(seq, 11),
+        lambda seq: changed(seq, "B"),
+        lambda seq: changed(seq, "C"),
+    ]
+    for system in ("mac", "linux"):
+        path = archive.with_name("run-" + system + "-6b939a1.jsonl")
+        saved = [json.loads(line) for line in path.read_bytes().splitlines()]
+        assert validate_journeys(saved)
+        refuse(saved, current=True)
+        for edit in archive_faults:
+            invalid = deepcopy(saved)
+            edit(invalid)
+            refuse(invalid)
+    signature = instruments()
+    for row in rows:
+        first = row["workload"][0]
+        answer = None
+        if first in old:
+            assert row["core"] == old[first]["hashes"]["core"]
+            answer = deepcopy(old[first]["estimates"])
+        row.update(
+            revision="f" * 40,
+            target="darwin-arm64",
+            binary="a" * 64,
+            instruments=signature,
+            answer=answer,
+        )
+    assert validate_journeys(rows, require_current=True)
+    for edit in [
+        *archive_faults,
+        lambda seq: seq[-1].update(binary="1" * 64),
+        lambda seq: seq[0].update(target="linux-arm64"),
+        lambda seq: seq[1].update(answer=None),
+        lambda seq: seq[0].update(answer={}),
+        lambda seq: seq[1]["answer"].update(direction="A minus B"),
+        lambda seq: seq[1]["answer"].pop("statistic"),
+        lambda seq: seq[1]["answer"]["groups"]["B"].update(n=3),
+        lambda seq: seq[1]["answer"].update(extra="unexpected"),
+        lambda seq: seq[4]["answer"].update(rank=True),
+        lambda seq: seq[4]["answer"]["coefficients"][1].update(unit="m"),
+        lambda seq: seq[4]["answer"]["coefficients"][1].update(logP=None),
+        lambda seq: seq[-1].pop("instruments"),
+        lambda seq: [row.update(instruments="d" * 64) for row in seq],
+        lambda seq: [row.update(binary="z" * 64) for row in seq],
+        lambda seq: seq[1]["answer"].update(p=0.0800068589583931),
+        lambda seq: seq[1]["answer"]["interval"].reverse(),
+    ]:
+        damaged = deepcopy(rows)
+        edit(damaged)
+        refuse(damaged, True)
+    # Even an internally consistent set of revised hashes is insufficient
+    # when its numbers disagree with the independent Welch or factorial check.
+    for name, edit in [
+        ("B", lambda answer: answer.update(p=0.08)),
+        ("B", lambda answer: answer.update(df=6)),
+        ("C", lambda answer: answer.update(sse=120001)),
+        ("C", lambda answer: answer.update(orthogonality=-1e-30)),
+        ("C", lambda answer: answer.update(qrDifference=1.1e-12)),
+        ("C", lambda answer: answer["coefficients"][1].update(estimate=2.01)),
+        ("C", lambda answer: answer["coefficients"][2].update(logP=-138157.67)),
+    ]:
+        damaged = deepcopy(rows)
+        for row in damaged:
+            if row["workload"].startswith(name):
+                edit(row["answer"])
+                row["core"] = exported(name, row["answer"])
+        refuse(damaged)
+    print(rejected, "historical, repeated, misbound or numerically inconsistent sets refused")
+
+
 def run():
     journey_guards()
+    numerical_journeys()
     cold_guards()
     charges()
     spill_guards()
