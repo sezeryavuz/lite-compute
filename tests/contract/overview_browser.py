@@ -247,7 +247,10 @@ def visit(browser, path, exact):
             page.locator("#detailRecord").select_option("68")
             key("detailSource")
             expect(page.locator("#recordHeading")).to_contain_text("68–68 of 68")
-            key("inspectRecords>summary")
+            key("returnToStudy")
+            expect(page.locator("#detailSource")).to_be_focused()
+            expect(page.locator("#detailRecord")).to_have_value("68")
+            expect(page.locator("#position")).to_have_value("41")
             key("detailsBack")
             expect(page.locator("#diagnosticPosition")).to_be_focused()
             expect(page.locator("#diagnosticRows")).to_contain_text("Showing 40 diagnostic rows")
@@ -278,6 +281,9 @@ def visit(browser, path, exact):
             "68–68 of 68" if exact else "120000–120000 of 120000"
         )
         expect(page.locator("#observationWindow td").last).to_have_text("35" if exact else "18")
+        key("returnToStudy")
+        expect(page.locator("#inspectInput")).to_be_focused()
+        expect(page.locator("#observationWindow")).to_be_empty()
         assert fitted()
         assert not errors
         page.close()

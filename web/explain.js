@@ -847,18 +847,21 @@ async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
   const inspected=row=>run.recipe.method==="ols1@1.0.0"?row:null;
   const association=run.result.estimates.pairs&&["spearman","pearson","covariance"].includes(run.recipe.method.split("@")[0]);
   const groups=pagePlotGroups(run,rows);
+  const more=data.nextOffset!==undefined;
   target.innerHTML=(mark?'<h3 id="locatedRow" tabindex="-1">Record '+esc(mark.record)+' · diagnostic position '+esc(mark.position)+'</h3>'+
     '<div class="actions">'+(openRecord?button("inspectInput","Inspect input record "+mark.record):"")+
     button("backToOverview","Back to overview")+'</div>':"")+
     '<p id="diagnosticPosition" tabindex="-1">'+
     (rows.length?'Showing '+rows.length+' diagnostic '+(rows.length===1?"row":"rows")+' from position '+(offset+1)+' of '+data.total+'.':
       'No rows at this position. There are '+data.total+' diagnostic rows.')+'</p>'+note+
+    (rows.length>4&&(offset||more)?'<div class="actions pager">'+
+      (offset?button("topBack","Previous diagnostic page"):"")+(more?button("topNext","Next diagnostic page"):"")+'</div>':"")+
     (choices.length?'<div class="actions">'+select("detailRecord","Source of a diagnostic row",choices)+
       button("detailSource","Open input record")+'</div>':"")+
     (association?'<div id="pairPage"></div>':"")+
     (association?"":diagnosticPlots(run,rows,groups))+
     (rows.length?diagnosticTable(run,rows,offset):"")+
-    pager("details",offset,data.nextOffset!==undefined);
+    pager("details",offset,more);
   if($("#plotGroup")){
     const control=$("#plotGroup");
     control.setAttribute("aria-controls","pagePlots");
@@ -874,14 +877,18 @@ async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
     page.innerHTML=pairPlot(run.result.estimates,run.recipe.method.split("@")[0],rows,Number($("#pairChoice")?.value||0));
   }
   $("#position").value=offset+1;
-  if(choices.length)bind("#detailSource",()=>{
+  if(choices.length)bind("#detailSource",event=>{
     const ordinal=Number($("#detailRecord").value);
-    return openRecord(ordinal,inspected(rows.find(row=>row.record===ordinal)));
+    return openRecord(ordinal,inspected(rows.find(row=>row.record===ordinal)),event.currentTarget);
   });
-  if($("#detailsNext"))bind("#detailsNext",()=>diagnosticPage(run,data.nextOffset,null,openRecord,[...trail,offset]));
-  if($("#detailsBack"))bind("#detailsBack",()=>diagnosticPage(run,trail.at(-1)??Math.max(0,offset-limit),null,openRecord,trail.slice(0,-1)));
+  const next=()=>diagnosticPage(run,data.nextOffset,null,openRecord,[...trail,offset]);
+  const previous=()=>diagnosticPage(run,trail.at(-1)??Math.max(0,offset-limit),null,openRecord,trail.slice(0,-1));
+  for(const id of ["#top","#details"]){
+    if($(id+"Next"))bind(id+"Next",next);
+    if($(id+"Back"))bind(id+"Back",previous);
+  }
   if(mark){
-    if(openRecord)bind("#inspectInput",()=>openRecord(mark.record,inspected(rows[0])));
+    if(openRecord)bind("#inspectInput",event=>openRecord(mark.record,inspected(rows[0]),event.currentTarget));
     bind("#backToOverview",()=>mark.origin.isConnected?mark.origin.focus():$("#scanFit").focus());
     $("#locatedRow").focus();
   }else $("#diagnosticPosition").focus();

@@ -452,7 +452,7 @@ function attachPointReview(r,openRecord){
   const e=r.result.estimates,unit=e.unit,delta=intervalUnit(unit);
   if(openRecord){
     box.querySelector(".pointSource").innerHTML=button("pointSource","Inspect record");
-    bind("#pointSource",()=>openRecord(Number(control.value),r.result.diagnostics[control.selectedIndex]));
+    bind("#pointSource",e=>openRecord(Number(control.value),r.result.diagnostics[control.selectedIndex],e.currentTarget));
   }
   function render(){
     const i=control.selectedIndex,p=r.result.diagnostics[i],dot=dots[i];

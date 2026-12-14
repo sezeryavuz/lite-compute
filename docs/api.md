@@ -243,6 +243,22 @@ with ties to even. For paired t tests the saved row identifies only the first
 operand. Match the other visit on the unit key and visit label. Never
 infer a pair from adjacency.
 
+On a narrow screen each observation keeps its record number, labels,
+values and units together. A quoted `"A\r\nB"` includes a carriage return
+and a line feed. The group `"A\nB"` contains only a line feed between
+the letters. The browser keeps the two groups separate. Compare those
+labels with the source before combining observations. When normal scores
+were calculated within each group, choose **Group shown in these plots**
+to view one group at a time. Its count covers this page. The table and
+list of source records still include every group on the page.
+
+Use **Next diagnostic page** above a long table or the controls at its
+end. After checking an input, **Return to diagnostic page** closes the
+record explorer and moves focus back to the same control. The point
+plot and the population list have their own return buttons. If you
+changed pages while the input was open, the old control may be gone.
+In that case focus moves to **Explore records and sources**.
+
 For a client with `run:read` and `data:read` on this study, send
 `GET /runs/{id}/diagnostics?view=page&offset=0&limit=40`. Keep all the
 following checks together.

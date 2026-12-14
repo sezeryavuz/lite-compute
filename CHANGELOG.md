@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* [Trace a fitted point](docs/api.md#read-a-diagnostic-page) to its saved observation and return by keyboard. Diagnostic pages check the run, version and source digest. The original API response remains available.
+
+* Read group labels with visible line endings. Diagnostic plots separate groups when normal scores depend on the group. The diagnostic table keeps units with each observation on narrow screens.
+
+* [Review public files](docs/operations/providers.md) only when the browser can verify the returned file list and effective limits. An ambiguous search page or a late reply after disconnect cannot start a transfer. You can still disconnect and refresh usage offline.
+
 * [Find a saved acquisition](docs/api.md#find-a-saved-acquisition) by its Zenodo record number or full file key. Inspect the evidence offline even after a lost response. The record filter distinguishes a frozen transfer from an identical local copy.
 
 * [Choose whether to include file receipts](docs/operations/providers.md#review-and-share-a-file-receipt) in a recipe or full export. This defaults to off. Stored receipts now require catalogue access in addition to data access. Review existing grants before sharing.

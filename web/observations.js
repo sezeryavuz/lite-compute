@@ -42,7 +42,22 @@ function attachObservations(version,run=null){
     return;
   }
   const path=[];
-  let request=0;
+  let request=0,origin=null;
+  // Return to the exact control that opened a record. Replacing its
+  // underlying page may have removed it while the reader was open.
+  const back=()=>{
+    if(!origin)return;
+    const label=origin.id==="pointSource"?"Return to plotted point":
+      origin.id==="memberVisit"?"Return to population list":"Return to diagnostic page";
+    const start=box.querySelector("h3,p");
+    start.insertAdjacentHTML("afterend",button("returnToStudy",label));
+    bind("#returnToStudy",()=>{
+      const target=origin;
+      toggle.open=false;
+      if(target?.isConnected&&!target.disabled&&target.getClientRects().length)target.focus();
+      else toggle.querySelector("summary").focus();
+    });
+  };
   const count=8;
   const draw=async(id,start=1,focus=true,point=null)=>{
     if(!Number.isSafeInteger(start)||start<1)throw new Error("Choose a positive record number.");
@@ -60,6 +75,7 @@ function attachObservations(version,run=null){
     }catch(err){
       if(!box.isConnected||request!==ticket)return;
       box.innerHTML='<p class="notice" role="alert" tabindex="-1">'+esc(err.message)+'</p>'+button("reloadRecords","Return to first record");
+      back();
       if(focus)box.querySelector("p").focus();
       bind("#reloadRecords",()=>{path.length=0;return draw(version.id)});
       return;
@@ -136,10 +152,12 @@ function attachObservations(version,run=null){
       $("#traceChoice").onchange=trace;
       trace();
     }
+    back();
     if(focus)$("#recordHeading").focus();
   };
-  const openRecord=(ordinal,point=null)=>{
+  const openRecord=(ordinal,point=null,from=null)=>{
     path.length=0;
+    origin=from;
     toggle.open=true;
     return draw(version.id,ordinal,true,point);
   };
@@ -148,6 +166,7 @@ function attachObservations(version,run=null){
     if(toggle.open&&!box.children.length)draw(version.id,1,false).catch(e=>{if(box.isConnected)notify(e.message)});
     if(!toggle.open){
       request++;
+      origin=null;
       path.length=0;
       box.replaceChildren();
     }
@@ -214,7 +233,7 @@ function ordinalList(box,route,describe,name,go){
           (go?'<div class="actions">'+select(name+"Number","Inspect record",rows.map(i=>[i,"Record "+i]))+
             button(name+"Visit","Open record")+'</div>':""):"")+
         pager(name,offset,!!page.nextOffset);
-      if(rows.length&&go)bind("#"+name+"Visit",()=>go(Number($("#"+name+"Number").value)));
+      if(rows.length&&go)bind("#"+name+"Visit",e=>go(Number($("#"+name+"Number").value),e.currentTarget));
       turnPage(name,offset,n,next=>display(next,true));
       if(focus)$("#"+name+"Page").focus();
     }catch(err){
@@ -227,7 +246,7 @@ function ordinalList(box,route,describe,name,go){
 function attachMembership(run,version,go){
   const toggle=$("#membership"),kind=$("#membershipKind"),box=$("#memberRows");
   const list=ordinalList(box,()=>"/runs/"+run.id+"/membership?kind="+encodeURIComponent(kind.value),
-    ()=>decisionList(run,version,kind.value),"member",go);
+    ()=>decisionList(run,version,kind.value),"member",go?(ordinal,from)=>go(ordinal,null,from):null);
   toggle.ontoggle=()=>toggle.open?list.display():list.clear();
   kind.onchange=()=>list.display();
 }

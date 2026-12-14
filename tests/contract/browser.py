@@ -217,13 +217,15 @@ def run(browser, root, attempt, bundle):
                 window = page.locator("#observationWindow")
                 expect(window.get_by_role("alert")).to_contain_text("does not match")
                 expect(window.locator("table")).to_have_count(0)
-                page.locator("#inspectRecords>summary").press("Enter")
+                press("Return to plotted point")
+                expect(page.locator("#pointSource")).to_be_focused()
             press("Inspect record 5")
             expect(page.locator("#recordHeading")).to_be_focused()
             expect(page.locator("#observationWindow tbody tr").first.locator("td")).to_have_text(
                 ["5", "Line 6", "4", "9"]
             )
-            page.locator("#inspectRecords>summary").press("Enter")
+            press("Return to plotted point")
+            expect(page.locator("#pointSource")).to_be_focused()
             point.locator("summary").press("Enter")
             page.locator("#diagnose summary").press("Enter")
             # Positions 4 and 5 have the same magnitude with opposite signs.
