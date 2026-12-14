@@ -7,6 +7,14 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Incomplete accounting in the browser | 71a0421 | passed | Fresh macOS build. Ten provider, recovery and API suites including a damaged ledger, hidden balances, provider shutdown, local Motion, 64 operations and 149 schemas. 60 provider and catalogue Go tests under the race detector. |
+| Uncertain balance shown after damage | 51c0cce | failed | `provider_settings` found a full displayed allowance for a damaged installation ledger. No real request was made. |
+| Reservation and control integrity | 51c0cce | passed | 59 provider and catalogue tests under the Go race detector including 13 damaged ledgers and six conflicting controls. Nine fresh macOS contract suites included full export comparison and the 120,000-row model. |
+| Conflicting restoration debit | a0d0526 | failed | `TestConservativeControlReconciliation` found that the same reservation key could hide a larger debit. |
+| Invalid ledger controls | d829550 | failed | Twelve damaged ledgers produced invalid recovery controls. Nine allowed a reservation in the test. No transfer was sent. |
+| Interrupted transfer and backup | d829550 | passed | `TestPayloadControlsAndRestore`. A 64 MiB file and an interrupted 13-byte transfer preserved limits across recovery. Credentials excluded. |
+| Twenty isolated launches after the probability update | 8463f08 | passed | [Guest measurements](evidence/performance.md#cold-starts) from 20 fresh libraries. 300.002 s idle on the final trial. |
+| Independent installation pair at 050a1eb | 050a1eb | passed | Local and remote macOS arm64 clean clones passed the complete suites, installation, disposable study client and offline package checks. |
 | Same-build small service and browser | 8463f08 | passed | [Disconnected Docker](evidence/disconnected.md#a-second-check-on-coefficient-probabilities) with a0d0526. Two replacements and 20 duplicate submissions. C fit 4.273 s, 229,892,096 bytes peak including workers. Exact rollback in both clients. |
 | Migration from format 1 with updated probability labels | 8463f08 | passed | [Two builds](evidence/disconnected.md#a-second-check-on-coefficient-probabilities) from 559e6dc with harness a0d0526. Changed tail descriptions only in the C estimates. 2.887 s rollback, exact A–C replay. |
 | Repeated large-library upgrade including probability descriptions | 8463f08 | passed | [1 GiB test](evidence/performance.md#coefficient-labels-during-recovery) with a0d0526. After two explicit replacements, three tail labels changed in C with identical estimates otherwise. Exact A–C on rollback. |

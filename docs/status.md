@@ -61,7 +61,7 @@ history to verify the revision references and count outcomes.
 | Design refusals | 960241c | passed | `design_rules`, `thresholds` and `populations`. Unsupported dependence, rank loss and missingness. |
 | Offline transfer | ebdd9ac | passed | `replay`. Recomputed from originals, same and differing inputs, mandatory diagnostics. |
 | Discrete and tail comparisons | 4d8184f | passed | [Historical verdicts and new comparisons](methods/precision.md#review-a-distribution-transfer). Five altered references, one upgrade from 403d624 and worker sample checks on macOS. |
-| Complete export check | 4d8184f | passed | [Two macOS libraries](evidence/exchange.md#independent-checks) with `exchange_check` at b41db31. 840,035 diagnostic fields, one changed final record refused. |
+| Complete export check | 51c0cce | passed | [Two macOS libraries](evidence/exchange.md#independent-checks) with `exchange_check`. All 840,035 diagnostic fields compared, one changed final record refused. |
 | Recomputation between systems | 8463f08 | passed | [macOS to disconnected Linux arm64](evidence/exchange.md). Both exports checked. Motion and Assay matched exactly. All 13 changed Factorial estimates and 240,006 diagnostic differences met the fixed tolerances. |
 | Client isolation | 960241c | passed | `consumer`. Two independent receipts, denied and incompatible endpoints, no fallback. |
 | Browser exchange | 9f3c4ec | passed | `replay_browser` and `component_browser`. Restricted recipe, bad frames and retained summaries at 320 px. |
@@ -76,10 +76,11 @@ history to verify the revision references and count outcomes.
 | HP1 external surfaces | ebdd9ac | untested | No live bridge, remote log service, provider secret or deployed service. |
 | HP2 session lifecycle | 960241c | passed | `providers` and `provider_access`. Rotation, expiry, withdrawal, restart. Simulated credentials only. |
 | HP2 persistent credentials | ebdd9ac | blocked | No verified independent key service. Persistence unavailable. |
-| HP3 installation accounting | 4f30c26 | passed | `go test -race -count=1 ./internal/provider` on macOS. 38 checks, including [separate attempt and byte release](operations/providers.md#free-use-controls), lower limits, rolling usage and zero-cost paths. |
-| Provider usage display | ecb9aaf | passed | `record_browser`, `provider_browser`, `provider_edits` on macOS. Keyboard flow, four tables without horizontal scrolling at 320 px, exact UTC releases from the API, no charge for viewing and no retained synthetic contact. |
-| HP4 provider contention | 4f30c26 | passed | `provider_late`, `provider_quarantine`, `provider_access` and Go tests on macOS. Stale confirmations, races, delays, partial reads and uncertain debits with synthetic services. |
-| Overlapping limits and recovery | 1828cb0 | passed | `overlap_test.go` and `provider_restore_test.go` on macOS. Lower allowance and later expiry through restart. `upgrade` verified a three-day pause in the restored ea834f9 build. |
+| HP3 installation accounting | 71a0421 | passed | 60 provider and catalogue checks with the Go race detector on macOS. [Separate attempt and byte release](operations/providers.md#free-use-controls), lower limits, rolling usage and zero-cost paths. |
+| Provider accounting integrity | 71a0421 | passed | [Accounting checks](operations/providers.md#free-use-controls) rejected 13 damaged ledgers and six conflicts. Unknown usage blocks provider requests while local Motion replay remains available. |
+| Provider usage display | 71a0421 | passed | `record_browser`, `provider_browser`, `provider_edits` and `provider_settings` on macOS. Narrow keyboard flow, offline viewing, edits, release times and unknown balance after damage. |
+| HP4 provider contention | 71a0421 | passed | `provider_late`, `provider_quarantine`, `provider_access` and Go tests on macOS. Stale confirmations, races, delays, partial reads and uncertain debits with synthetic services. |
+| Overlapping limits and recovery | 71a0421 | passed | `overlap_test.go`, `provider_restore_test.go` and `recovery` on macOS. Lower allowances, later expiries, interrupted files and conflicting debits through restore. |
 | Preference edits | de09218 | passed | `provider_edits`, `record_browser`, `provider_access`, `provider_browser` and `provider_settings`. Delayed saves, invalidated previews, concurrent edits and preserved usage on macOS. |
 | HP5 preservation | ebdd9ac | passed | `recovery`, `reduced_limits` and catalogue tests. Reservations, expiry, cleanup and controls after restore. |
 | Temporary deadlines | 9c85325 | passed | `retention_policy`. Tightening a policy preserves earlier deadlines, reports due bytes once and leaves saved research available. |
@@ -93,11 +94,11 @@ history to verify the revision references and count outcomes.
 | Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
-| Native Apple silicon | 4cfe54a | passed | Two clean installations and complete local suites on the 16 GiB M1 Pro. Served study and disposable client from the remote clone. Reference hardware remains separate. |
+| Native Apple silicon | 050a1eb | passed | Two clean installations and complete local suites on the 16 GiB M1 Pro. Served study and disposable client from the remote clone. Reference hardware remains separate. |
 | Native Linux amd64 | 8463f08 | passed | [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49194428970) and two draft runs ([synchronization](https://github.com/sezeryavuz/lite-compute/actions/runs/49194432414), [edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49194440973)). All 18 jobs passed including three disconnected container rehearsals and three complete aggregates. |
 | Linux arm64 guest | 8463f08 | passed | Disconnected Docker on one CPU with 1 GiB. Twelve study and API scripts. Scaled inputs, cutoffs, late file checks, upload interruption, rollback, all 64 REST operations. |
 | Shared macOS runtime in Docker | 1af6b65 | failed | The [worker probe](evidence/disconnected.md#runtime-location) failed on direct shared storage. Keep the runtime on native storage and recheck the image on the target. |
-| Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |
+| Cold and idle measurements | 8463f08 | passed | [Twenty Linux arm64 launches](evidence/performance.md#cold-starts). P95 2.062 s. Idle for five minutes with one process, 28,909,568 bytes RSS and 0.051% of one CPU. |
 | Startup record verification | d083b71 | passed | `guards.py` rejected malformed, incomplete and over-budget reports. Four historical guest series passed. |
 | Apple silicon startup | 8463f08 | passed | [Twenty M1 Pro launches](evidence/performance.md#native-apple-silicon) with harness d083b71. P95 0.921 s and 17,219,584 bytes final idle RSS over 300.912 s. Reference M1 pending. |
 | Repeated A to C | 4cfe54a | passed | [Six groups on each platform](evidence/performance.md#repeated-fits-after-reducing-input-copies). Thirty measured trials after warm-up. C fit p95 5.302 s on macOS and 7.875 s on Linux. Wide repeat 5.372 and 11.033 s. |

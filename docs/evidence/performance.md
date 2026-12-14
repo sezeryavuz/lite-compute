@@ -140,6 +140,16 @@ host policy. Keep the two series separate even if one fails.
   operation only. See [earlier numerical contracts](../methods/compatibility.md)
   before interpreting saved results.
 
+* [8463f08](cold-8463f08.jsonl) on Linux arm64 used Docker image
+  `767c88a51e42c51b0f765be22080e15eb5c8f36de3a22e661d7d51b72a9705db`.
+  On the same guest with concurrent tests, 20 starts took a median of
+  0.987 s, p95 2.062 s and maximum 2.391 s. Peak cgroup charge was
+  51,838,976 bytes. The last launch stayed idle for 300.002 s with
+  just the coordinator at both samples. It used 0.152923 CPU seconds
+  (0.051% of one core). Final RSS was 28,909,568 bytes and the cgroup
+  charged 23,035,904 bytes. The maximum allocated size of the empty
+  library including temporary files was 110,592 bytes.
+
 ### Native Apple silicon
 
 [Twenty fresh starts](cold-mac-8463f08.jsonl) at `8463f08` used harness
