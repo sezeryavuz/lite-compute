@@ -10,12 +10,12 @@ from report import cold, summarize, validate_journeys
 from service_meter import combine, period
 
 evidence = Path(__file__).resolve().parents[2] / "docs/evidence"
-revision = "6b939a1c30a74189d03590ba34ca4bcf08934467"
+revision = "06b88314580e01d53b50bef65be5450a18350af2"
 digests = {
-    "cold": "6f998caab61f8aa37eb7a938ad1d85797f9f5002f30adccc401dd76d0d55e8db",
-    "run-linux": "69efc3e28bab403ccecaf14887b3ecf162251993af882bf1979b585ac97c686e",
-    "hosted-current": "1fcbb41699f5d9a66c608bbcf4c54f6c5cf9ca9d1570aea358c5752c6d59ae78",
-    "browser-current": "1b76e2833a05af98dd650bcbed5b3dc3facbad35a10f613bed4da57b94f9ddcf",
+    "cold": "efd81a24d5e8cbdc32a4ae9e129b4dedb487ebfdf5157262a76820ac45687b33",
+    "run-linux": "257a5ba758e3eac88a577d9f43606f81b3424e341bbab7421c325425ab4706f0",
+    "hosted-current": "f85ea2077423e42409e302f82d232a42004bb02fba884d23a6d8208fe3aeda88",
+    "browser-current": "fa10b2bc5e00992329efdab89dad78012c643dfdd5837f2214a50bcbc389790b",
 }
 
 

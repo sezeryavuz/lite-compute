@@ -42,12 +42,12 @@ command = [sys.executable, "-B", "tests/performance/local_usage.py"]
 facts = json.loads(subprocess.check_output(command))
 published = subprocess.check_output([*command, "--table"], text=True)
 assert Path("docs/operations/hosting.md").read_text().count(published) == 1
-assert facts["revision"] == "6b939a1c30a74189d03590ba34ca4bcf08934467"
-assert facts["idle"]["rss"] == 27713536 and facts["idle"]["cgroup"] == 19058688
+assert facts["revision"] == "06b88314580e01d53b50bef65be5450a18350af2"
+assert facts["idle"]["rss"] == 28147712 and facts["idle"]["cgroup"] == 19378176
 windows = facts["windows"]
 names = ("A", "B", "legacy", "near-limit", "C", "C64")
 assert set(windows) == set(names) | {"Service recovery", "Browser recovery"}
-journeys = Path("docs/evidence/run-linux-6b939a1.jsonl")
+journeys = Path("docs/evidence/run-linux-06b8831.jsonl")
 timed = [json.loads(line)["peak"] for line in journeys.read_bytes().splitlines()[len(names) :]]
 assert len(timed) == 180
 
@@ -94,24 +94,34 @@ assert service["lifetimes"] == 4 and service["fullBackupBytes"] == 140398726
 web = windows["Browser recovery"]
 assert web["lifetimes"] == 3 and web["fullBackupBytes"] == 22077474
 assert web["requestBodyBytes"] == 1648261 + 21602962
-assert web["responseBodyBytes"] == 22448178 + 1048557
-assert web["browserPeakRSS"] == 1077547008 and web["peaks"]["cgroupPeak"] == 178216960
+assert web["responseBodyBytes"] == 22728227 + 1312212
+assert web["browserPeakRSS"] == 1081745408 and web["peaks"]["cgroupPeak"] == 178659328
 # The earlier capture only had a final reading. Never synthesize a mean.
-assert "meanRSS" not in facts["idle"] and "meanMemory" not in facts["idle"]
-trace = Path("docs/evidence/cold-d0c93c5.jsonl")
-records = [json.loads(line) for line in trace.read_bytes().splitlines()]
-samples = records[-3]["idle"]["readings"]
-_, idle = local_usage.idle_window(records)
-assert len(samples) == idle["samples"] == 301
-for name, column in (("meanRSS", 2), ("meanMemory", 3)):
-    weighted = sum(
-        Fraction(samples[i + 1][0] - samples[i][0], samples[-1][0]) * row[column]
-        for i, row in enumerate(samples[:-1])
-    )
-    assert round(weighted) == idle[name]
-    final = deepcopy(records)
-    final[-3]["idle"]["readings"][-1][column] -= 1
-    assert local_usage.idle_window(final)[1][name] == idle[name]
+old_trace = Path("docs/evidence/cold-6b939a1.jsonl")
+_, legacy = local_usage.idle_window([json.loads(line) for line in old_trace.read_bytes().splitlines()])
+assert legacy["rss"] == 27713536 and legacy["cgroup"] == 19058688
+assert "meanRSS" not in legacy and "meanMemory" not in legacy
+
+
+def check_idle(trace):
+    records = [json.loads(line) for line in trace.read_bytes().splitlines()]
+    samples = records[-3]["idle"]["readings"]
+    _, idle = local_usage.idle_window(records)
+    assert len(samples) == idle["samples"] == 301
+    for name, column in (("meanRSS", 2), ("meanMemory", 3)):
+        weighted = sum(
+            Fraction(samples[i + 1][0] - samples[i][0], samples[-1][0]) * row[column]
+            for i, row in enumerate(samples[:-1])
+        )
+        assert round(weighted) == idle[name]
+        final = deepcopy(records)
+        final[-3]["idle"]["readings"][-1][column] -= 1
+        assert local_usage.idle_window(final)[1][name] == idle[name]
+    return idle
+
+
+check_idle(Path("docs/evidence/cold-d0c93c5.jsonl"))
+assert check_idle(Path("docs/evidence/cold-06b8831.jsonl")) == facts["idle"]
 
 
 def check_answers():

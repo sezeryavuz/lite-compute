@@ -55,30 +55,32 @@ separately only on a local Linux host with no configured swap.
 
 ### Local service measurements
 
-We ran `6b939a1c30a74189d03590ba34ca4bcf08934467` in a disconnected Linux arm64
+We ran `06b88314580e01d53b50bef65be5450a18350af2` in a disconnected Linux arm64
 guest. The service had one CPU and a 1 GiB cgroup including workers.
-On the [last of 20 fresh starts](../evidence/performance.md#clean-starts-and-idle-cost-on-arm64),
-the service spent 300.006 s idle. It used 0.108 CPU s and ended at
-27.71 MB RSS and 19.06 MB of cgroup memory. These are final readings.
+On the [last of 20 fresh starts](../evidence/performance.md#six-studies-with-field-annotations-on-linux),
+the service spent 301.801 s idle with no workers. It used 0.228 CPU s,
+or about 0.000757 vCPU. The 301 readings give a time-weighted mean
+of 29.367 MB RSS and 21.035 MB of cgroup memory. Each reading applies
+until the next one. The final readings were 28.148 MB and 19.378 MB.
 
-The [REST studies](../evidence/performance.md#fresh-libraries-at-both-widths)
-each have 30 new libraries after a separate warm-up. A, B and C are
-Motion, Assay and Factorial. C64 stores 64 columns. Both 50,000-row
-cases use the exact reader. The last two rows are the [single-build
-recovery exercises](../evidence/disconnected.md#replacing-a-build-without-changing-the-study-recipes).
+Each [REST study](../evidence/performance.md#six-studies-with-field-annotations-on-linux)
+has 30 new libraries after a separate warm-up. A, B and C are Motion,
+Assay and Factorial. C64 stores 64 columns. The two cases with 50,000
+rows use the exact reader. The last two rows are the [single-build
+recovery exercises](../evidence/disconnected.md#recovering-after-a-change-to-field-annotations).
 They include replacements and rollback. The client and browser ran
 outside the service budget.
 
 | Workload | Starts | Seconds | CPU s | vCPU | Mean MB | Peak MB | Mean files MB | Peak files MB | Scratch MB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A | 30 | 44.182 | 18.291 | 0.4140 | 26.663 | 53.559 | 0.092 | 0.193 | 0.004 |
-| B | 30 | 192.256 | 166.556 | 0.8663 | 52.826 | 101.343 | 0.142 | 0.225 | 0.025 |
-| legacy | 30 | 113.797 | 86.009 | 0.7558 | 81.802 | 203.854 | 6.260 | 28.074 | 8.544 |
-| near-limit | 30 | 154.711 | 122.919 | 0.7945 | 120.817 | 274.891 | 10.630 | 34.062 | 8.544 |
-| C | 30 | 334.393 | 305.093 | 0.9124 | 83.220 | 183.284 | 15.033 | 64.827 | 22.888 |
-| C64 | 30 | 444.286 | 412.396 | 0.9282 | 100.251 | 201.327 | 34.136 | 79.634 | 34.902 |
-| Service recovery | 4 | 69.620 | 64.379 | 0.9247 | 103.431 | 228.635 | 65.995 | 183.316 | 26.116 |
-| Browser recovery | 3 | 31.157 | 18.151 | 0.5826 | 54.232 | 178.217 | 19.018 | 83.481 | 22.888 |
+| A | 30 | 45.055 | 19.816 | 0.4398 | 26.040 | 51.667 | 0.088 | 0.193 | 0.004 |
+| B | 30 | 190.539 | 163.343 | 0.8573 | 51.597 | 101.364 | 0.141 | 0.217 | 0.025 |
+| legacy | 30 | 111.624 | 84.640 | 0.7583 | 79.375 | 191.021 | 6.208 | 28.074 | 8.544 |
+| near-limit | 30 | 157.006 | 124.461 | 0.7927 | 115.951 | 277.328 | 10.613 | 34.062 | 8.544 |
+| C | 30 | 327.513 | 297.469 | 0.9083 | 82.436 | 181.821 | 15.061 | 64.827 | 22.888 |
+| C64 | 30 | 435.145 | 401.694 | 0.9231 | 98.677 | 197.665 | 33.857 | 79.634 | 34.816 |
+| Service recovery | 4 | 64.194 | 59.186 | 0.9220 | 100.145 | 220.619 | 65.418 | 169.882 | 26.116 |
+| Browser recovery | 3 | 27.627 | 16.359 | 0.5921 | 55.468 | 178.659 | 20.022 | 66.966 | 22.888 |
 
 Seconds total the observed windows and exclude downtime. CPU s excludes
 usage before the first sample. Divide by the observed seconds to obtain
@@ -86,15 +88,23 @@ mean vCPU. Memory and file means weight each lifetime by elapsed time.
 The memory peak is the kernel high-water mark, including startup.
 File measurements sample allocated blocks for the catalogue, journal,
 objects, staging and scratch. Scratch is part of the total. Separate
-component peaks can occur at different times. The largest service backup
-in these two recovery drills was 140,398,726 bytes. An entire backup file
-does not establish incremental storage charges.
+component peaks can occur at different times.
+
+Across the 180 timed studies, 1,266.882 s of activity used 1,091.422
+CPU s plus 10.822 CPU s before sampling. Mean use during the measured
+windows was **0.8615 vCPU**, **85.254 MB** of cgroup memory and **17.409 MB**
+of tracked files. The longest sampling gap was 0.125 s. The highest
+journal reading was 57,344 bytes and scratch peaked at 34,816,000 bytes.
+The largest worker high-water mark was 240,463,872 bytes. Full backups
+in the two recovery drills held 140,398,726 and 22,077,474 bytes.
+An entire backup file does not establish incremental storage charges.
 
 The browser test sent 23,251,223 request body bytes and received
-23,496,735 response body bytes across first use and replay. These are
-local body counts. Network headers, billing rules, user traffic and
-long-term storage remain unmeasured. These short, active periods
-cannot predict average utilization over a month.
+24,040,439 response body bytes across first use and replay. The separate
+browser peaked at 1,081,745,408 bytes RSS. These are local readings.
+Network headers, billing rules, user traffic and long-term storage remain
+unmeasured. These short, active periods cannot predict average utilization
+over a month.
 
 Recompute the table or inspect the original units, largest sampling
 gaps and CPU before sampling. The [reader](../../tests/performance/local_usage.py)
@@ -313,8 +323,8 @@ vCPU, adds 3 GB of outgoing transfers and assumes higher disk use.
 These are planning inputs. There are no hosted measurements. The estimates
 do not apply shared credits, allocate a subscription fee, include taxes,
 independent backup services or promise a cap. Throttling incoming files
-does not bound downloads. At 23,496,735 response bytes per browser
-trial, 85 repeats would transfer about 2.00 GB before headers. This
+does not bound downloads. At 24,040,439 response bytes per browser
+trial, 83 repeats would transfer about 2.00 GB before headers. This
 calculation illustrates the egress assumption only. Real export traffic
 and incremental storage require separate measurements.
 
