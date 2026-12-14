@@ -54,6 +54,44 @@ def test(browser, root):
         expect(page.locator("#memberPage")).to_have_text("141–160 of 176 matching records")
         sel.select_option("outside")
         expect(page.locator("#memberPage")).to_have_text("1–20 of 175 matching records")
+
+        # The list must name the requested decision, use this run's
+        # population and contain one strictly ascending page of ordinals.
+        changes = [
+            lambda p: p.update(kind="missing"),
+            lambda p: p.update(version="Z" * 26),
+            lambda p: p.update(count=p["count"] - 1),
+            lambda p: p.update(total=p["total"] + 1),
+            lambda p: p.update(step=1),
+            lambda p: p.update(offset=1),
+            lambda p: p.update(nextOffset=21),
+            lambda p: p["items"].pop(),
+            lambda p: p["items"].__setitem__(0, 0),
+            lambda p: p["items"].__setitem__(0, p["items"][1]),
+            lambda p: p["items"].__setitem__(1, "6"),
+            lambda p: p["items"].__setitem__(-1, 702),
+            lambda p: p.update(items=p["items"][::-1]),
+        ]
+        for change in changes:
+
+            def substitute(route):
+                assert urlsplit(route.request.url).netloc == host
+                response = route.fetch(max_redirects=0)
+                assert response.status == 200
+                view = response.json()
+                assert view["kind"] == "used" and view["total"] == 701
+                change(view)
+                route.fulfill(json=view)
+
+            page.route("**/membership?kind=used&offset=0&limit=20", substitute, times=1)
+            sel.select_option("used")
+            expect(page.locator("#memberRows").get_by_role("alert")).to_contain_text("does not match")
+            expect(page.locator("#memberVisit")).to_have_count(0)
+            sel.select_option("selected")
+            expect(page.locator("#memberPage")).to_have_text("1–20 of 526 matching records")
+        sel.select_option("used")
+        expect(page.locator("#memberPage")).to_have_text("1–20 of 350 matching records")
+        print("Thirteen inconsistent membership pages withheld. Selection restored.")
         key("membership > summary")
         expect(page.locator("#memberRows")).to_be_empty()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")

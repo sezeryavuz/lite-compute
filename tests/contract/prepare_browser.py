@@ -163,6 +163,31 @@ def journey(browser, root):
         expect(el("observationWindow")).to_contain_text("Lookup 2")
         el("stepRecords > summary").press("Enter")
         expect(el("stepSetPage")).to_contain_text("1–3 of 3 matching records")
+
+        for change in [
+            lambda view: view.update(step=2),
+            lambda view: view.update(kind="changed"),
+            lambda view: view.update(total=15),
+            lambda view: view.update(items=[1]),
+            lambda view: view.update(count=0, items=[]),
+        ]:
+
+            def substitute(route):
+                assert urlsplit(route.request.url).netloc == host
+                response = route.fetch(max_redirects=0)
+                assert response.status == 200
+                view = response.json()
+                assert view["step"] == 3 and view["kind"] == "unmatched"
+                change(view)
+                route.fulfill(json=view)
+
+            page.route("**/changes?step=3&kind=unmatched&offset=0&limit=20", substitute, times=1)
+            select("stepKind", "3-unmatched")
+            expect(el("stepRows").get_by_role("alert")).to_contain_text("does not match")
+            expect(el("stepSetNumber")).to_have_count(0)
+            select("stepKind", "1-changed")
+            expect(el("stepSetPage")).to_contain_text("1–3 of 3 matching records")
+        print("Five substituted preparation pages rejected before source inspection")
         select("stepKind", "3-unmatched")
         expect(el("stepRows")).to_contain_text("Record numbers · 2")
         assert not el("stepSetVisit").count()
