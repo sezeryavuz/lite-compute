@@ -458,3 +458,24 @@ checks 27 alterations to the record including substitution of older
 installed files. Repeat with `python3 -IB tests/maintenance/target_observations.py`.
 See the [numerical comparison](exchange.md#linux-reports-at-6b939a1)
 for differences between machines.
+
+## Checking a transferred candidate
+
+We used the [offline reader](../../packaging/verify_candidate.py) at
+`28cad9677742450eea6f5556934f77bd9deb2d83` with the two independent
+macOS checkouts from [6b939a1](#rebuilding-6b939a1-on-apple-silicon).
+Each check took the SHA-256 of `SHA256SUMS` from the other build.
+The index digest was `2ca31b8a9f0c621ac6630375c529b47d64eeca6b3a1707328d80946c05657048`.
+One check used Python 3.12.8, the other 3.13.18. Both reported 16 packages,
+2,162 archive entries, 57,634,988 compressed bytes and 175,220,547 installed
+bytes. Checksums of all four files matched before and after reading.
+
+On each interpreter, [negative checks](../../tests/maintenance/candidate.py)
+rejected 80 changes, including edits to dependency relationships with
+recomputed checksums, a claim that the build was signed, a different
+executable digest, linked evidence, altered runtime files, unsafe names,
+wrong modes and excess size. The check compared the runtime tree and
+workers to the trusted checkout without invoking the candidate.
+Follow the [verification procedure](../operations/local.md#check-a-transferred-candidate-before-extraction)
+with the digest for your build. The two checkouts shared a Mac.
+Independent host reproduction, provenance signatures and review remain open.

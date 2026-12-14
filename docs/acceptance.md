@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Reciprocal index verification before unpacking | 28cad96 | passed | [Two clean macOS archives](evidence/rebuild.md#checking-a-transferred-candidate) at 6b939a1. Each matched the other checksum list, 16 packages and 2,162 archive entries. All 80 alterations refused on both interpreters. |
 | Large report with excess scratch | e06c85a | failed | A synthetic three-run report with 8 GiB plus one byte of scratch passed the earlier reader. |
 | Fresh large spill requirements | 368aaf3 | passed | Reject a shortened measurement, a stage over the deadline and scratch over 8 GiB by one byte. Recognize only the original three-run histories. All 126 prior summaries rechecked. |
 | Independent large and laptop sources | 368aaf3 | passed | Regenerated both raw checksums and the independent validation, filter, group and ordered row fingerprints before timing a large series. |

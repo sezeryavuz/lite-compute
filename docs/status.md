@@ -127,6 +127,7 @@ history to verify the revision references and count outcomes.
 | Offline container rebuild | 15bdf02 | passed | [Two arm64 builds](evidence/rebuild.md#disconnected-container-builds). The verifier at 2d87dc9 matched all 2,222 entries and the executable. Image metadata differs. |
 | Paired amd64 installs | 6b939a1 | passed | [Six installations](evidence/rebuild.md#linux-installations-at-6b939a1). 2,225 entries and 302,515,554 bytes per image. Each pair matched on executable and installed inventory. Compressed images differed. |
 | Bundle file checks | 975d7ce | passed | `package_inputs.py` on a disposable macOS tree. 22 altered inputs, interrupted output and conflicting candidate directories. |
+| Offline package inspection | 28cad96 | passed | [Reciprocal index checks](evidence/rebuild.md#checking-a-transferred-candidate) on two clean 6b939a1 archives. Python 3.12 and 3.13 each checked 2,162 entries and refused 80 changes without unpacking. |
 | Startup inventory | 75c6f78 | passed | `installed.py` on macOS. 15 altered trees and one named pipe refused. Unchanged installations passed before and after. |
 | Catalogue runtime | ebdd9ac | passed | `sqlite-info` in an emulated Linux amd64 process. Full [build checks](operations/local.md#check-the-catalogue-build) separately on macOS arm64 and Linux arm64. |
 | Native Apple silicon | 6b939a1 | passed | Two clean clones passed all 114 contract suites on a 16 GiB M1 Pro. The GitHub clone also passed install, start, restart, Motion, the independent client and offline packaging. |
