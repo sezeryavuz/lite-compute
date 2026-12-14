@@ -7,6 +7,14 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Short initial volume on arm64 | 6b939a1 | failed | Precondition measured 3,133,032 KiB usable on a new disk. Replaced before initialization. |
+| Arm64 disconnected contracts with numeric levels | 6b939a1 | passed | 17 scripts on the new guest. Includes 65 operations, SHA-256 verification, canary, journal pressure and interrupted upload. |
+| REST replacement on a fresh arm64 volume | 6b939a1 | passed | 3,147,460 KiB initially free. Two replacements, cancellation and 20 retries. Accepted 125,000 model rows and rejected the next. |
+| Browser recovery on a fresh arm64 volume | 6b939a1 | passed | Chromium 159, three complete study exports, restoration and three exact browser replays. |
+| Service upgrade retaining format 2 | 6b939a1 | passed | ba396c7 with harness 1739810. Preserved 27, 24 and 25 digests for A, B and C. Second replays exact. Rolled back in 2.167 s. |
+| Browser upgrade retaining format 2 | 6b939a1 | passed | Browser rollback to ba396c7 using 1739810. Reproduced all counts and result hashes. |
+| Native changes to implementations | 1739810 | passed | Apple silicon with ba396c7 and 6b939a1. Matched the guest differences in order. Checked repeat and restart. |
+| Paired recovery across the zero correction | 1739810 | passed | Native snapshots with ba396c7 and 6b939a1. Recovered 2/4 for review, 4/4 reproduced, later controls applied in both restores. |
 | Laptop sort after quoted reader change | 2223e1e | passed | [31 launches](evidence/performance.md#laptop-sort-after-the-reader-update). Source, filtered, grouped and sorted digests verified on all trials. Peak process tree 569,311,232 bytes. No stage exceeded 21 seconds. |
 | Split numeric zero in a contrast | ba396c7 | failed | `numeric_levels` on macOS. Filter selected four zeros. Grouping separated them by sign. The resulting Welch estimate of −2.5 m was spurious, even on an exact replay. |
 | Numeric levels and the event count | 4a6847f | passed | `numeric_levels` and `numeric_levels_browser` on macOS. Single four-record group, 3.75 m, variance 35/12 m². Four events, one level, duplicate-visit refusal, real contrast −3.25 m, separate text names, exact replay and both 320 and 1180 px. |

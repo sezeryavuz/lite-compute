@@ -18,6 +18,7 @@ import browser_records
 from exchange_review import review
 from service_meter import period
 from study_identity import mac_layers
+from update_pair import check_layers
 
 
 def register(data):
@@ -465,6 +466,69 @@ def check_admin(directory):
     return observed
 
 
+# A current-to-current update and an older format migration have
+# different invariants. Never infer which one to check from a test result.
+unchanged_schema = {
+    "6b939a1": (
+        "a922240c189918dbb6253525000effb879b4d21ff6840041eef2a9f8d0e0212c",
+        "f448e330f0d6f58ec1b5ff4b06a1e333352027609a79a8137451a2bdf0e00311",
+    ),
+}
+
+
+def same_format_trial(rows, images):
+    assert len(rows) == 18
+    assert rows[0] == {"images": list(images)}
+    assert set(rows[8]) == {"migration"}
+    browser_records.retained_format(rows[8]["migration"])
+    assert set(rows[11]) == {"migrationReplays"}
+    check_layers(rows[11]["migrationReplays"])
+    # Boundaries run on the new image, after checking the source records.
+    runner_stages(rows[1:3] + rows[12:14] + rows[3:8] + rows[9:11] + rows[14:])
+    assert rows[3].keys() == {"overload"} and rows[12].keys() == {"boundaries"}
+    assert rows[1]["initialBytes"] <= 10 * 2**20
+    assert rows[6]["verification"].keys() == rows[10]["updatedReadback"].keys()
+    for label, ceiling in [
+        ("ready", 5),
+        ("replacement1", 1800),
+        ("replacement2", 1800),
+        ("backupSeconds", 600),
+        ("rollbackSeconds", 1800),
+    ]:
+        values = [row[label] for row in rows if label in row]
+        assert len(values) == 1 and browser_records.positive(values[0]) <= ceiling
+    assert period(rows)["lifetimes"] == 4
+
+
+def pair_faults(rows, images):
+    changes = [
+        lambda r: r[0]["images"].reverse(),
+        lambda r: r[0]["images"].__setitem__(1, images[0]),
+        lambda r: r[8]["migration"].update(applied=True),
+        lambda r: r[8]["migration"].update(verifiedBytes=False),
+        lambda r: r[8]["migration"].update(retainedSchema=1),
+        lambda r: r[8]["migration"].update(seconds=0),
+        lambda r: r[11]["migrationReplays"]["A"].update(retained=26),
+        lambda r: r[11]["migrationReplays"]["B"].update(first="method"),
+        lambda r: r[11]["migrationReplays"]["B"]["differences"].reverse(),
+        lambda r: r[11]["migrationReplays"]["C"].update(repeat="different"),
+        lambda r: r[11]["migrationReplays"]["C"].update(seconds=float("nan")),
+        lambda r: r[11]["migrationReplays"]["C"]["changedImplementations"].pop(),
+        lambda r: r[9].update(backupSeconds=601),
+        lambda r: r.pop(13),
+        lambda r: r.insert(4, r[4]),
+    ]
+    for change in changes:
+        bad = deepcopy(rows)
+        change(bad)
+        try:
+            same_format_trial(bad, images)
+        except AssertionError:
+            continue
+        raise AssertionError("Altered recovery evidence accepted")
+    print("Same-format replacement verified and", len(changes), "alterations rejected")
+
+
 def check_recovery(directory):
     observed = []
     for service in sorted(directory.glob("hosted-current-*.jsonl")):
@@ -487,9 +551,20 @@ def check_recovery(directory):
                 s[k] > 0 for k in ("backupBytes", "replacement1", "replacement2", "rollbackSeconds")
             )
             assert set(s["studies"]) == set(s["replays"]) == {"A", "B", "C"}
-            if before == "hosted-":
+            if before == "hosted-" and revision in unchanged_schema:
+                records = [
+                    json.loads(line)
+                    for line in (directory / (before + revision + ".jsonl")).read_bytes().splitlines()
+                ]
+                images = unchanged_schema[revision]
+                same_format_trial(records, images)
+                pair_faults(records, images)
+                browser_records.retained_format(b["migration"])
+            elif before == "hosted-":
                 assert s["migration"]["applied"] and b["migration"]["applied"]
                 check_replacements(s["migrationReplays"], revision)
+            elif revision in unchanged_schema:
+                runner_stages([json.loads(line) for line in service.read_bytes().splitlines()])
             for step in ("browser", "replay"):
                 runs = b[step]["runs"]
                 assert b[step]["errors"] == [] and len(runs) == 3
@@ -512,7 +587,8 @@ if __name__ == "__main__":
     hosts = check_runner(Path("docs/evidence"))
     hosts.update(check_continuity(Path("docs/evidence")))
     observed = check_recovery(Path("docs/evidence"))
-    browser_records.review(Path("docs/evidence"), observed)
+    assert unchanged_schema.keys() <= set(observed)
+    browser_records.review(Path("docs/evidence"), observed, matching=unchanged_schema.keys())
     transfers = review(Path("docs/evidence"))
     data = Path("docs/acceptance.md").read_text()
     rows = register(data)

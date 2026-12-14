@@ -1079,3 +1079,113 @@ and 10.72 ms to stop. All three studies recovered in each trial.
 The client ran outside the service cgroup. Its RSS includes the browser
 and driver, so it can count shared pages more than once. Body counts
 describe local connections. No live deployment took place.
+
+## Replacing a build without changing the study recipes
+
+Revision `6b939a1c30a74189d03590ba34ca4bcf08934467` ran in a Linux
+arm64 guest with no external interface, no swap, three virtual CPUs and
+4 GiB of memory. Docker 29.10.2 built the two local images without a
+network device using the pinned inputs. Each service ran read-only
+with one CPU, 1 GiB for the whole service group, a 1 GiB saved-data
+limit and 72 tasks. The first empty ext4 disk had 3,133,032 KiB free.
+It failed the 3 GiB precondition and was replaced before creating a
+library. The new volume had 3,147,460 KiB available after setup.
+
+| Source | Local Docker image ID |
+| --- | --- |
+| `ba396c77571297cdbe33b1dfb0bee87b22c7e379` | `a922240c189918dbb6253525000effb879b4d21ff6840041eef2a9f8d0e0212c` |
+| `6b939a1c30a74189d03590ba34ca4bcf08934467` | `f448e330f0d6f58ec1b5ff4b06a1e333352027609a79a8137451a2bdf0e00311` |
+
+### What survived the change
+
+The first and last service in each paired trial ran `ba396c7`. The
+intermediate service ran `6b939a1`. Both use storage format 2. The
+format check correctly performed no migration. The [format 1
+upgrade](#disconnected-recovery-at-aa13a37) is a separate check.
+
+After the update, all three saved answers retained the same estimates,
+counts and input versions. Of 27 result digests, Motion retained 27,
+Assay 24 and Factorial 25. Motion identified an environment change only.
+Assay reported reader, transformation and method changes. Factorial
+reported reader and method changes. The environment also changed in
+both cases. Repeating each fresh result gave an exact match. The
+[native check](../../tests/contract/implementation_upgrade.py) on
+Apple silicon found the same differences, in the same order.
+
+A second [recovery case](../../tests/contract/level_restore_upgrade.py)
+on Apple silicon tested the [numeric zero correction](../methods/population.md#which-zero-counts).
+The earlier Wilson result counted two events among four. Both the
+original and its paired snapshot kept that record for inspection.
+The updated library counted four. Each restore denied an earlier
+client credential, honored the later withdrawal and preserved a
+later simulated provider pause. Use the corrected build to review
+the restored historical records. The old binary predates the warning.
+
+### Four local measurements
+
+All times below are seconds. The first replacement follows an interrupted
+process. The second includes the stop and backup. The browser update
+column measures readiness after the backup. Browser times cover the
+two separate interactions with the original and restored libraries.
+
+| Report | Ready | First replacement | Second replacement or browser update | Rollback | Peak service bytes | Browser study / replay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Service](hosted-current-6b939a1.jsonl) | 0.659 | 0.968 | 2.047 | 1.984 | 228,634,624 | — |
+| [Service with update](hosted-6b939a1.jsonl) | 0.673 | 0.853 | 2.054 | 2.167 | 249,729,024 | — |
+| [Browser](browser-current-6b939a1.jsonl) | 0.979 | — | 0.717 | 0.875 | 178,216,960 | 13.600 / 12.052 |
+| [Browser with update](browser-upgrade-6b939a1.jsonl) | 0.830 | — | 0.807 | 0.935 | 181,383,168 | 12.699 / 13.099 |
+
+Across 14 service lifetimes and 7,042 observations the sampled windows
+covered 216.062 s. The service used 179.244 CPU seconds, including
+workers. Its duration-weighted mean cgroup reading was 89,764,670 bytes.
+Peak worker RSS was 194,588,672 bytes. Scratch reached 26,116,096 bytes,
+and stored objects 179,924,992 bytes. The separate client used Chromium
+and ChromeDriver 159.0.8154.58. Its peak browser process tree including
+the driver was 1,077,547,008 bytes, outside the service group.
+
+The service-only trial reached the 125,000-row design boundary and
+refused the next row. It also checked width, cells and vectors. A
+saturated queue had one active and four waiting requests. Twenty
+retries shared an operation. Cancellation took 6.46 ms to acknowledge
+and 10.28 ms to stop. Both service trials revalidated the four
+interrupted waiting requests. The backups occupied 140,398,726 and
+101,677,068 bytes. See the [separate full-capacity
+exercise](performance.md) for the 1 GiB backup.
+
+### Reproduce the paired test
+
+Build the two reviewed images from their respective commits.
+Use the [dedicated VM setup](#repeat-in-a-disposable-vm) and the
+test harness at `1739810`. The optional setting below requires two
+different builds with the same supported recipes and schema. Leave
+it unset for the older format 1 test. No provider is connected.
+
+```sh
+export LC_DISPOSABLE_STORAGE=/study/lite-compute-dev
+export LC_PRIOR_IMAGE=lite-compute-dev:ba396c7 LC_PRIOR_METHODS=current
+LC_HOSTED_FULL=1 python3 -B tests/performance/hosted.py lite-compute-dev:6b939a1
+LC_ISOLATED_VM=1 python3 -B tests/performance/browser_host.py lite-compute-dev:6b939a1
+unset LC_PRIOR_IMAGE LC_PRIOR_METHODS
+```
+
+For the single-build runs use the same two commands without either prior
+setting. The recorded single-build trials used the harness at `6b939a1`.
+For the native checks, set `old` and `new` to the complete executables
+from the first and second rows above. Verify them using the
+[development environment](../maintenance/implementation.md).
+
+```sh
+python3 -B tests/contract/implementation_upgrade.py "$old" "$new"
+python3 -B tests/contract/level_restore_upgrade.py "$old" "$new"
+python3 -IB tests/maintenance/evidence.py
+python3 -B tests/performance/report.py docs/evidence/hosted*-6b939a1.jsonl docs/evidence/browser*-6b939a1.jsonl
+```
+
+The offline audit checks the image order, boundaries, exact differences,
+timings and retained format. It rejects 15 altered reports from this pair,
+including a false migration and a changed first difference. In the
+36 browser trials it also rejects 181 alterations, including a retained
+format with the wrong type or a spurious migration field. Keys are
+sorted and only unset replay states on initial visits are omitted.
+All measurements are local. The operator and the service still require
+independent review before any deployment.

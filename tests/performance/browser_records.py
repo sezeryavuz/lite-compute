@@ -126,7 +126,8 @@ def audit(rows, upgrade, staged, details=0, *, same_schema=False):
         assert sum(before[k]["bundleBytes"] for k in "ABC") >= raw + details
 
 
-def faults(source, details):
+def faults(source, details, *, same_schema=False):
+    audit(source, same_schema, True, details, same_schema=same_schema)
     alterations = [
         lambda r: r.pop(3),
         lambda r: r[0]["browser"].update(requests=True),
@@ -151,32 +152,46 @@ def faults(source, details):
         lambda r: r[-3]["replay"]["runs"][2]["counts"].update(total=119999),
         lambda r: r[-1].update(services=2),
     ]
+    if same_schema:
+        alterations.extend(
+            [
+                lambda r: r[3]["migration"].update(applied=0),
+                lambda r: r[3]["migration"].update(retainedSchema=2.0),
+                lambda r: r[3]["migration"].update(verifiedBytes=False),
+                lambda r: r[3]["migration"].update(seconds=1801),
+                lambda r: r[3]["migration"].update(previous=1),
+            ]
+        )
     for change in alterations:
         bad = deepcopy(source)
         change(bad)
         try:
-            audit(bad, False, True, details)
+            audit(bad, same_schema, True, details, same_schema=same_schema)
         except AssertionError:
             continue
         raise AssertionError("Damaged browser measurements accepted")
     return len(alterations)
 
 
-def review(directory, series):
+def review(directory, series, *, matching=frozenset()):
     verified = rejected = 0
     for revision in series:
         for prefix in ["browser-current", "browser-upgrade"]:
             upgrade = prefix.endswith("upgrade")
-            staged = not upgrade and revision not in earlier
+            same_schema = upgrade and revision in matching
+            staged = same_schema or (not upgrade and revision not in earlier)
             file = directory / f"{prefix}-{revision}.jsonl"
             rows = [json.loads(x) for x in file.read_bytes().splitlines()]
             details = 0
             if staged:
-                service = directory / f"hosted-current-{revision}.jsonl"
-                details = json.loads(service.read_bytes().splitlines()[1])["usage"]["detail"]
+                key = "hosted" if same_schema else "hosted-current"
+                service = directory / f"{key}-{revision}.jsonl"
+                index = 2 if same_schema else 1
+                details = json.loads(service.read_bytes().splitlines()[index])["usage"]["detail"]
                 assert size(details) > 0
-                rejected += faults(rows, details)
-            audit(rows, upgrade, staged, details)
+            audit(rows, upgrade, staged, details, same_schema=same_schema)
+            if staged:
+                rejected += faults(rows, details, same_schema=same_schema)
             verified += 1
     assert verified and rejected
     print(verified, "browser rehearsals with rollback and", rejected, "damaged records checked")

@@ -193,6 +193,27 @@ reader, a second replay and rollback with the prior binary, its matching
 snapshot and an independent withdrawal. Use the
 backup procedure above for real data.
 
+### Check an update that keeps the storage format
+
+For a reproducible example, use `ba396c7` as `old` and `6b939a1` as
+`new`. Set each variable to its absolute executable path. Both read
+format 2. The [paired trial](../evidence/disconnected.md#replacing-a-build-without-changing-the-study-recipes)
+checks both the result and the recorded changes to the computation.
+
+```sh
+python3 -B tests/contract/implementation_upgrade.py "$old" "$new"
+python3 -B tests/contract/level_restore_upgrade.py "$old" "$new"
+```
+
+A rollback can recover a result with a known scientific error. In this
+example the earlier build counted two events among four, grouping
+positive and negative zero separately. Keep that snapshot isolated.
+Use the corrected build to inspect a restored copy and confirm the
+review warning before reusing any result. Rerun from the original
+version, check four events among four and retain the earlier record
+for comparison. A matched storage format alone cannot establish
+scientific compatibility.
+
 ## Interrupt commits locally
 
 After acquiring the check tools on a disposable checkout, run
