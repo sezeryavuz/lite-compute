@@ -1517,3 +1517,19 @@ The guest had no active swap devices. This result has **no measured
 memory headroom** and does not clear the earlier [buffered loop
 failure](#buffered-loop-storage-after-windowed-writes).
 Recompute with `python3 -B tests/performance/report.py docs/evidence/spill-raw-linux-6b939a1.jsonl`.
+
+### Check the container's actual limits
+
+We repeated a **single smoke trial** with the same image and the
+reader at `368aaf398d9efa18bbb2fe6f374d48e1ec56cdcc`. The disposable
+volume had less than 33 GiB free. The large profile stopped at the
+disk check before source generation. The laptop case measured a
+200,000 µs quota per 100,000 µs period with three CPUs in its affinity
+mask. Its private control group reported a 1,073,741,824-byte limit
+and a 918,806,528-byte peak. The source and result digests matched
+the full run. The timing reader refused this one row as a complete
+series. For a repeat, use `--smoke` with the
+[container command](#capture-a-new-spill-series) and check
+`cpuQuota`, `cpuPeriod`, `affinity` and `limit` at every stage.
+A four-core, 16 GiB x86-64 system is still needed for the large
+profile under its full 8 GiB application limit.
