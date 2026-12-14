@@ -162,6 +162,8 @@ fieldset .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1f
 .drop{border:2px dashed var(--quiet);padding:12px 18px;border-radius:18px;margin:24px 0}
 .drop.over{background:var(--tint);border-color:var(--teal)}
 input[type=file]::file-selector-button{background:var(--paper);color:var(--teal);border:1px solid var(--rule);padding:8px;border-radius:12px;margin-right:8px}
+#transferEvidence dt{font-weight:600;margin-top:.7em}
+#transferEvidence dd{margin:0}
 .examplesText{font: .9rem ui-monospace,monospace;white-space:pre-wrap}
 .sourcePage{grid-template-columns: minmax(0,1fr) minmax(0,1.3fr)}
 @media(max-width:767px){.sourcePage{grid-template-columns:100%}fieldset{padding:12px}}

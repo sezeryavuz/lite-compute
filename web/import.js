@@ -7,6 +7,24 @@ const types=[["text","Text"],["id","Identifier"],["bool","Boolean"],["int64","Si
 function inputText(id){
   return $("#"+id).value.trim();
 }
+function receiptFormat(origin){
+  const match=typeof origin?.fileKey==="string"&&/\.(csv|tsv|json|jsonl|parquet)$/.exec(origin.fileKey);
+  return match?match[1]:"";
+}
+
+function fileReceipt(record){
+  const source=record?.origin;
+  if(!source)return "";
+  const fields=[["Record",source.recordId],["Version DOI",source.versionDoi],
+    ["File",source.fileKey],["Declared checksum",source.checksum],
+    ["Local SHA-256",record.raw?.sha256],["Metadata SHA-256",source.metadataDigest]];
+  const caution=String(source.checksum).startsWith("md5:")?
+    "<p>MD5 is a legacy transfer check. Compare the local SHA-256 with an independent copy.</p>":"";
+  return '<details id="transferEvidence"><summary>File receipt · '+esc(source.fileKey)+'</summary>'+
+    '<p>Saved at transfer time. This view reads the library only. A checksum alone cannot verify authorship or permission to share.</p>'+
+    '<dl>'+fields.map(([name,value])=>'<dt>'+name+'</dt><dd><code>'+esc(value)+'</code></dd>').join("")+'</dl>'+caution+'</details>';
+}
+
 function provenance(rights={}){
   return '<h2>Source and rights</h2><p>Document the permission you have for this particular version. Leave every uncertain sharing permission off.</p>'+
     '<div class="fields">'+field("creator","Creator",rights.creator)+field("source","Source",rights.source??"Local")+
@@ -150,9 +168,9 @@ async function resumeDraft(d,entry){
   }
   if(!loading.isConnected)return;
   const u=initial.data, review=u.validation;
-  const required=u.table?.schema.format||review?.schema.format||parent?.table.schema.format;
+  const required=u.table?.schema.format||review?.schema.format||parent?.table.schema.format||receiptFormat(u.origin);
   if(required&&!canRead(required)){
-    show(heading("Private draft",d.title)+panel(columnarOff+
+    show(heading("Private draft",d.title)+panel(columnarOff+fileReceipt(u)+
       details("Current review",{raw:u.raw,parent:u.parent,review,schema:u.table?.schema})+
       button("backToStudy","Study history")));
     bind("#backToStudy",()=>versions(d));
@@ -164,11 +182,11 @@ async function resumeDraft(d,entry){
   }
   const state=review?.state, fault=review?.error;
   const spec=review?.schema;
-  const selected=spec?.format||parent?.table.schema.format||readers()[0][0];
+  const selected=required||readers()[0][0];
   const info=state==="failed"&&fault?fault.code+" · "+fault.message:state==="cancelled"?"The last review was cancelled.":"This draft has no frozen version.";
   show(heading("Private draft",d.title)+
     panel('<h2>'+humanBytes(u.raw.bytes)+' · '+esc(smallID(u.id))+'</h2><p>'+esc(info)+'</p>'+
-      details("Source and current review",{raw:u.raw,parent:u.parent,review})+
+      fileReceipt(u)+details("Source and current review",{raw:u.raw,parent:u.parent,review})+
       select("resumeReader","Review format",readers())+
       '<div class="actions">'+button("inspectAgain","Inspect this source",true)+button("backToStudy","Study history")+'</div>'));
   $("#resumeReader").value=selected;
@@ -183,7 +201,7 @@ async function resumeDraft(d,entry){
 async function inspectDraft(d,draft,format,parent=null,restore=null){
   show(heading("Private draft",d.title)+panel('<h2>Inspecting the source…</h2>'+
     '<p>Only a sample is read for suggestions. Full validation follows your review.</p>'+
-    details("Verified upload",draft.raw)+'<div id="retryInspection"></div>'));
+    fileReceipt(draft)+details("Verified upload",draft.raw)+'<div id="retryInspection"></div>'));
   const target=$("#retryInspection");
   try{
     const result=await post("/drafts/"+draft.id+"/inspect",{format});
@@ -273,7 +291,7 @@ function schemaReview(d,draft,peek,parent,restore){
   show(heading("Unvalidated draft · "+format,d.title)+
     panel('<h2>Review the first '+peek.sample.length+' records</h2>'+columnsReview(peek,exact)+
       '<p>Original · '+humanBytes(draft.raw.bytes)+' · '+fields.length+' columns. Angle brackets identify absent, null or empty cells.</p>'+
-      sourcePages(peek.quality)+details("Source SHA-256 and parser observations",{sha256:draft.raw.sha256,...peek.quality}))+
+      fileReceipt(draft)+sourcePages(peek.quality)+details("Source SHA-256 and parser observations",{sha256:draft.raw.sha256,...peek.quality}))+
     panel('<h2>Column decisions</h2><p>'+(reuse?"Matching columns start with the previous version’s interpretation.":"Suggested types use this sample only.")+
       ' Confirm each numeric unit, including 1 for dimensionless quantities. Use an identifier to preserve codes with leading zeros.</p>'+
       '<div id="columnChoices"></div>')+
@@ -395,7 +413,7 @@ function freezeReview(d,draft,spec,tag,peek,parent){
       (t.sample.length?sample(t):"<p>The first record exceeds the display limit. Review the source before freezing.</p>")+
       sourcePages(quality)+table(["ID","Name","Type","Unit","Quality counts"],rows)+
       warnings.map(w=>'<p class="notice">'+esc(w)+'</p>').join("")+
-      details("All checks and hashes",{source:draft.raw.sha256,typed:t.typed,schema:t.schema,quality}))+
+      fileReceipt(draft)+details("All checks and hashes",{source:draft.raw.sha256,typed:t.typed,schema:t.schema,quality}))+
     panel('<h2>Save this interpretation?</h2><p>Changes to the file or its interpretation require a linked version and another validation.</p>'+
       field("note","Version note",parent?"Reviewed replacement":"First reviewed version")+
       '<div class="actions">'+button("freeze","Freeze version",true)+button("editColumns","Edit interpretation")+'</div>'));

@@ -6332,8 +6332,7 @@
             "$ref": "#/components/schemas/Table"
           },
           "origin": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/components/schemas/TransferOrigin"
           },
           "validation": {
             "$ref": "#/components/schemas/Validation"
@@ -6502,8 +6501,7 @@
             "$ref": "#/components/schemas/Table"
           },
           "origin": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/components/schemas/TransferOrigin"
           },
           "transform": {
             "$ref": "#/components/schemas/Steps"
@@ -13832,6 +13830,43 @@
             }
           }
         }
+      },
+      "TransferOrigin": {
+        "type": "object",
+        "description": "A saved file receipt from an approved transfer. Visibility requires catalogue access. The raw object carries a separate local SHA-256. A simulation uses the same fields.",
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,17}$"
+          },
+          "versionDoi": {
+            "type": "string",
+            "pattern": "^10[.][0-9]{4,9}/[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "fileKey": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9 ._-]*[.](csv|tsv|json|jsonl|parquet)$",
+            "not": {
+              "pattern": "[.][.]"
+            }
+          },
+          "checksum": {
+            "type": "string",
+            "pattern": "^(md5:[a-f0-9]{32}|sha256:[a-f0-9]{64})$"
+          },
+          "metadataDigest": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        },
+        "required": [
+          "recordId",
+          "versionDoi",
+          "fileKey",
+          "checksum",
+          "metadataDigest"
+        ],
+        "additionalProperties": false
       }
     }
   }

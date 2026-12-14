@@ -308,7 +308,7 @@ async function prepare(d,v,initial){
   const motion=initial===motionRecipe;
   const recipe=initial||initialRecipe(d,v);
   show(heading("Version "+v.id.slice(0,8),d.title)+
-    '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+details("Schema, quality and IDs",v.table)+observationControl(v))+'</div><div>'+
+    '<div class="split"><div>'+panel('<h2>Observation review</h2><div id="population">'+sample(v.table)+'</div>'+fileReceipt(v)+details("Schema, quality and IDs",v.table)+observationControl(v))+'</div><div>'+
     panel('<div id="formChoices"><h2>Analysis choices</h2>'+(motion?'<p>Exact line with a free intercept. Select times from 0 to 5 seconds, inclusive. This fit is descriptive.</p>':'')+
       '<div id="picker"><p role="status">Checking available methods…</p></div>'+
       '<div id="manual" hidden><p class="notice">Using the edited recipe below. The missing-value choice overrides its saved value. Returning to the form discards text edits.</p>'+button("backForm","Return to form")+'</div>'+
@@ -434,7 +434,7 @@ async function result(r,d,v,fresh=false){
     panel((fit?'<h2>'+fitHeading+'</h2>'+linePlot(r)+'<p>Intercept '+esc(visibleTerm(e.intercept))+' '+esc(e.intercept.unit)+' · R² '+fmt(e.r2)+' · SSE '+fmt(e.sse)+' '+esc(varianceUnit(e.unit))+'</p>':estimateView(e,r.recipe,a.diagnostics||[]))+
     details("Estimates at full precision",e)+details("Residuals and diagnostics",a.diagnostics))+'</div><div>'+
     panel('<h2>Analysis population</h2>'+counts(a.counts)+populationNotes(a)+
-      membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+observationControl(v)+
+      membershipControl(r,v)+details("Exclusions",a.exclusions)+details("Recipe",r.recipe)+fileReceipt(v)+observationControl(v)+
       libraryReport(r.environment?.blasTargets)+details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(r));
   const openRecord=attachObservations(v,r);
