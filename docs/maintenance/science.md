@@ -62,6 +62,9 @@ python3 tests/contract/count_limits.py "$exe"
 python3 tests/contract/binary_edges.py "$exe"
 python3 tests/contract/width.py "$exe"
 "build/$target/python/bin/python3" -IB tests/science/range_check.py
+python3 -IB tests/science/extrema_targets.py
+OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 \
+    "build/$target/python/bin/python3" -IB tests/science/extrema.py
 "build/$target/python/bin/python3" -IB tests/science/posthoc.py
 ```
 
