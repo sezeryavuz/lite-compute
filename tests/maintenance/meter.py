@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 import hosted
-from service_meter import blocks, controls, disk, group_of, summarize, validate
+from service_meter import blocks, controls, disk, group_of, period, summarize, validate
 
 rejected = 0
 
@@ -112,6 +112,43 @@ def windows():
     assert measured["meanTrackedBytes"] == 9216 and measured["trackedPeak"] == 12288
     refuse(validate, dict(measured, trackedPeak=9216 - 1))
     refuse(validate, dict(measured, meanTrackedBytes=14000))
+    # One four-second window, plus two one-second services with a large
+    # launch charge. A total counter and a simple mean would both be wrong.
+    brief = summarize([(100, dict(two, cpuUs=850000)), (100 + 10**9, dict(end, cpuUs=1600000))])
+    start = [{"resources": item} for item in [measured, brief, brief]]
+    final = dict(status="verified", services=3)
+    observed = period([*start, final])
+    assert observed["elapsedNs"] == 6 * 10**9
+    assert observed["samples"] == 7 and observed["maxGapNs"] == 3 * 10**9
+    assert observed["cpuSeconds"] == 2.5 and observed["meanCPU"] == round(2.5 / 6, 8)
+    assert observed["cpuBeforeSampling"] == 2.2
+    assert observed["meanMemory"] == 3584
+    assert observed["meanTrackedBytes"] == round((9216 * 4 + 8192 * 2) / 6)
+    assert observed["peaks"]["trackedPeak"] == 12288
+    assert observed["peaks"]["scratch"] == 8192
+    assert observed["peaks"]["cgroupPeak"] == 8192
+    no_disk = [{"resources": report}] * 4
+    done = dict(status="verified", memoryMeasured=True, executions=4)
+    remote = period([*no_disk, done])
+    assert "meanTrackedBytes" not in remote and "scratch" not in remote["peaks"]
+    assert remote["cpuSeconds"] == 4 and remote["cpuBeforeSampling"] == 2
+    for invalid in [
+        [],
+        start,
+        start + [done],
+        start[1:] + [final],
+        [*start, dict(final, status="unverified")],
+        [*start, dict(final, services=3.0)],
+        [*start, dict(final, extra=True)],
+        [*start, final, final],
+        [*start, final, {}],
+        [*no_disk, dict(done, memoryMeasured=1)],
+        [*no_disk, dict(done, memoryMeasured=False)],
+        [*no_disk[1:], start[0], done],
+        [dict(start[0], extra=True), *start[1:], final],
+        [*start[:2], {"resources": dict(measured, elapsedNs=1)}, final],
+    ]:
+        refuse(period, invalid)
     # Exercise the actual stop path. Only successful reports may be emitted.
     events = []
     fake = Mock()

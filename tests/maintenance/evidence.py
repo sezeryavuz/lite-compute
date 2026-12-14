@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 from exchange_review import review
-from service_meter import validate as validate_usage
+from service_meter import period
 
 
 def register(data):
@@ -36,31 +36,34 @@ def register(data):
 
 def host_trial(path, browser=False):
     rows = [json.loads(line) for line in path.read_text().splitlines()]
-    return summarize(path.name, rows, browser)
+    # Limit the older counter-only format to archived trials that used it.
+    old = {"15bdf02", "27ba249", "53a901e", "67db522", "8463f08", "965604e", "ebdd9ac"}
+    return summarize(path.name, rows, browser, historical=path.stem.split("-")[-1] in old)
 
 
-def summarize(label, rows, browser=False):
+def summarize(label, rows, browser=False, *, historical=False):
     assert rows[-1]["status"] == "verified", label
     expected = 3 if browser else 4
     usage = [r["resources"] for r in rows if "resources" in r]
     assert len(usage) == expected and all(0 < t["cgroupPeak"] <= 2**30 for t in usage)
     assert all(math.isfinite(t["duration"]) and t["duration"] > 0 for t in usage)
     assert all(0 < t["meanMemory"] <= t["cgroupPeak"] and t["cpuUs"] > 0 for t in usage)
-    if any("elapsedNs" in t or "samples" in t for t in usage):
-        for reading in usage:
-            validate_usage(reading)
-    total = sum(t["duration"] for t in usage)
-    print(
-        label,
-        "cgroup mean",
-        round(sum(t["duration"] * t["meanMemory"] for t in usage) / total),
-        "peak",
-        max(t["cgroupPeak"] for t in usage),
-        "CPU seconds",
-        sum(t["cpuUs"] for t in usage) / 1e6,
-        "elapsed",
-        round(total, 5),
-    )
+    if not historical or any("elapsedNs" in t or "samples" in t for t in usage):
+        sampling = period(rows)
+        print(label, "sampled interval", json.dumps(sampling, sort_keys=True))
+    else:
+        total = sum(t["duration"] for t in usage)
+        print(
+            label,
+            "cgroup mean",
+            round(sum(t["duration"] * t["meanMemory"] for t in usage) / total),
+            "peak",
+            max(t["cgroupPeak"] for t in usage),
+            "CPU seconds since launch",
+            sum(t["cpuUs"] for t in usage) / 1e6,
+            "elapsed",
+            round(total, 5),
+        )
     return {key: value for row in rows for key, value in row.items() if key != "resources"}
 
 
@@ -111,7 +114,7 @@ def runner_series(path, series):
         assert all(type(obs[k]) is int and obs[k] > 0 for k in ("run", "job"))
         rows = obs["observations"]
         runner_stages(rows)
-        s = summarize(str(obs["job"]), rows)
+        s = summarize(str(obs["job"]), rows, historical=path.stem == "runner-8463f08")
         assert s["executions"] == 4 and s["memoryMeasured"] is True
         assert 0 < s["ready"] <= 5 and s["recovered"]["revalidated"] == 4
         assert s["overload"]["capacity"] == {"active": 1, "queued": 4, "slotsUsed": 1}
@@ -361,6 +364,8 @@ def check_recovery(directory):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Assertions must be enabled")
     hosts = check_runner(Path("docs/evidence"))
     hosts.update(check_continuity(Path("docs/evidence")))
     observed = check_recovery(Path("docs/evidence"))

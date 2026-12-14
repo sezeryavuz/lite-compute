@@ -131,3 +131,51 @@ def summarize(samples):
         )
     validate(report)
     return report
+
+
+def period(rows):
+    """Combine sampled service lifetimes. Do not interpolate through downtime."""
+    assert rows and all(type(row) is dict for row in rows)
+    complete = rows[-1]
+    assert complete.get("status") == "verified"
+    assert not any("status" in row for row in rows[:-1])
+    if "services" in complete:
+        assert set(complete) == {"status", "services"}
+        count = complete["services"]
+        assert integer(count) and count == 3
+    else:
+        assert set(complete) == {"status", "memoryMeasured", "executions"}
+        count = complete["executions"]
+        assert integer(count) and count == 4 and complete["memoryMeasured"] is True
+    windows = []
+    for row in rows:
+        if "resources" in row:
+            assert set(row) == {"resources"} and type(row["resources"]) is dict
+            record = row["resources"]
+            validate(record)
+            windows.append(record)
+    assert len(windows) == count
+    assert all(row.keys() == windows[0].keys() for row in windows)
+    ns = sum(row["elapsedNs"] for row in windows)
+    startup = sum(row["cpuStartUs"] for row in windows)
+    cpu = sum(row["cpuUs"] for row in windows) - startup
+
+    def weighted(name):
+        return round(sum(row[name] * row["elapsedNs"] for row in windows) / ns)
+
+    levels = ["cgroupPeak", "memory", "rss", "worker", "workerHighWater", "processes"]
+    result = dict(
+        lifetimes=count,
+        elapsedNs=ns,
+        samples=sum(row["samples"] for row in windows),
+        maxGapNs=max(row["maxGapNs"] for row in windows),
+        cpuSeconds=cpu / 1e6,
+        cpuBeforeSampling=startup / 1e6,
+        meanCPU=round(cpu * 1000 / ns, 8),
+        meanMemory=weighted("meanMemory"),
+    )
+    if "trackedPeak" in windows[0]:
+        result["meanTrackedBytes"] = weighted("meanTrackedBytes")
+        levels.extend((*disk, "trackedPeak"))
+    result["peaks"] = {name: max(row[name] for row in windows) for name in levels}
+    return result

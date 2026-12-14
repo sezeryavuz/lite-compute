@@ -409,6 +409,10 @@ def report(path):
     rows = [json.loads(line) for line in path.read_bytes().splitlines()]
     if "launch" in rows[0]:
         yield cold(rows)
+    elif "status" in rows[-1]:
+        from service_meter import period
+
+        yield dict(workload="recovery", **period(rows), exceeded=[])
     elif "events" in rows[0]:
         yield spill(rows)
     else:
@@ -417,6 +421,8 @@ def report(path):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Assertions must be enabled")
     cli = argparse.ArgumentParser()
     cli.add_argument("path", nargs="+", type=Path)
     problems = []
