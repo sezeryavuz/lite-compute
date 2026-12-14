@@ -115,18 +115,44 @@ def damage():
         raise AssertionError("Same incorrect statistic accepted twice")
 
 
+def coverage(half_width, normalization):
+    """Central probability at an interval endpoint, independently of R's qt."""
+    # With standard error 1/sqrt(df), z=h²/(1+h²) in I_z(1/2, df/2).
+    # Integrate (1-t²) ** (df/2-1) up to sqrt(z). The ratio of
+    # successive absolute integrands after k terms is at most
+    # max(z, z * df / (2*k)). Integration only decreases this bound.
+    z = half_width**2 / (1 + half_width**2)
+    assert 0 < z < D("0.00004")
+    t = total = D(1)
+    for k in range(1, 100):
+        t *= z * (k - D(df) / 2) / k
+        term = t / (2 * k + 1)
+        total += term
+        if k >= 5 and abs(term) < D("1e-50"):
+            assert z * df / (2 * k) < D("0.5")
+            break
+    else:
+        raise ArithmeticError("Central Student series did not converge")
+    return 2 * z.sqrt() * total * normalization
+
+
 def verify():
     with localcontext() as ctx:
         ctx.prec = 64
         scale = 1 / D(df).sqrt()
+        m = (df - 1) // 2
+        scale_beta = D(4**m) / comb(2 * m, m) / PI
         for ref, b, logp in zip(vectors(), (10, 2, -3), logarithms(), strict=True):
             coef, se, statistic, tail, low, high = ref
             assert coef == b and abs(se - scale) < D("1e-18")
             assert abs(statistic - b / scale) <= D("1e-12")
             assert abs(tail - logp) < ORACLE_ERROR and logp < -10000
             assert low < coef < high and abs(low + high - 2 * coef) < D("1e-14")
+            for width in (coef - low, high - coef):
+                assert abs(coverage(width, scale_beta) - D("0.95")) < D("1e-12")
+                assert abs(coverage(width * D("1.001"), scale_beta) - D("0.95")) > D("1e-6")
     damage()
-    print("Three balanced-design coefficient tails checked against an independent beta series")
+    print("Three balanced-design tails and six interval endpoints checked by independent beta series")
 
 
 if __name__ == "__main__":
