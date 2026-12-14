@@ -71,6 +71,32 @@ def compare_fit(out, method, px, py, kind, base):
             assert row["cook"] is None
 
 
+def unsupported_products(c):
+    # All input fields are finite. A square or interaction outside binary64
+    # must fail before estimation. Do not turn distinct terms into zero.
+    cols = [
+        col("id", "id"),
+        col("x", "float64", unit="s"),
+        col("z", "float64", unit="1"),
+        col("y", "int64", unit="m"),
+    ]
+    for exponent in (-600, 600):
+        factor = math.ldexp(1.0, exponent)
+        data = "id,x,z,y\n" + "".join(
+            f"{i},{(i % 4 + 1) * factor},{(-1 if i < 4 else 1) * factor},{y}\n"
+            for i, y in enumerate([3, 1, 4, 1, 5, 9, 2, 6])
+        )
+        v = c.upload(
+            c.dataset("Term range"),
+            data.encode("ascii"),
+            dict(format="csv", floatReview=True, columns=cols),
+        )
+        for options in (dict(squares=["x"]), dict(predictors=["x", "z"], interactions=[["x", "z"]])):
+            req = dict(spec("linear"), **options)
+            assert not c.fit(v, req, error="NUMERICAL_FAILURE").get("run")
+    print("Four unrepresentable product columns refused")
+
+
 def check(c):
     base = read()
     total = bad = 0
@@ -96,6 +122,7 @@ def check(c):
                     print(method, kind, px, py, type(err).__name__, str(err)[:110], flush=True)
     print("Independent unit checks", total, "differences", bad, flush=True)
     assert total == 66 and not bad
+    unsupported_products(c)
 
 
 if __name__ == "__main__":
