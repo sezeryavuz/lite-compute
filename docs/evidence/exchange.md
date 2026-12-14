@@ -635,3 +635,22 @@ bit equality. Run `python3 -IB tests/maintenance/dispatch_observations.py`
 to compare both sets with the independent references. It checks 24
 alterations per set, including an otherwise consistent substitution of
 the other observed solver value and its corresponding core.
+
+### Different targets in two draft jobs
+
+At `f89b778` the [three recovery jobs](disconnected.md#recovery-on-the-two-observed-amd64-targets)
+repeated the two earlier numerical results. The draft jobs used
+`6b4cdef1f93d9e75e623f7bb108cd46fb2289763` with the same tree,
+executable and file inventory. Their Motion and Assay cores agreed.
+Their Factorial cores differed.
+
+| Job | Assay targets | Factorial targets | Solver bits | Factorial core prefix |
+| --- | --- | --- | --- | --- |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49325525688/job/151780189689) | SkylakeX, SkylakeX | SkylakeX, SkylakeX | `3c726e625fd5b07f` | `a9cdddb5` |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49325532551/job/151780211687) | SkylakeX, SkylakeX | SkylakeX, SkylakeX | `3c726e625fd5b07f` | `a9cdddb5` |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49325635085/job/151780574843) | Haswell, Haswell | Haswell, Haswell | `3c18048ca73b75cb` | `ff7058fc` |
+
+Both values again met the independent tolerance, with exact replay in
+each container. Cross-target bit equality failed. The [offline check](../../tests/maintenance/dispatch_observations.py)
+verifies [the captures](dispatch-f89b778.jsonl) against the earlier
+references and exercises 24 changes to the reports.

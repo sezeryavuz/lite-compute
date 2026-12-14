@@ -1303,3 +1303,41 @@ a partial run. The four waiting jobs completed after restart. The checks
 also covered two readbacks of A–C and the fresh replays. The
 [solver comparison](exchange.md#when-all-three-target-reports-agree)
 limits the conclusions one can draw about another machine.
+
+## Recovery on the two observed amd64 targets
+
+The [three records](dispatch-f89b778.jsonl) at `f89b778` cover
+the [same recovery checks](#restoring-the-same-amd64-installation)
+on standard Linux hosts. The service had one CPU, a 1 GiB ceiling
+and no external network. Each primary build and its offline rebuild
+had the same executable and file inventory, with 2,225 entries and
+302,698,636 installed bytes. The six image IDs were distinct.
+Compressed exports ranged from 100,350,919 to 100,361,733 bytes.
+
+| Job | Samples | Measured s | CPU s | Mean bytes | Peak bytes | Worker high water, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49325525688/job/151780189689) | 2,167 | 67.824 | 61.962 | 89,724,387 | 220,012,544 | 195,887,104 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49325532551/job/151780211687) | 2,248 | 70.746 | 62.155 | 88,897,591 | 220,573,696 | 196,784,128 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49325635085/job/151780574843) | 2,580 | 87.510 | 81.585 | 91,351,600 | 221,032,448 | 197,066,752 |
+
+| Job | Initial ready s | Replacement one s | Backup s | Backup bytes | Replacement two s | Rollback s | A / B / C replay s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Push | 0.716 | 0.896 | 1.448 | 138,304,359 | 2.851 | 2.638 | 0.063 / 2.810 / 4.569 |
+| Draft update | 0.862 | 0.948 | 1.694 | 138,304,359 | 3.245 | 3.198 | 0.468 / 2.502 / 4.772 |
+| Draft edit | 0.888 | 1.067 | 0.735 | 138,304,519 | 2.437 | 2.466 | 0.074 / 3.240 / 6.067 |
+
+The mean weights the four instrumented service lifetimes per job
+by their duration. Peak includes workers. Another 0.298–0.370 CPU s
+elapsed before sampling. The totals exclude the client and separate
+backup and migration processes. Each job confirmed the single active
+slot, 20 duplicate requests and four waiting jobs. Cancellation took
+at most 4.99 ms to acknowledge and 18.88 ms to stop. After interruption,
+all four queued jobs completed and the interrupted work left no partial
+answer. Recovery and rollback preserved the A–C results for that job.
+
+See the [solver comparison](exchange.md#different-targets-in-two-draft-jobs)
+for the differing Factorial digest. These container jobs passed.
+Each workflow failed its browser and aggregate checks on the same
+revision. The browser test imported a reference calculator with the
+same filename as a test helper. The [dispatcher test](../../tests/maintenance/suites.py)
+now also checks for this ambiguity.
