@@ -164,6 +164,9 @@ def malformed(c, a, b):
 def check(c, root):
     _, (a, b) = ex.last(c)
     assert single(c, a, b, 10000, "both")["after"]["boundary"]
+    compare = "/runs/" + a["id"] + "/compare?with=" + b["id"]
+    assert "diagnosticDigests" not in c.get(compare)
+    assert c.get(compare + "&match=study")["diagnosticDigests"] == [r["detail"]["sha256"] for r in (a, b)]
     malformed(c, a, b)
     _, (x, y) = ex.counts(c)
     pages(c, x, y)

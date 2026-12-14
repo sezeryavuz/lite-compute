@@ -518,6 +518,7 @@ function explainDifference(diff,tables=[]){
     if(["moments","describe","bh","holm"].includes(method))
       evidence+=summaryComparison(diff)||'<p class="notice">Check both calculation records separately. Their inputs, preparation or settings prevent a direct summary comparison.</p>';
   }
+  evidence+=evaluationReview(diff);
   if(layers.length){
     if(has("used")||has("method")||has("mapping")||has("design")){
       evidence+=responsiveTable("Study populations",["Run","Method","Version","Present","Selected","Used"],population);
@@ -562,6 +563,7 @@ async function selectReference(r,offset=0){
     target.innerHTML=explainDifference(diff,tables);
     attachCountTables(tables);
     attachFitComparison(target,diff);
+    attachEvaluationChanges(target,diff,id,r);
     target.scrollIntoView({block:"nearest"});
   });
   reference.focus();

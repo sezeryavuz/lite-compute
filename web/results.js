@@ -390,10 +390,11 @@ function estimateView(e,recipe,rows){
     whitespaceNote(e.ids.map(id=>[id]))+resultTable(["Hypothesis","Original p","Adjusted p",...(e.logAdjusted?["Natural log of adjusted p"]:[]),...(e.marginal?["Supplied marginal 95% interval · "+e.marginal.unit]:[])],
       e.ids.map((id,i)=>[reviewText(id),String(e.raw[i]),e.adjusted[i]==null?"See log":String(e.adjusted[i]),
         ...(e.logAdjusted?[e.logAdjusted[i]==null?"—":String(e.logAdjusted[i])]:[]),...(e.marginal?[rangeText(e.marginal.bounds[i])]:[])]),1000);
-  if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
+  if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+
+    esc(probabilityGuide(e.operation,["binom","pois"].includes(e.distribution)))+'. Output unit · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
     "<p>Log values use the natural logarithm. A boundary zero is exact. Below the normal binary64 range, read the log value.</p>"+
-    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,String(t.input),t.boundary?"0 (boundary)":t.reason||String(t.value),t.logValue==null?"—":String(t.logValue)]));
+    responsiveTable("Distribution preview",["Record","Input","Output","Log value"],rows.map(t=>[t.record,String(t.input),t.boundary?"0 (boundary)":t.reason||String(t.value),t.logValue==null?"—":String(t.logValue)]));
   if(k==="dot"||k==="norm")return '<h2>'+(k==="dot"?"Dot product":"Euclidean norm")+'</h2>'+metric(e.alignment||"Vector length",fmt(e.value)+" "+e.unit);
   if(e.groups)return comparisonView(e,k,recipe);
   return '<h2>Estimates</h2><pre>'+pretty(e)+'</pre>';

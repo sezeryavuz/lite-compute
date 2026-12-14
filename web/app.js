@@ -421,11 +421,12 @@ async function result(r,d,v,fresh=false){
     match&&!held&&!levelHold?'<p class="'+(match.state==="exact match"&&!match.environmentChanged?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
   const comparisonTables=[];
-  let change="",comparison;
+  let change="",comparison,referenceID;
   // Opening a saved result should not scan two files or imply that the
   // last item viewed was its intended reference. Offer a direct choice.
   if(fresh&&previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
-    comparison=await requestComparison(previous.id,r.id);
+    referenceID=previous.id;
+    comparison=await requestComparison(referenceID,r.id);
     change=explainDifference(comparison,comparisonTables);
   }
   const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
@@ -458,6 +459,7 @@ async function result(r,d,v,fresh=false){
       libraryReport(r.environment?.blasTargets)+details("Digests and environment",{hashes:a.hashes,environment:r.environment}))+'</div></div>'+
       diagnosis(r));
   attachFitComparison($("#comparison"),comparison);
+  attachEvaluationChanges($("#comparison"),comparison,referenceID,r);
   const openRecord=attachObservations(v,r);
   attachDiagnosticOverview(r,openRecord);
   attachAssociation(r);

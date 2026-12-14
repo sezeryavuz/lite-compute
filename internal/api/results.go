@@ -253,6 +253,10 @@ func (s *Service) compare(c *call) answer {
 		"warnings": [][]string{a.Result.Warnings, b.Result.Warnings},
 		"recipes":  []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
+	if study && a.Recipe["method"] == implementation("distribution") && b.Recipe["method"] == a.Recipe["method"] {
+		// Bind every evaluation page to both files checked by this comparison.
+		response["diagnosticDigests"] = [2]string{a.Detail.SHA, b.Detail.SHA}
+	}
 	if CheckThresholds(v.Table.Schema, a.Recipe) != nil || CheckThresholds(w.Table.Schema, b.Recipe) != nil {
 		response["reviewFilter"] = true
 	}

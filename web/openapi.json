@@ -11536,6 +11536,15 @@
                 }
               ]
             }
+          },
+          "diagnosticDigests": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/Digest"
+            },
+            "description": "SHA-256 of the two diagnostic streams in reference and current order. Included for two current distribution runs with match=study."
           }
         },
         "additionalProperties": true,
