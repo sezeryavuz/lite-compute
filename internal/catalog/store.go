@@ -207,11 +207,8 @@ func (s *Store) Verify() (err error) {
 	return rows.Err()
 }
 func (s *Store) Free() int64 {
-	var fs unix.Statfs_t
-	if unix.Statfs(s.Root, &fs) != nil {
-		return 0
-	}
-	return int64(fs.Bavail) * int64(fs.Bsize)
+	blocks := freeBlocks(s.Root)
+	return blocks.count * blocks.size
 }
 
 type Space struct {

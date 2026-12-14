@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/sezeryavuz/lite-compute/internal/api"
 	"github.com/sezeryavuz/lite-compute/internal/catalog"
@@ -51,19 +50,17 @@ func maintenance(operation string, args []string) error {
 	if dst == "" {
 		return errors.New("a new output is required")
 	}
-	dest, e := filepath.Abs(dst)
-	if e != nil {
-		return errors.New("invalid destination")
-	}
+	// Preserve the written parent path. The catalogue resolves its links
+	// before interpreting any subsequent parent-directory components.
 	if operation == "migrate" {
-		result, err := catalog.Migrate(*root, dest, revision, api.MethodInventory())
+		result, err := catalog.Migrate(*root, dst, revision, api.MethodInventory())
 		if err != nil {
 			return errors.New("migration refused. Preserve the library and snapshot, then check the prior format, lock, drain and disk space")
 		}
 		fmt.Println(string(model.Canon(result)))
 		return nil
 	}
-	if _, err := os.Lstat(dest); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Lstat(dst); !errors.Is(err, os.ErrNotExist) {
 		return errors.New("use a fresh destination")
 	}
 	s, e := catalog.Open(*root, "", false)
@@ -73,9 +70,9 @@ func maintenance(operation string, args []string) error {
 	defer s.Close()
 	var sum string
 	if operation == "backup" {
-		sum, e = s.Backup(dest, revision, api.MethodInventory())
+		sum, e = s.Backup(dst, revision, api.MethodInventory())
 	} else {
-		sum, e = s.ExportControls(dest)
+		sum, e = s.ExportControls(dst)
 	}
 	if e != nil {
 		return errors.New("maintenance failed. Check drain, space, integrity and destination")

@@ -113,7 +113,7 @@ func Migrate(root, dst, build string, methods []string) (Map, error) {
 	if x.Admission < 2*x.Catalogue+8*MiB || x.Available < 64*1024 || s.SpaceUnsafe() {
 		return nil, ErrStorage
 	}
-	if e = s.Tx(func(tx *sql.Tx) error { return applyMembership(tx, digest) }); e != nil {
+	if e = s.maintenanceTx(func(tx *sql.Tx) error { return applyMembership(tx, digest) }); e != nil {
 		return nil, e
 	}
 	if syncDir(s.Root) != nil || s.checkSchema() != nil || s.schema != currentVersion || s.Verify() != nil {

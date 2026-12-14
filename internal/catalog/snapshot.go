@@ -7,11 +7,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	. "github.com/sezeryavuz/lite-compute/internal/model"
-	"golang.org/x/sys/unix"
 )
 
 func validPolicy(l Limits) bool {
@@ -77,19 +75,16 @@ func (s *Store) Drained() bool {
 	var n int
 	return s.DB.QueryRow(`SELECT (SELECT count(*) FROM records WHERE kind='job' AND json_extract(CAST(doc AS TEXT),'$.state') IN ('queued','running','cancelling'))+(SELECT count(*) FROM records WHERE kind='draft' AND json_extract(CAST(doc AS TEXT),'$.validation.state') IN ('queued','running','cancelling'))+(SELECT count(*) FROM ledger WHERE state='pending')`).Scan(&n) == nil && n == 0
 }
-func writePrivate(file string, b []byte) error {
-	f, e := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+func writePrivate(file string, b []byte, reserve int64) error {
+	w, e := recoveryFile(file, int64(len(b)), reserve)
 	if e != nil {
 		return e
 	}
-	defer f.Close()
-	if _, e = f.Write(b); e != nil {
+	defer w.file.Close()
+	if _, e = w.Write(b); e != nil {
 		return e
 	}
-	if e = f.Sync(); e != nil {
-		return e
-	}
-	if e = f.Close(); e != nil {
+	if e = w.finish(); e != nil {
 		return e
 	}
 	return syncDir(filepath.Dir(file))
@@ -98,6 +93,11 @@ func writePrivate(file string, b []byte) error {
 // ExportControls is intentionally separate from a scientific snapshot. Keep
 // the latest verified copy in an independent, access-controlled location.
 func (s *Store) ExportControls(file string) (string, error) {
+	file, e := outside(s.Root, file)
+	if e != nil {
+		return "", e
+	}
+
 	id, e := s.identity()
 	if e != nil {
 		return "", e
@@ -183,12 +183,15 @@ func (s *Store) ExportControls(file string) (string, error) {
 	if len(b) > 64*MiB {
 		return "", ErrStorage
 	}
-	return Sum(b), writePrivate(file, b)
+	if e = writePrivate(file, b, s.Limits.Reserve); e != nil {
+		return "", e
+	}
+	return Sum(b), nil
 }
 
-func copyVerified(src, dst string, o Object) error {
+func copyVerified(src, dst string, o Object, reserve int64) error {
 	info, e := os.Lstat(src)
-	if e != nil || !info.Mode().IsRegular() || info.Size() != o.Bytes || o.Bytes < 0 {
+	if e != nil || !info.Mode().IsRegular() || info.Size() != o.Bytes || o.Bytes < 0 || o.Bytes > 1<<40 {
 		return ErrStorage
 	}
 	input, e := os.Open(src)
@@ -196,20 +199,16 @@ func copyVerified(src, dst string, o Object) error {
 		return e
 	}
 	defer input.Close()
-	f, e := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, e := recoveryFile(dst, o.Bytes, reserve)
 	if e != nil {
 		return e
 	}
-	defer f.Close()
+	defer f.file.Close()
 	digest, n, e := Hash(io.TeeReader(io.LimitReader(input, o.Bytes+1), f))
-	if e != nil || digest != o.SHA || n != o.Bytes || f.Sync() != nil {
+	if e != nil || digest != o.SHA || n != o.Bytes {
 		return ErrStorage
 	}
-	return f.Close()
-}
-func externalSpace(root string, n, reserve int64) bool {
-	var fs unix.Statfs_t
-	return n >= 0 && unix.Statfs(root, &fs) == nil && int64(fs.Bavail)*int64(fs.Bsize)-reserve-8*MiB >= n
+	return f.finish()
 }
 
 // Keep the first copy inside private scratch. Only the filtered catalogue
@@ -262,16 +261,16 @@ func (s *Store) Backup(dst, build string, methods []string) (string, error) {
 		return "", e
 	}
 	m := Snapshot{Format: "litecompute-backup@1", Library: id, Time: Now(), Build: build, Methods: methods, Schema: schemaHash(s.schema), Limits: s.Limits}
-	dir, e := filepath.EvalSymlinks(filepath.Dir(dst))
+	dst, e = outside(s.Root, dst)
 	if e != nil {
 		return "", e
 	}
-	dir, e = filepath.Abs(dir)
-	if e != nil || dir == s.Root || strings.HasPrefix(dir, s.Root+string(filepath.Separator)) {
-		return "", ErrStorage
-	}
+	dir := filepath.Dir(dst)
 	x := s.Space()
-	if !externalSpace(dir, x.Objects+3*x.Catalogue, s.Limits.Reserve) || x.Admission < 3*x.Catalogue+8*MiB {
+	// The final backup event needs the ordinary control allowance. Reject
+	// before starting the first copy if the control tier is already full.
+	if s.SpaceUnsafe() || x.Available+x.SavedControl < 4096+controlFloor(s.Limits.Saved)/8 ||
+		!externalSpace(dir, x.Objects+3*x.Catalogue, s.Limits.Reserve) || x.Admission < 3*x.Catalogue+8*MiB {
 		return "", ErrStorage
 	}
 	if os.Mkdir(dst, 0700) != nil || os.Mkdir(filepath.Join(dst, "objects"), 0700) != nil {
@@ -309,25 +308,34 @@ func (s *Store) Backup(dst, build string, methods []string) (string, error) {
 		return "", e
 	}
 	m.Catalogue.ID = "catalog.sqlite"
+	defer f.Close()
 	m.Catalogue.SHA, m.Catalogue.Bytes, e = Hash(f)
 	if e != nil || f.Sync() != nil || f.Close() != nil {
 		return "", ErrStorage
 	}
+	b := Canon(m)
+	if len(b) > 64*MiB || !freeBlocks(dst).fits(s.Limits.Reserve, int64(len(b)), m.Objects) {
+		return "", ErrStorage
+	}
 	for _, o := range m.Objects {
-		if e = copyVerified(s.Path(o), filepath.Join(dst, "objects", o.ID), o); e != nil {
+		if e = copyVerified(s.Path(o), filepath.Join(dst, "objects", o.ID), o, s.Limits.Reserve); e != nil {
 			return "", e
 		}
 	}
 	if e = syncDir(filepath.Join(dst, "objects")); e != nil {
 		return "", e
 	}
-	b := Canon(m)
-	if e = writePrivate(filepath.Join(dst, "index.json"), b); e != nil || syncDir(dir) != nil {
+	if e = writePrivate(filepath.Join(dst, "index.json"), b, s.Limits.Reserve); e != nil || syncDir(dir) != nil {
 		return "", ErrStorage
 	}
 	digest := Sum(b)
-	_, e = s.DB.Exec("INSERT INTO events VALUES(?,?,?,?)", ID(), "backup", Now(), digest)
-	return digest, e
+	if e = s.Control(false, func(tx *sql.Tx) error {
+		_, err := tx.Exec("INSERT INTO events VALUES(?,?,?,?)", ID(), "backup", Now(), digest)
+		return err
+	}); e != nil {
+		return "", e
+	}
+	return digest, nil
 }
 
 func readTrusted(file, checksum string, out any) error {
@@ -365,7 +373,7 @@ func (s *Store) reconcile(c Controls) error {
 			return ErrStorage
 		}
 	}
-	return s.Tx(func(tx *sql.Tx) error {
+	return s.maintenanceTx(func(tx *sql.Tx) error {
 		for _, x := range c.Events {
 			if _, e := tx.Exec("INSERT OR IGNORE INTO events VALUES(?,?,?,?)", x.ID, x.Kind, x.Time, x.Target); e != nil {
 				return e
@@ -425,6 +433,24 @@ func Restore(root, from, indexSHA, controls, controlsSHA string) error {
 	if e != nil || m.Schema != schemaHash(currentVersion) || readTrusted(controls, controlsSHA, &c) != nil || c.Library != m.Library || c.Time < m.Time || c.Time > Now()+60 {
 		return ErrStorage
 	}
+	root, e = outside(from, root)
+	if e != nil {
+		return e
+	}
+	// An existing empty volume may be a separate mount. Check the actual
+	// target filesystem and allow room for the journal and reconciliation.
+	check := root
+	if _, err := os.Lstat(root); errors.Is(err, os.ErrNotExist) {
+		check = filepath.Dir(root)
+	}
+	controlsSize := int64(len(Canon(c)))
+	if controlsSize > 64*MiB {
+		return ErrStorage
+	}
+	work := 2*m.Catalogue.Bytes + 3*controlsSize
+	if !freeBlocks(check).fits(m.Limits.Reserve, m.Catalogue.Bytes+work, m.Objects) {
+		return ErrStorage
+	}
 	if e := os.Mkdir(root, 0700); e != nil && !errors.Is(e, os.ErrExist) {
 		return e
 	}
@@ -436,11 +462,11 @@ func Restore(root, from, indexSHA, controls, controlsSHA string) error {
 	if e != nil || len(list) != 0 {
 		return ErrStorage
 	}
-	if !externalSpace(root, n+2*m.Catalogue.Bytes, m.Limits.Reserve) {
+	if !externalSpace(root, n+work, m.Limits.Reserve) {
 		return ErrStorage
 	}
 	marker := filepath.Join(root, "RESTORING")
-	if e = writePrivate(marker, []byte(indexSHA)); e != nil {
+	if e = writePrivate(marker, []byte(indexSHA), m.Limits.Reserve); e != nil {
 		return e
 	}
 	for _, sub := range []string{"objects", "scratch", "staging", "cache", "diagnostics"} {
@@ -448,15 +474,18 @@ func Restore(root, from, indexSHA, controls, controlsSHA string) error {
 			return e
 		}
 	}
-	if e = copyVerified(filepath.Join(from, "catalog.sqlite"), filepath.Join(root, "catalog.sqlite"), m.Catalogue); e != nil {
+	if e = copyVerified(filepath.Join(from, "catalog.sqlite"), filepath.Join(root, "catalog.sqlite"), m.Catalogue, m.Limits.Reserve); e != nil {
 		return e
 	}
 	for _, o := range m.Objects {
-		if e = copyVerified(filepath.Join(from, "objects", o.ID), filepath.Join(root, "objects", o.ID), o); e != nil {
+		if e = copyVerified(filepath.Join(from, "objects", o.ID), filepath.Join(root, "objects", o.ID), o, m.Limits.Reserve); e != nil {
 			return e
 		}
 	}
 	if syncDir(filepath.Join(root, "objects")) != nil || syncDir(root) != nil {
+		return ErrStorage
+	}
+	if !externalSpace(root, work, m.Limits.Reserve) {
 		return ErrStorage
 	}
 	s, e := open(root, "", false, true, false, "")
@@ -466,6 +495,9 @@ func Restore(root, from, indexSHA, controls, controlsSHA string) error {
 	defer s.Close()
 	id, e := s.identity()
 	if e != nil || id != m.Library || s.Limits != m.Limits || !s.Drained() || s.reconcile(c) != nil || s.Verify() != nil {
+		return ErrStorage
+	}
+	if !externalSpace(root, 0, m.Limits.Reserve) {
 		return ErrStorage
 	}
 	if e = os.Remove(marker); e != nil {

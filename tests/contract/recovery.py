@@ -99,11 +99,22 @@ def main(d):
         for vid in other:
             a.get("/versions/" + vid, expected=404)
     until = later_window(lib)
+    alias = d / "alias"
+    alias.symlink_to(lib / "objects", target_is_directory=True)
+    for action in ("controls", "backup"):
+        wrong = "inside-" + action
+        command(action, "--data", lib, "--out", alias / ".." / wrong, ok=False)
+        assert not (lib / wrong).exists() and not (d / wrong).exists()
     guard = command("controls", "--data", lib, "--out", controls)
     assert guard == sha(controls.read_bytes())
     args = ["--from", snapshot, "--sha256", index, "--controls", controls, "--controls-sha256", guard]
     command("restore", "--data", d / "bad", *args[:-1], "0" * 64, ok=False)
     command("restore", "--data", lib, *args, ok=False)
+    link = d / "via"
+    link.symlink_to(snapshot, target_is_directory=True)
+    command("restore", "--data", link / "objects" / "nested", *args, ok=False)
+    assert not (snapshot / "objects" / "nested").exists()
+    command(*verify)
     dst = d / "recovered"
     start = time.monotonic()
     command("restore", "--data", dst, *args)
