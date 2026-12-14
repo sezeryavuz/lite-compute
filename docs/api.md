@@ -356,6 +356,61 @@ a decimal cast alone cannot establish identity.
 See [the keyed examples](../tests/contract/compare_keys.py) for additions,
 removals, repeated keys, incompatible units and matching text prefixes.
 
+## Compare grouped measurements and adjusted probabilities
+
+Open a saved run, choose **Compare runs**, select the reference, then
+choose **Compare with current**. Both tables read the saved estimates
+and counts from `GET /api/v1/runs/{id}/compare?with={other}`. The first
+ID is the reference. Reading individual changes requires access to
+the data in both runs. A receipt-only grant cannot do it.
+
+### One changed temperature
+
+Take five readings in °C. Replace just the last, 5, with 15.
+
+| Quantity | 1, 2, 3, 4, 5 | 1, 2, 3, 4, 15 |
+| --- | ---: | ---: |
+| Mean in °C | 3 | 5 |
+| Sample variance in deltaC² | 2.5 | 32.5 |
+| Median in °C | 3 | 3 |
+| IQR in deltaC | 2 | 2 |
+| Upper fence in °C | 7 | 7 |
+| Readings outside the fences | 0 | 1 |
+
+The last reading still contributes to the mean and variance. Look
+under **Other quantities by group** for the quartiles and fences.
+A group with a single member has an undefined sample SD. **No rows**
+means there are no contributing observations on that side. A sum of
+absolute temperatures is withheld.
+
+The display matches group labels exactly. Check the quotes around
+trailing spaces. When the working origin is large, read the offset
+as well. For example, add 2⁵² to each of (0, 1, 2, 3), then change
+the second offset from 1 to 2. The median offset changes from 1.5
+to 2. The two absolute medians round to the same binary64 number.
+See [quartiles with distant observations](methods/translation.md#quartiles-with-distant-observations).
+
+### One changed test
+
+In the [three-hypothesis example](methods/design.md#log-adjustments-by-hypothesis),
+change just the second raw probability from 2⁻¹⁰⁷⁴ to 0.25. Under
+Benjamini–Hochberg the first adjusted probability doubles, even though
+its raw input stays put. The second adjustment becomes 0.375. The
+display shows all changes to the raw or adjusted probabilities in the
+declared order. Expand the remaining changes after the first twelve.
+Check any supplied marginal intervals separately.
+
+Verify the meaning and order of the rows in both source tables.
+Matching hypothesis IDs alone cannot detect an incorrectly attached
+label. Changing their order, dependence assumption or family calls for
+separate review. A grouped comparison can include changed selections
+and omissions. Both views require a matching method version, definitions,
+units and numerical environment. Earlier flagged preparations and changed
+transformations require a separate inspection.
+
+Run `python3 tests/contract/summary_browser.py ./litecompute` to exercise
+these [synthetic examples](../tests/contract/summary_examples.py).
+
 ## Compare two variance choices
 
 From a saved run, choose **Change choices**. If the design justifies

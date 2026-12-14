@@ -85,6 +85,8 @@ In **Assay**, review the category correction and the conversion from µg/L to mg
 
 Try an exploratory exclusion. Choose **Change choices** and **Add filter**. Keep the specimen rule and add **sample** → **Different from** → `008`. Mark the choice as exploratory, review the design, then preview and run. The selection drops to eight and the analysis to six. **What changed?** shows group B losing one observation and the difference falling to **1.333333 mg/L**. Compare both intervals before interpreting the shift.
 
+For a descriptive study, [compare the groups side by side](docs/api.md#one-changed-temperature). Changing one reading can raise the mean and leave the median unchanged. With a family of tests, [inspect each adjusted probability](docs/api.md#one-changed-test). One changed input can affect other hypotheses.
+
 ### Check a model at full size
 
 **Factorial** fits all **120,000 observations**. The intercept and two coefficients are **10, 2 and −3**. R² is **13/14**. Choose **Inspect one interval → x** to see the narrow 95% interval around 2 mV. Switch to **z** to find the interval around −3 mV. The [individual view](docs/methods/regression-units.md#read-one-coefficient) expands each interval to the full plot width. Expand **Inspect diagnostic rows** and select **Scan all fitted rows** to [locate unusual observations](docs/api.md#locate-unusual-fitted-rows) across the whole fit. Choose a block with the arrow keys, go to a diagnostic row and select **Inspect input record** to trace it back to the measurements.
