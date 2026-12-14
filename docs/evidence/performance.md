@@ -1218,3 +1218,34 @@ The update restored `4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca
 The audit checked both binaries and rejected 21 modified records.
 The measurements overlap, include concurrent system activity and
 exclude operator time. They cover this fixture size and hardware only.
+
+## One GiB with block checks
+
+Two Apple silicon trials used the [same procedure](#replacement-with-one-gib-and-independent-execution-checksums)
+at `aa13a37` after the [space and destination changes](reserve.md).
+Each used the laptop profile, 1,073,741,824 input bytes, 11 versions
+and a withdrawal after the snapshot. Concurrent checks were active.
+This measures the commands and replays, excluding operator time.
+
+| Measurement | [From format 1, 559e6dc](admin-aa13a37.json) | [Same methods, 4ed61ad](continuity-aa13a37.json) |
+| --- | ---: | ---: |
+| Preparation, s | 36.055 | 36.738 |
+| Backup with verification and independent read, s | 4.479 | 4.840 |
+| Update until ready, s | 10.678 | 7.350 |
+| Rollback until ready, s | 5.813 | 6.198 |
+| Update through rollback with replay, s | 42.222 | 56.093 |
+| CPU with preparation, s | 70.703 | 70.513 |
+| Verified snapshot bytes | 1,097,668,064 | 1,097,714,456 |
+| Allocated snapshot bytes | 1,097,728,000 | 1,097,785,344 |
+| Preparation process tree peak RSS, bytes | 335,577,088 | 329,580,544 |
+| Preparation peak scratch, bytes | 135,438,336 | 135,270,400 |
+
+Migration took 4.675 s. Assay and Factorial on the new format required
+explicit replacement after implementation changes. The reverse path
+reopened all three studies with the prior software and retained the
+withdrawal. In the same-method test, all 81 study hashes matched through
+local and export replay. Starting with the earlier [macOS environment](exchange.md#replaying-in-both-directions)
+and substituting only the new build and executable hashes gave the
+predicted environment SHA-256 `a2a6bd9e757629f0c0683c8dc4632dc7a001af0135fa1ef3540926d28afabc79`.
+The [offline checker](../../tests/maintenance/evidence.py) compares
+both identities and refuses 21 altered continuity records.

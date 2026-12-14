@@ -265,6 +265,17 @@ def continuity(record):
         base = "270c3ab2af929167d8b0278395078df6242d20c6d4648578e48f5c418b49efc2"
         updated = "5a73c3bfbeed0f9a7d5b8ca7f5157749080bbcb13403d56b0ba46401ec80cd4a"
         environments.update(original=base, restoredReplays=base, updatedReplays=updated)
+    elif new == "aa13a37d026b92c17c2576fd210b69cc505f54d1":
+        # The source is the prior environment. Change only the build and
+        # the executable hash when projecting the update.
+        assert old == "4ed61ad5263a3195b523cc37fdd3ea790197e23b"
+        assert binaries == [
+            "bbe5ce2db5876b43066645cd74a12c44ac2f4bd9ad6dd77b92d505cc9ad40130",
+            "379600230fd9868a4a3fe7d792a8288f63a37a95bef728ef40258b1bea27533e",
+        ]
+        base = "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f"
+        updated = "a2a6bd9e757629f0c0683c8dc4632dc7a001af0135fa1ef3540926d28afabc79"
+        environments.update(original=base, restoredReplays=base, updatedReplays=updated)
     else:
         # Both builds include the sampling-key reader. Derive the prior
         # environment from the independently transferred 4ed61ad export,
@@ -367,6 +378,70 @@ def check_continuity(directory):
     return commits
 
 
+def reserve_trial(records, repaired):
+    # Compare complete, typed records. Only whole 4 KiB blocks are charged
+    # on this disposable ext4 volume. A release of the disk padding may
+    # also reclaim directory bookkeeping, checked by the outer harness.
+    block = 4096
+    mib = 1 << 20
+    boundary = 512 * mib
+    initial = records[0]["initialFree"]
+    assert type(initial) is int and 3072 * mib <= initial <= 4096 * mib and initial % block == 0
+    expected = [
+        dict(
+            initialFree=initial, core="f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424"
+        ),
+        dict(free=536 * mib, headroom=16 * mib, refusal="worker"),
+        dict(free=520 * mib, refusals=25, export=True, removal=True),
+        *[
+            dict(free=boundary + delta, read=True, receipt=True, ready=503 if delta < 0 else 200)
+            for delta in [block, 0, -block]
+        ],
+    ]
+
+    def refusal(op):
+        return dict(free=boundary, operation=op, refused=True, created=False)
+
+    expected.append(refusal("backup"))
+    if repaired:
+        end = records[-1]["free"]
+        assert type(end) is int and abs(end - initial) <= mib and end % block == 0
+        expected += [
+            refusal("controls"),
+            dict(aliasesRefused=3, verified=True),
+            refusal("restore"),
+            refusal("migrate"),
+            dict(migration=True, original=True, restore=True),
+            dict(reopened=True, replayed=True),
+            dict(complete=True, free=end),
+        ]
+    else:
+        expected.append(dict(free=boundary - block, operation="controls", refused=False, created=True))
+    assert json.dumps(records, sort_keys=True) == json.dumps(expected, sort_keys=True)
+
+
+def check_reserve(directory):
+    versions = ["4ed61ad", "aa13a37"]
+    for i, version in enumerate(versions):
+        payload = (directory / f"reserve-{version}.jsonl").read_bytes()
+        rows = [json.loads(line) for line in payload.splitlines()]
+        assert payload == b"".join(
+            json.dumps(r, sort_keys=True, separators=(",", ":")).encode() + b"\n" for r in rows
+        )
+        reserve_trial(rows, i == 1)
+        for n, item in enumerate(rows):
+            altered = deepcopy(rows)
+            key = next(k for k in item if k not in {"initialFree", "free"})
+            altered[n][key] = None
+            try:
+                reserve_trial(altered, i == 1)
+            except AssertionError:
+                continue
+            raise AssertionError("Changed disk record accepted")
+        print(version, "reserve boundary checked and", len(rows), "changes rejected")
+    return versions[-1]
+
+
 def check_admin(directory):
     observed = []
     for path in sorted(directory.glob("admin-*.json")):
@@ -444,6 +519,7 @@ if __name__ == "__main__":
     current = register(Path("docs/status.md").read_text())
     assert current["Recomputation between systems"][0] in transfers
     assert current["HP6 small service"][0] in observed
+    assert current["HP5 physical reserve"][0] == check_reserve(Path("docs/evidence"))
     assert current["One GiB administration"][0] in check_admin(Path("docs/evidence"))
     for area in (
         "Motion and exact summaries",

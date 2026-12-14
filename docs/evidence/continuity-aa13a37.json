@@ -1,0 +1,119 @@
+{
+  "binaries": [
+    "bbe5ce2db5876b43066645cd74a12c44ac2f4bd9ad6dd77b92d505cc9ad40130",
+    "379600230fd9868a4a3fe7d792a8288f63a37a95bef728ef40258b1bea27533e"
+  ],
+  "candidate": "aa13a37d026b92c17c2576fd210b69cc505f54d1",
+  "cpuSeconds": 70.512567,
+  "free": 29494833152,
+  "migrated": false,
+  "peak": {
+    "rss": 329580544,
+    "scratch": 135270400,
+    "spill": 0,
+    "staging": 134217728,
+    "total": 1233137664,
+    "worker": 299597824
+  },
+  "prior": "4ed61ad5263a3195b523cc37fdd3ea790197e23b",
+  "processHighWater": 300646400,
+  "restoredReplays": {
+    "A": {
+      "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+      "diagnostic": "0db5676667314bcf2f20d87952365d64e4802ff3496854c80781727323aded70",
+      "digest": "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689",
+      "environmentChanged": false,
+      "environments": [
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f",
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f"
+      ],
+      "fields": 27,
+      "localSeconds": 0.065511,
+      "transferSeconds": 0.089584
+    },
+    "B": {
+      "core": "87b890056aeb592fb286282884962e15ebecc1728b7916f1127bdb6a437c99c0",
+      "diagnostic": "e9d0f1f647be1aa132ab379ec908b8bbc71092bc9dba5f769627b01c5a4fc8bd",
+      "digest": "52d42a630728035abe77e2b30545fd7db86d8f32a3d6b5a77c18a7df14abc139",
+      "environmentChanged": false,
+      "environments": [
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f",
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f"
+      ],
+      "fields": 27,
+      "localSeconds": 2.433691,
+      "transferSeconds": 2.462364
+    },
+    "C": {
+      "core": "1abbb04965593b684177b138804bba21ceae638f977b54009c5d6313ddb86501",
+      "diagnostic": "194b92d9f1394786d80a5ea62a745912acf852d40cd73a2a4b133c7b8188fbec",
+      "digest": "c434e2843899d161a017ebacb1001816adbca207fe41bbc29b350ca517c4d397",
+      "environmentChanged": false,
+      "environments": [
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f",
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f"
+      ],
+      "fields": 27,
+      "localSeconds": 4.042067,
+      "transferSeconds": 4.475074
+    }
+  },
+  "saved": 1097960216,
+  "seconds": {
+    "backup": 3.383062,
+    "backupAndChecks": 4.839545,
+    "independentRead": 0.597549,
+    "migration": 0.87959,
+    "prepare": 36.738391,
+    "rollbackToReady": 6.198203,
+    "updateAndRollback": 56.092625,
+    "updateToReady": 7.350443,
+    "verify": 0.854111
+  },
+  "snapshotBytes": 1097785344,
+  "sourceBytes": 1073741824,
+  "updatedReplays": {
+    "A": {
+      "core": "f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424",
+      "diagnostic": "0db5676667314bcf2f20d87952365d64e4802ff3496854c80781727323aded70",
+      "digest": "9a3998da49e464aa13fbd43a0eecb0c55a61b482115a2debd06cc5d85b528689",
+      "environmentChanged": true,
+      "environments": [
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f",
+        "a2a6bd9e757629f0c0683c8dc4632dc7a001af0135fa1ef3540926d28afabc79"
+      ],
+      "fields": 27,
+      "localSeconds": 0.081226,
+      "transferSeconds": 0.085392
+    },
+    "B": {
+      "core": "87b890056aeb592fb286282884962e15ebecc1728b7916f1127bdb6a437c99c0",
+      "diagnostic": "e9d0f1f647be1aa132ab379ec908b8bbc71092bc9dba5f769627b01c5a4fc8bd",
+      "digest": "52d42a630728035abe77e2b30545fd7db86d8f32a3d6b5a77c18a7df14abc139",
+      "environmentChanged": true,
+      "environments": [
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f",
+        "a2a6bd9e757629f0c0683c8dc4632dc7a001af0135fa1ef3540926d28afabc79"
+      ],
+      "fields": 27,
+      "localSeconds": 2.780772,
+      "transferSeconds": 17.210978
+    },
+    "C": {
+      "core": "1abbb04965593b684177b138804bba21ceae638f977b54009c5d6313ddb86501",
+      "diagnostic": "194b92d9f1394786d80a5ea62a745912acf852d40cd73a2a4b133c7b8188fbec",
+      "digest": "c434e2843899d161a017ebacb1001816adbca207fe41bbc29b350ca517c4d397",
+      "environmentChanged": true,
+      "environments": [
+        "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f",
+        "a2a6bd9e757629f0c0683c8dc4632dc7a001af0135fa1ef3540926d28afabc79"
+      ],
+      "fields": 27,
+      "localSeconds": 3.995048,
+      "transferSeconds": 4.448642
+    }
+  },
+  "verifiedBytes": 1097714456,
+  "versionChecks": 11,
+  "withdrawalPreserved": true
+}

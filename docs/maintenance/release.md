@@ -89,6 +89,21 @@ The backup operation drains work, checks capacity, makes the initial
 catalogue copy under private scratch, filters out drafts and export
 records, then checks capacity again before writing the compacted copy
 to the new destination. Only referenced scientific objects are copied.
+Place outputs outside the source library or snapshot, in directories
+that only the operator can change. Use separate paths for the snapshot
+and the independent controls. Do not traverse bind aliases or replace
+directories while an operation runs. The service resolves parent links
+and checks directory identities before creating a destination.
+
+Reserve enough room on the actual output filesystem. Allow for complete
+allocation blocks for each object, the configured free-space minimum and
+8 MiB of additional headroom. Restoring also allows two more catalogue
+copies and three times the canonical controls size for reconciliation and
+journaling. Keep room inside the saved quota for the backup event.
+Private copies recheck free space at least every MiB and after syncing.
+A concurrent writer can still exhaust a shared volume between checks.
+See the [measured reserve boundaries](../evidence/reserve.md).
+
 Treat every partial destination as private. Keep a failed backup separate
 and choose a fresh path for a retry. The source library reclaims its
 abandoned scratch only after the next integrity check.

@@ -1,0 +1,14 @@
+{"core":"f337ff1d9f71253284c54fa89c1883f594d7cf87eccc105a749fae69845ff424","initialFree":3225399296}
+{"free":562036736,"headroom":16777216,"refusal":"worker"}
+{"export":true,"free":545259520,"refusals":25,"removal":true}
+{"free":536875008,"read":true,"ready":200,"receipt":true}
+{"free":536870912,"read":true,"ready":200,"receipt":true}
+{"free":536866816,"read":true,"ready":503,"receipt":true}
+{"created":false,"free":536870912,"operation":"backup","refused":true}
+{"created":false,"free":536870912,"operation":"controls","refused":true}
+{"aliasesRefused":3,"verified":true}
+{"created":false,"free":536870912,"operation":"restore","refused":true}
+{"created":false,"free":536870912,"operation":"migrate","refused":true}
+{"migration":true,"original":true,"restore":true}
+{"reopened":true,"replayed":true}
+{"complete":true,"free":3225403392}
