@@ -212,7 +212,7 @@ func (p *Manager) Status(id string) Map {
 		reason = "DISCONNECTED"
 	case used.Cooldown > now.UnixMilli():
 		reason = "COOLDOWN"
-	case used.Latest > now.UnixMilli():
+	case max(used.Latest, used.LastRecorded) > now.UnixMilli():
 		reason = "CLOCK"
 	case used.Feedback.Known && used.Feedback.Remaining == 0:
 		reason = "UPSTREAM_LIMIT"
@@ -528,7 +528,8 @@ func (p *Manager) transmit(ctx context.Context, generation string, a Action, hol
 	}()
 	// A slow durable reservation must never let the next send start
 	// early. While it is pending no peer can dispatch. Settle the
-	// rolling windows using the time at the transport boundary.
+	// request windows at the transport boundary. A positive payload
+	// has its own rolling window from final settlement.
 	ev.Started = p.now().UnixMilli()
 	defer req.Header.Del("Authorization")
 	defer req.Header.Del("User-Agent")

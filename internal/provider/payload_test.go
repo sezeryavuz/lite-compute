@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -84,5 +85,92 @@ func TestRollingPayloadWindow(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A legacy file entry has no separate end time. Its transfer must have
+// completed within the longest deadline. Do not use a shorter current
+// profile to infer the earlier ceiling.
+func TestLegacyPayloadWindow(t *testing.T) {
+	for name, limits := range Profiles {
+		if limits.Deadline > 600 {
+			t.Fatal("Review legacy payload retention before increasing deadline for", name)
+		}
+	}
+	p, now := setup(t)
+	start := now.UnixMilli()
+	if _, err := p.st.DB.Exec("INSERT INTO ledger VALUES(?, 'zenodo','file','',?,9,'TRANSFER')", ID(), start); err != nil {
+		t.Fatal(err)
+	}
+	for _, when := range []int64{start + day, start + day + 599999, start + day + 600000} {
+		*now = time.UnixMilli(when)
+		u, err := count(p.st.DB, "zenodo", "", when)
+		if err != nil || u.Files != 0 || u.Metadata != 0 || u.Latest != start {
+			t.Fatal(err, u)
+		}
+		if when == start+day+600000 {
+			if u.Bytes != 0 || u.Next != 0 || u.ByteNext != 0 {
+				t.Fatal("legacy charge failed to expire")
+			}
+		} else if u.Bytes != 9 || u.ByteNext != start+day+600000 || u.Next != u.ByteNext {
+			t.Fatal("released an earlier file before the last possible byte")
+		}
+	}
+}
+
+func TestPayloadClockAndAtomicity(t *testing.T) {
+	p, now := setup(t)
+	start := now.UnixMilli()
+	ev := event{ID: ID(), Provider: "zenodo", Op: "file", Bytes: 10, Started: start}
+	if f := p.reserve(ev, Defaults, start); f != nil {
+		t.Fatal(f)
+	}
+	*now = now.Add(20 * time.Second)
+	if err := p.finish(ev, 11, "complete", nil, 200); err == nil {
+		t.Fatal("over-reservation settlement accepted")
+	}
+	if _, err := p.st.DB.Exec("INSERT INTO settings VALUES(?,?)", "dispatch:"+ev.ID, []byte("conflict")); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.finish(ev, 7, "TRANSFER", nil, 200); err == nil {
+		t.Fatal("timing record overwritten")
+	}
+	if _, err := p.st.DB.Exec("DELETE FROM settings WHERE key=?", "dispatch:"+ev.ID); err != nil {
+		t.Fatal(err)
+	}
+	u, err := count(p.st.DB, "zenodo", "", now.UnixMilli())
+	if err != nil || u.Pending != 1 || u.Reserved != 10 || u.Bytes != 10 {
+		t.Fatal("lost reservation on settlement failure", u, err)
+	}
+	if err := p.finish(ev, 7, "TRANSFER", nil, 200); err != nil {
+		t.Fatal(err)
+	}
+	end := now.UnixMilli()
+	// The old binary sees a single conservative debit through settlement.
+	var at, amount int64
+	if err := p.st.DB.QueryRow("SELECT time,bytes FROM ledger WHERE id=?", ev.ID).Scan(&at, &amount); err != nil || at != end || amount != 7 {
+		t.Fatal("unsafe rollback debit", at, amount, err)
+	}
+	ask := event{ID: ID(), Op: "lookup", Provider: "other"}
+	if f := p.reserve(ask, Defaults, end-1); f == nil || f.Code != "CLOCK" {
+		t.Fatal("accepted a rollback in the middle of a transfer", f)
+	}
+	u, err = count(p.st.DB, "zenodo", "", end)
+	if err != nil || u.Latest != start || u.GlobalStart != start || u.ByteNext != end+day || u.FileNext != start+day {
+		t.Fatal("merged payload and attempt ages", u, err)
+	}
+	if f := budget(Defaults, u, ask, end); f != nil {
+		t.Fatal("pace incorrectly started at settlement", f)
+	}
+	for _, bad := range []string{"", "-1", "1.2", "0", "007", "+3", "not-a-time", "999999999999999999999", strconv.FormatInt(end+1, 10)} {
+		if _, err = p.st.DB.Exec("UPDATE settings SET value=? WHERE key=?", []byte(bad), "dispatch:"+ev.ID); err != nil {
+			t.Fatal(err)
+		}
+		if f := p.reserve(ask, Defaults, end); f == nil || f.Code != "LEDGER" {
+			t.Fatal("malformed time accepted", f)
+		}
+		if p.Status("owner")["reason"] != "LEDGER" {
+			t.Fatal("missing ledger warning")
+		}
 	}
 }

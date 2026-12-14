@@ -62,6 +62,7 @@ type usage struct {
 	Searches     int      `json:"searchMinute"`
 	Attempts     int      `json:"searchAttempts"`
 	Latest       int64    `json:"latestMs"`
+	LastRecorded int64    `json:"-"`
 	First        int64    `json:"firstMs"`
 	GlobalStart  int64    `json:"globalStartMs"`
 	SearchStart  int64    `json:"searchStartMs"`
@@ -76,11 +77,31 @@ type event struct {
 }
 type query interface{ QueryRow(string, ...any) *sql.Row }
 
+// Dispatch is the start of a request window, even when the body arrives
+// much later. A positive file debit stores settlement in the original time
+// column so older readers and recovery controls also retain the bytes.
+// Older builds stored only dispatch in the time column. Without a
+// separate start, add the longest service deadline (ten minutes).
+// An invalid stored start yields NULL and count fails closed on Scan.
+// Pending requests and uncertain debits keep their whole reservation.
+const debitTimes = `WITH debits AS (
+ SELECT l.provider,l.op,l.search,l.state,l.bytes,l.time AS recorded,
+ CASE WHEN s.value IS NULL THEN l.time
+      WHEN CAST(CAST(s.value AS INTEGER) AS BLOB)=s.value
+           AND CAST(s.value AS INTEGER) BETWEEN 1 AND l.time
+      THEN CAST(s.value AS INTEGER) END AS time,
+ CASE WHEN l.op='file' AND l.bytes>0 AND s.value IS NULL
+           AND l.state NOT IN ('pending','uncertain')
+      THEN l.time+600000 ELSE l.time END AS payload
+ FROM ledger AS l LEFT JOIN settings AS s
+   ON l.op='file' AND l.bytes>0 AND s.key='dispatch:'||l.id
+ ) `
+
 func count(q query, provider, search string, now int64) (usage, error) {
 	var u usage
-	e := q.QueryRow(`SELECT count(*) FILTER(WHERE op!='file' AND time>?),
+	e := q.QueryRow(debitTimes+`SELECT count(*) FILTER(WHERE op!='file' AND time>?),
  count(*) FILTER(WHERE op='file' AND time>?),
- coalesce(sum(bytes) FILTER(WHERE time>?),0),
+ coalesce(sum(bytes) FILTER(WHERE payload>?),0),
  count(*) FILTER(WHERE state='pending'),
  coalesce(sum(bytes) FILTER(WHERE state='pending'),0),
  count(*) FILTER(WHERE provider=? AND time>?),
@@ -88,9 +109,10 @@ func count(q query, provider, search string, now int64) (usage, error) {
  count(*) FILTER(WHERE provider=? AND op='search' AND time>?),
  count(*) FILTER(WHERE search=? AND search!='' AND op!='file'),
  coalesce(max(time),0),coalesce(min(time) FILTER(WHERE time>?),0),
- coalesce(max(time) FILTER(WHERE provider=?),0),coalesce(max(time) FILTER(WHERE provider=? AND op='search'),0)
- FROM ledger`, now-day, now-day, now-day, provider, now-60000, provider, now-hour, provider, now-60000, search, now-day, provider, provider).
-		Scan(&u.Metadata, &u.Files, &u.Bytes, &u.Pending, &u.Reserved, &u.Minute, &u.Hour, &u.Searches, &u.Attempts, &u.Latest, &u.First, &u.GlobalStart, &u.SearchStart)
+ coalesce(max(time) FILTER(WHERE provider=?),0),coalesce(max(time) FILTER(WHERE provider=? AND op='search'),0),
+ CASE WHEN count(*)=count(time) THEN coalesce(max(recorded),0) END
+ FROM debits`, now-day, now-day, now-day, provider, now-60000, provider, now-hour, provider, now-60000, search, now-day, provider, provider).
+		Scan(&u.Metadata, &u.Files, &u.Bytes, &u.Pending, &u.Reserved, &u.Minute, &u.Hour, &u.Searches, &u.Attempts, &u.Latest, &u.First, &u.GlobalStart, &u.SearchStart, &u.LastRecorded)
 	if e != nil {
 		return u, e
 	}
@@ -106,22 +128,24 @@ func count(q query, provider, search string, now int64) (usage, error) {
 	if e != nil {
 		return u, e
 	}
-	e = q.QueryRow(`SELECT count(*) FILTER (WHERE op='file' AND state='pending'),
+	e = q.QueryRow(debitTimes+`SELECT count(*) FILTER (WHERE op='file' AND state='pending'),
  coalesce(min(time+86400000) FILTER(WHERE op!='file' AND time>?),0),
  coalesce(min(time+86400000) FILTER(WHERE op='file' AND time>?),0),
- coalesce(min(time+86400000) FILTER(WHERE op='file' AND bytes>0 AND time>?),0),
+ coalesce(min(payload+86400000) FILTER(WHERE op='file' AND bytes>0 AND payload>?),0),
  coalesce(min(time+60000) FILTER(WHERE provider=? AND time>?),0),
  coalesce(min(time+3600000) FILTER(WHERE provider=? AND time>?),0),
  coalesce(min(time+60000) FILTER(WHERE provider=? AND op='search' AND time>?),0)
- FROM ledger`, now-day, now-day, now-day, provider, now-60000, provider, now-hour, provider, now-60000).
+ FROM debits`, now-day, now-day, now-day, provider, now-60000, provider, now-hour, provider, now-60000).
 		Scan(&u.PendingFiles, &u.MetaNext, &u.FileNext, &u.ByteNext, &u.MinuteNext, &u.HourNext, &u.SearchNext)
-	if u.First > 0 {
-		u.Next = u.First + day
+	for _, release := range []int64{u.MetaNext, u.FileNext, u.ByteNext} {
+		if release > 0 && (u.Next == 0 || release < u.Next) {
+			u.Next = release
+		}
 	}
 	return u, e
 }
 func budget(l Allowance, u usage, ev event, now int64) *Fault {
-	if now < u.Latest {
+	if now < max(u.Latest, u.LastRecorded) {
 		return Fail("CLOCK", "Reconcile the ledger clock before sending.")
 	}
 	if u.Pending >= l.Concurrent {
@@ -258,7 +282,19 @@ func (p *Manager) finish(ev event, n int64, state string, h http.Header, status 
 				return e
 			}
 		}
-		result, e := tx.Exec("UPDATE ledger SET time=max(time,?),bytes=?,state=? WHERE id=? AND state='pending'", ev.Started, n, state, ev.ID)
+		if n < 0 || n > ev.Bytes || n > 0 && ev.Op != "file" {
+			return fmt.Errorf("invalid payload")
+		}
+		at := ev.Started
+		if n > 0 {
+			if _, e := tx.Exec(`INSERT INTO settings(key,value)
+ SELECT 'dispatch:'||id,CAST(max(time,?) AS BLOB)
+ FROM ledger WHERE id=? AND state='pending' AND op='file'`, ev.Started, ev.ID); e != nil {
+				return e
+			}
+			at = now
+		}
+		result, e := tx.Exec("UPDATE ledger SET time=max(time,?),bytes=?,state=? WHERE id=? AND state='pending' AND bytes>=?", at, n, state, ev.ID, n)
 		if e != nil {
 			return e
 		}

@@ -150,7 +150,7 @@ func (p *Manager) unreserve(ev event, now int64) error {
 }
 
 func (u usage) eligibleTime(l Allowance, op string, now int64) int64 {
-	next := max(u.Cooldown, u.Latest+l.Pace, u.GlobalStart+1250)
+	next := max(u.Cooldown, u.LastRecorded, u.Latest+l.Pace, u.GlobalStart+1250)
 	if u.Minute >= 48 {
 		next = max(next, u.MinuteNext)
 	}
