@@ -6,6 +6,7 @@ case ${1-core} in
     core) input=tests/science/oracle.R ;;
     range) input=tests/science/range_adaptive.R ;;
     factorial) input=tests/science/factorial_tails.R ;;
+    fit-scales) input=tests/science/fit_scales.R ;;
     limits) input=tests/science/limits.R ;;
     shapes) input=tests/science/small_shapes.R ;;
     range-builtins) input=tests/science/range_builtin.R ;;
