@@ -1857,3 +1857,78 @@ order. It skips that source comparison in a shallow clone. The series
 check rejects repeated combinations of CPU and stage times even if the
 trial numbers have been edited. These checks detect accidental replacement
 or duplication. Independent measurement and review remain necessary.
+
+## Six studies in a disconnected arm64 container
+
+The [186 trials](run-linux-d0c93c5.jsonl) used the first
+[offline image](rebuild.md#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest)
+at `d0c93c5` on the same 16 GiB M1 Pro as the [macOS
+measurements](#six-studies-and-the-first-numerical-load-on-apple-silicon).
+The small service ran under Docker with one CPU, 1 GiB and no swap.
+A separate client shared its loopback network. The guest had no
+external interface. The ext4 test volume began with 3,281,964 KiB
+available. The minimum reading after a run was 3,304,144,896 bytes.
+Each launch used a new library. We left host power and OS caches
+alone. Native builds and other tests ran concurrently.
+
+Each study had a separate warm-up and 30 timed trials. All 186
+answers and fresh replays passed, with no reported limit violation.
+The longest timed Assay answer was 3.541 s. The two Factorial widths
+had the same numerical core beginning `d0e6c3c4e574`.
+It differs from the macOS core. Treat an exact match on one machine
+and a tolerance check across machines as separate results.
+
+Times are seconds. Each pair shows median / nearest-rank p95. Answer
+includes preparation, preview, fitting and persistence. Fit includes
+preview. Round trip covers export and fresh replay. CPU sums the
+service and worker usage over the 30 timed trials, excluding the client.
+
+| Study | Warm-up to answer | Answer | Fit | Round trip | CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 0.052 | 0.065 / 0.113 | 0.032 / 0.046 | 0.053 / 0.084 | 19.94 |
+| B | 2.467 | 2.766 / 3.173 | 2.140 / 2.461 | 2.363 / 2.572 | 169.23 |
+| legacy | 1.305 | 1.334 / 1.626 | 1.001 / 1.151 | 1.046 / 1.416 | 87.80 |
+| near-limit | 2.081 | 2.042 / 2.225 | 1.469 / 1.543 | 1.542 / 1.784 | 123.22 |
+| C | 4.536 | 4.919 / 5.390 | 3.923 / 4.291 | 4.670 / 4.941 | 305.12 |
+| C64 | 6.175 | 6.607 / 7.246 | 3.960 / 4.474 | 6.431 / 7.759 | 411.51 |
+
+Resource maxima include all 31 trials in each row. Values are MiB
+except for the final column, which compares the largest worker
+measurement with its reservation. RSS sums resident pages and can
+include shared pages. The cgroup measures charged memory, including
+file cache. Their peaks can occur at different times. Saved gives
+the steady increase in file lengths over an empty library. Scratch
+covers allocated blocks in the worker directory. Staging, catalogue
+and journal are measured separately.
+
+| Study | Tree RSS | Worker peak | Cgroup | Saved | Scratch | Worker share |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 117.03 | 88.23 | 52.51 | 0.02 | <0.01 | 27.57% |
+| B | 141.35 | 108.93 | 98.25 | 0.04 | 0.02 | 15.47% |
+| legacy | 196.05 | 167.05 | 215.64 | 18.53 | 8.15 | 52.20% |
+| near-limit | 257.38 | 230.04 | 266.79 | 24.24 | 8.15 | 71.89% |
+| C | 179.01 | 150.32 | 174.41 | 39.90 | 21.83 | 21.35% |
+| C64 | 178.30 | 148.88 | 191.18 | 53.83 | 33.29 | 21.15% |
+
+The maximum simultaneous disk allocation across the five tracked
+locations was 79,601,664 bytes during C64. The staging directory
+peaked at 19,857,408 bytes, the catalogue at 147,456 bytes and its
+journal at 57,344 bytes. The remaining two locations hold objects
+and scratch. Individual peaks need not coincide.
+
+The highest readiness p95 was 0.883 s. The largest charged memory
+reading was 279,752,704 bytes during the near-limit test. C and C64
+took 1.223 and 3.000 s through freeze at p95. Their fresh replays
+took 4.853 and 7.660 s at p95. The separate startup test counts
+new launches with a longer idle observation.
+
+Recompute all summaries and verify the captured answers with
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/run-linux-d0c93c5.jsonl
+python3 -IB tests/maintenance/evidence.py
+```
+
+A full clone additionally checks the historical measurement code.
+These results apply to this guest, workload and build. They do not
+qualify the reference x86 machines or establish hosted performance.

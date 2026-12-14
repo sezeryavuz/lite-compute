@@ -24,6 +24,12 @@ from update_pair import check_layers
 # The historical inventory covers older files with no numerical payload.
 # Pin the later captures separately from the independent answers.
 captures = {
+    ("d0c93c527de9ea90d5c073462efa43cab2d60363", "linux"): (
+        "linux-arm64",
+        "e1e433f7b7c86bf4ac266528f21c641223198c7bdc5ef4765a1cf623fd140a5b",
+        "3ba0a4b995316642743e095f5eaa0e588e91a23efa9f480b6c92981edfd5d1ce",
+        "44647fc96f0e618d21bcd6f19c69734521a31636e1193919324091320abca81f",
+    ),
     ("d0c93c527de9ea90d5c073462efa43cab2d60363", "mac"): (
         "darwin-arm64",
         "5278959a32f1a8ce2227042c29a9fc0c0f8b77710890e50d9079d09482954533",
