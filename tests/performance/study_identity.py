@@ -110,12 +110,11 @@ def source_files():
     return root
 
 
-def check():
-    root = source_files()
+def study_recipes():
     # Also check the archive with a separately specified recipe, unrelated
     # to the client requests that create new synthetic exports.
     unit = dict(kind="independent", unitKey="sample", independent=True, allocation="specimen")
-    recipes = dict(
+    return dict(
         A=dict(
             method=methods["A"],
             x="c1",
@@ -137,8 +136,23 @@ def check():
         ),
         C=dict(method=methods["C"], response="y", predictors=["x", "z"], design=unit, floatReview=True),
     )
+
+
+def mac_layers(name):
+    """Preserve the archived Apple silicon values and derive the changed bindings."""
+    root = source_files()
+    recipe = study_recipes()[name]
+    old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
+    expected = {**old, **binding(name, recipe)}
+    transition(name, old, expected, recipe, current, new_preparation)
+    assert len(old) == len(expected) == 27
+    return expected
+
+
+def check():
+    root = source_files()
     rejected = 0
-    for name, recipe in recipes.items():
+    for name, recipe in study_recipes().items():
         old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
         expected = binding(name, recipe)
         transition(name, old, expected, recipe, current, new_preparation)

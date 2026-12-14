@@ -36,7 +36,22 @@ def padding(c):
     return sources
 
 
-def unchanged(c, items, version, newer):
+def new_environment(data, version, binary):
+    # Change just two JSON strings. Reserializing numbers could hide
+    # other changes to the original environment file.
+    initial = json.loads(data)
+
+    def entry(field, text):
+        return (json.dumps(field) + ":" + json.dumps(text)).encode()
+
+    for field, value in (("build", version), ("binary", binary)):
+        prior = entry(field, initial[field])
+        assert data.count(prior) == 1
+        data = data.replace(prior, entry(field, value), 1)
+    return data
+
+
+def unchanged(c, items, version, newer, original, binary):
     """An environment-only update must leave each study and all 27 digests intact."""
     from exchange_details import reference
 
@@ -50,6 +65,10 @@ def unchanged(c, items, version, newer):
         start = now()
         bundle = c.export(run)
         reference(case, bundle[0])
+        source = bundle[0]["environment.json"]
+        assert json.loads(source)["binary"] == original
+        expected = new_environment(source, version, binary)
+        assert (source != expected) is newer
         recovered = c.replay(v, bundle)
         after = now()
         path = "/runs/" + run["id"] + "/replays"
@@ -68,10 +87,18 @@ def unchanged(c, items, version, newer):
             assert report["environmentChanged"] is newer
             assert report["first"] == ("environment" if newer else "")
             assert (report["differences"] or []) == (["environment"] if newer else [])
+            files, _ = c.export(result, "recipe")
+            assert files["environment.json"] == expected
+            assert json.loads(files["result.json"])["environment"] == sha(expected)
+            if newer:
+                assert report["environmentDigests"] == [sha(source), sha(expected)]
+            else:
+                assert "environmentDigests" not in report
         assert c.get("/runs/" + run["id"]) == run
         evidence[case] = dict(
             digest=sha(json.dumps(ref["hashes"], sort_keys=True, separators=(",", ":")).encode()),
             fields=len(ref["hashes"]),
+            environments=[sha(source), sha(expected)],
             environmentChanged=newer,
             core=ref["hashes"]["core"],
             diagnostic=ref["hashes"]["diagnostics"],
@@ -88,6 +115,9 @@ def run(folder, old, new, stable):
     restored = folder / "rollback"
     assert shutil.disk_usage(folder).free >= 6 * gib
     result = {"free": shutil.disk_usage(folder).free}
+    if stable:
+        result["binaries"] = [sha(Path(path).read_bytes()) for path in (old, new)]
+        assert result["binaries"][0] != result["binaries"][1]
     seconds = {}
 
     def cmd(exe, *args):
@@ -148,7 +178,15 @@ def run(folder, old, new, stable):
             v = c.get("/versions/" + vid)
             assert v["raw"]["sha256"] == original and v["table"]["typed"] == typed
         if stable:
-            return unchanged(c, refs, result["candidate" if newer else "prior"], newer)
+            binaries = result["binaries"]
+            return unchanged(
+                c,
+                refs,
+                result["candidate" if newer else "prior"],
+                newer,
+                binaries[0],
+                binaries[int(newer)],
+            )
         return migrated(c, refs) if newer else check(c, refs, True)
 
     start = now()

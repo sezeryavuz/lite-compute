@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 import browser_records
 from exchange_review import review
 from service_meter import period
+from study_identity import mac_layers
 
 
 def register(data):
@@ -243,13 +244,37 @@ def continuity(record):
     assert times["backupAndChecks"] <= 600 and times["updateAndRollback"] <= 1800
     assert times["backupAndChecks"] + times["migration"] <= times["updateToReady"]
     observed = times["updateToReady"] + times["rollbackToReady"]
+    legacy = new == "9e150b2d5a31d88525d713787df441c1d926d162"
+    if not legacy:
+        binaries = record["binaries"]
+        assert type(binaries) is list and len(binaries) == len(set(binaries)) == 2
+        assert all(re.fullmatch("[0-9a-f]{64}", h) for h in binaries)
+    environments = {}
+    if (
+        old == "3f331f1caa0b0aee4c0157413206577b4d13d608"
+        and new == "c54528e8f39872e04e43e89604eeba87a9264a22"
+    ):
+        # Replacing only the executable digest and build identifier in
+        # the prior environment gives the expected updated file hash.
+        base = "270c3ab2af929167d8b0278395078df6242d20c6d4648578e48f5c418b49efc2"
+        updated = "5a73c3bfbeed0f9a7d5b8ca7f5157749080bbcb13403d56b0ba46401ec80cd4a"
+        environments.update(original=base, restoredReplays=base, updatedReplays=updated)
     for phase in ("updatedReplays", "restoredReplays"):
         assert set(record[phase]) == set("ABC")
         for name, r in record[phase].items():
             # These tests use the fixed Apple silicon observations. Rebuild
             # the digest of all measurement layers from the earlier exports.
-            stored = Path("testdata/replay-8463f08") / (name + ".json")
-            h = json.loads(stored.read_bytes())["hashes"]
+            if legacy:
+                stored = Path("testdata/replay-8463f08") / (name + ".json")
+                h = json.loads(stored.read_bytes())["hashes"]
+            else:
+                h = mac_layers(name)
+                source, target = r["environments"]
+                for digest in (source, target):
+                    assert re.fullmatch("[0-9a-f]{64}", digest)
+                assert environments.setdefault("original", source) == source
+                assert environments.setdefault(phase, target) == target
+                assert (source != target) is (phase == "updatedReplays")
             assert r["fields"] == len(h) == 27
             assert r["environmentChanged"] is (phase == "updatedReplays")
             assert r["core"] == h["core"] and r["diagnostic"] == h["diagnostics"]
@@ -284,6 +309,25 @@ def check_continuity(directory):
             ("migrated", True),
             ("versionChecks", 10),
         ]
+        if "binaries" in record:
+            faults.extend(
+                [
+                    ("binaries", [record["binaries"][0]] * 2),
+                    (
+                        "updatedReplays",
+                        "C",
+                        "environments",
+                        record["restoredReplays"]["C"]["environments"],
+                    ),
+                    ("restoredReplays", "B", "environments", ["0" * 64] * 2),
+                    (
+                        "updatedReplays",
+                        "A",
+                        "environments",
+                        record["updatedReplays"]["A"]["environments"][::-1],
+                    ),
+                ]
+            )
         for *keys, value in faults:
             altered = deepcopy(record)
             child = altered
