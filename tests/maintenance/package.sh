@@ -12,6 +12,7 @@ test "$(go tool buildid "$tmp/litecompute/litecompute")" = "$target-$(git rev-pa
 cmp "$exe" "$tmp/litecompute/litecompute"
 python3 -IB tests/maintenance/package_inputs.py "build/$target"
 "$tmp/litecompute/litecompute" probe
+python3 -IB tests/maintenance/installed.py "$tmp/litecompute/litecompute"
 case "$target" in
     darwin-arm64) inventory=packaging/sqlite-darwin-arm64.txt ;;
     linux-amd64|linux-arm64) inventory=packaging/sqlite-linux.txt ;;

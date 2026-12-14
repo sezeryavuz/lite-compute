@@ -148,7 +148,7 @@ func run() error {
 		debug.SetMemoryLimit(160 * MiB)
 	}
 	if engine.ProbeRuntime(filepath.Join(st.Root, "scratch"), st.Limits) != nil {
-		return errors.New("numerical worker isolation unavailable")
+		return errors.New("numerical worker isolation unavailable. Run the probe on the installed runtime and check scratch storage")
 	}
 	input, e := os.Open(binary)
 	if e != nil {
