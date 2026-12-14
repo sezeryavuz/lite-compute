@@ -8,6 +8,7 @@ import json
 import re
 import sys
 from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -16,14 +17,42 @@ from runner_observations import directory, stored
 from solver_observations import inspect
 from study_dispatch import checked
 
-revision = "4d0ffe1963fbf5e02f85feb3d92bea9749675522"
-merge = "15efb1bb137d2e52a025c838f07a8d4527bf79bc"
-tree = "da3757ef6c8ecfe6122bcd8f725b6db6a5edc5c6"
-sha = "163cafa65c7cd138e43b9db5717c50cba91514253df87959a4ca0e40d1b8fe4b"
-identities = (
-    (49286615732, 151642850532, revision, "SkylakeX", "observed"),
-    (49286624038, 151642877289, merge, "SkylakeX", "observed"),
-    (49286641441, 151642935722, merge, "Haswell", "alternate"),
+
+@dataclass(frozen=True)
+class Trial:
+    revision: str
+    merge: str
+    tree: str
+    sha: str
+    installed_bytes: int
+    jobs: tuple[tuple[int, int, str, str], ...]
+
+
+trials = (
+    Trial(
+        "4d0ffe1963fbf5e02f85feb3d92bea9749675522",
+        "15efb1bb137d2e52a025c838f07a8d4527bf79bc",
+        "da3757ef6c8ecfe6122bcd8f725b6db6a5edc5c6",
+        "163cafa65c7cd138e43b9db5717c50cba91514253df87959a4ca0e40d1b8fe4b",
+        302558620,
+        (
+            (49286615732, 151642850532, "SkylakeX", "observed"),
+            (49286624038, 151642877289, "SkylakeX", "observed"),
+            (49286641441, 151642935722, "Haswell", "alternate"),
+        ),
+    ),
+    Trial(
+        "18bbfb5cba6d41eb11adca3d19991e832288ab9f",
+        "41d99c5ecfafa0e0f82c71a04df33941befd5420",
+        "3b171987606212a63153230b9fc0cac92098875a",
+        "aa3a31b1cc893adde87641a1d2ecc483218f4732af878b16aa67568020854c41",
+        302603676,
+        (
+            (49299294005, 151687000084, "SkylakeX", "observed"),
+            (49299306012, 151687042990, "SkylakeX", "observed"),
+            (49299318245, 151687086454, "SkylakeX", "observed"),
+        ),
+    ),
 )
 
 
@@ -38,16 +67,17 @@ def reference():
     return prior
 
 
-def verify(rows, prior):
+def verify(rows, prior, trial):
     installed, images, summaries = {}, set(), []
-    for job, identity in zip(rows, identities, strict=True):
-        run, id_, checkout, target, label = identity
+    for i, (job, identity) in enumerate(zip(rows, trial.jobs, strict=True)):
+        run, id_, target, label = identity
+        checkout = trial.revision if i == 0 else trial.merge
         assert (job["run"], job["job"], job["checkout"]) == (run, id_, checkout)
-        assert (job["tree"], job["revision"]) == (tree, revision)
+        assert (job["tree"], job["revision"]) == (trial.tree, trial.revision)
         assert job["image"] == job["primary"]["image"]
         for field in ("primary", "offline"):
             package = job[field]
-            assert package["entries"] == 2225 and package["installedBytes"] == 302558620
+            assert package["entries"] == 2225 and package["installedBytes"] == trial.installed_bytes
             assert 0 < package["compressedSaveBytes"] <= 300 << 20
             assert all(
                 re.fullmatch("[0-9a-f]{64}", package[k]) for k in ("executable", "inventory", "image")
@@ -70,17 +100,22 @@ def verify(rows, prior):
             if name == "C":
                 assert observed["solverBits"] == saved["estimateBits"]["estimates/qrDifference"]
     assert len(images) == 6 and len(set(installed.values())) == 2
-    # The two PR jobs share one checkout, binary and installed inventory.
-    # An exact comparison still fails on the last Factorial result.
-    assert core_differences(summaries) == {(2, "C")}
+    # The two pull request jobs share a checkout and installed inventory.
+    # Preserve the earlier unequal Factorial core on different CPU targets.
+    first = trial.jobs[0][3]
+    expected = {(i, "C") for i, job in enumerate(trial.jobs) if job[3] != first}
+    assert core_differences(summaries) == expected
 
 
-def main():
-    data = (directory / "dispatch-4d0ffe1.jsonl").read_bytes()
-    assert hashlib.sha256(data).hexdigest() == sha
+def check(trial, prior):
+    revision = trial.revision
+    data = (directory / f"dispatch-{revision[:7]}.jsonl").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == trial.sha
     records = [json.loads(line) for line in data.splitlines()]
-    prior = reference()
-    verify(records, prior)
+    verify(records, prior, trial)
+    other = "alternate" if trial.jobs[2][3] == "observed" else "observed"
+    wrong = prior[other]["C"]
+    wrong_bits = prior["alternate"]["C"]["estimateBits"]["estimates/qrDifference"]
 
     def obs(rows, position):
         return rows[position]["observations"]
@@ -90,6 +125,10 @@ def main():
 
     def number(rows, position):
         return studies(rows, position)["C"]["numerics"]
+
+    def changed_study(study, replacement):
+        bits = replacement["estimateBits"]["estimates/qrDifference"]
+        return dict(study, core=replacement["core"], numerics=dict(study["numerics"], solverBits=bits))
 
     faults = (
         lambda r: r.reverse(),
@@ -105,12 +144,12 @@ def main():
         lambda r: obs(r, 2)[10]["updatedReadback"].pop("B"),
         lambda r: obs(r, 0)[12]["replays"].update(C=0),
         lambda r: obs(r, 1)[14].update(status="cancelled"),
-        lambda r: studies(r, 2).update(C=studies(r, 1)["C"]),
-        lambda r: studies(r, 2)["C"].update(core=studies(r, 1)["C"]["core"]),
+        lambda r: studies(r, 2).update(C=changed_study(studies(r, 2)["C"], wrong)),
+        lambda r: studies(r, 2)["C"].update(core=wrong["core"]),
         lambda r: studies(r, 0)["A"].update(numerics=number(r, 0)),
         lambda r: studies(r, 1)["B"]["numerics"].update(targets=["Haswell"] * 2),
         lambda r: studies(r, 1)["B"].pop("numerics"),
-        lambda r: number(r, 0).update(solverBits=number(r, 2)["solverBits"]),
+        lambda r: number(r, 0).update(solverBits=wrong_bits),
         lambda r: number(r, 2).update(targets=[]),
         lambda r: number(r, 2).update(targets=["Haswell", "SkylakeX"]),
         lambda r: number(r, 0).update(arch="arm64"),
@@ -122,15 +161,20 @@ def main():
         fault(copy)
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                verify(copy, prior)
+                verify(copy, prior, trial)
         except (ValueError, AssertionError):
             continue
         raise AssertionError("Changed container record accepted")
-    print(
-        "Three container reports, two solver values, one unequal core and",
-        len(faults),
-        "alterations checked",
-    )
+    print(revision[:7], "three container reports and", len(faults), "alterations checked")
+
+
+def main():
+    assert {p.name for p in directory.glob("dispatch-*.jsonl")} == {
+        f"dispatch-{trial.revision[:7]}.jsonl" for trial in trials
+    }
+    prior = reference()
+    for trial in trials:
+        check(trial, prior)
 
 
 if __name__ == "__main__":
