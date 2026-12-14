@@ -589,3 +589,46 @@ The driver and browser used up to 1,086,775,296 and 1,119,404,032 bytes
 of summed RSS outside the service. Combined initial and replay response
 bodies were 23,353,924 and 23,069,032 bytes. Protocol overhead and real
 network egress were outside this experiment.
+
+## Replacement after the regression scale correction
+
+On Linux arm64, a build of `796909d` from the verified offline archives
+produced Docker ID
+`f7c57a63b2de688db3d84b3e08dda93d7f72a42dab674c4a15afd5e1c0b347db`.
+It passed the startup probe. The four tests used the same measurement
+protocol as above. The guest had no external network interface or swap.
+There were 3,225,411,584 bytes available on the disposable disk before
+the trial. Each service had one CPU, a 1 GiB memory ceiling and a
+72-task ceiling. The migration path began and ended on `559e6dc`.
+The host also ran other tests.
+
+| Path | Lifetimes | Samples | Elapsed s | CPU s | Earlier CPU s | Mean memory bytes | Peak cgroup bytes | Mean tracked disk bytes | Simultaneous disk peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST, same format](hosted-current-796909d.jsonl) | 4 | 2,057 | 63.741 | 58.701 | 0.250 | 100,958,355 | 226,435,072 | 67,129,538 | 183,341,056 |
+| [REST, migration](hosted-796909d.jsonl) | 4 | 2,789 | 93.931 | 86.017 | 0.260 | 109,560,320 | 260,988,928 | 115,546,025 | 212,705,280 |
+| [Browser, same format](browser-current-796909d.jsonl) | 3 | 1,065 | 27.462 | 15.868 | 0.167 | 50,704,438 | 157,360,128 | 15,389,660 | 66,965,504 |
+| [Browser, migration](browser-upgrade-796909d.jsonl) | 3 | 1,070 | 27.381 | 16.683 | 0.169 | 53,906,411 | 167,149,568 | 16,151,385 | 48,402,432 |
+
+Run `python3 -B tests/performance/report.py docs/evidence/*796909d.jsonl`
+on these four records. The longest interval between samples was 78.96 ms
+or less. The largest worker reading was 194,019,328 bytes. Scratch reached
+26,116,096 bytes, staging 20,545,536 bytes and journal 57,344 bytes.
+Separate backup storage and the independent client are outside these totals.
+
+Both REST runs checked the 125,000 and 125,001 row cases, 128 columns,
+one million cells, 20 duplicate submissions, one active job and four
+queued jobs. Acknowledging cancellation took at most 7.12 ms. Execution
+stopped in at most 11.23 ms. Each interrupted service revalidated four jobs.
+
+| REST path | First replacement s | Backup bytes | Backup s | Second replacement including backup s | Rollback s | Replay A / B / C s |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Same format | 0.761 | 140,394,630 | 0.757 | 2.273 | 1.928 | 0.062 / 2.244 / 4.855 |
+| Migration | 0.830 | 101,509,802 | 0.595 | 2.857 | 1.918 | 0.051 / 2.189 / 4.691 |
+
+The browser took 13.925 s and 13.432 s respectively from startup through
+export. In a fresh browser after rollback, Motion, Assay and Factorial
+each replayed exactly. The combined response bodies before and after
+rollback totalled 23,342,520 and 23,043,761 bytes. The browser and driver
+had separate summed RSS peaks of 1,079,246,848 and 1,095,917,568 bytes.
+These client measurements include possible shared memory. The figures
+exclude network overhead and provide no live hosting evidence.

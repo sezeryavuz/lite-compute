@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Two disconnected REST paths after regression scaling | 796909d | passed | [Same format and migration](evidence/disconnected.md#replacement-after-the-regression-scale-correction) from 559e6dc. Eight service lifetimes. Peak 260,988,928 bytes. All A–C replays, capacity, interruption and cancellation checks passed. |
+| Two disconnected browser paths after regression scaling | 796909d | passed | Six service lifetimes with and without migration. Exact A–C replays, no provider charge, 13.925 s and 13.432 s through export. Browser plus driver peak 1,095,917,568 bytes outside service. |
 | One GiB recovery after the regression scale update | 796909d | passed | [Native macOS](evidence/performance.md#recovering-earlier-regression-studies) from 559e6dc with 3a5bcb2. All 11 versions, withdrawal and three earlier studies verified after a 46.071 s update and rollback. |
 | Review a scaled fit after upgrading | 796909d | passed | `regression_upgrade` with native a20f77f and 796909d. Preserved both saved results, blocked obsolete replay, tested new results against independent values and repeated the keyboard review at 320 CSS pixels. |
 | Regression units before rescaling on Apple silicon | a20f77f | failed | [Extreme units](methods/regression-units.md) with 9065a86. Eight inaccurate completed fits, 26 rejected fits and four incorrect reasons among 66 checks. |
