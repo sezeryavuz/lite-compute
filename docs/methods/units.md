@@ -67,6 +67,66 @@ scale. The output is `(input × factor + offset) / divisor`. Calculations
 use exact decimal arithmetic and must fit the selected scale. A missing
 number remains missing. The source version is unchanged.
 
+## Two measurements share one unit column
+
+Suppose a technician records two distances using the same scale in each
+row. The instrument can change from centimetres to millimetres. A
+label is part of both readings.
+
+| Record | Near | Far | Source label | Near in m | Far in m |
+| --- | ---: | ---: | --- | ---: | ---: |
+| 01 | 25 | 40 | cm | 0.250 | 0.400 |
+| 02 | 0 | 12 | cm | 0.000 | 0.120 |
+| 03 | missing | 500 | mm | missing | 0.500 |
+| 04 | 2 | missing | m | 2.000 | missing |
+
+1. Preserve the leading zeros in the identifier. Use decimal for
+   both readings, declare both units `mixed`, and identify the
+   missing token. Keep the source symbols as text.
+2. In **Convert units**, choose the first reading, the shared symbol
+   column, metres and three fractional places. Review the conversion
+   factors. The editor keeps the source labels while another field
+   still uses mixed units.
+3. Choose **Keep steps and add another**. Convert the second reading
+   with the same symbol column. Leave **Keep the original unit labels**
+   checked. The measurement headings now give the converted units.
+   The symbol column still tells you how the distances were recorded.
+4. Inspect both results in the preview and freeze a new version.
+   Reversing the two steps or storing an intermediate version must
+   give the same measurements. If labels belong to just one field,
+   replacing them is a separate choice.
+
+### Check an earlier preparation
+
+An earlier conversion could replace `cm` with `m` after converting
+the near reading, so the far reading in record 01 became **40 m**.
+The correct result is **0.400 m**. In the [eight-record control](../../tests/science/shared_units.py)
+this changed five of the seven available far readings. The previous
+sum was 4,892 m. The corrected sum is 26.42 m. A replay under the
+earlier rules also reproduced the incorrect sum exactly.
+
+Open **Study history**. Follow **Explore records and sources** to the
+original observations. A shared-label warning identifies a risk, even if
+every recorded symbol happened to equal the target. Verify how each
+instrument recorded the two measurements. Rebuild from the source
+version and check the contributing rows and denominators before
+interpreting the result. The stored calculation and replay evidence
+remain unchanged. The warning covers dependent preparations and the
+[API](../api.md#keep-a-source-unit-column) also stops further use.
+Check copies exported before this review separately.
+
+Run these controls with the [maintainer tools](../maintenance/implementation.md).
+The last command needs separately built executables in different directories.
+Use `c98e63b` only for the synthetic historical input, with no network
+provider enabled.
+
+```sh
+python3 -IB tests/science/shared_units.py
+python3 -B tests/contract/unit_labels.py "$exe"
+python3 -B tests/contract/unit_labels_browser.py "$exe"
+python3 -B tests/contract/unit_labels_upgrade.py "$older" "$exe"
+```
+
 ## Derive a column
 
 Use **Calculate a column**. Choose a stable new ID, name and expression

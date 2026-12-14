@@ -38,6 +38,13 @@ load implementation code from an export.
 
 ## Comparison notes
 
+* [Shared unit labels](units.md#two-measurements-share-one-unit-column)
+  require review when an old conversion could replace a label still
+  needed for another measurement. Conversion steps from 1.3.0 record
+  whether a label column describes the input or the target. A warning
+  on a historical result also applies to later uses of that preparation.
+  Keep the original evidence and rebuild from the input observations.
+
 * [Distribution transfers](precision.md#review-a-distribution-transfer)
   recorded without the new count and probability rules can require
   another comparison. Check the original reference, including all

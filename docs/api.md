@@ -426,7 +426,7 @@ physical observation changed.
 
 | Kind | Meaning |
 | --- | --- |
-| `changed` | New derived value, recoded label, changed magnitude in a conversion, or non-null value given a new type or interpretation in a cast |
+| `changed` | New derived value, recoded label, changed magnitude or overwritten label in a conversion, or non-null value given a new type or interpretation in a cast |
 | `moved` | Input position differs from position after the stable sort |
 | `excluded` | Filter predicate did not return true |
 | `unmatched` | No matching key on the right. An inner join excludes this record |
@@ -439,6 +439,40 @@ recreates the independent sets after reversing order and filtering.
 Older tables without maps require regeneration for full lists.
 
 See the [source and membership checks](../tests/contract/ancestry.py).
+
+## Keep a source unit column
+
+For a [mixed measurement](methods/units.md#two-measurements-share-one-unit-column),
+specify the column containing the original symbol on each row.
+The preparation preview returns the conversion parameters and
+`table.quality.history[].unitLabels` equal to `source` or `target`.
+The target measurement's unit is always in the output schema.
+
+```json
+{
+  "steps": [
+    {"op":"convert","column":"near","unitColumn":"symbol","keepUnitLabels":true,"to":"m","scale":3},
+    {"op":"convert","column":"far","unitColumn":"symbol","keepUnitLabels":true,"to":"m","scale":3}
+  ]
+}
+```
+
+* `keepUnitLabels` only applies with `unitColumn`. Supply a Boolean.
+  Omitting it or choosing false replaces the label column with the
+  destination unit. That option requires a dedicated label column.
+  The service rejects an overwrite with `SHARED_UNIT_LABELS` while any
+  other measurement is declared mixed. A single row can change label
+  even when the measurement is zero or missing.
+* Version and run details, lists and comparisons may carry
+  `reviewUnits: true`. The affected version or an ancestor has an
+  ambiguous conversion. Keep it for inspection only. Check the original
+  measurement, then prepare a separate version. A target label remains
+  unsuitable for a later source conversion after copying or saving it.
+* These cases can return HTTP 422 with `UNIT_REVIEW` for preparation,
+  analysis, replay, summary reads without data access, or export preview.
+  Previous download handles are blocked. A copy already shared elsewhere
+  cannot be recalled. Existing grants and access restrictions still apply.
+  An earlier exact replay establishes repeatability under the earlier rules.
 
 ## Finding every contributing record
 
