@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Large report with excess scratch | e06c85a | failed | A synthetic three-run report with 8 GiB plus one byte of scratch passed the earlier reader. |
+| Fresh large spill requirements | 368aaf3 | passed | Reject a shortened measurement, a stage over the deadline and scratch over 8 GiB by one byte. Recognize only the original three-run histories. All 126 prior summaries rechecked. |
+| Independent large and laptop sources | 368aaf3 | passed | Regenerated both raw checksums and the independent validation, filter, group and ordered row fingerprints before timing a large series. |
+| Weighted study measurements | 9a6bf9c | passed | Checked 180 timed studies, seven single-build recovery lifetimes, idle and body counts. The sampler rejected 96 invalid measurements. Both cost scenarios reproduced. |
 | Factorial interval capture and narrow artwork | d5c3f63 | passed | Native browser capture from 4ac8f15. Seven screenshots, captions, diagrams and all four sizes with and without images. |
 | Switching variance models on a saved run | e3486f9 | failed | The form rebuilt a new method from defaults. It did not offer a comparison with the same measurements and a fresh design review. |
 | Reviewing four changes of variance model | 4f3d0c8 | passed | Keyboard switches in both directions, isolated drafts, no unconfirmed edits in the jobs, no fit during previews. Seven browser suites passed. |
