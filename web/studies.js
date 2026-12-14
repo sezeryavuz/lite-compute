@@ -75,7 +75,8 @@ function template(m,v) {
 }
 const variancePairs = new Map([
   ["linear@1.0.4","hc3@1.0.4"],["hc3@1.0.4","linear@1.0.4"],
-  ["student@1.0.2","welch@1.0.2"],["welch@1.0.2","student@1.0.2"]
+  ["student@1.0.2","welch@1.0.2"],["welch@1.0.2","student@1.0.2"],
+  ["anova@1.0.3","welch_anova@1.0.3"],["welch_anova@1.0.3","anova@1.0.3"]
 ]);
 function varianceDraft(previous,method){
   if(variancePairs.get(previous?.method)!==method.id)return null;

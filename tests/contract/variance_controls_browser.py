@@ -18,7 +18,11 @@ from transform import assay, assay_schema, clean
 def review(page, jobs, dataset, run, next_recipe):
     enter(page, "Library")
     enter(page, dataset)
-    enter(page, "Inspect " + run["id"][:8])
+    action = "Inspect " + run["id"][:8]
+    expect(page.locator("#run0")).to_be_visible()
+    if not page.get_by_role("button", name=action, exact=True).count():
+        page.locator("#runsNext").press("Enter")
+    enter(page, action)
     enter(page, "Change choices")
     method = page.locator("#method")
     expect(method).to_have_value(run["recipe"]["method"])
@@ -27,6 +31,8 @@ def review(page, jobs, dataset, run, next_recipe):
         "hc3": "Linear regression with HC3",
         "student": "Pooled Student t",
         "welch": "Welch difference of means",
+        "anova": "Classical one-way ANOVA",
+        "welch_anova": "Welch one-way ANOVA",
     }
     alternate = paired_label[next_recipe["method"].split("@")[0]]
     # Switching never applies a manual edit or sends it to the worker.

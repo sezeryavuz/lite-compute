@@ -113,3 +113,72 @@ function meanChange(both,r,kind){
   }
   return html+'<p>These intervals describe the two runs separately. Neither estimates the effect of editing the data.</p>';
 }
+
+// Compare a one-way analysis after an edit, or two variance choices
+// on the same version. Do not align means across renamed groups.
+function omnibusComparison(diff,variance=false){
+  const names=["anova@1.0.3","welch_anova@1.0.3","kruskal@1.0.1"];
+  const both=[diff.before,diff.after],groups=both.map(e=>new Map(Object.entries(e.groups||{})));
+  const rank=diff.methods[0]===names[2];
+  if(variance){
+    if(rank||!names.slice(0,2).every(name=>diff.methods.includes(name))||
+       canonicalJSON(both[0].groups)!==canonicalJSON(both[1].groups)||
+       both[0].workingOrigin!==both[1].workingOrigin)return "";
+  }else if(!comparableSummaries(diff,names))return "";
+  for(const [i,e] of both.entries()){
+    const {used,total,selected}=diff.counts[i],k=groups[i].size;
+    if(![used,total,selected].every(naturalCount)||selected>total||used>selected||k>20||k<(rank?3:2)||
+       e.unit!==both[0].unit||e.locationUnit!==both[0].locationUnit||!testProbability(e)||
+       !Number.isFinite(e.statistic)||e.statistic<0)return "";
+    let count=0;
+    for(const g of groups[i].values()){
+      const n=rank?g:g?.n;
+      if(!naturalCount(n)||n<(rank?5:2))return "";
+      count+=n;
+      if(rank)continue;
+      if(!Number.isFinite(g.mean)||!Number.isFinite(g.variance)||g.variance<=0||
+         !validCountInterval(g,Number.isFinite)||g.interval[0]>g.interval[1])return "";
+      if(e.workingOrigin==null&&(g.meanFromOrigin!=null||g.intervalFromOrigin!=null))return "";
+      if(e.workingOrigin!=null&&(!Number.isFinite(e.workingOrigin)||!Number.isFinite(g.meanFromOrigin)||
+         !validCountInterval({interval:g.intervalFromOrigin},Number.isFinite)||g.intervalFromOrigin[0]>g.intervalFromOrigin[1]))return "";
+    }
+    if(count!==used)return "";
+    if(rank){
+      if(e.unit!=="1"||e.df!==k-1||!Number.isFinite(e.tieCorrection)||e.tieCorrection<=0||e.tieCorrection>1||
+         e.null!=="same distributions"||e.alternative!=="distributions differ")return "";
+    }else{
+      const pooled=diff.methods[i]===names[0];
+      if(!e.unit||Boolean(diff.recipes[i].commonVariance)!==pooled||e.intervalType!=="Marginal group mean t intervals, 95%"||
+         e.null!=="equal means"||e.df1!==k-1||!Number.isFinite(e.df2)||e.df2<=0||
+         (pooled?e.df2!==used-k||!Number.isFinite(e.etaSquared)||e.etaSquared<0||e.etaSquared>1:"etaSquared" in e))return "";
+    }
+  }
+  const keys=[...new Set(groups.flatMap(m=>[...m.keys()]))],labels=whitespaceNote([keys]);
+  const sizes=keys.map(key=>[reviewText(key),...groups.map(m=>m.has(key)?(rank?m.get(key):m.get(key).n):"Absent")]);
+  const population=countPair("Group membership",sizes);
+  if(groups.some(m=>m.size!==keys.length))return '<p class="notice">The set of groups changed. Check which observations and labels belong to each test before comparing results.</p>'+labels+population;
+  if(rank)return '<h3>Kruskal–Wallis</h3>'+labels+population+
+    reportContrast("Kruskal–Wallis tests",both,[["H","statistic"],["Tie correction","tieCorrection"],
+      ["Degrees of freedom","df"],["p-value",probabilityText]])+
+    '<p>Each test compares distributions. Neither identifies a particular pair or establishes a change in medians.</p>';
+  const pooled=diff.methods.map(m=>m===names[0]);
+  const tests=diff.methods.map((_,i)=>changeLabels[i]+" · "+(pooled[i]?"Classical":"Welch"));
+  const stats=[["F","statistic"],["Numerator df","df1"],["Denominator df","df2"]].map(([k,v])=>countField(both,k,v));
+  stats.push(["p-value",...both.map(probabilityText)]);
+  if(pooled.some(Boolean))stats.push(["η²",...both.map(e=>e.etaSquared??"Classical only")]);
+  const shifted=both.some(e=>e.workingOrigin!=null);
+  const profiles=keys.map(key=>{
+    const members=groups.map(m=>m.get(key));
+    const offset=(i,x)=>both[i].workingOrigin+(x<0?" − ":" + ")+Math.abs(x);
+    return [reviewText(key),...members.map(g=>g.n),
+      ...members.map((g,i)=>both[i].workingOrigin==null?g.mean:offset(i,g.meanFromOrigin)),
+      ...members.map((g,i)=>both[i].workingOrigin==null?countInterval(g):g.intervalFromOrigin.map(x=>offset(i,x)).join(" to "))];
+  });
+  return '<h3>'+(variance?"Uncertainty on the same observations":"One-way analysis of variance")+'</h3>'+
+    (variance?'<p>The group measurements are the same. A classical test assumes a common variance. Welch allows unequal variances. Choose from the design and prior evidence.</p>':"")+
+    responsiveTable("One-way tests",["Quantity",...tests],stats)+
+    '<p>Each test asks about the full set of means. These intervals cover individual group means. They cannot identify which pairs differ.</p>'+
+    (shifted?'<p>Read each sum or difference as a working origin and an offset. The absolute positions can round together.</p>':"")+
+    labels+responsiveTable("Group means in "+both[0].unit,["Group",...countHeaders("n"),...countHeaders("mean"),
+      ...countHeaders("95% interval")],profiles);
+}

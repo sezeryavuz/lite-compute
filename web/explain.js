@@ -253,10 +253,11 @@ function varianceEvidence(diff){
   const settings=recipes.map(r=>{
     const copy={...r};
     delete copy.method;
-    if(r.method==="student@1.0.2")delete copy.commonVariance;
+    if(r.method==="student@1.0.2"||r.method==="anova@1.0.3")delete copy.commonVariance;
     return copy;
   });
   if(canonicalJSON(settings[0])!==canonicalJSON(settings[1]))return "";
+  if(methods.includes("anova@1.0.3"))return omnibusComparison(diff,true);
   const finite=p=>Number.isFinite(p.estimate)&&Number.isFinite(p.se)&&p.se>0&&
     Array.isArray(p.interval)&&p.interval.length===2&&p.interval.every(Number.isFinite)&&p.interval[0]<=p.estimate&&p.estimate<=p.interval[1];
   const limits=p=>p.interval.join(" to ");
@@ -394,6 +395,8 @@ function explainDifference(diff,tables=[]){
     (has("uncertainty")&&!intentOnly)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
   const countMethod=["profile","frequency","wilson","chi_square","fisher"].includes(diff.recipes[0].method.split("@")[0]);
+  const contrast=!incompatible&&contrastMethod&&(has("estimates")||has("typed")||has("used"))?contrastStudy(diff):"";
+  const nameEstimate=!contrastMethod||contrast&&["one","paired","yuen"].includes(diff.methods[0].split("@")[0]);
   const point=["norm","dot"].includes(diff.recipes[0].method.split("@")[0])?"value":"estimate";
   const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
   const changes=edits.length?edits:bytesOnly?diff.sampleEdits:[];
@@ -447,7 +450,7 @@ function explainDifference(diff,tables=[]){
     evidence+=lineDifference(before,after,has("used"));
     if(before.slope.value!==after.slope.value||before.intercept.value!==after.intercept.value)
       evidence+='<div class="fitChange"></div>';
-  }else if(!countMethod&&!contrastMethod&&has("estimates")&&typeof before[point]==="number"&&typeof after[point]==="number"){
+  }else if(!countMethod&&nameEstimate&&has("estimates")&&typeof before[point]==="number"&&typeof after[point]==="number"){
     const a=before[point],b=after[point],unit=after.unit&&after.unit!=="1"?" "+esc(after.unit):"";
     if(a===b)evidence+='<p>Estimate stayed at '+fmt(a)+unit+'.</p>';
     else if(fmt(a)===fmt(b))evidence+='<p>Estimate changed from '+esc(a)+' to '+esc(b)+unit+'. The two values round to the same value at display precision.</p>';
@@ -459,8 +462,10 @@ function explainDifference(diff,tables=[]){
       evidence+=pairedCounts(diff,tables)||'<p class="notice">Inspect the two counting rules and results separately. The saved counts or definitions prevent a direct comparison.</p>';
     if(["pearson","covariance","spearman"].includes(method))
       evidence+=associationComparison(diff,tables)||'<p class="notice">Check both sets of axes, complete records and settings before comparing associations.</p>';
+    if(["kruskal","anova","welch_anova"].includes(method))
+      evidence+=omnibusComparison(diff)||'<p class="notice">Check each set of groups, definitions and tests separately before comparing the results.</p>';
     if(contrastMethod)
-      evidence+=contrastStudy(diff)||'<p class="notice">Review the two effects separately. Check the test versions, sampling units and measurement rules.</p>';
+      evidence+=contrast||'<p class="notice">Review the two effects separately. Check the test versions, sampling units and measurement rules.</p>';
     if(["welch","student"].includes(method))evidence+=compareContrast(before,after,diff.recipes[0]);
     if(["linear","hc3"].includes(method))evidence+=compareFit(before,after);
     if(["moments","describe","bh","holm"].includes(method))
