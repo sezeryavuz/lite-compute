@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 import browser_records
+import first_report
 from admin_records import verify_pair
 from exchange_review import review
 from service_meter import period
@@ -180,6 +181,23 @@ spill_hashes = {
     "spill-raw-linux-6cd644f": "03ec437ba9231f9761472787d83bb170cdbb1bd43baf1eba6b79ffaa21278a6e",
     "spill-raw-linux-3fdeddc": "03f646e1010212e7208223d65387c2fea1410891500acbca53defb38a86dee3e",
 }
+
+
+def check_first_results(path, *, full):
+    source = path / "first-mac-249ee0a.jsonl"
+    assert (
+        hashlib.sha256(source.read_bytes()).hexdigest()
+        == "4bee37577a4b0c62dcca4c239a98bb6e4a29fc738553bfcfb8a0924367fb3592"
+    )
+    rows = first_report.read(source)
+    summary = first_report.check(rows)
+    assert rows[0]["revision"] == "249ee0ac1fc6e3bb4bdedd6083df2512744141be"
+    assert rows[0]["binary"] == "b43af9ff61a7799391fb86ea1d5690e29652d676c011fe9c8d3aa688996a53ff"
+    assert (path / "performance.md").read_text().count(first_report.table(summary)) == 1
+    if full:
+        first_report.confirm(rows, "ea1d0bd9146958409efa026df2cec20e1d328022")
+    assert first_report.refuse(rows) == 19
+    print("62 fresh browser studies verified, 19 alterations refused")
 
 
 def check_spills(path, *, full):
@@ -1040,6 +1058,7 @@ if __name__ == "__main__":
         raise AssertionError("Ambiguous result accepted")
     full = subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false"
     check_captures(Path("docs/evidence"), full=full)
+    check_first_results(Path("docs/evidence"), full=full)
     guest_receipts(Path("docs/evidence"))
     check_spills(Path("docs/evidence"), full=full)
     if full:

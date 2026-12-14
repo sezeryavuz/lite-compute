@@ -18,6 +18,17 @@ M1 or a four-core 16 GiB x86-64 workstation. Free bytes for the Mac appear
 in the raw observations. Do not infer time or memory guarantees for
 other machines from these trials.
 
+## Find a measurement
+
+| Question | Local evidence |
+| --- | --- |
+| How long from launch to a saved answer? | [Motion and Assay in fresh Chrome profiles](#from-launch-to-the-first-saved-result) |
+| How do width and selection affect a fit? | [New libraries on Apple silicon](#six-studies-after-preserving-field-annotations-on-apple-silicon) and [a one-CPU Linux service](#six-studies-with-field-annotations-on-linux) |
+| Can the sort use disk and clean up? | [1.5 million records](#spill-with-field-annotations-on-apple-silicon) and [10 million records](#thirty-timed-large-tables-and-three-additional-runs) |
+| What happens at the memory ceiling? | [Earlier overrun](#buffered-loop-storage-after-windowed-writes) and [dedicated disk trials](#spill-after-verified-original-reads) |
+| How much time did backup and recovery take? | [One GiB update and rollback](#one-gib-across-a-change-to-field-annotations) |
+| Which resources enter the hosting estimate? | [Service measurements](../operations/hosting.md#local-service-measurements) |
+
 ## Recompute
 
 Run from the repository root with Python 3.12 or newer. A missing observation,
@@ -30,6 +41,7 @@ as `historicalDrill` and excludes them from new timing evidence. Use the [failed
 to verify the rejection of a retained over-budget series.
 
 ```sh
+python3 -B tests/performance/first_report.py docs/evidence/first-mac-249ee0a.jsonl --table
 python3 -B tests/performance/report.py docs/evidence/cold-*.jsonl docs/evidence/run-*.jsonl docs/evidence/spill-*.jsonl
 ```
 
@@ -2330,4 +2342,75 @@ source and executable digests and reproduces both tables.
 ```sh
 python3 -B tests/performance/study_table.py \
     docs/evidence/cold-06b8831.jsonl docs/evidence/run-linux-06b8831.jsonl
+```
+
+## From launch to the first saved result
+
+How long does it take to see a first answer with nothing open? We timed
+a new desktop service, library, Chrome process, browser profile and study
+on each attempt. Motion (A) and Assay (B) each ran first in their own
+library. They alternated for [62 trials](first-mac-249ee0a.jsonl) over
+297 wall seconds. The warm-up for each case appears separately.
+
+We used `249ee0ac1fc6e3bb4bdedd6083df2512744141be` on a 16 GiB M1 Pro
+with macOS 26.0.1 and Chrome 158.0.8127.108. AC power was connected,
+Low Power Mode off, and free space at least 15,318,233,088 bytes. Other
+tests ran in a guest at the same time. The executable and dependencies
+were already installed. We kept the file cache, read the executable
+identity before starting the timer and did not time installation.
+The host had network access. The page was confined to loopback, with
+no remote provider set up. The [disconnected browser trials](disconnected.md#recovering-after-a-change-to-field-annotations)
+use a different platform and a separate service budget.
+
+* **Service** starts just before process creation and ends when the
+  application prints the address and pairing instructions.
+* **Browser** includes an empty-library measurement, starting Playwright
+  and launching headless Chrome. **Pair** opens a new page, enters the
+  code and waits for an empty library.
+* **Prepare** includes the sample upload, rights confirmation, validation,
+  freezing, selection and preview. Motion first encounters a missing
+  value. Assay freezes a preparation and checks the independent design.
+  Both require an explicit decision on incomplete records.
+* **Fit** starts before submitting the analysis. The end requires a
+  response from the saved-run endpoint and a visible result heading.
+  The full answer time spans all five phases. The test then checks the
+  exact Motion hashes or the unrounded Assay estimates and reference
+  interval. It also checks for page errors and remaining scratch.
+
+Pairs show median / nearest-rank p95 seconds in 30 timed trials per case.
+Read the total directly. Adding separate percentiles would mix trials.
+CPU s sums the service and its workers through shutdown across the
+30 timed launches. These scripted times exclude human reading time.
+
+| Study | Warm-up | Service | Browser | Pair | Prepare | Fit | First answer | CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2.927 | 0.505 / 0.515 | 0.482 / 0.532 | 0.391 / 0.428 | 0.565 / 0.815 | 0.138 / 0.151 | 2.097 / 2.310 | 18.445 |
+| B | 6.482 | 0.502 / 0.536 | 0.456 / 0.502 | 0.375 / 0.404 | 3.012 / 3.066 | 1.985 / 2.071 | 6.342 / 6.444 | 98.262 |
+
+| Study | Service tree | Individual process | Worker | Browser and driver | Library | Scratch | Saved |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 54.781 | 60.953 | 23.109 | 809.781 | 0.168 | 0.004 | 0.070 |
+| B | 153.531 | 125.094 | 124.562 | 818.875 | 0.203 | 0.020 | 0.086 |
+
+The second table gives peaks in MiB including both warm-ups. Service tree
+RSS includes workers, sampled every 10 ms. The individual process column
+uses the operating system high-water reading. Browser RSS samples the
+automation driver and descendants every 20 ms, outside the service tree.
+Sampling can miss a short peak. Summed RSS can double count shared pages.
+Library reports sampled allocated files including temporary data.
+Saved is the increase above the initial library after the fit.
+
+All 62 answers passed. The measurement reader rejected 19 substitutions,
+including a repeated trial and a one-nanosecond p95 excess before
+rounding. The [measurement code](../../tests/performance/first_browser.py)
+at `ea1d0bd9146958409efa026df2cec20e1d328022` requires the test tools, Chrome
+and a revision-stamped macOS arm64 build. To verify the archived table
+or collect a new one in an empty output directory, use these commands.
+
+```sh
+python3 -B tests/performance/first_report.py docs/evidence/first-mac-249ee0a.jsonl --table
+. tests/maintenance/env.sh
+mkdir -m 700 build/first-result
+python3 -B tests/performance/first_browser.py "$exe" >build/first-result/times.jsonl
+python3 -B tests/performance/first_report.py build/first-result/times.jsonl --table
 ```
