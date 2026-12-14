@@ -196,6 +196,35 @@ The server performs further checks on types, units, design and design size.
    and `GET /runs/{id}/compare?with={other}` to check the changed record.
    See [motion.py](../tests/contract/motion.py) for both versions.
 
+### Recover a submitted calculation
+
+If the progress page stops updating, choose **Check job**. This reads
+the status of the same job. If the connection broke during submission
+or the confirmation was inconsistent, first check whether the service
+already accepted it.
+
+1. Open **Library**, select the study and expand **Inspect jobs**.
+2. Choose **Refresh jobs** if needed. Find the version, method and short
+   job ID. **Review job** reads the latest state and submitted recipe.
+3. For a queued or running job, choose **Check job** again or **Cancel
+   job**. Leaving the study does not request cancellation. An older job
+   opened from history updates only when you ask.
+4. If the state is **Cancelling**, check again until the server reports
+   a final state. The calculation can finish first. After **Succeeded**,
+   use **Open saved result** to check the run ID, population and receipt.
+   A saved replay is labelled **Recorded**. For a stopped analysis,
+   **Review choices** opens the inputs when that method is still available.
+   It starts no computation.
+
+A REST client can list `GET /jobs?dataset={dataset}&limit=6&offset=0`.
+Use the full job ID, verify the dataset, version, method and creation
+time and inspect `GET /jobs/{id}`. A successful run must name that same
+job. The browser also checks the submitted recipe, the 202 status and
+`Location` and, for replay, the earlier result hashes. A status failure
+does not tell you whether the calculation failed. Avoid submitting a
+fresh request to resolve an uncertain response. See the
+[interrupted browser checks](../tests/contract/jobs_browser.py).
+
 ## Locate unusual fitted rows
 
 For a saved exact line, least squares or HC3 run, request
@@ -838,14 +867,20 @@ another import. A replacement keeps its original parent and permissions.
 The [timing checks](../tests/contract/consent_browser.py) pause each
 step using a disposable local service.
 
-Leaving a page does not cancel a submitted job. Its result stays in
-that study. Inspect **Run history** and **Inspect jobs** before repeating
-the submission. A late response cannot start a new step in a different
-view. Use **Cancel job** on the running calculation to request a stop.
+For analysis and replay, [recover a submitted calculation](#recover-a-submitted-calculation).
+An unfinished import has its own status and cancellation control.
 
 Use `GET /datasets/{id}/drafts` to page through unexpired uploads. The list
 contains source digests, sizes, expiry times and review status. Open **Library**
 and select the study to see the same list under **Unfinished imports**.
+The browser checks the draft ID, study, source size, digest and parent
+before resuming a review. The validation state may have advanced in
+the meantime. If the draft expired, go back to **Study history** to
+refresh the list. **Retry versions** retries the selected page after a
+failed read while other panels remain available. Opening a table checks
+the version against its summary, including the displayed field names
+and units. See [version selection tests](../tests/contract/version_browser.py).
+
 The browser remembers a correction by sending the previous source version
 in `X-Parent-Version` on upload. When supplied, this also pins the required
 `parent` for freezing. Changing it needs a separate upload and operation key.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* [Recover an accepted calculation](docs/api.md#recover-a-submitted-calculation) from **Inspect jobs**. Recheck or cancel pending work, open a saved result or review a stopped analysis. The browser verifies job and result identities before showing an answer.
+
+* Reopen an unfinished draft only when its source and parent agree with the selected entry. [Retry a version page](docs/api.md#resume-or-cancel-an-import) without leaving the study.
+
 * [Check the statistical runtime](docs/operations/local.md#verify-a-numerical-installation) during installation. Run `./litecompute probe --numerics` to repeat the built-in seven-row calculation without a library. The probe rejects unknown options and filenames.
 
 * See both methods and their inclusion counts before comparing saved runs. Run history keeps your latest version filter when an earlier response arrives late.

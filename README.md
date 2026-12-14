@@ -31,6 +31,8 @@
 
 3. **Fit and verify.** Choose **Open Motion sample**, confirm the sample rights and freeze the version. Choose **Preview selection**. At the missing-distance stop, choose **Use complete pairs** and preview again. Check the rows, then **Run analysis → Replay here → Confirm local replay**. Look for **Fresh replay · exact match**. No provider setup is needed.
 
+If a connection drops, [check the submitted job](docs/api.md#recover-a-submitted-calculation) in **Study history → Inspect jobs** before running it again.
+
 For a terminal check, run `python3 -B tests/contract/motion.py ./litecompute`. It uses two fresh libraries and checks both versions, including negative cases. See [offline package verification](docs/operations/local.md#check-a-transferred-candidate-before-extraction), [starting and reopening](docs/operations/local.md#start-and-reopen), [removal](docs/operations/local.md#remove-the-application) or the [disconnected container exercise](docs/operations/hosting.md#measure-before-considering-a-host).
 
 ### Save the example files
