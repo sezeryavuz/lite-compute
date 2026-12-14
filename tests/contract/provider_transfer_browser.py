@@ -298,6 +298,12 @@ def changed_rights(browser):
 
 def changed_receipt(browser):
     with simulation(browser) as (c, page, seen):
+        # The one-shot response replacement takes precedence over the local
+        # route guard. Count the browser's request events independently.
+        transfers = []
+        page.on(
+            "request", lambda req: transfers.append(req.url) if req.url.endswith("/fetches") else None
+        )
         review(c, page)
         press(page, "acquire")
         receipts = []
@@ -361,6 +367,9 @@ def changed_receipt(browser):
         assert rejected == 12
         assert len(c.get("/datasets")["items"]) == 1
         debits = c.get(profile)["usage"]
+        dispatched = sends(seen)
+        assert len(dispatched) == 1 and dispatched[0].endswith("/records/1")
+        assert len(transfers) == 1
         press(page, "transferHistory")
         press(page, "draft0")
         expect(at(page, "resumeReader")).to_have_value("csv")
@@ -368,7 +377,7 @@ def changed_receipt(browser):
         press(page, "inspectAgain")
         expect(at(page, "col0-type")).to_have_value("id", timeout=16000)
         receipt_on_screen(page, draft["origin"]["metadataDigest"])
-        assert len(sends(seen)) == 2 and sum(p.endswith("/fetches") for _, p in seen) == 1
+        assert sends(seen) == dispatched and len(transfers) == 1
         assert c.get(profile)["usage"] == debits
         print("Recovered the saved record with no new dispatch")
         print("Changed file response withheld.", rejected, "receipt substitutions refused")
