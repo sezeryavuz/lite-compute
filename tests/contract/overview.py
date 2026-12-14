@@ -36,6 +36,50 @@ def peak(points, key, direction=max, magnitude=False):
     return dict(record=scores[first][1], position=first, value=scores[first][2], ties=len(tied))
 
 
+def read_page(c, run, rows, offset, limit):
+    path = "/runs/" + run["id"] + f"/diagnostics?view=page&offset={offset}&limit={limit}"
+    got = c.get(path)
+    want = dict(
+        run=run["id"],
+        version=run["version"],
+        method=run["recipe"]["method"],
+        sha256=run["result"]["hashes"]["diagnostics"],
+        offset=offset,
+        limit=limit,
+        total=len(rows),
+        items=rows[offset : offset + limit],
+    )
+    if offset + limit < len(rows):
+        want["nextOffset"] = offset + limit
+    if run["recipe"]["method"] in {"ols1@1.0.0", "summary@1.0.0"}:
+        # Only exact rationals, integer positions, booleans and ASCII here.
+        canonical = json.dumps(want, sort_keys=True, separators=(",", ":")).encode("ascii")
+        want["pageSha256"] = sha(canonical)
+    else:
+        checksum = got.pop("pageSha256")
+        assert len(bytes.fromhex(checksum)) == 32
+    assert got == want
+    assert c.get(path.replace("view=page&", "")) == {"items": want["items"]}
+
+
+def check_pages(c, run, rows):
+    for offset, limit in [(0, 1), (1, 2), (max(0, len(rows) - 1), 40), (len(rows), 200)]:
+        read_page(c, run, rows, offset, limit)
+    path = "/runs/" + run["id"] + "/diagnostics"
+    for query in (
+        "view=",
+        "view=other",
+        "view=page&view=page",
+        "offset=0&offset=1",
+        "limit=0",
+        "limit=201",
+        "view=page&record=1",
+        "offset=9007199254740992",
+        "limit=5&%zz=1",
+    ):
+        c.get(path + "?" + query, expected=422)
+
+
 def verify(c, run):
     if run["recipe"]["method"] == "ols1@1.0.0":
         # The exact route doesn't need a separate export part. Read its
@@ -49,6 +93,7 @@ def verify(c, run):
     else:
         raw = c.export(run)[0]["diagnostics.jsonl"]
         rows = [json.loads(s) for s in raw.splitlines()]
+    check_pages(c, run, rows)
     points = list(enumerate(rows, 1))
     count = run["result"]["counts"]["used"]
     assert len(rows) == count
@@ -97,17 +142,24 @@ def scoped(c, dataset, run):
 
     full = ["data:read", "run:read"]
     path = url(run)
-    Client(c.host).get(path, expected=401)
-    token(dataset, ["run:read"]).get(path, expected=403)
-    token(dataset, ["data:read"]).get(path, expected=404)
-    token(c.dataset("Different scope"), full).get(path, expected=404)
+    pages = [path, path.removesuffix("/overview"), path.removesuffix("/overview") + "?view=page"]
     reader = token(dataset, full)
-    assert reader.get(path) == c.get(path)
+    clients = [
+        Client(c.host),
+        token(dataset, ["run:read"]),
+        token(dataset, ["data:read"]),
+        token(c.dataset("Different scope"), full),
+    ]
+    for route in pages:
+        for client, status in zip(clients, [401, 403, 404, 404], strict=True):
+            client.get(route, expected=status)
+        assert reader.get(route) == c.get(route)
     for suffix in ("?offset=0", "?limit=1", "?method=unknown"):
         reader.get(path + suffix, expected=422)
     c.post("/datasets/" + dataset + "/revoke")
-    reader.get(path, expected=404)
-    c.get(path, expected=404)
+    for route in pages:
+        reader.get(route, expected=404)
+        c.get(route, expected=404)
 
 
 def examples(c):
@@ -130,6 +182,7 @@ def examples(c):
     assert m["count"] == 66 and len(m["blocks"]) == 24
     other = c.fit(v, dict(method="summary@1.0.0", y="c1"))
     c.get(url(other), expected=422)
+    check_pages(c, other, [])
     scoped(c, d, run)
     print("Exact peaks, gaps, ties, missing Cook distances, scopes and withdrawal checked")
 

@@ -160,6 +160,27 @@ def operations(c):
     )
     base = "/runs/" + r["id"]
     c.get(base + "/diagnostics?limit=5")
+    checked = c.get(base + "/diagnostics?view=page&offset=1&limit=2")
+    assert checked["items"] == r["result"]["diagnostics"][1:3] and checked["nextOffset"] == 3
+    rule = compile_rule(json.dumps(doc["components"]["schemas"]["DiagnosticPage"]))
+    assert rule.is_valid(checked)
+    for bad in (
+        {k: v for k, v in checked.items() if k != "run"},
+        {k: v for k, v in checked.items() if k != "pageSha256"},
+        dict(checked, sha256="bad"),
+        dict(checked, pageSha256="A" * 64),
+        dict(checked, version="short"),
+        dict(checked, method=""),
+        dict(checked, offset=-1),
+        dict(checked, limit=201),
+        dict(checked, total=0.5),
+        dict(checked, nextOffset=0),
+        dict(checked, items=[None]),
+        dict(checked, items=[{}] * 201),
+        dict(checked, extra=False),
+    ):
+        assert not rule.is_valid(bad)
+    print("Thirteen invalid diagnostic page shapes rejected by the public contract")
     overview = c.get(base + "/diagnostics/overview")
     assert overview["count"] == 5 and overview["peakResidual"]["ties"] == 5
     assert overview["sha256"] == r["result"]["hashes"]["diagnostics"]

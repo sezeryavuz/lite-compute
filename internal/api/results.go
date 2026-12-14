@@ -2,11 +2,9 @@
 package api
 
 import (
-	"bufio"
 	"context"
 	"io"
 	"net/url"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,39 +88,67 @@ func (s *Service) details(c *call) answer {
 	if !c.p.has("run:read") || !s.get(c, c.id(), "run", &r) {
 		return hidden()
 	}
-	off, n, yes := c.page()
-	if !yes {
+	q, err := url.ParseQuery(c.r.URL.RawQuery)
+	off, limit, yes := c.page()
+	if err != nil || !yes || off > MaxJSONInteger || q.Has("view") && (len(q["view"]) != 1 || q.Get("view") != "page") {
 		return invalid()
 	}
-	if !s.store.Valid(r.Detail) {
-		return storage()
-	}
-	f, e := os.Open(s.store.Path(r.Detail))
-	if e != nil {
-		return storage()
-	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(nil, MiB)
-	var items []Map
-	for scanner.Scan() {
-		if off > 0 {
-			off--
-			continue
+	for key := range q {
+		if key != "limit" && key != "offset" && key != "view" {
+			return invalid()
 		}
-		var row Map
-		if Decode(scanner.Bytes(), &row) != nil {
+	}
+	ctx, done := s.watch(c, r.ID)
+	defer done()
+	if ctx.Err() != nil {
+		return hidden()
+	}
+	if r.Detail.SHA != r.Result.Hashes["diagnostics"] {
+		return storage()
+	}
+	lines, total, err := s.store.ReadLines(ctx, r.Detail, off, limit)
+	if ctx.Err() != nil {
+		return hidden()
+	}
+	if err == ErrLineSize {
+		return fail(422, "PAGE_LIMIT", "One diagnostic row exceeds the display limit. Review an authorized full export.")
+	}
+	if err != nil {
+		return storage()
+	}
+	// Existing clients receive exactly the items-only envelope. Never
+	// truncate that page without a continuation signal.
+	page := q.Has("view")
+	if !page && len(lines) < limit && off+len(lines) < total {
+		return fail(422, "PAGE_LIMIT", "Request fewer diagnostic rows or use view=page and follow nextOffset.")
+	}
+	items := make([]Map, len(lines))
+	for i, line := range lines {
+		if ctx.Err() != nil {
+			return hidden()
+		}
+		if Decode(line, &items[i]) != nil || items[i] == nil {
 			return storage()
 		}
-		items = append(items, row)
-		if len(items) == n {
-			break
+	}
+	reply := Map{"items": items}
+	if page {
+		reply["run"] = r.ID
+		reply["version"] = r.Version
+		reply["method"] = r.Recipe["method"]
+		reply["sha256"] = r.Detail.SHA
+		reply["offset"] = off
+		reply["limit"] = limit
+		reply["total"] = total
+		if next := off + len(items); next < total {
+			reply["nextOffset"] = next
 		}
+		reply["pageSha256"] = Digest(reply)
 	}
-	if scanner.Err() != nil {
-		return storage()
+	if ctx.Err() != nil || !s.auth.valid(c.p) || !s.allowed(c.p, r.ID) {
+		return hidden()
 	}
-	return ok(Map{"items": items})
+	return ok(reply)
 }
 
 var layers = []string{"raw", "parser", "schema", "units", "categories", "nulls", "sourceValues", "transform", "typed", "mapping", "predicate", "missing", "selected", "used", "counts", "exclusions", "design", "contrast", "formula", "method", "uncertainty", "recipe", "environment", "core", "estimates", "summary", "diagnostics", "warnings"}

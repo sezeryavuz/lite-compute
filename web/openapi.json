@@ -2576,7 +2576,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Rows"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Rows"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DiagnosticPage"
+                    }
+                  ]
                 }
               }
             }
@@ -2614,8 +2621,21 @@
           },
           {
             "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "page"
+              ]
+            },
+            "description": "Return a DiagnosticPage. Omit for Rows."
           }
-        ]
+        ],
+        "description": "Uses the current rights of the run and its sources. The default returns items only. Use view=page for identity and continuation metadata. Each response covers at most 200 rows and 1 MiB of stored lines. If the default request exceeds the byte budget, reduce the row limit or use view=page."
       }
     },
     "/runs/{id}/exports/preview": {
@@ -11605,6 +11625,66 @@
         "additionalProperties": false,
         "required": [
           "items"
+        ]
+      },
+      "DiagnosticPage": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Digest",
+            "description": "Digest of every byte in the saved diagnostic stream."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Rows in the complete diagnostic stream, including unrequested pages."
+          },
+          "nextOffset": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Continue at this offset when present. The byte cap may shorten a page."
+          },
+          "items": {
+            "$ref": "#/components/schemas/Rows/properties/items"
+          },
+          "pageSha256": {
+            "$ref": "#/components/schemas/Digest",
+            "description": "SHA-256 of this page as RFC 8785 canonical JSON without pageSha256. This checksum is not a signature."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "run",
+          "version",
+          "method",
+          "sha256",
+          "offset",
+          "limit",
+          "total",
+          "items",
+          "pageSha256"
         ]
       },
       "OrdinalPage": {
