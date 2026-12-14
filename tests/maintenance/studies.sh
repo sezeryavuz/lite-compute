@@ -27,7 +27,7 @@ contracts() {
 }
 
 contracts rest motion interface allocation validation lifetimes slow_upload upload_crash supervision \
-    differences compare_keys compare_visits library version_pages formats text_bounds parquet_pages partitions \
+    differences compare_keys compare_visits compare_evaluations library version_pages formats text_bounds parquet_pages partitions \
     interpretation binary_edges quantities temperature reductions transform matching key_names selection_bounds numeric_levels unit_labels trees budget changes \
     ancestry providers provider_settings provider_access provider_late provider_quarantine domain \
     populations design_rules membership recovery pressure activity reduced_limits retention_policy \

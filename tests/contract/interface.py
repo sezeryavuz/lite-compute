@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import evaluation_examples
 import jsonschema_rs
 import validation
 from client import Client, rights, service, sha
@@ -205,6 +206,9 @@ def operations(c):
     c.get("/versions/" + table["id"] + "/records")
     assert c.get("/versions/" + table["id"] + "/changes?step=2&kind=changed")["items"] == [5]
     assert c.fit(table, welch)["result"]["estimates"]["df"] > 4.99
+    _, (earlier, later) = evaluation_examples.gaps(c)
+    differences = c.get("/runs/" + earlier["id"] + "/diagnostics/changes?with=" + later["id"])
+    assert [item["record"] for item in differences["items"]] == [2, 3, 4]
     c.get("/storage")
     state, h = c.call("POST", "/storage/cleanup/preview")
     c.post("/storage/cleanup", dict(revision=state["revision"]), match=h["ETag"])

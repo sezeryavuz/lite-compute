@@ -216,6 +216,7 @@ func New(st *catalog.Store, engine runner.Engine, auth *Access, host string, env
 	s.route("GET /runs/{id}/compare", "run:read", s.compare)
 	s.route("GET /runs/{id}/diagnostics", "data:read", s.details)
 	s.route("GET /runs/{id}/diagnostics/overview", "data:read", s.diagnosticOverview)
+	s.route("GET /runs/{id}/diagnostics/changes", "run:read", s.evaluationChanges)
 	s.route("GET /runs/{id}/membership", "data:read", s.members)
 	s.route("POST /versions/{id}/transforms/preview", "data:write", s.transform)
 	s.route("POST /versions/{id}/transforms", "data:write", s.transform)

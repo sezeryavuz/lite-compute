@@ -89,7 +89,7 @@ func (d descriptor) guidance(l Limits) Map {
 	case "C10":
 		limits["hypotheses"] = 1000
 	case "M1":
-		limits["evaluations"] = 10000
+		limits["evaluations"] = distributionLimit
 	}
 	switch d.key {
 	case "profile":

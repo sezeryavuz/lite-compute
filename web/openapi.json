@@ -5256,6 +5256,71 @@
         ],
         "description": "Reads a saved exact line, least squares or HC3 fit without recalculation. Requires the complete diagnostic stream and fitted row selection. No pagination, custom bounds or other query parameters. Returns no results on failed integrity checks."
       }
+    },
+    "/runs/{id}/diagnostics/changes": {
+      "get": {
+        "operationId": "evaluationChanges",
+        "summary": "Inspect changed or unresolved distribution evaluations",
+        "x-required-grants": [
+          "run:read",
+          "data:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationChanges"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "name": "with",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "description": "Reads two saved diagnostic streams in full for every page. Requires a shared dataset, schema, method, environment, mapping, units and distribution settings. Compares by original table position. The filters and missing-value decisions may differ. Offset counts entries in the ordered report, including one-sided evaluations and unresolved shared tails. A damaged stream yields no partial page."
+      }
     }
   },
   "components": {
@@ -13372,6 +13437,392 @@
           }
         },
         "additionalProperties": true
+      },
+      "DistributionEvaluation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record",
+          "input",
+          "value"
+        ],
+        "properties": {
+          "record": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "input": {
+            "type": "number"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "logValue": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "Below normal binary64 range",
+              "Tail unresolved at this precision"
+            ]
+          },
+          "boundary": {
+            "const": true
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "boundary"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "value",
+              "boundary"
+            ],
+            "properties": {
+              "value": {
+                "const": 0
+              },
+              "boundary": {
+                "const": true
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "logValue"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "value",
+              "reason",
+              "logValue"
+            ],
+            "properties": {
+              "value": {
+                "const": null
+              },
+              "reason": {
+                "const": "Below normal binary64 range"
+              },
+              "logValue": {
+                "type": "number",
+                "maximum": 0
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "boundary"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "value",
+              "reason"
+            ],
+            "properties": {
+              "value": {
+                "const": null
+              },
+              "reason": {
+                "const": "Tail unresolved at this precision"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "boundary"
+                  ]
+                },
+                {
+                  "required": [
+                    "logValue"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "EvaluationChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record",
+          "change",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "record": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "reference_only",
+              "current_only",
+              "both",
+              "input",
+              "output",
+              "unresolved"
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DistributionEvaluation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DistributionEvaluation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "change": {
+                "const": "reference_only"
+              },
+              "before": {
+                "$ref": "#/components/schemas/DistributionEvaluation"
+              },
+              "after": {
+                "const": null
+              }
+            }
+          },
+          {
+            "properties": {
+              "change": {
+                "const": "current_only"
+              },
+              "before": {
+                "const": null
+              },
+              "after": {
+                "$ref": "#/components/schemas/DistributionEvaluation"
+              }
+            }
+          },
+          {
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "both",
+                  "input",
+                  "output",
+                  "unresolved"
+                ]
+              },
+              "before": {
+                "$ref": "#/components/schemas/DistributionEvaluation"
+              },
+              "after": {
+                "$ref": "#/components/schemas/DistributionEvaluation"
+              }
+            }
+          }
+        ]
+      },
+      "EvaluationChanges": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "runs",
+          "versions",
+          "sha256",
+          "evaluated",
+          "alignment",
+          "method",
+          "distribution",
+          "operation",
+          "unit",
+          "shared",
+          "referenceOnly",
+          "currentOnly",
+          "inputChanges",
+          "outputChanges",
+          "unresolved",
+          "total",
+          "offset",
+          "limit",
+          "items"
+        ],
+        "properties": {
+          "runs": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          "sha256": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/Digest"
+            }
+          },
+          "evaluated": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "alignment": {
+            "const": "ordinal"
+          },
+          "method": {
+            "const": "distribution@1.0.5"
+          },
+          "distribution": {
+            "type": "string",
+            "enum": [
+              "norm",
+              "t",
+              "chisq",
+              "f",
+              "binom",
+              "pois"
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "density",
+              "cdf",
+              "survival",
+              "quantile"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shared": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "referenceOnly": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "currentOnly": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "inputChanges": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "outputChanges": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "unresolved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/EvaluationChange"
+            }
+          }
+        }
       }
     }
   }
