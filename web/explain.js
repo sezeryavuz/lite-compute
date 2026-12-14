@@ -114,12 +114,11 @@ function pairedIntervals(a,b){
 function compareContrast(a,b,r){
   if(!a.interval||!b.interval||a.confidence!==0.95||b.confidence!==0.95||a.direction!==b.direction)return "";
   const unit=a.unit?" · "+a.unit:"";
-  const p=e=>e.p==null&&e.logP!=null?"log p = "+String(e.logP):probabilityText(e);
   const tableRows=[
     ["95% interval"+unit,...pairedIntervals(a.interval,b.interval)],
     ["Standard error"+unit,...pairedDigits(a.se,b.se)],
     ["Degrees of freedom",...pairedDigits(a.df,b.df)],
-    ["Two-sided p",p(a),p(b)]
+    ["Two-sided p",probabilityText(a),probabilityText(b)]
   ];
   let html="<h3>"+esc(a.direction)+"</h3>"+
     comparisonTable("Contrast comparison",["Quantity","Reference","Current"],tableRows);

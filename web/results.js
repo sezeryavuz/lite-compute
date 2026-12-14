@@ -9,7 +9,7 @@ function rangeText(v){
   return (v.every(Number.isFinite)?axisRange(v[0],v[1]):v.map(estimateNumber)).join(" to ");
 }
 // Keep p-values at round-trip precision, including values adjacent to a decision threshold.
-const probabilityText=e=>e.p!=null?String(e.p):e.logP!=null?"log p = "+fmt(e.logP):e.tail||e.reason||"unavailable";
+const probabilityText=e=>e.p!=null?String(e.p):e.logP!=null?"log p = "+String(e.logP):e.tail||e.reason||"unavailable";
 const metric=(title,value)=>'<p class="measure">'+esc(title)+'</p><div class="big">'+esc(value)+'</div>';
 function intervalUnit(unit){
   return unit==="K"?"deltaK":unit==="°C"?"deltaC":unit;
@@ -85,10 +85,12 @@ function resultTable(headers,rows,limit=40){
     "<p>First "+limit+" of "+rows.length+" entries. Inspect the complete estimates below.</p>":"");
 }
 function testEvidence(e,stat="Statistic"){
+  const log=v=>v==null?null:String(v);
+  const logInPlace="p" in e&&e.p==null&&e.logP!=null;
   const data=[
-    ["Null",e.null],["Alternative",e.alternative],["Standard error",e.se], [stat,e.statistic],["Log |t|",e.logAbsStatistic],
+    ["Null",e.null],["Alternative",e.alternative],["Standard error",e.se], [stat,e.statistic],["Log |t|",log(e.logAbsStatistic)],
     ["Degrees of freedom",e.df],["Numerator df",e.df1],["Denominator df",e.df2],
-    ["p-value","p" in e?probabilityText(e):null],["Log p",e.logP],["Computation",e.calculation],
+    ["p-value","p" in e?probabilityText(e):null],logInPlace?["Precision",e.tail]:["Log p",log(e.logP)],["Computation",e.calculation],
     ["Independent units",e.independentUnits],["Ties",e.ties],["Zero differences",e.zeros],
     ["Tie correction",e.tieCorrection],["Pooled standardized difference d",e.d],
     ["Paired standardized difference dz",e.dz],["η²",e.etaSquared],["Cramér’s V",e.cramerV]
@@ -324,7 +326,7 @@ function estimateView(e,recipe,rows){
   if(k==="distribution")return '<h2>'+esc(families[e.distribution][0])+'</h2><p>'+esc(e.operation)+' · '+esc(e.unit)+
     ' · Showing '+rows.length+' of '+e.n+' evaluated inputs. Use the diagnostic pages to review each value.</p>'+
     "<p>Log values use the natural logarithm. A boundary zero is exact. Below the normal binary64 range, read the log value.</p>"+
-    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,String(t.input),t.boundary?"0 (boundary)":t.reason||String(t.value),t.logValue==null?"—":fmt(t.logValue)]));
+    table(["Record","Input","Output","Log value"],rows.map(t=>[t.record,String(t.input),t.boundary?"0 (boundary)":t.reason||String(t.value),t.logValue==null?"—":String(t.logValue)]));
   if(k==="dot"||k==="norm")return '<h2>'+(k==="dot"?"Dot product":"Euclidean norm")+'</h2>'+metric(e.alignment||"Vector length",fmt(e.value)+" "+e.unit);
   if(e.groups)return comparisonView(e,k,recipe);
   return '<h2>Estimates</h2><pre>'+pretty(e)+'</pre>';
