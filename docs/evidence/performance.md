@@ -1962,3 +1962,62 @@ The [evidence check](../../tests/maintenance/evidence.py) also verifies
 the startup files and ties both platforms to their respective timed
 executables. The [Mac startup](#apple-silicon-startup-after-the-comparison-fix)
 used a separate native sampler.
+
+## Repeating the spill series with measured CPU limits
+
+[These 31 independent containers](spill-raw-linux-6cd644f.jsonl)
+used `6cd644f6d76a1027c7f0c9386d07f4c232369ea8` and the same
+[dedicated virtual disk setup](#spill-on-a-dedicated-virtual-disk).
+The Linux arm64 guest had loopback only, three virtual CPUs, 4 GiB
+of RAM and no swap. The physical host was a 16 GiB Apple M1 Pro.
+Concurrent builds and tests could affect timing and filesystem caches.
+At least 8,505,733,120 free bytes were available before each trial.
+We observed the following on every stage of every trial.
+
+* The private cgroup had a CPU budget of 200,000 µs per 100,000 µs
+  period and an affinity mask allowing three CPUs. The effective
+  quota was two cores.
+* `memory.max` was 1,073,741,824 bytes including the service, workers,
+  input generator, client, charged filesystem cache and kernel memory.
+  Docker warned that it could not impose a separate swap limit. No
+  swap device was active. No parent pressure threshold was requested.
+
+Local image ID `7ad12ca910a6d060cb85b809470064d07ffd594e4a6730b1fc69634528da5bd7`.
+The executable SHA-256 was
+`f8f33371633e083043c8dc2bffa5ffd24a0fcfb3fedd2a03b116cbc6bb39c895`.
+The timing columns in seconds separate the warm-up from the next 30
+fresh trials. Each source had 1,500,000 rows, 20 fields and 390,000,070
+bytes. The DuckDB query buffer limit was 192 MiB.
+
+| Stage | Warm-up | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| Upload | 0.874 | 0.597 | 1.293 | 1.939 |
+| Validate | 20.239 | 21.806 | 22.876 | 23.423 |
+| Filter | 7.542 | 7.903 | 8.869 | 9.041 |
+| Group | 2.319 | 2.475 | 2.642 | 2.820 |
+| Sort | 16.489 | 17.002 | 18.293 | 19.477 |
+
+The 30 timed runs used 1,536.046 CPU seconds after source generation.
+All 31 matched the input, validation, filtering, 100 independent
+group totals and ordering checks. All refused the dense design in
+under 0.402 s, spilled to disk and emptied scratch and staging.
+Combined sampled RSS reached 515,244,032 bytes, worker RSS reached
+487,469,056 bytes and one process reported a high water mark of
+487,587,840 bytes. Maximum disk use was 722,337,792 bytes during
+processing and 423,489,536 at rest. Scratch reached 309,280,768 bytes
+including up to 60,854,272 spill bytes.
+
+**No measured headroom.** In 30 of 31 containers the lifetime peak
+hit the full GiB. The first sample showing that peak occurred after
+sorting in 29 trials and after validation in one. The counters recorded
+17,394 `max` events and no `high`, OOM or kill events. This result
+does not clear the earlier [buffered loop failure](#buffered-loop-storage-after-windowed-writes)
+or qualify different hardware.
+
+Run `python3 -B tests/performance/report.py docs/evidence/spill-raw-linux-6cd644f.jsonl`.
+The reader at `4989296` agreed with every original summary field. Its
+`cgroup` section includes the warm-up in peak and event checks. It
+uses the last cumulative reading in each fresh container, checking
+earlier readings for regressions. Older records without CPU counters
+report `cpu: null`. `tests/performance/guards.py` exercises 20 incorrect
+peak, CPU and event sequences.

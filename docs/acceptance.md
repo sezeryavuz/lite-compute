@@ -7,6 +7,10 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Private CPU limits on a dedicated spill disk | 6cd644f | passed | [31 fresh Linux arm64 containers](evidence/performance.md#repeating-the-spill-series-with-measured-cpu-limits). Two CPUs, 192 MiB query buffer. Exact hashes, dense design refusals and final cleanup verified. No measured excess or OOM. Thirty trials reached the full GiB. |
+| Decreasing spill counters before the new check | 143f40b | failed | A negative high event count passed the earlier reader in a synthetic copy. No recorded measurement changed. |
+| Repeated spill pressure checks | 4989296 | passed | `guards.py` checked 20 more substitutions. `exceeded.py` reproduced both archived memory failures. All 12 earlier complete spill files remained readable. |
+| Eighteen focused scripts on Apple silicon | 705a7c7 | passed | `provider_metadata`, `provider_export_browser`, `record_browser`, `provider_transfer_browser`, `provider_sharing`, `provider_access`, `version_pages`, `library`, `navigation_browser`, `version_browser`, `owner_browser`, `interface`, `matching_browser`, `provider_browser`, `provider_edits`, `import_browser`, `replay_browser` and `verification_browser` passed offline. |
 | Consent after editing provider permissions | f89b778 | failed | In the synthetic file journey, a citation edit left a previous confirmation checked. The delayed destination case could also displace a newer operation preview. |
 | Draft metadata visibility to a row grant | f89b778 | failed | The new `provider_metadata` check found stored file metadata in a response intended for row access only. No external connection. |
 | Renamed reference link | d64cbe3 | failed | `interface` found a missing Pearson reference link after the module separation. Fixed in 01ca493. |
