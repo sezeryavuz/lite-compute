@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Independent exports exchanged in both directions | 4ed61ad | passed | [Six no-cache recomputations](evidence/exchange.md#replaying-in-both-directions). The destination on each host reconstructed the other transfer's original manifest. All 97 estimates and 840,035 diagnostic fields checked per direction, with the environment first. |
 | Preservation and inspection through two application builds | 4ed61ad | passed | 14 macOS arm64 contracts and 15 disconnected Linux arm64 contracts. Both included recovery, damaged links, working-space changes, rights expiry, reader refusal, providers, canaries and REST schemas. Interrupted uploads at 33 and 65 MiB recovered on Linux. |
 | Protections before and after inspection | 4ed61ad | passed | A single reader reservation protected a complete simulated transfer across a two-hour timestamp shift. Six invalid reservations left ledger counts unchanged. Release of a refused file preserved transfer accounting. |
 | Cleanup during a long publication | 4ed61ad | passed | The [interruption checks](operations/local.md#check-an-interrupted-library) protected two pending files through a simulated 48-hour clock jump in both cleanup modes. Reopen verified the stored digests. Ten repetitions of twelve publication races passed under the Go race detector on macOS. |

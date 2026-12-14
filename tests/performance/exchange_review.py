@@ -1,9 +1,11 @@
 """Re-evaluate transfers for the three synthetic studies without the application."""
 
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
 import json
 import math
 import re
+from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 
@@ -288,18 +290,99 @@ def check_inconsistent_totals():
     raise AssertionError("More changes than fields accepted")
 
 
+def compare_directions(sent, received):
+    """Check two independently generated exports from reciprocal executions.
+
+    The numerical checks in review_revision run separately in each direction
+    because the allowed error may depend on the reference value. This check
+    also binds each source to the other run's independently exported output.
+    """
+    assert set(sent) == set(received) == set(counts)
+    for name, outbound in sent.items():
+        back = received[name]
+        assert [e["target"] for e in outbound["executions"]] == ["darwin-arm64", "linux-arm64"]
+        assert back["executions"] == outbound["executions"][::-1]
+        assert outbound["source"] == back["destination"]
+        assert outbound["destination"] == back["source"]
+        for a, b in ((outbound, back), (back, outbound)):
+            assert a["before"] == b["after"]
+            assert a["manifest"] == b["independent"]["destinationManifest"]
+            assert a["independent"]["referenceDetails"] == b["independent"]["destinationDetails"]
+        for key in ("differences", "first", "state", "cache", "environmentChanged"):
+            assert outbound["report"][key] == back["report"][key]
+        assert outbound["report"]["environmentDigests"] == back["report"]["environmentDigests"][::-1]
+        for layer in ("estimates", "diagnostics"):
+            assert outbound["independent"][layer] == back["independent"][layer]
+            ab, ba = [s["report"].get(layer) for s in (outbound, back)]
+            if not outbound["independent"][layer]["changed"]:
+                assert ab is None and ba is None
+                continue
+            assert ab["failed"] == ba["failed"] == 0 and ab["changed"] == ba["changed"]
+            for x, y in zip(ab["sample"], ba["sample"], strict=True):
+                # Require the complete binary64 values in reverse order.
+                assert x["path"] == y["path"] and x["within"] is y["within"] is True
+                assert float(x["observed"]).hex() == float(y["reference"]).hex()
+                assert float(x["reference"]).hex() == float(y["observed"]).hex()
+
+
+def reciprocal_checks(outbound, back):
+    compare_directions(outbound, back)
+    faults = (
+        lambda r: r.pop("B"),
+        lambda r: r["A"].update(manifest="f" * 64),
+        lambda r: r["C"].update(after=r["C"]["before"]),
+        lambda r: r["A"].update(source="0" * 40),
+        lambda r: r["C"]["independent"].update(referenceDetails="0" * 64),
+        lambda r: r["C"]["independent"].update(
+            destinationManifest=outbound["C"]["independent"]["destinationManifest"]
+        ),
+        lambda r: r["B"]["executions"].reverse(),
+        lambda r: r["B"]["report"]["environmentDigests"].reverse(),
+        lambda r: r["C"]["report"].update(state="exact match"),
+        lambda r: r["B"]["report"].update(cache=True),
+        lambda r: r["C"]["report"]["estimates"]["sample"][0].update(reference=0),
+        lambda r: r["C"]["report"]["diagnostics"]["sample"].pop(),
+        lambda r: r["C"]["report"]["diagnostics"]["sample"][-1].update(path="diagnostics/1000/cook"),
+        lambda r: r["C"]["report"].update(estimates=outbound["C"]["report"]["estimates"]),
+        lambda r: r["C"]["independent"]["diagnostics"].update(changed=0),
+    )
+    for alter in faults:
+        changed = deepcopy(back)
+        alter(changed)
+        try:
+            compare_directions(outbound, changed)
+        except (AssertionError, KeyError, ValueError):
+            continue
+        raise AssertionError("Inconsistent return transfer accepted")
+    print("Both directions agreed for three studies and rejected", len(faults), "altered returns")
+
+
 def review(directory):
     check_counterexamples()
     check_inconsistent_totals()
     execution_controls()
     paths = sorted(directory.glob("exchange-*.json"))
     revisions = {}
-    examples = matched = 0
+    examples = matched = returns = 0
     for path in paths:
         studies, seen = review_revision(path)
         rev = path.stem.split("-")[-1]
         revisions[rev] = studies["A"]["source"]
         examples += seen
+        if rev == "4ed61ad":
+            reverse = directory / f"return-{rev}.json"
+            other, count = review_revision(reverse)
+            reciprocal_checks(studies, other)
+            assert (
+                hashlib.sha256(path.read_bytes()).hexdigest()
+                == "38fca06a0d9f9d0308acab5f3f23f0a6cc75b1c5c0ac26c15e85263cdabe2848"
+            )
+            assert (
+                hashlib.sha256(reverse.read_bytes()).hexdigest()
+                == "26e90ae61c253cfcb5c664f9c43fc59cba14b752d8c8e132738ae64208d1f013"
+            )
+            examples += count
+            returns += 1
         for target, side in (("mac", "before"), ("linux", "after")):
             records = directory / f"run-{target}-{rev}.jsonl"
             if not records.exists():
@@ -311,9 +394,9 @@ def review(directory):
                 assert sorted(r["trial"] for r in group) == list(range(31))
                 assert all(r["core"] == entry[side] and r["revision"] == entry["source"] for r in group)
                 matched += len(group)
-    assert historic <= revisions.keys()
+    assert historic <= revisions.keys() and returns == 1
     print(
-        len(paths),
+        len(paths) + returns,
         "transfers of three studies,",
         examples,
         "sampled changes and",

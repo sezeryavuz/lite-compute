@@ -1,6 +1,6 @@
 # Replaying synthetic exports across systems
 
-Nine trials moved full exports from macOS arm64 into a fresh Linux arm64
+Ten trials moved full exports from macOS arm64 into a fresh Linux arm64
 library. The Linux client and service ran inside a disconnected network
 namespace in a separate virtual machine. Both machines used one numerical
 thread and the same dependency versions. The operating systems, BLAS
@@ -20,6 +20,7 @@ the source and transfer. It does not establish authorship.
 | [8463f08](exchange-8463f08.json) | `767c88a51e42c51b0f765be22080e15eb5c8f36de3a22e661d7d51b72a9705db` | Exact | Exact | Within tolerance |
 | [796909d](exchange-796909d.json) | `f7c57a63b2de688db3d84b3e08dda93d7f72a42dab674c4a15afd5e1c0b347db` | Exact | Exact | Within tolerance |
 | [3f331f1](exchange-3f331f1.json) | `5563ec9cba77c0f7bd4aab3eea6f4ac84a37ff6e7e66111702356dffeae59ee1` | Exact | Exact | Within tolerance |
+| [4ed61ad](exchange-4ed61ad.json) | `b2ae9ff51f409d9e8f4541e37a869fb70a22a43b78330e068b4963a5e0ade4a6` | Exact | Exact | Within tolerance |
 
 The first harness was committed at `e05c499`. The second ran at `a365502`.
 The third repeated the transfer after the [large baseline correction](../methods/translation.md).
@@ -82,12 +83,65 @@ use. Service peak was 181,149,696 bytes, including workers. Sampling ran
 for 14.128 seconds and covered 10.64 CPU seconds after the first sample.
 The separate client checked all diagnostic records and both manifests.
 
+## Replaying in both directions
+
+At `4ed61ad5263a3195b523cc37fdd3ea790197e23b` each host made a
+fresh export of each study. An independent client on the other system
+checked the files, submitted new analyses with no cache, then exported
+each result. The [macOS to Linux](exchange-4ed61ad.json) and
+[Linux to macOS](return-4ed61ad.json) records include both manifest
+digests, execution settings and diagnostic digests. The Linux image
+ID was `b2ae9ff51f409d9e8f4541e37a869fb70a22a43b78330e068b4963a5e0ade4a6`.
+The service verifying the incoming exports on Linux used 177,336,320
+bytes at its cgroup peak over 13.624 sampled seconds. CPU time from
+service startup was 10.352 seconds. The separate verification client
+is outside that cgroup.
+
+| Study | Changed estimates per direction | Changed diagnostic fields per direction | Numerical verdict |
+| --- | ---: | ---: | --- |
+| Motion | 0 of 22 | No separate diagnostic stream | Exact |
+| Assay | 0 of 26 | 0 of 35 | Exact |
+| Factorial | 13 of 49 | 240,006 of 840,000 | Within tolerance |
+
+The first changed layer was the execution environment in all six runs.
+Each destination manifest matched the other host's independently created
+source manifest. All 77 reported numerical examples in one direction
+had the same paths and exchanged binary64 values in the reverse
+direction. Each client checked all 120,007 diagnostic records. Apply
+the tolerance separately in each direction since it can depend on
+the reference magnitude. The [audit script](../../tests/performance/exchange_review.py)
+checks both directions, including deliberate changes to 15 copies
+of the return evidence. It cannot reconstruct unreported values without
+the full exports.
+
+To repeat, follow [Reproduce](#reproduce) first. Then exchange the
+source and destination roles. Use a separate empty transfer directory
+on Linux and the same build on macOS.
+
+```sh
+python3 -B tests/performance/exchange.py build/linux-arm64/litecompute write build/lite-compute-dev-exchange-return
+```
+
+Move this directory by the same offline procedure. Verify the received
+checksums, keep the files read-only and run on macOS.
+
+```sh
+python3 -B tests/performance/exchange.py build/darwin-arm64/litecompute read build/lite-compute-dev-exchange-return
+python3 -IB tests/performance/exchange_review.py
+```
+
+The first command repeats the study comparison. The second audits the
+recorded examples in this repository, independently of your new files.
+Our Linux source used `/app/litecompute` inside a read-only container
+without networking. The client and producer shared its one-CPU, 1 GiB
+limit. Both Linux containers ran in an arm64 guest on the same Mac.
+
 ## Independent checks
 
 The [offline audit](../../tests/performance/exchange_review.py) recalculates
 the decision for each **recorded example** using decimal arithmetic on
-the unrounded binary64 inputs. It checked 704 examples across the nine
-trials, including 396 from the first five. The reports include totals and selected
+the unrounded binary64 inputs. It checked 858 examples across ten
+outbound transfers and one return, including 396 from the first five. The reports include totals and selected
 examples. The audit checks the earlier failure explicitly and
 rejects inconsistent examples. On `a365502`, `4cfe54a`, `8463f08`, `796909d` and `3f331f1` it also
 compares the source and destination core digests with the warm-up and
