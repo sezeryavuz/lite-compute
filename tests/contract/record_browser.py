@@ -89,6 +89,24 @@ def run(browser, data):
         assert not saved["rights"]["originals"] and not saved["rights"]["metadata"]
         assert usage()["metadata"] == 2 and usage()["transfers"] == 1
         press("settings")
+        budget = at("budgetFigures")
+        expect(budget).to_contain_text("24 hours after the response")
+        totals = budget.get_by_role("region", name="Rolling allowances", exact=True)
+        expect(totals.get_by_role("rowheader", name="File bytes", exact=True)).to_be_visible()
+        by_name = totals.locator("tbody").evaluate("""body=>Object.fromEntries(
+            Array.from(body.rows,r=>[r.cells[0].textContent,Array.from(r.cells,c=>c.textContent)]))""")
+        status = usage()
+        assert by_name["File attempts"][1:5] == ["1", "0", "2", "1"]
+        assert by_name["File bytes"][1:5] == ["24", "0", str(128 << 20), str((128 << 20) - 24)]
+        for name, release in (("File attempts", "transferReleaseMs"), ("File bytes", "byteReleaseMs")):
+            assert page.evaluate("s=>Date.parse(s)", by_name[name][5]) == status[release]
+        assert status["byteReleaseMs"] >= status["transferReleaseMs"] > 0
+        for title in ("Rate windows", "How limits are applied"):
+            budget.get_by_text(title, exact=True).press("Enter")
+        assert budget.locator(".scroll").evaluate_all("""tables => tables.length === 4 &&
+            tables.every(t=>t.clientWidth>0&&t.scrollWidth<=t.clientWidth+1)""")
+        narrow(page)
+        assert usage() == status
         page.get_by_text("Optional public contact", exact=True).click()
         at("term").fill("synthetic")
         at("contact").fill(contact)

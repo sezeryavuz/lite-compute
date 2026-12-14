@@ -120,21 +120,21 @@ figure svg{display:block;width:100%;height:auto;color:var(--quiet);font:14px sys
 #diagnose summary{font-size:1.05rem}
 #comparison .panel .panel{box-shadow:none;padding:10px 0}
 #difference:not(:empty){border-top:1px solid var(--rule)}
-.compared{container-type:inline-size;position:relative}
-.compared th,.compared td{white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
-.compared th[scope=row]{color:var(--ink)}
+.responsive{container-type:inline-size;position:relative}
+.responsive th,.responsive td{white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
+.responsive th[scope=row]{color:var(--ink)}
 .compactLabel{display:none}
 @container (max-width:46rem) {
- .compared table,.compared tbody,.compared tr{display:block}
- .compared thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .compared tr{border-top:1px solid var(--rule);padding:8px 0}
- .compared th[scope=row],.compared td{
+ .responsive table,.responsive tbody,.responsive tr{display:block}
+ .responsive thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .responsive tr{border-top:1px solid var(--rule);padding:8px 0}
+ .responsive th[scope=row],.responsive td{
    display:flex;align-items:baseline;justify-content:space-between;
    flex-wrap:wrap;gap:0 10px;border:0;padding:4px 0
  }
- .compared span{min-width:0;max-width:100%}
- .compared .compactLabel{display:inline-block;color:var(--quiet);font-size:.86rem;font-weight:450}
- .compared .compactLabel::before{content:attr(data-label)}
+ .responsive span{min-width:0;max-width:100%}
+ .responsive .compactLabel{display:inline-block;color:var(--quiet);font-size:.86rem;font-weight:450}
+ .responsive .compactLabel::before{content:attr(data-label)}
 }
 fieldset{min-width:0;max-width:100%;border:1px solid var(--rule);border-radius:18px;padding:14px 20px;margin:20px 0}
 legend{font-weight:650;max-width:100%;color:var(--teal);padding:0 8px}

@@ -69,18 +69,19 @@ function budgetFigures(p){
     ["Searches · minute",u.searchMinute,p.windows.searchMinute,u.searchReleaseMs]
   ];
   const last=p.lastCode?'<p>Last operation · '+esc(p.lastCode)+' · '+utcStamp(p.lastAt*1000)+'<br>'+esc(providerMessage(p.lastCode))+'</p>':"";
-  return '<h2>Rolling 24 hours</h2>'+table(["Pool","Used","Reserved","Limit","Left","Next release (UTC)"],rows)+
+  return '<h2>Rolling 24 hours</h2>'+responsiveTable("Rolling allowances",["Pool","Used","Reserved","Limit","Left","Next release (UTC)"],rows)+
     '<p>'+p.localRemaining.metadata+' of '+p.effective.metadataAttempts24h+' local metadata attempts left. Provider daily allowance unknown.</p>'+
     '<p>'+u.pending+' in flight · '+u.reservedBytes+' bytes reserved · USD 0 payable</p>'+
     (p.transfer?'<p>Last file · '+p.transfer.received+' of '+p.transfer.expected+' bytes received.</p>':"")+
-    last+table(["Operation","Availability","Check again (UTC)"],blocked)+
+    '<p>Attempts return 24 hours after dispatch. File bytes return 24 hours after the response ends, including partial transfers.</p>'+
+    last+responsiveTable("Operation availability",["Operation","Availability","Check again (UTC)"],blocked)+
     '<details><summary>Rate windows</summary>'+
-    table(["Period","Including reserved","Limit","Left","Next release (UTC)"],windows.map(([k,n,l,t])=>[k,n,l,Math.max(0,l-n),utcStamp(t)]))+
+    responsiveTable("Provider rate windows",["Period","Including reserved","Limit","Left","Next release (UTC)"],windows.map(([k,n,l,t])=>[k,n,l,Math.max(0,l-n),utcStamp(t)]))+
     '<p>Shared start interval · '+p.effective.paceMs+' ms. Searches · '+Math.max(p.effective.paceMs,p.windows.searchPaceMs)+' ms.</p>'+
     '<p>Observed upstream balance · '+esc(p.providerRemaining)+' · reset '+utcStamp(u.observed.untilMs)+
     '. A lower observed allowance can delay the next request. Other users on the same IP can also use this capacity.</p></details>'+
     '<details><summary>How limits are applied</summary>'+
-    table(["Pool","Requested","Operator","Effective","Bound by"],Object.entries(p.capacity).map(([k,v])=>[poolNames[k],v.requested,v.operator,v.effective,v.binding]))+
+    responsiveTable("Effective provider limits",["Pool","Requested","Operator","Effective","Bound by"],Object.entries(p.capacity).map(([k,v])=>[poolNames[k],v.requested,v.operator,v.effective,v.binding]))+
     '<p>Times indicate the next known release. File transfer also needs a metadata check. Each search page uses its original search allowance. Metadata cache off · no retained pages or files.</p></details>'+
     details("Policy, remaining capacity and rate windows",{policy:p.registry,capacity:p.capacity,usage:u,windows:p.windows});
 }

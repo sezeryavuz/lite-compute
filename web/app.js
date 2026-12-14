@@ -26,6 +26,20 @@ function fmt(x){
 const table = (headers,rows,flag=()=>false) => '<div class="scroll" tabindex="0" role="region" aria-label="Data table"><table><thead><tr>'+
   headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+
   rows.map((row,i)=>'<tr'+(flag(i)?' class="excluded"':"")+'>'+row.map(x=>'<td>'+esc(x??"missing")+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+function responsiveTable(name,headers,rows){
+  // Keep explicit table roles when narrow panels stack the cells. The visual
+  // labels repeat the column names, so only the real headers are announced.
+  function cell(value,i){
+    const label='<span class="compactLabel" aria-hidden="true" data-label="'+esc(headers[i])+'"></span>';
+    const data=label+"<span>"+esc(value??"missing")+"</span>";
+    return i===0?'<th role="rowheader" scope="row">'+data+'</th>':'<td role="cell">'+data+'</td>';
+  }
+  return '<div class="scroll responsive" tabindex="0" role="region" aria-label="'+esc(name)+'">'+
+    '<table role="table"><thead role="rowgroup"><tr role="row">'+
+    headers.map(h=>'<th role="columnheader" scope="col">'+esc(h)+'</th>').join("")+
+    '</tr></thead><tbody role="rowgroup">'+
+    rows.map(row=>'<tr role="row">'+row.map(cell).join("")+'</tr>').join("")+'</tbody></table></div>';
+}
 let csrf = "", previous, activeDataset, activeVersion;
 let components = new Set(), selectedMethods = new Set();
 const hasColumnar = () => components.has("columnar");
