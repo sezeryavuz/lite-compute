@@ -2216,3 +2216,48 @@ both tables, use the following command from the checkout.
 python3 -B tests/performance/study_table.py \
     docs/evidence/cold-mac-06b8831.jsonl docs/evidence/run-mac-06b8831.jsonl
 ```
+
+## Spill with field annotations on Apple silicon
+
+We repeated the laptop workload on the same 16 GiB M1 Pro under
+macOS 26.0.1. The host used AC power with Low Power Mode off. A Linux
+guest and other tests ran concurrently. The host had network access.
+The study used only loopback and local data. No operating system cache
+was cleared. These are native readings on this machine only.
+
+Revision `06b88314580e01d53b50bef65be5450a18350af2` took 1,426 wall seconds
+for [31 new libraries](spill-mac-06b8831.jsonl). The 390,000,070-byte input
+has 1,500,000 rows and 20 fields. Each trial verified the source
+digest, all typed outputs, the refusal of a dense fit, a 15,000-row
+filter, 100 group sums and the complete sort. Scratch files were
+reclaimed every time.
+
+The table gives seconds across 30 timed studies after one warm-up.
+The p95 is the 29th ordered duration. Aggregate CPU time in the
+timed studies was 1206.758 s.
+
+| Operation | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Upload | 1.081 | 1.518 | 1.780 |
+| Validation | 17.341 | 19.488 | 19.944 |
+| Filter | 5.628 | 6.122 | 6.135 |
+| Group sums | 1.954 | 2.055 | 2.082 |
+| Sort | 13.826 | 14.773 | 14.994 |
+
+Across all 31 studies the peak sampled process tree RSS was
+542,228,480 bytes. The highest individual process reading was
+524,386,304 bytes and the largest worker sample was
+521,322,496 bytes. Maximum observed scratch was 319,684,608 bytes.
+Spill peaks ranged from 24,772,608 to 33,095,680 bytes.
+The library reached 742,424,576 bytes, with up to 439,840,768 bytes
+retained after cleanup. Free space at admission was at least
+14,607,302,656 bytes.
+
+Check the series from a checkout with its history. The evidence check
+also verifies the measurement code and matches the executable to the
+other timing series for this platform.
+
+```sh
+python3 -B tests/performance/report.py docs/evidence/spill-mac-06b8831.jsonl
+python3 -B tests/maintenance/evidence.py
+```

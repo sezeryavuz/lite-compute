@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Laptop sort with field annotations | 06b8831 | passed | [31 new libraries](evidence/performance.md#spill-with-field-annotations-on-apple-silicon) on native Apple silicon. Largest stage p95 19.488 s, peak scratch 319,684,608 bytes. All source and typed digests, design refusals, spill and cleanup verified. The 31 lifetimes took 1,426 seconds. |
 | Three block-level reserve checks on the corrected build | 06b8831 | passed | [Identical reports](evidence/reserve.md#repeating-the-boundary-on-the-field-annotation-build) on the disposable Linux ext4 volume, 4 KiB either side of 512 MiB. 25 refused draft starts per trial, preserved receipt and exact replay. Four maintenance refusals created no files. |
 | Review of the revised recovery evidence | 784ab80 | passed | `evidence.py` validated 46 browser rehearsals through 06b8831. Refused 426 damaged browser reports and 18 alterations to the REST upgrade. Verified that only the preparation implementation changed across this pair. |
 | Recovery on the field annotation build | 06b8831 | passed | [Four disconnected simulations](evidence/disconnected.md#recovering-after-a-change-to-field-annotations) with single-build restart and upgrade from 5cd8243. Retained 27, 26 and 27 A, B and C hashes. Both REST and browser repeats matched after rollback. Across 14 service lifetimes the peak was 229,715,968 bytes. Slower cancellation stopped within 11.20 ms. |

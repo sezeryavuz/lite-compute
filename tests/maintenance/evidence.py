@@ -154,6 +154,7 @@ def check_captures(path, *, full):
 # Earlier measurements before the driver recorded its sources can still
 # be checked against their exact observations and expected table digests.
 spill_hashes = {
+    "spill-mac-06b8831": "0d116ad2935863271e96aadd8a12f74ef2cbd75238c2ef700eb6fef442cd1a55",
     "spill-direct-linux-403d624": "1a68e883f51fb6e5bc8447be28f3b8e92a1bc110afd905633790f81a5a1dbf1c",
     "spill-large-mac-368aaf3": "4cb8f8d00e021470a3d09a2f2ffe9e3931745fa4804bb79a05def2e22acd2d27",
     "spill-large-mac-a14a4dd": "e7327a7d39cc2d61f45846c89e3d6e999d0ddfe9515e0469a0aa17772ebc2b4e",
@@ -182,6 +183,11 @@ def check_spills(path, *, full):
         rows = [json.loads(line) for line in raw.splitlines()]
         series = spill(rows, require_drills=name == "spill-large-mac-368aaf3")
         assert not series["exceeded"] and series["revision"].startswith(name.split("-")[-1])
+        if series["revision"] == "06b88314580e01d53b50bef65be5450a18350af2":
+            system = "linux" if "image" in rows[0] else "mac"
+            assert rows[0]["binary"] == captures[(series["revision"], system)][1]
+            if system == "linux":
+                assert rows[0]["image"] == starts["cold-" + series["revision"][:7]][1]
         if not full or "instruments" not in rows[0]:
             continue
         reader = series["revision"]
