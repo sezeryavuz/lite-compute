@@ -422,8 +422,10 @@ async function result(r,d,v,fresh=false){
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
   const comparisonTables=[];
   let change="",comparison;
-  if(previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
-    comparison=await get("/runs/"+previous.id+"/compare?with="+r.id);
+  // Opening a saved result should not scan two files or imply that the
+  // last item viewed was its intended reference. Offer a direct choice.
+  if(fresh&&previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
+    comparison=await requestComparison(previous.id,r.id);
     change=explainDifference(comparison,comparisonTables);
   }
   const title=fit?visibleTerm(e.slope)+" "+e.slope.unit:d.title;
@@ -470,7 +472,7 @@ async function result(r,d,v,fresh=false){
       return diagnosticPage(r,pos-1);
     });
   }
-  previous=r;
+  previous={id:r.id,dataset:r.dataset,version:r.version};
   if(inputHold)return;
   bind("#again",()=>prepare(d,v,held?{...r.recipe,method:held.replacement,floatReview:false}:r.recipe));
   if(levelHold)return;

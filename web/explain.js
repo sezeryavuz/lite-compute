@@ -171,12 +171,18 @@ function attachFitComparison(container,diff){
   render();
 }
 
+function requestComparison(reference,current){
+  return get("/runs/"+reference+"/compare?with="+current+"&match=study");
+}
+
 function editCaption(diff){
   const report=diff.rowChanges;
   if(!report)return "";
-  const {changed,edits,alignment,key,skipped}=report;
+  const {changed,edits,alignment,key,visit,skipped}=report;
+  const match=alignment==="unit_visit"?'unit <b>'+esc(key)+'</b> and visit <b>'+esc(visit)+'</b>':
+    alignment==="unique"?'<b>'+esc(key)+'</b>':"";
   let html='<p>'+esc(changed)+' '+(changed===1?'edit':'edits')+' in comparable fields and row positions'+
-    (alignment==="unique"?' · matched by <b>'+esc(key)+'</b>':'')+'.</p>';
+    (match?' · matched by '+match:'')+'.</p>';
   if(skipped.length)html+='<p>Review these shared columns separately. Their definitions differ.</p>'+
     responsiveTable("Definitions requiring review",["Column","Changed definition"],skipped.map(c=>[c.column,c.reason]));
   if(edits.some(r=>r.beforeClipped||r.afterClipped))html+='<p>Long text shows its first 256 characters. The full values differ even when their prefixes match.</p>';
@@ -433,7 +439,9 @@ function explainDifference(diff,tables=[]){
   const point=["norm","dot"].includes(diff.recipes[0].method.split("@")[0])?"value":"estimate";
   const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
   const changes=edits.length?edits:bytesOnly?diff.sampleEdits:[];
-  const record=changes[0];
+  const pairedMatch=diff.rowChanges?.alignment==="unit_visit";
+  // A position change may precede the only corrected measurement.
+  const record=pairedMatch?changes.find(e=>!e.operation)||changes[0]:changes[0];
   const population=diff.counts.map((c,i)=>[i?"Current":"Reference",diff.methods[i],smallID(diff.versions[i]),c.total,c.selected,c.used]);
   let evidence=first?'<p>'+esc(reason(first))+'</p>':'<p>All compared layers match.</p>';
   if(has("environment")&&diff.blasTargets){
@@ -443,7 +451,11 @@ function explainDifference(diff,tables=[]){
     evidence+="<p>Each pair lists the two library reports in arrival order. Check other environment settings before attributing a numerical change.</p>";
   }
   if(bytesOnly)evidence+='<p>The ordered typed values match despite different source bytes.</p>';
-  const byPosition=["incompatible","unverified","non_unique"].includes(diff.rowChanges?.alignment);
+  const byPosition=["incompatible","unverified","non_unique"].includes(diff.rowChanges?.alignment)||
+    (diff.rowChanges?.alignment==="ordinal"&&diff.recipes.some(r=>r.design?.kind==="paired"));
+  const location=pairedMatch&&record&&record.record!==record.otherRecord?
+    "Reference row "+record.record+" → current row "+record.otherRecord:
+    (byPosition?"Position ":"Record ")+(record?.record??record?.otherRecord);
   if(byPosition)evidence+='<p class="notice">'+esc(diff.basis)+'</p>';
   if(record?.operation){
     const description={
@@ -453,9 +465,9 @@ function explainDifference(diff,tables=[]){
     };
     evidence+='<p class="edit">'+esc(description[record.operation])+'</p>';
   }else if(record&&!bytesOnly&&(record.beforeClipped||record.afterClipped)){
-    evidence+='<p class="edit">'+(byPosition?"Position ":"Record ")+esc(record.record)+' · '+esc(measureName(diff,record.column))+' changed. Review the full text in the source files.</p>';
+    evidence+='<p class="edit">'+esc(location)+' · '+esc(measureName(diff,record.column))+' changed. Review the full text in the source files.</p>';
   }else if(record&&!bytesOnly){
-    evidence+='<p class="edit">'+(byPosition?"Position ":"Record ")+esc(record.record??record.otherRecord)+' · '+esc(measureName(diff,record.column))+
+    evidence+='<p class="edit">'+esc(location)+' · '+esc(measureName(diff,record.column))+
       ' changed from <b>'+esc(written(record.before))+'</b> to <b>'+esc(written(record.after))+'</b>.</p>';
   }
   if(unitChanges.length)evidence+=responsiveTable("Measurement units",["Measure","Reference unit","Current unit"],unitChanges);
@@ -544,7 +556,7 @@ async function selectReference(r,offset=0){
   reference.onchange=()=>target.replaceChildren();
   bind("#checkDifference",async()=>{
     const id=reference.value;
-    const diff=await get("/runs/"+id+"/compare?with="+r.id);
+    const diff=await requestComparison(id,r.id);
     if(!target.isConnected||reference.value!==id)return;
     const tables=[];
     target.innerHTML=explainDifference(diff,tables);
