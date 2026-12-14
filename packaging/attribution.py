@@ -3,31 +3,76 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import json
+import stat
 import sys
 from pathlib import Path
 
 inventory = json.loads(Path(__file__).with_name("licenses.json").read_text())
 
 
-def verify_go(root, target):
-    seen = set()
-    for path in (root / "licenses").rglob("LICENSE"):
-        name = path.parent.relative_to(root / "licenses").as_posix()
-        if "@" not in name:
-            continue
-        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != inventory["modules"].get(
-            name, {}
-        ).get("sha256"):
-            raise ValueError("Unreviewed module license")
-        seen.add(name)
-    expected = set(inventory["modules"])
+def regular_digest(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Expected a single regular file")
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def exact_tree(root, expected):
+    """Compare files, directories and hashes before an archive is opened."""
+    directories = {p.as_posix() for name in expected for p in Path(name).parents}
+    files = set()
+
+    def visit(folder):
+        relative = folder.relative_to(root).as_posix()
+        if relative not in directories or not stat.S_ISDIR(folder.lstat().st_mode):
+            raise ValueError("Unreviewed directory")
+        for entry in folder.iterdir():
+            name = entry.relative_to(root).as_posix()
+            if name in directories:
+                visit(entry)
+            elif name not in expected or regular_digest(entry) != expected[name]:
+                raise ValueError("Unreviewed file or digest")
+            else:
+                files.add(name)
+
+    visit(root)
+    if files != expected.keys():
+        raise ValueError("Missing reviewed file")
+
+
+def check_licenses(root, target, *, go, standalone):
+    if target not in inventory["wheels"]:
+        raise ValueError("Unknown license target")
+    base = root / "licenses"
+    modules = set(inventory["modules"])
     if target in ("linux-amd64", "linux-arm64"):
-        expected -= {"github.com/mattn/go-isatty@v0.0.24", "github.com/ncruces/go-strftime@v1.1.0"}
-    if target not in inventory["wheels"] or seen != expected:
-        raise ValueError("Module license set differs")
+        modules -= {"github.com/mattn/go-isatty@v0.0.24", "github.com/ncruces/go-strftime@v1.1.0"}
+    # The image verifies its two build stages separately. Native bundles
+    # must carry both trees. Reject any additional file or subdirectory.
+    expected = {}
+    if go or (base / "Go").exists():
+        expected.update({m + "/LICENSE": inventory["modules"][m]["sha256"] for m in modules})
+        expected.update(
+            {
+                name: sha
+                for name, sha in inventory["additional"].items()
+                if name.startswith("Go/") or name.rsplit("/", 1)[0] in modules
+            }
+        )
+    if standalone or (base / "standalone").exists():
+        expected.update(
+            {name: sha for name, sha in inventory["additional"].items() if name.startswith("standalone/")}
+        )
+    exact_tree(base, expected)
+
+
+def verify_go(root, target):
+    check_licenses(root, target, go=True, standalone=False)
 
 
 def verify_wheels(root, target):
+    check_licenses(root, target, go=False, standalone=True)
     found = {}
     for d in (root / "python/lib/python3.13/site-packages").glob("*.dist-info"):
         p = d / "licenses"
@@ -44,9 +89,9 @@ def verify_wheels(root, target):
         found[d.name] = dict(licenseTree=h.hexdigest(), files=len(files))
     if found != inventory["wheels"][target]:
         raise ValueError("Missing or unreviewed wheel license")
-    for name in ["LICENSE", "NOTICE", "licenses/standalone/LICENSE.cpython.txt", "THIRD_PARTY.md"]:
-        if not (root / name).is_file():
-            raise ValueError("Missing attribution")
+    for name in ["LICENSE", "NOTICE", "THIRD_PARTY.md"]:
+        if regular_digest(root / name) != regular_digest(Path(name)):
+            raise ValueError("Missing or changed project attribution")
 
 
 if __name__ == "__main__":
