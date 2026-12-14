@@ -52,7 +52,7 @@ def charges():
             limit=2**30,
             current=128 * MIB,
             peak=2**30,
-            events=dict(oom=0, oom_kill=0),
+            events=dict(high=0, max=0, oom=0, oom_kill=0),
             memory=dict(anon=80 * MIB, file=47 * MIB, file_dirty=0, file_writeback=0, kernel=MIB),
         )
     check_charge(row)
@@ -76,6 +76,61 @@ def charges():
         except AssertionError:
             continue
         raise AssertionError("Invalid cgroup measurement accepted")
+
+
+def measured_limits():
+    path = Path(__file__).resolve().parents[2] / "docs/evidence/spill-raw-linux-6b939a1.jsonl"
+    older = [json.loads(line) for line in path.read_bytes().splitlines()]
+    series = deepcopy(older)
+    cpu = dict(cpuPeriod=100000, cpuQuota=200000, affinity=3)
+    for row in series:
+        for charge in row["charges"].values():
+            charge.update(cpu)
+
+    # Start, stage, and full-trial substitutions must not disappear in
+    # summary statistics. Event counters reset only between fresh trials.
+    def changed(i, stage, **values):
+        copy = deepcopy(series)
+        copy[i]["charges"][stage].update(values)
+        return copy
+
+    damaged = []
+    for key in ("high", "max"):
+        for value in (-1, 0.0, False, 1000000000):
+            copy = deepcopy(series)
+            copy[0]["charges"]["upload"]["events"][key] = value
+            damaged.append(copy)
+    for key in ("high", "max", "oom", "oom_kill"):
+        copy = deepcopy(series)
+        del copy[30]["charges"]["finish"]["events"][key]
+        damaged.append(copy)
+    for key in ("cpuPeriod", "cpuQuota", "affinity"):
+        copy = deepcopy(series)
+        del copy[5]["charges"]["filter"][key]
+        damaged.append(copy)
+    copy = deepcopy(series)
+    copy[0]["charges"]["upload"] = deepcopy(older[0]["charges"]["upload"])
+    damaged.append(copy)
+    damaged.append(series[:7] + older[7:])
+    damaged.append(changed(1, "sort", cpuQuota=100000, cpuPeriod=50000))
+    damaged.append(changed(2, "group", affinity=4))
+    damaged.append(changed(3, "source", peak=float(series[3]["charges"]["source"]["peak"])))
+    for index, sample in enumerate(damaged):
+        try:
+            spill(sample)
+        except (KeyError, AssertionError):
+            continue
+        raise AssertionError(("Invalid pressure sample accepted", index))
+    details = dict(
+        limitBytes=2**30,
+        minimumHeadroomBytes=0,
+        firstAtLimit={"sort": 29},
+        highEvents=0,
+        maxEvents=16138,
+    )
+    assert spill(older)["cgroup"] == dict(details, cpu=None)
+    assert spill(series)["cgroup"] == dict(details, cpu=cpu)
+    print(len(damaged), "inconsistent CPU, peak and event readings refused")
 
 
 def missing_event():
@@ -342,7 +397,7 @@ def large_spill_guards():
                 cpuQuota=400000,
                 cpuPeriod=100000,
                 affinity=4,
-                events=dict(oom=0, oom_kill=0),
+                events=dict(high=0, max=0, oom=0, oom_kill=0),
                 memory=dict(anon=80 * MIB, file=47 * MIB, file_dirty=0, file_writeback=0, kernel=MIB),
             )
     assert not spill(series)["exceeded"]
@@ -752,6 +807,7 @@ def run():
     numerical_journeys()
     cold_guards()
     charges()
+    measured_limits()
     spill_guards()
     large_spill_guards()
     missing_event()
