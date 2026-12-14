@@ -24,6 +24,35 @@ func savedSelection(schema Schema, recipe Map) *Fault {
 	return Fail("FILTER_REVIEW", "An earlier filter used a rounded threshold. Inspect the saved selection and run again with a reviewed limit before replay or export.")
 }
 
+// NumericLevels binds the equality rule for floating groups and outcomes.
+// A historical aggregate cannot establish the signs of all contributing
+// zeros. Restrict review to the roles that used printed levels.
+const NumericLevels = "equal-zero@1"
+
+func usesFloatLevels(schema Schema, recipe Map) bool {
+	group, _ := recipe["group"].(string)
+	method, _ := recipe["method"].(string)
+	name, _, _ := strings.Cut(method, "@")
+	var response string
+	switch name {
+	case "frequency", "wilson", "chi_square", "fisher":
+		response, _ = recipe["response"].(string)
+	}
+	for _, field := range schema.Columns {
+		if field.Type == "float64" && field.ID != "" && (field.ID == group || field.ID == response) {
+			return true
+		}
+	}
+	return false
+}
+
+func savedLevels(schema Schema, recipe Map, marker any) *Fault {
+	if marker == NumericLevels || !usesFloatLevels(schema, recipe) {
+		return nil
+	}
+	return Fail("LEVEL_REVIEW", "An earlier calculation could separate positive and negative numeric zero. Review the groups and outcomes and run again before replay or export.")
+}
+
 func (s *Service) run(c *call) answer {
 	var r Run
 	if !s.get(c, c.id(), "run", &r) {
@@ -34,7 +63,9 @@ func (s *Service) run(c *call) answer {
 		return problem(err)
 	}
 	hold := g.review()
-	filter := savedSelection(g[len(g)-1].Table.Schema, r.Recipe)
+	schema := g[len(g)-1].Table.Schema
+	filter := savedSelection(schema, r.Recipe)
+	levels := savedLevels(schema, r.Recipe, r.Environment["numericLevels"])
 	if !c.p.has("data:read") {
 		if f := hold.fault(); f != nil {
 			return problem(f)
@@ -42,11 +73,14 @@ func (s *Service) run(c *call) answer {
 		if filter != nil {
 			return problem(filter)
 		}
+		if levels != nil {
+			return problem(levels)
+		}
 		return ok(receipt(r))
 	}
 	sampling := reviewSampling(r)
-	if hold.fault() != nil || sampling || filter != nil {
-		return ok(heldRun{Run: r, preparationReview: hold, ReviewSampling: sampling, ReviewFilter: filter != nil})
+	if hold.fault() != nil || sampling || filter != nil || levels != nil {
+		return ok(heldRun{Run: r, preparationReview: hold, ReviewSampling: sampling, ReviewFilter: filter != nil, ReviewLevels: levels != nil})
 	}
 	return ok(r)
 }
@@ -211,6 +245,9 @@ func (s *Service) compare(c *call) answer {
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
 	if CheckThresholds(v.Table.Schema, a.Recipe) != nil || CheckThresholds(w.Table.Schema, b.Recipe) != nil {
 		response["reviewFilter"] = true
+	}
+	if savedLevels(v.Table.Schema, a.Recipe, a.Environment["numericLevels"]) != nil || savedLevels(w.Table.Schema, b.Recipe, b.Environment["numericLevels"]) != nil {
+		response["reviewLevels"] = true
 	}
 	if reviewSampling(a) || reviewSampling(b) {
 		response["reviewSampling"] = true

@@ -466,6 +466,8 @@ func (s *Service) recoverJobs() error {
 			if Get(db, j.Version, "version", &v) == nil {
 				if f := CheckThresholds(v.Table.Schema, j.Recipe); f != nil {
 					reason = f
+				} else if f := savedLevels(v.Table.Schema, j.Recipe, j.NumericLevels); f != nil {
+					reason = f
 				} else if s.queue.enqueue(j, v, Principal{Owner: true, ID: "recovery"}, true, "").status == 202 {
 					continue
 				}
@@ -519,6 +521,7 @@ func (s *Service) job(c *call) answer {
 		j.DiagnosticDraft = ""
 		j.ReferenceRun = ""
 		j.OwnerSubmitted = false
+		j.NumericLevels = ""
 		if j.Error != nil {
 			j.Error.Records = nil
 			j.Error.Column = ""
@@ -582,6 +585,9 @@ func (s *Service) analysis(c *call) answer {
 }
 func (s *Service) submit(c *call, v Version, recipe Map, ref *Reference, diagnosticDraft, referenceRun string) answer {
 	j := Job{ID: ID(), OwnerSubmitted: c.p.Owner, Dataset: v.Dataset, Version: v.ID, State: "queued", Recipe: recipe, Created: Now(), Reference: ref, DiagnosticDraft: diagnosticDraft, ReferenceRun: referenceRun}
+	if usesFloatLevels(v.Table.Schema, recipe) {
+		j.NumericLevels = NumericLevels
+	}
 	a := s.queue.enqueue(j, v, c.p, false, c.operation)
 	if a.status == 202 {
 		c.w.Header().Set("Location", "/api/v1/jobs/"+j.ID)

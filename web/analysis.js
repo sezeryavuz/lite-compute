@@ -242,6 +242,9 @@ function variableControls(ui,r,m,cols){
         if(required("contrast"))r.contrast=["",""];
       },true);
   }
+  if(column(r.group)?.type==="float64"||cat&&column(r.response)?.type==="float64"){
+    body+='<p id="numericLevels">Positive and negative numeric zero share one level, <code>0.0</code>. Use that spelling for a floating-point group or event. Import names as text to keep different spellings distinct.</p>';
+  }
   function level(id,name,c,value,update){
     const levels=c?.type==="bool"?["false","true"]:c?.levels;
     return levels?.length?ui.choose(id,name,[explicitChoice,...labelsOf(levels)],value,update):ui.input(id,name,value,update);

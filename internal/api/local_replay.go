@@ -31,6 +31,9 @@ func (s *Service) localReplay(c *call) answer {
 	if f := savedSelection(v.Table.Schema, r.Recipe); f != nil {
 		return problem(f)
 	}
+	if f := savedLevels(v.Table.Schema, r.Recipe, r.Environment["numericLevels"]); f != nil {
+		return problem(f)
+	}
 	if !s.installed(r.Recipe, v.Table.Schema.Format) {
 		return fail(422, "BLOCKED", "The original method is unavailable.")
 	}

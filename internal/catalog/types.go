@@ -82,6 +82,7 @@ func (v Version) Input() Object {
 }
 
 type Job struct {
+	NumericLevels   string     `json:"numericLevels,omitempty"`
 	ReferenceRun    string     `json:"referenceRun,omitempty"`
 	DiagnosticDraft string     `json:"diagnosticDraft,omitempty"`
 	OwnerSubmitted  bool       `json:"ownerSubmitted,omitzero"`

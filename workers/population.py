@@ -101,6 +101,16 @@ def columns(r, k, cols):
             "GROUP",
         )
         ids.append(group)
+    # Never silently transfer an explicit event or contrast from the old
+    # negative-zero subgroup to a potentially larger population.
+    for column, labels in ((group, r.get("contrast", [])), (r.get("response"), [r.get("event")])):
+        if column and cols[column]["type"] == "float64":
+            need(
+                not any(label in ("0", "-0", "+0", "-0.0", "+0.0") for label in labels),
+                "NUMERIC_LEVEL",
+                "Both signs of numeric zero use the level 0.0. Review the levels or import literal labels as text.",
+                column=column,
+            )
     if k in INFERENCE or r.get("inference"):
         need(
             key not in ids,

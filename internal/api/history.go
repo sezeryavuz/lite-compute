@@ -68,14 +68,14 @@ func (s *Service) history(c *call) answer {
 	reviews := map[string]sourceReview{}
 	var reviewErr error
 	e := s.recent(kind, q.Get("dataset"), func(id string) bool {
-		var item, recipe Map
+		var item, recipe, env Map
 		if kind == "run" {
 			var r Run
 			if !s.get(c, id, kind, &r) {
 				return true
 			}
 			item = Map{"id": id, "method": r.Recipe["method"], "created": r.Created, "counts": r.Result.Counts, "dataset": r.Dataset, "version": r.Version}
-			recipe = r.Recipe
+			recipe, env = r.Recipe, r.Environment
 			if reviewSampling(r) {
 				item["reviewSampling"] = true
 			}
@@ -115,6 +115,9 @@ func (s *Service) history(c *call) answer {
 				reviews[id] = hold
 			}
 			hold.annotate(item)
+			if savedLevels(hold.schema, recipe, env["numericLevels"]) != nil {
+				item["reviewLevels"] = true
+			}
 			if CheckThresholds(hold.schema, recipe) != nil {
 				item["reviewFilter"] = true
 			}

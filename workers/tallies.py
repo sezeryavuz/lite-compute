@@ -7,6 +7,10 @@ from common import MIB, canonical, identified_unit, need, unit
 
 
 def level_text(value):
+    # Keep typed bytes intact, but use the same equality as predicates,
+    # GROUP BY and the duplicate-visit check for binary64 strata.
+    if type(value) is float and value == 0:
+        return "0.0"
     if type(value) is bool:
         return "true" if value else "false"
     if value is None:

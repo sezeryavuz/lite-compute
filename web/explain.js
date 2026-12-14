@@ -307,7 +307,7 @@ function explainDifference(diff){
     const b=diff.schemas[1].columns.find(c=>c.id===a.id);
     return b&&a.unit!==b.unit?[[a.name,a.unit||"Not declared",b.unit||"Not declared"]]:[];
   });
-  const incompatible=diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
+  const incompatible=diff.reviewLevels||diff.reviewFilter||diff.reviewSampling||diff.reviewUnits||diff.reviewKeys||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
     (has("uncertainty")&&!intentOnly)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
   const point=["norm","dot"].includes(diff.recipes[0].method.split("@")[0])?"value":"estimate";
@@ -344,6 +344,9 @@ function explainDifference(diff){
   if(has("predicate")||has("missing")){
     evidence+=details("Selection and missing-value changes",diff.recipes.map(r=>({where:r.where||[],missing:r.missing||"stop"})));
   }
+  if(diff.reviewLevels){
+    evidence='<p class="notice" role="alert">Review numeric levels. An earlier result may have split zero by sign. Check group sizes and event counts before comparing estimates.</p>'+evidence;
+  }
   if(diff.reviewFilter){
     evidence='<p class="notice" role="alert">Review filter precision. A rounded limit could have changed which records contributed. Inspect the saved selections separately.</p>'+evidence;
   }
@@ -353,7 +356,7 @@ function explainDifference(diff){
   if(diff.reviewUnits||diff.reviewKeys){
     evidence=preparationNotice(diff)+evidence;
   }else if(incompatible){
-    if(!diff.reviewSampling&&!diff.reviewFilter)evidence+='<p class="notice">The measurement or analysis definition changed. Review the two estimates separately before comparing their magnitudes.</p>';
+    if(!diff.reviewSampling&&!diff.reviewFilter&&!diff.reviewLevels)evidence+='<p class="notice">The measurement or analysis definition changed. Review the two estimates separately before comparing their magnitudes.</p>';
   }else if(before.slope&&after.slope&&before.intercept&&after.intercept&&(has("core")||has("typed")||has("used"))){
     evidence+=lineDifference(before,after,has("used"));
     if(before.slope.value!==after.slope.value||before.intercept.value!==after.intercept.value)

@@ -10767,6 +10767,10 @@
           },
           "ownerSubmitted": {
             "type": "boolean"
+          },
+          "numericLevels": {
+            "type": "string",
+            "description": "Equality rule for numeric levels, when applicable. Omitted from restricted job status."
           }
         },
         "additionalProperties": true,
@@ -10888,6 +10892,10 @@
       "Run": {
         "type": "object",
         "properties": {
+          "reviewLevels": {
+            "type": "boolean",
+            "description": "An earlier floating-point group or outcome could separate zero by sign. Inspect and rerun before replay or export."
+          },
           "reviewFilter": {
             "type": "boolean",
             "description": "An earlier binary64 selection rounded a filter threshold. Inspect the recorded membership and run again with a reviewed limit before replay or export."
@@ -11090,6 +11098,10 @@
                 "reviewUnits": {
                   "type": "boolean",
                   "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
+                },
+                "reviewLevels": {
+                  "type": "boolean",
+                  "description": "An earlier floating-point group or outcome could separate zero by sign. Inspect and rerun before replay or export."
                 },
                 "reviewFilter": {
                   "type": "boolean",
@@ -11328,6 +11340,10 @@
           },
           "basis": {
             "type": "string"
+          },
+          "reviewLevels": {
+            "type": "boolean",
+            "description": "An earlier floating-point group or outcome could separate zero by sign. Inspect and rerun before replay or export."
           },
           "reviewFilter": {
             "type": "boolean",
@@ -13255,6 +13271,10 @@
       "ExecutionEnvironment": {
         "type": "object",
         "properties": {
+          "numericLevels": {
+            "type": "string",
+            "description": "The equal-zero@1 rule groups both signs of floating-point zero under 0.0."
+          },
           "blasTargets": {
             "$ref": "#/components/schemas/BLASTargets"
           }

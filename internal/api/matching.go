@@ -240,4 +240,5 @@ type heldRun struct {
 	preparationReview
 	ReviewSampling bool `json:"reviewSampling,omitzero"`
 	ReviewFilter   bool `json:"reviewFilter,omitzero"`
+	ReviewLevels   bool `json:"reviewLevels,omitzero"`
 }
