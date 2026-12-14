@@ -4,8 +4,12 @@
 import json
 import re
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
+from exchange_review import review
 
 
 def register(data):
@@ -133,9 +137,11 @@ def check_recovery(directory):
 
 if __name__ == "__main__":
     observed = check_recovery(Path("docs/evidence"))
+    transfers = review(Path("docs/evidence"))
     data = Path("docs/acceptance.md").read_text()
     rows = register(data)
     current = register(Path("docs/status.md").read_text())
+    assert current["Recomputation between systems"][0] in transfers
     assert current["HP6 small service"][0] in observed
     assert current["One GiB administration"][0] in check_admin(Path("docs/evidence"))
     for area in (
@@ -159,6 +165,7 @@ if __name__ == "__main__":
         raise AssertionError("Ambiguous result accepted")
     if subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"]).strip() == b"false":
         commits = subprocess.check_output(["git", "rev-list", "HEAD"]).decode().splitlines()
+        assert set(transfers.values()) <= set(commits)
         for revision in {rev for rev, _ in (*rows.values(), *current.values())}:
             assert sum(c.startswith(revision) for c in commits) == 1, revision
     print("Current checks by status", dict(Counter(status for _, status in current.values())))
