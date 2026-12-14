@@ -506,3 +506,36 @@ UID and GID 65532 under a read-only root with no network, one CPU,
 72 tasks and a 1 GiB memory limit. Docker warned that swap limits
 were unavailable. The first executable also matched all [31 fresh
 spill trials](performance.md#spill-on-a-dedicated-virtual-disk).
+
+## Interruptions before the first archive
+
+The first clean macOS build at `cc56008` stopped during TLS setup with
+curl error 35 and a receive timeout. Its download directory stayed empty.
+Two separate clean builds, including a new GitHub clone, completed with
+the locked inputs. Each produced a 57,639,092-byte archive, 175,239,487
+installed bytes, 2,162 entries and 16 recorded packages. Each checkout
+verified the other build's archive offline. Both readers rejected all
+80 altered inputs. Reading that evidence against a later, changed
+`packaging/runtime.py` also failed provenance verification as required.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Index | `8c2a373105896e8e1f09994a9393c07388489c23cde837428cf25c60da45015d` |
+| Executable | `d55e6d3d476ae3fb889f204901b4b60855c883b906f24ac0c502c98204220e61` |
+
+At `323ec9c` a new download of the pinned macOS arm64 compiler archive
+verified 68,324,942 bytes. Unpacking and checking all 15,674 files
+succeeded. A second check reused that same input offline. The online
+transfer succeeded on the first attempt. The [interruption and retry
+cases](../../tests/maintenance/transfers.py) use local doubles on
+Python 3.12 and 3.13. Run these without network access.
+
+```sh
+LC_OFFLINE=1 python3 -IB tests/maintenance/compiler.py
+LC_OFFLINE=1 python3 -IB tests/maintenance/transfers.py
+```
+
+The latter command covers 18 transfer cases and six scheme checks. It
+exercises the exact timeout, repeated interruption, changed archives,
+invalid certificates, linked destinations and a missing offline input.
+See [operator guidance](../operations/local.md#if-an-archive-download-stops).

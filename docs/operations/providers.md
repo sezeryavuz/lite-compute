@@ -217,6 +217,40 @@ so that a browser and the catalogue retain the same integer. Pacing is at
 most 86,400,000 milliseconds. A large request never raises the operator or
 provider ceiling. Invalid replacements leave all preferences intact.
 
+### A transfer interrupted at the deadline
+
+A recorded reservation can exist before a transport starts. Check the
+[deadline test](../../internal/provider/windows_test.go) offline with
+the pinned Go toolchain and a populated module cache.
+
+```sh
+GOPROXY=off go test -race -count=50 -cpu=1,3 -run '^TestPartialAndDeadline$' ./internal/provider
+```
+
+In a [PR job at cc56008](https://github.com/sezeryavuz/lite-compute/actions/runs/49275980190/job/151606168056)
+the original test expected three bytes and read a zero ledger. It set a
+100 ms deadline before storage admission. The log did not record whether
+the transport started. A local reproduction at that revision waited
+125 ms after observing a pending debit and before returning from the
+provider clock check. All three trials reached the deadline with a zero
+ledger and failed that assertion.
+
+The test at `1ee40f9` advances [Go test time](https://pkg.go.dev/testing/synctest)
+at two separate points. It still uses the real catalogue and a simulated
+transport. The deadline stays at 100 ms.
+
+| When the deadline fires | Sends | File attempts charged | Payload bytes charged |
+| --- | ---: | ---: | ---: |
+| The reservation is visible, before dispatch | 0 | 0 | 0 |
+| The response returned three bytes and the next read blocked | 1 | 1 | 3 |
+
+Neither case leaves a file, a pending debit or staged bytes. The partial
+response must close. An already cancelled follow-up cannot change usage.
+Both cases passed 100 times each on Apple silicon with the race detector.
+Four isolated test builds each failed the intended case after one change
+to dispatch, reservation release, partial byte accounting or response
+closure. The production ledger and provider limits stayed unchanged.
+
 ## Client access
 
 A recently signed-in owner can issue short-lived, explicit grants through
