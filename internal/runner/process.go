@@ -90,10 +90,12 @@ func ExactChild() int {
 	return 0
 }
 
+const maxWorkerOutput = 4 * MiB
+
 type capped struct{ bytes.Buffer }
 
 func (c *capped) Write(p []byte) (int, error) {
-	if c.Len()+len(p) > 4*MiB {
+	if c.Len()+len(p) > maxWorkerOutput {
 		return 0, errors.New("worker output too large")
 	}
 	return c.Buffer.Write(p)
@@ -191,7 +193,7 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 				return failure("WORKER_FAILED")
 			}
 			var o Output
-			if Decode(buf.Bytes(), &o) != nil || !validOutput(q, o) {
+			if !decodeWorker(q, buf.Bytes(), &o) {
 				return failure("INVALID_WORKER_RESULT")
 			}
 			if o.Error != nil {
