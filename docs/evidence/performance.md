@@ -959,3 +959,25 @@ Both obsolete methods refused replay during the update. The test explicitly
 selected new versions for Assay and Factorial and checked their results.
 After rollback the earlier service reproduced all three original studies.
 Human review and operator time remain unmeasured.
+
+## A warm-up below the pressure threshold
+
+In [the next Linux arm64 series](reclaim-linux-4a08381.jsonl) at
+`4a08381`, the first of 31 launches did not exercise the earlier reclaim
+threshold. Its child cgroup peaked at 642,613,248 bytes. The parent
+counter for `memory.high` stayed at zero. **The series failed** its
+requirement for a positive increase at each launch. All 30 timed trials
+increased that counter. It reached 16,237. The highest child charge
+across the 31 runs was 959,651,840 bytes. There were no recorded
+hard-limit or out-of-memory events. These measurements include the
+client and generator. The guest had no swap and used direct I/O for its
+dedicated 6 GiB loop volume. Other work was active on the host.
+
+All 31 studies produced the expected source and typed results, refused
+the dense fit and cleaned up. The image was
+`6056f354fb6a80d45fadf529f5d6cfab7545735e3d68a24b050f7cff94b786b4`.
+Use `python3 -B tests/performance/guards.py` to check the failed record.
+The test also inserts a second missing increase and a discontinuity
+after zero. The reporter now checks the study outputs and the complete
+counter sequence before identifying the trials without an event.
+The earlier success on `96218f9` remains a separate observation.

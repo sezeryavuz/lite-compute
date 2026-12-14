@@ -74,6 +74,33 @@ def charges():
         raise AssertionError("Invalid cgroup measurement accepted")
 
 
+def missing_event():
+    path = Path(__file__).resolve().parents[2] / "docs/evidence/reclaim-linux-4a08381.jsonl"
+    rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+    assert rows[0]["reclaimBefore"] == rows[0]["reclaimEvents"] == 0
+    assert rows[-1]["reclaimEvents"] == 16237
+    assert max(item["peak"]["cgroupPeak"] for item in rows) == 959651840
+    assert all(item["charges"]["finish"]["events"]["max"] == 0 for item in rows)
+    # Verify that we can still see the original failure. Do not drop trial 0.
+    for damaged, expected in [(rows, [0]), (deepcopy(rows), [0, 18])]:
+        if len(expected) == 2:
+            damaged[18]["reclaimEvents"] = damaged[19]["reclaimBefore"] = damaged[18]["reclaimBefore"]
+        try:
+            spill(damaged)
+        except AssertionError as exc:
+            assert exc.args == (("No new high event", expected),), exc
+        else:
+            raise AssertionError("Missing reclaim event escaped review")
+    gap = deepcopy(rows)
+    gap[1]["reclaimBefore"] = 1
+    try:
+        spill(gap)
+    except AssertionError as exc:
+        assert not exc.args
+    else:
+        raise AssertionError("Counter gap after a quiet warm-up was accepted")
+
+
 def spill_guards():
     path = Path(__file__).resolve().parents[2] / "docs/evidence/spill-linux-96218f9.jsonl"
     series = [json.loads(line) for line in path.read_bytes().splitlines()]
@@ -89,6 +116,8 @@ def spill_guards():
         ("image", "x"),
         ("instruments", "4" * 64),
         ("reclaimBefore", 1),
+        ("reclaimBefore", float(measured[7]["reclaimBefore"])),
+        ("reclaimBytes", float(896 * MIB)),
     ):
         damaged = deepcopy(measured)
         damaged[7][name] = value
@@ -308,6 +337,7 @@ def run():
     cold_guards()
     charges()
     spill_guards()
+    missing_event()
     records = fixture()
     baseline = summarize("B", records)
     assert baseline["exceeded"] == []

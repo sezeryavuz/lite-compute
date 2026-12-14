@@ -189,22 +189,33 @@ def check_charge(row):
 
 def pressure(records):
     # The parent lasts across all trials. The container cgroup is new each time.
-    reclaim = any("reclaimBytes" in r or "reclaimEvents" in r for r in records)
+    keys = {"reclaimBytes", "reclaimEvents", "reclaimBefore"}
+    reclaim = any(keys.intersection(r) for r in records)
+    paired = any("reclaimBefore" in r for r in records)
+    idle = []
     charged = reclaim or any("charges" in r or "cgroupPeak" in r["peak"] for r in records)
-    previous = 0
+    previous = None
     for row in records:
         if charged:
             check_charge(row)
         if reclaim:
-            assert row["reclaimBytes"] == 896 * MIB
-            count = row["reclaimEvents"]
-            assert type(count) is int and count >= previous
-            if "reclaimBefore" in row:
-                assert 0 <= row["reclaimBefore"] < count
-                if previous:
-                    assert row["reclaimBefore"] == previous
+            assert size(row["reclaimBytes"]) == 896 * MIB
+            count = size(row["reclaimEvents"], 0)
+            if previous is not None:
+                assert count >= previous
+            if paired:
+                assert "reclaimBefore" in row
+                before = size(row["reclaimBefore"], 0)
+                assert before <= count
+                if previous is not None:
+                    assert before == previous
+                if count == before:
+                    idle.append(row["trial"])
             previous = count
     if reclaim:
+        # Report each missing increase, including a warm-up. Without an
+        # increase we cannot claim to have exercised the parent pressure limit.
+        assert not idle, ("No new high event", idle)
         return dict(highBytes=896 * MIB, finalHighEvents=previous)
     return None
 
@@ -220,7 +231,6 @@ def spill(records):
             assert len({r[name] for r in records}) == 1
         if any("reclaimBytes" in r for r in records):
             assert all("reclaimBefore" in r for r in records)
-    policy = pressure(records)
     combined = []
     names = ["upload", "validate", "designLimit", "filter", "group", "sort"]
     for row in records:
@@ -249,6 +259,7 @@ def spill(records):
         assert row["clean"] and row["peak"]["spill"] > 0
         combined.append(dict(row, core=stages["sort"]["typed"], source=row["raw"]))
     result = summarize("D", combined)
+    policy = pressure(records)
     if policy:
         result["reclaim"] = policy
     return result
