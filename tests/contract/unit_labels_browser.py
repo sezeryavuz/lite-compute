@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 from unit_labels import check, keep, source
 
 
-def open_page(browser, host, code, width):
+def open_page(browser, host, code, width, title="Paired lengths"):
     page = browser.new_page(
         viewport={"width": width, "height": 740}, color_scheme="dark" if width == 320 else "light"
     )
@@ -27,7 +27,7 @@ def open_page(browser, host, code, width):
     page.goto("http://" + host + "/")
     page.get_by_label("Owner code").fill(code)
     page.keyboard.press("Enter")
-    page.get_by_role("button", name="Paired lengths", exact=True).press("Enter")
+    page.get_by_role("button", name=title, exact=True).press("Enter")
     expect(page.locator("#v0")).to_be_visible()
     return page, errors
 

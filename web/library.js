@@ -126,12 +126,18 @@ async function draftPage(d,offset=0){
   rows.forEach((u,i)=>bind("#draft"+i,()=>resumeDraft(d,u.id)));
   turnPage("drafts",offset,3,n=>draftPage(d,n));
 }
+function reviewBadge(item){
+  const labels=[];
+  if(item.reviewUnits)labels.push("review shared unit labels");
+  if(item.reviewKeys)labels.push("review matching keys");
+  return labels.length?'<p class="notice">Inspect only · '+labels.join(" · ")+'</p>':"";
+}
 async function versionPage(d,offset=0){
   const box=$("#versions");
   const {items:rows,nextOffset}=await get("/datasets/"+d.id+"/versions?view=summary&limit=4&offset="+offset);
   if(!box.isConnected)return;
   box.innerHTML=(rows.length?rows.map((v,i)=>'<article>'+
-    (v.reviewUnits?'<p class="notice">Inspect only · review shared unit labels</p>':"")+
+    reviewBadge(v)+
     '<span class="tag">'+esc(v.format)+'</span><h3>'+esc(v.note||"Untitled version")+'</h3>'+
     '<p>'+v.rows.toLocaleString("en")+' rows · '+v.columns+' columns · '+dayStamp(v.created)+'</p>'+
     '<p>'+v.fields.map(c=>esc(c.name)+(c.unit?' ('+esc(c.unit)+')':"")).join(" · ")+(v.columns>5?" …":"")+'</p>'+
@@ -171,7 +177,7 @@ async function runPage(d,offset=0,version=""){
   box.innerHTML=(version?'<p>Version '+esc(smallID(version))+'</p>'+button("allRuns","Show all runs"):"")+
     (rows.length?rows.map((r,i)=>'<article><h3>'+esc(r.method)+'</h3><p>Version '+esc(smallID(r.version))+' · '+
     r.counts.used.toLocaleString("en")+' used · '+dayStamp(r.created)+'</p>'+
-    (r.reviewUnits?'<p class="notice">Inspect only · review shared unit labels</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
+    (r.reviewUnits||r.reviewKeys?reviewBadge(r):r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
       r.verification?'<p>Recorded replay · '+esc(r.verification)+'</p>':"")+
     button("run"+i,"Inspect "+smallID(r.id))+'</article>').join(""):"<p>No saved runs here yet. Select a version to begin.</p>")+
     pager("runs",offset,items.length>6);

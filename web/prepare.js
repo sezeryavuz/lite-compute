@@ -164,7 +164,7 @@ function operationControls(ui,s,cols,right){
     case "derive":
     case "filter":return (s.op==="derive"?flow(target("id","New stable ID")+target("name","Column title"))+scale():"<p>Keep only rows where the expression is true. False and missing results are excluded from this version.</p>")+
       treeEditor(ui,cols,s.expr)+hasFloat(ui,s);
-    case "join":return "<p>Every right key must be unique. Missing keys never match. Both versions and their permissions remain linked.</p>"+
+    case "join":return "<p>Match on exact keys, such as an identifier or a scaled decimal. Every right key must be unique. Missing keys never match. Both versions and their permissions remain linked.</p>"+
       ui.choose("joinHow","Join", [["left","Keep all left rows"],["inner","Keep matched rows"]],s.how,v=>{s.how=v})+
       ui.choose("joinSize","Expected cardinality",[["1:1","One to one"],["m:1","Many to one"]],s.cardinality,v=>{s.cardinality=v})+
       target("prefix","Prefix for right columns")+(right?pairedFields(ui,s,cols,right):"<p>Load a right version below to choose the join keys.</p>");
@@ -173,7 +173,7 @@ function operationControls(ui,s,cols,right){
       "<p>Each selected column creates a row per source observation, in the chosen order.</p>";
     case "wide":return set("keys","One output row per key")+choose("variable","Column with new names")+choose("value","Measurement")+
       ui.lines("stepLevels","All level IDs in order, one per line",s.levels.join("\n"),v=>{s.levels=splitLines(v)})+
-      "<p>Duplicate combinations stop the pivot. New names must be valid stable IDs.</p>";
+      "<p>Choose complete, exact keys in one unit. Missing keys and duplicate combinations stop the pivot. Missing measurements stay missing. New names must be valid stable IDs.</p>";
     case "group":return set("keys","Group by up to four keys")+
       s.aggregates.map((a,i)=>{
         const id="summary"+i;
@@ -217,6 +217,11 @@ function stepReview(data){
     audit.filter(h=>h.op==="filter").map(h=>'<p>'+h.excludedCount+' records excluded at step '+h.step+'.</p>').join("")+
     audit.filter(h=>h.op==="join").map(h=>'<p>Unmatched left rows · '+h.unmatched+
       ' · Unmatched lookup rows · '+h.rightUnmatched+' · Null keys on left · '+h.leftNullKeys+' · Null keys on right · '+h.rightNullKeys+'</p>').join("")+
+    audit.filter(h=>h.op==="wide").map(h=>{
+      const step=data.recipe.steps[h.step-1];
+      return '<p>Step '+h.step+' · Matching keys verified · '+esc(step.keys.join(", "))+
+        '. Each key is complete. A missing measurement cannot create a new match.</p>';
+    }).join("")+
     audit.filter(h=>h.op==="group"&&h.missingByMeasure).map(h=>'<h3>Review the grouped measures</h3>'+
       '<p>'+esc(h.convention)+' '+esc(h.order)+'</p>'+
       table(["Source","Missing readings"],Object.entries(h.missingByMeasure))+
@@ -308,7 +313,7 @@ function transformView(d,v,initial=[],after=null){
         const target=$("#rightVersions");
         const {items:rows,nextOffset}=await get("/datasets/"+study+"/versions?view=summary&limit=20&offset="+start);
         if(!target.isConnected||current.value!==study)return;
-        const options=rows.filter(w=>w.id!==v.id&&w.prepared);
+        const options=rows.filter(w=>w.id!==v.id&&w.prepared&&!w.reviewUnits&&!w.reviewKeys);
         target.innerHTML=(options.length?select("right","Right version",options.map(w=>[
           w.id,[w.note,dayStamp(w.created),smallID(w.id),w.rows+" rows"].filter(Boolean).join(" · ")]))+
           button("useRight","Use right version"):"<p>No other typed version is available on this page.</p>")+

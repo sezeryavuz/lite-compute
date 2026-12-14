@@ -19,15 +19,15 @@ func (s *Service) run(c *call) answer {
 	if !s.get(c, c.id(), "run", &r) {
 		return hidden()
 	}
-	hold, err := s.reviewUnits(c.p, r.Version)
+	hold, err := s.reviewPreparation(c.p, r.Version)
 	if err != nil {
 		return problem(err)
 	}
-	if hold {
+	if f := hold.fault(); f != nil {
 		if !c.p.has("data:read") {
-			return problem(unitReview())
+			return problem(f)
 		}
-		return ok(heldRun{r, true})
+		return ok(heldRun{r, hold})
 	}
 	if !c.p.has("data:read") {
 		return ok(receipt(r))
@@ -196,8 +196,10 @@ func (s *Service) compare(c *call) answer {
 	if a.Environment["blasTargets"] != nil || b.Environment["blasTargets"] != nil {
 		response["blasTargets"] = []any{a.Environment["blasTargets"], b.Environment["blasTargets"]}
 	}
-	if g[len(g)-1]["reviewUnits"] == true || h[len(h)-1]["reviewUnits"] == true {
-		response["reviewUnits"] = true
+	for _, flag := range []string{"reviewUnits", "reviewKeys"} {
+		if g[len(g)-1][flag] == true || h[len(h)-1][flag] == true {
+			response[flag] = true
+		}
 	}
 	sameExact := v.Table.Schema.Format == "csv@1.0.0" && w.Table.Schema.Format == "csv@1.0.0"
 	comparable := sameExact || v.Material.ID != "" && w.Material.ID != ""

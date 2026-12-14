@@ -71,12 +71,27 @@ func (s *Service) transform(c *call) answer {
 		return problem(f)
 	}
 	var labels [2]labelState
+	var rounded [2]roundedFields
 	for i, g := range branches {
 		state, safe := g.labelState()
 		if !safe {
 			return problem(unitReview())
 		}
 		labels[i] = state
+		if rounded[i], safe = g.keyState(); !safe {
+			return problem(keyReview())
+		}
+	}
+	for _, step := range x.Steps {
+		if step["op"] == "wide" {
+			if rule, present := step["keyRule"]; present && rule != pivotRule {
+				return fail(422, "PIVOT_KEY", "A pivot requires complete, exact keys.")
+			}
+			step["keyRule"] = pivotRule
+		}
+		if !rounded[0].apply(step, rounded[1]) {
+			return fail(422, "MATCH_PRECISION", "Use an exact matching field from the original data. Casting a binary64 field cannot recover lost digits.")
+		}
 	}
 	if !s.queue.acquire("parquet", v.Dataset) {
 		return busy()

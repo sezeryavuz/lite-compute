@@ -57,9 +57,7 @@ func (s *Service) compareGraph(p Principal, r Run, checked map[string]Object) ([
 	if !g.validRun(r) {
 		return nil, "", Fail("CORRUPT", "Stored comparison evidence differs. Inspect a trusted copy.")
 	}
-	if g.checkLabels() != nil {
-		ancestry[len(ancestry)-1]["reviewUnits"] = true
-	}
+	g.review().annotate(ancestry[len(ancestry)-1])
 	return ancestry, Digest(identities), nil
 }
 func (g graph) validRun(r Run) bool {

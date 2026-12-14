@@ -291,7 +291,7 @@ func (q *queue) execute(t *task) {
 	if e != nil {
 		return
 	}
-	if fault := g.checkLabels(); fault != nil {
+	if fault := g.review().fault(); fault != nil {
 		failure = fault
 		return
 	}
@@ -543,10 +543,10 @@ func (s *Service) analysis(c *call) answer {
 		return problem(fault)
 	}
 	if len(v.Inputs) > 0 {
-		if hold, err := s.reviewUnits(c.p, v.ID); err != nil {
+		if hold, err := s.reviewPreparation(c.p, v.ID); err != nil {
 			return problem(err)
-		} else if hold {
-			return problem(unitReview())
+		} else if f := hold.fault(); f != nil {
+			return problem(f)
 		}
 	}
 	tag := s.ticket(c, []any{v, recipe, s.env})

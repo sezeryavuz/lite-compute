@@ -71,6 +71,12 @@ func verifyChanges(dir string, audit []any, steps []Map, lookup, limit int, maxB
 		expected := changesFor(step["op"])
 		sets, found := entry["maps"].(Map)
 		version := "1.2.0"
+		if step["op"] == "wide" {
+			version = "1.4.0"
+			if entry["keyRule"] != pivotRule || step["keyRule"] != pivotRule {
+				return 0, ErrStorage
+			}
+		}
 		if step["op"] == "convert" {
 			version = "1.3.0"
 			column, _ := step["unitColumn"].(string)

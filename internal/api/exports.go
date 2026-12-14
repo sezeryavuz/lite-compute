@@ -54,7 +54,7 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 	if e != nil {
 		return m, nil, e
 	}
-	if fault := g.checkLabels(); fault != nil {
+	if fault := g.review().fault(); fault != nil {
 		return m, nil, fault
 	}
 	if !validTargets(r.Environment, g[len(g)-1].Table.Schema.Format) {
@@ -106,7 +106,7 @@ func (s *Service) export(c *call) answer {
 		return invalid()
 	}
 	m, _, e := s.packageRun(c, r, x.Mode, x.Audience)
-	if f, ok := e.(*Fault); ok && f.Code == "UNIT_REVIEW" {
+	if f, ok := e.(*Fault); ok && (f.Code == "UNIT_REVIEW" || f.Code == "KEY_REVIEW") {
 		return problem(f)
 	}
 	if e != nil {
@@ -359,7 +359,7 @@ func (s *Service) inspect(x Replay) answer {
 	if size > s.store.Limits.Saved {
 		return fail(422, "BLOCKED", "Originals exceed this library's total capacity.")
 	}
-	if f := g.checkLabels(); f != nil {
+	if f := g.review().fault(); f != nil {
 		return problem(f)
 	}
 	if !s.installed(x.Plan.Recipe, g[len(g)-1].Table.Schema.Format) {

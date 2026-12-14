@@ -6379,6 +6379,10 @@
       "Version": {
         "type": "object",
         "properties": {
+          "reviewKeys": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
+          },
           "reviewUnits": {
             "type": "boolean",
             "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
@@ -6440,6 +6444,10 @@
       "VersionSummary": {
         "type": "object",
         "properties": {
+          "reviewKeys": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
+          },
           "reviewUnits": {
             "type": "boolean",
             "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
@@ -7329,6 +7337,10 @@
             "properties": {
               "op": {
                 "const": "wide"
+              },
+              "keyRule": {
+                "const": "complete-exact@1",
+                "description": "Always applied at preview and freeze. Each key component must be present, exact, uncensored and expressed in a single declared unit."
               },
               "keys": {
                 "type": "array",
@@ -10808,6 +10820,10 @@
       "Run": {
         "type": "object",
         "properties": {
+          "reviewKeys": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
+          },
           "reviewUnits": {
             "type": "boolean",
             "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
@@ -10990,6 +11006,10 @@
                 "verification": {
                   "type": "string",
                   "description": "Recorded outcome under the rules at the time of the run."
+                },
+                "reviewKeys": {
+                  "type": "boolean",
+                  "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
                 },
                 "reviewUnits": {
                   "type": "boolean",
@@ -11223,6 +11243,10 @@
           },
           "basis": {
             "type": "string"
+          },
+          "reviewKeys": {
+            "type": "boolean",
+            "description": "When true, inspect only. Rebuild earlier matches using complete, exact keys from the original records."
           },
           "reviewUnits": {
             "type": "boolean",

@@ -26,7 +26,8 @@ def checksum(value):
 
 
 old_preparation = "94b03758b79e104e498f88953b6862a96a5cc143fad86f482d94729915702172"
-new_preparation = "1cc34b5f6268cdfc8176a6cc21c8de1585aa1d557731ad98e05bfedb4feb49a2"
+shared_labels = "1cc34b5f6268cdfc8176a6cc21c8de1585aa1d557731ad98e05bfedb4feb49a2"
+new_preparation = "01d9bb0c9c863c4f8fd0493a5d50ada976e70c963ea89092cefcb65c3e0567ca"
 preparation_sources = """
 common main parquet_guard precision readers units data_worker expressions
 grouping provenance reductions transforms
@@ -138,13 +139,15 @@ def study_recipes():
     )
 
 
-def mac_layers(name):
+def mac_layers(name, *, prior_keys=False):
     """Preserve the archived Apple silicon values and derive the changed bindings."""
     root = source_files()
     recipe = study_recipes()[name]
     old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
     expected = {**old, **binding(name, recipe)}
     transition(name, old, expected, recipe, current, new_preparation)
+    if prior_keys:
+        expected["transform"] = preparation_binding(name, shared_labels)
     assert len(old) == len(expected) == 27
     return expected
 
@@ -162,8 +165,15 @@ def check():
             (old, dict(expected, transform="1" * 64), new_preparation),
         ]
         if name == "B":
+            earlier = mac_layers(name, prior_keys=True)
+            assert (
+                earlier["transform"] == "ab9f9ab2b9933923c000761b7b447b0e0a73f4c9b6b5c7e8d883a6047d6d201e"
+            )
+            assert {k for k, v in expected.items() if earlier[k] != v} == {"transform"}
             flawed.extend(
                 [
+                    (old, earlier, new_preparation),
+                    (old, expected, shared_labels),
                     (dict(old, typed="a" * 64), expected, new_preparation),
                     (old, dict(expected, typed="b" * 64), new_preparation),
                 ]
@@ -191,8 +201,8 @@ def check():
                 rejected += 1
             else:
                 raise AssertionError("Unexpected study method or recipe accepted")
-    assert rejected == 32
-    print("Analysis and preparation source sets, three study transitions and 32 counterexamples checked")
+    assert rejected == 34
+    print("Analysis and preparation source sets, three study transitions and 34 counterexamples checked")
 
 
 if __name__ == "__main__":

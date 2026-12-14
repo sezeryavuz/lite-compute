@@ -268,7 +268,7 @@ def continuity(record):
                 stored = Path("testdata/replay-8463f08") / (name + ".json")
                 h = json.loads(stored.read_bytes())["hashes"]
             else:
-                h = mac_layers(name)
+                h = mac_layers(name, prior_keys=True)
                 source, target = r["environments"]
                 for digest in (source, target):
                     assert re.fullmatch("[0-9a-f]{64}", digest)

@@ -4,7 +4,6 @@ package api
 import (
 	"maps"
 
-	. "github.com/sezeryavuz/lite-compute/internal/catalog"
 	. "github.com/sezeryavuz/lite-compute/internal/model"
 )
 
@@ -168,23 +167,4 @@ func (g graph) checkLabels() *Fault {
 		return unitReview()
 	}
 	return nil
-}
-
-func (s *Service) reviewUnits(p Principal, version string) (bool, error) {
-	g, e := s.lineage(p, version)
-	if e != nil {
-		return false, e
-	}
-	return g.checkLabels() != nil, nil
-}
-
-// Attach an advisory only to the response. Stored versions, ETags for
-// unaffected versions and the evidence inside historical runs stay intact.
-type heldVersion struct {
-	Version
-	ReviewUnits bool `json:"reviewUnits"`
-}
-type heldRun struct {
-	Run
-	ReviewUnits bool `json:"reviewUnits"`
 }

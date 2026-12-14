@@ -307,7 +307,7 @@ function explainDifference(diff){
     const b=diff.schemas[1].columns.find(c=>c.id===a.id);
     return b&&a.unit!==b.unit?[[a.name,a.unit||"Not declared",b.unit||"Not declared"]]:[];
   });
-  const incompatible=diff.reviewUnits||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
+  const incompatible=diff.reviewUnits||diff.reviewKeys||unitChanges.length>0||["sourceIdentity","schema","units","categories","mapping","design","contrast","formula","method"].some(has)||
     (has("uncertainty")&&!intentOnly)||
     before.unit!==after.unit || before.slope?.unit!==after.slope?.unit||before.intercept?.unit!==after.intercept?.unit;
   const bytesOnly=has("raw")&&!has("sourceValues")&&!has("typed");
@@ -341,8 +341,8 @@ function explainDifference(diff){
   if(has("predicate")||has("missing")){
     evidence+=details("Selection and missing-value changes",diff.recipes.map(r=>({where:r.where||[],missing:r.missing||"stop"})));
   }
-  if(diff.reviewUnits){
-    evidence=sharedUnitNotice()+evidence;
+  if(diff.reviewUnits||diff.reviewKeys){
+    evidence=preparationNotice(diff)+evidence;
   }else if(incompatible){
     evidence+='<p class="notice">The measurement or analysis definition changed. Review the two estimates separately before comparing their magnitudes.</p>';
   }else if(before.slope&&after.slope&&before.intercept&&after.intercept&&(has("core")||has("typed")||has("used"))){

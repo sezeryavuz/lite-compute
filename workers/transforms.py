@@ -11,7 +11,7 @@ from expressions import compile_tree, tree
 from grouping import aggregate
 from precision import operands, projected
 from provenance import RecordSet, ancestor, annotations, combine, links
-from readers import NUMBERS, schema_check
+from readers import NUMBERS, censored, schema_check
 from units import convert_unit
 
 
@@ -236,7 +236,7 @@ def operation(db, source, right, q, step, cols, names, audit):
         need(len(left) > 0 and len(set(rhs)) == len(left))
         for k, v in keys.items():
             need(
-                cols[k]["type"] == other[v]["type"]
+                cols[k]["type"] == other[v]["type"] != "float64"
                 and unit(cols[k]) == unit(other[v]) != "mixed"
                 and cols[k].get("scale", 0) == other[v].get("scale", 0)
                 and cols[k].get("levels") == other[v].get("levels")
@@ -365,8 +365,22 @@ def operation(db, source, right, q, step, cols, names, audit):
 
         return unpivot(), list(new.values()), len(stack)
     elif op == "wide":
-        fields(step, ["op", "keys", "variable", "value", "levels"])
+        fields(step, ["op", "keys", "variable", "value", "levels", "keyRule"])
         keys = ids(step["keys"])
+        need(step["keyRule"] == "complete-exact@1", "PIVOT_KEY")
+        for key in step["keys"]:
+            c = cols[key]
+            need(
+                unit(c) != "mixed" and not censored(c) and c["type"] != "float64",
+                "PIVOT_KEY",
+                "Choose an exact key in one unit without censoring. Convert mixed readings first.",
+                column=key,
+            )
+        audit.update(
+            version="1.4.0",
+            keyRule=step["keyRule"],
+            unitRule="Complete exact keys with one declared unit per field",
+        )
         var = names[step["variable"]]
         val = names[step["value"]]
         levels = step["levels"]
@@ -402,13 +416,29 @@ def operation(db, source, right, q, step, cols, names, audit):
             seen = set()
             for _, group in groupby(read(cur), key=lambda r: r[0]):
                 cells = {}
+                positions = {}
                 trace = {}
                 origin = {}
                 weight = 0
                 for r in group:
                     ordinal, lineage, label, value = r[-4:]
                     need(label in transfers, "PIVOT_LEVELS")
-                    need(label not in cells, "DUPLICATE_PIVOT")
+                    for field, component in zip(step["keys"], r[1:-4], strict=True):
+                        need(
+                            component is not None,
+                            "PIVOT_KEY",
+                            "A missing key cannot identify a record. Correct it or explicitly filter this row before spreading.",
+                            column=field,
+                            records=[ordinal],
+                        )
+                    if label in cells:
+                        raise Reject(
+                            "DUPLICATE_PIVOT",
+                            "Two rows have the same key and output label.",
+                            step["variable"],
+                            [positions[label], ordinal],
+                        )
+                    positions[label] = ordinal
                     if isinstance(value, str):
                         weight += len(value.encode("utf-8"))
                         need(weight <= 8 * MIB, "RECORD_SIZE")

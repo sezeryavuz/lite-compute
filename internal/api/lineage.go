@@ -22,7 +22,7 @@ type node struct {
 type graph []node
 
 func (g graph) checkLimits(l Limits) *Fault {
-	if f := g.checkLabels(); f != nil {
+	if f := g.review().fault(); f != nil {
 		return f
 	}
 	for _, n := range g {

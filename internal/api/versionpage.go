@@ -55,21 +55,19 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 			return true
 		}
 		var payload any = v
-		hold := false
+		var hold preparationReview
 		if len(v.Inputs) > 0 {
-			hold, reviewErr = s.reviewUnits(c.p, v.ID)
+			hold, reviewErr = s.reviewPreparation(c.p, v.ID)
 			if reviewErr != nil {
 				return false
 			}
 		}
 		if summary {
 			item := versionSummary(v)
-			if hold {
-				item["reviewUnits"] = true
-			}
+			hold.annotate(item)
 			payload = item
-		} else if hold {
-			payload = heldVersion{v, true}
+		} else if hold.fault() != nil {
+			payload = heldVersion{v, hold}
 		}
 		b := Canon(payload)
 		if len(items) > 0 && len(b) > available {

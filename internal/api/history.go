@@ -61,7 +61,7 @@ func (s *Service) history(c *call) answer {
 	}
 	q := c.r.URL.Query()
 	items := []Map{}
-	reviews := map[string]bool{}
+	reviews := map[string]preparationReview{}
 	var reviewErr error
 	e := s.recent(kind, q.Get("dataset"), func(id string) bool {
 		var item Map
@@ -98,15 +98,13 @@ func (s *Service) history(c *call) answer {
 			id := item["version"].(string)
 			hold, known := reviews[id]
 			if !known {
-				hold, reviewErr = s.reviewUnits(c.p, id)
+				hold, reviewErr = s.reviewPreparation(c.p, id)
 				if reviewErr != nil {
 					return false
 				}
 				reviews[id] = hold
 			}
-			if hold {
-				item["reviewUnits"] = true
-			}
+			hold.annotate(item)
 		}
 		items = append(items, item)
 		return len(items) < n

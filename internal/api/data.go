@@ -389,10 +389,10 @@ func (s *Service) version(c *call) answer {
 func (s *Service) versionResponse(c *call, v Version, status int) answer {
 	var body any = v
 	if len(v.Inputs) > 0 {
-		if hold, err := s.reviewUnits(c.p, v.ID); err != nil {
+		if hold, err := s.reviewPreparation(c.p, v.ID); err != nil {
 			return problem(err)
-		} else if hold {
-			body = heldVersion{v, true}
+		} else if hold.fault() != nil {
+			body = heldVersion{v, hold}
 		}
 	}
 	c.tag(Digest(body))
