@@ -165,17 +165,48 @@ function membershipControl(r,v){
     '<div id="memberRows"></div></details>';
 }
 
+// A preparation step and an analysis can both refer to a frozen
+// version. Their record numbers can describe different populations.
+function ordinalPageMatches(page,expected,offset,n){
+  const {version,kind,total,count,step,sample,excluded}=expected;
+  if(!studyID(version)||!studyNumber(total)||!studyNumber(count)||count>total||offset>count||
+     page?.version!==version||page.kind!==kind||page.total!==total||page.count!==count||
+     page.step!==step||page.offset!==offset||!Array.isArray(page.items)||
+     page.items.length!==Math.min(n,count-offset))return false;
+  const end=offset+page.items.length;
+  if(page.nextOffset!==(end<count?end:undefined))return false;
+  return page.items.every((ordinal,i,rows)=>studyNumber(ordinal)&&ordinal>(rows[i-1]||0)&&
+    ordinal>=offset+i+1&&ordinal<=total-count+offset+i+1&&
+    (!sample||offset+i>=sample.length||ordinal===sample[offset+i])&&!excluded?.has(ordinal));
+}
+
+function decisionList(run,version,kind){
+  const {selected,total,used}=run.result.counts;
+  const outside=run.result.exclusions?.outside||[],missing=run.result.exclusions?.missing||[];
+  const count={selected,used,outside:total-selected,missing:selected-used}[kind];
+  const examples=kind==="missing"?missing:kind==="outside"?outside:null;
+  // Incomplete pairs may be reported in pair order and truncated before
+  // sorting. Compare the whole set only when all examples are present.
+  const sample=examples?.length===count?examples.slice().sort((a,b)=>a-b):null;
+  const excluded=new Set(kind==="outside"?missing:outside);
+  if(kind==="used")for(const ordinal of missing)excluded.add(ordinal);
+  if(total!==version.table.rows||run.version!==version.id)return {};
+  return {version:version.id,total,count,kind,sample,excluded};
+}
+
 // Inspect a single ordered list without returning row values on every page.
-function ordinalList(box,route,version,name,go){
+function ordinalList(box,route,describe,name,go){
   let serial=0;
   const n=20;
   const display=async(offset=0,focus=false)=>{
     const marker=++serial;
     box.innerHTML='<p role="status">Loading records…</p>';
     try{
+      const expected=describe();
       const page=await get(route()+"&offset="+offset+"&limit="+n);
       if(marker!==serial||!box.isConnected)return;
-      if(page.version!==version||page.offset!==offset)throw new Error("Reopen this saved version.");
+      if(!ordinalPageMatches(page,expected,offset,n))
+        throw new Error("This list does not match the saved decision. Reopen the version and replay the analysis.");
       const rows=page.items;
       box.innerHTML='<h4 tabindex="-1" id="'+name+'Page">'+
         (rows.length?(offset+1)+"–"+(offset+rows.length)+" of "+page.count+" matching records":"No matching records")+'</h4>'+
@@ -195,7 +226,8 @@ function ordinalList(box,route,version,name,go){
 
 function attachMembership(run,version,go){
   const toggle=$("#membership"),kind=$("#membershipKind"),box=$("#memberRows");
-  const list=ordinalList(box,()=>"/runs/"+run.id+"/membership?kind="+encodeURIComponent(kind.value),version.id,"member",go);
+  const list=ordinalList(box,()=>"/runs/"+run.id+"/membership?kind="+encodeURIComponent(kind.value),
+    ()=>decisionList(run,version,kind.value),"member",go);
   toggle.ontoggle=()=>toggle.open?list.display():list.clear();
   kind.onchange=()=>list.display();
 }
@@ -221,7 +253,12 @@ function attachChanges(v,go){
       "Record numbers in the intermediate table just before step "+step+
       ". Rebuild steps 1 through "+(Number(step)-1)+" to inspect those values.";
     const url="/versions/"+v.id+"/changes?step="+step+"&kind="+encodeURIComponent(kind);
-    active=ordinalList($("#stepRows"),()=>url,v.id,"stepSet",origin?n=>go(origin,n):null);
+    const describe=()=>{
+      const h=v.table.quality.history.find(s=>s.step===Number(step));
+      const entry=h.maps[kind];
+      return {version:v.id,kind,step:h.step,total:entry.rows,count:entry.count,sample:h[kind+"Sample"]};
+    };
+    active=ordinalList($("#stepRows"),()=>url,describe,"stepSet",origin?n=>go(origin,n):null);
     active.display();
   };
   toggle.ontoggle=()=>{
