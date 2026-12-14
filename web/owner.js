@@ -138,7 +138,7 @@ async function showClients(offset=0){
   const {items}=await get("/clients?limit=11&offset="+offset);
   if(!target.isConnected)return;
   target.innerHTML='<div class="split"><div>'+panel('<h2>Temporary access</h2><p>Issue a bearer token to an approved client. It expires at the stated time or on service restart. Creation requires owner sign-in within the last five minutes.</p>'+
-    '<p>Read access includes method descriptions and run summaries with their permitted receipts. Original rows, provider settings and credentials are out of scope.</p>'+
+    '<p>Start with results only. Each grant expires on restart. Revoke it here before issuing a replacement. Provider access stays separate.</p>'+
     '<form id="grantSearch" class="actions"><label>Find a dataset<input type="search" name="query"></label><button>Find</button></form>'+
     '<div id="grantMatches"></div><div id="grantReview"></div>')+'</div>'+
     panel('<h2>Active grants</h2>'+(items.length?items.slice(0,10).map((item,i)=>
@@ -170,22 +170,50 @@ async function showClients(offset=0){
 
 function reviewGrant(d){
   const node=$("#grantReview");
-  const grants=["methods:read","run:read","export:result"];
+  const profiles=[["results","Results only"]];
+  if(d.rights.rows){
+    profiles.push(["compute","Read rows and compute"],["import","Also import and prepare versions"]);
+  }
   const eligible=d.rights.results && d.rights.metadata && d.rights.audience!=="owner";
   node.innerHTML='<h3>'+esc(d.title)+'</h3>'+details("Rights and citation",d.rights)+
     (eligible?'<p>Only share with an authorized recipient within the permitted audience.</p>'+
-      details("Grants",grants)+select("minutes","Minutes until expiry",[[5,5],[10,10],[30,30]])+
-      check("approveGrant","I authorize this client to read results for this dataset.")+
+      select("grantMode","Access",profiles)+
+      '<div id="grantScope" aria-live="polite"></div>'+
+      '<div id="repeatOption" hidden>'+check("repeatGrant","Authorize recurring use for up to 5 job attempts, including replays.")+'</div>'+
+      select("minutes","Minutes until expiry",[[5,5],[10,10],[30,30]])+
+      check("approveGrant","I authorize these actions on this dataset within the limits shown.")+
       button("issueGrant","Issue token",true):'<p class="notice">Sharing metadata or results is restricted.</p>');
   if(!eligible)return;
   const approve=$("#approveGrant"),minutes=$("#minutes");
+  const mode=$("#grantMode"),repeat=$("#repeatGrant");
   let revision=0;
+  function terms(){
+    const grants=["methods:read","run:read","export:result"];
+    const work=mode.value!=="results",write=mode.value==="import";
+    if(work)grants.push("catalog:read","data:read","run:create","run:cancel");
+    if(write)grants.push("data:write");
+    const recurring=work&&repeat.checked;
+    const budget={requests:200,jobs:work?(recurring?5:1):0,uploadBytes:write?65536:0,recurring};
+    return {grants,budget};
+  }
+  function describe(){
+    revision++;approve.checked=false;
+    $("#repeatOption").hidden=mode.value==="results";
+    const {grants,budget}=terms();
+    let scope="Read summaries, inspect methods and create receipts for the authorized audience.";
+    if(budget.jobs)scope+=" Read all rows and diagnostics. Submit, replay or cancel jobs, including other jobs in this dataset.";
+    if(budget.uploadBytes)scope+=" Save original bytes, replace draft reviews and create permanent versions.";
+    $("#grantScope").innerHTML='<p>'+esc(scope)+'</p><p>200 requests · '+budget.jobs+' job attempts · '+budget.uploadBytes+' upload bytes · $0 provider spend</p>'+details("Grants",grants);
+  }
+  mode.onchange=()=>{repeat.checked=false;describe()};
+  repeat.onchange=describe;
+  describe();
   approve.onchange=()=>revision++;
   minutes.onchange=()=>{revision++;approve.checked=false};
   bind("#issueGrant",async()=>{
-    if(!approve.checked)throw new Error("Confirm that this client may read these results.");
+    if(!approve.checked)throw new Error("Confirm the permitted actions and limits.");
     const review=revision,expires=Math.floor(Date.now()/1000)+Number(minutes.value)*60;
-    const {data:issued}=await api("/clients","POST",{grants,datasets:[d.id],expires},null,{settle:true});
+    const {data:issued}=await api("/clients","POST",{...terms(),datasets:[d.id],expires},null,{settle:true});
     if(!approve.isConnected||!approve.checked||review!==revision){
       issued.token="";
       approve.checked=false;
@@ -202,7 +230,7 @@ function reviewGrant(d){
 }
 function displayToken(issued,d){
   show(heading("Issued once","Client "+issued.client.id.slice(0,8))+
-    panel('<h2>'+esc(d.title)+' · '+esc(smallID(d.id))+'</h2><p>Supply this token to the intended client privately. Keep it out of URLs, logs and command histories. It will disappear here after one minute.</p>'+
+    panel('<h2>'+esc(d.title)+' · '+esc(smallID(d.id))+'</h2><p>Dataset <code>'+esc(d.id)+'</code></p><p>Supply this token to the intended client privately. Keep it out of URLs, logs and command histories. It will disappear here after one minute.</p>'+
       label("Temporary token",'<input id="grantToken" readonly type="password" autocomplete="off" spellcheck="false">')+
       '<p>Expires '+utcTime(issued.client.expires)+'</p><div class="actions">'+
       button("revealToken","Reveal token")+button("doneToken","Done",true)+'</div>'));
