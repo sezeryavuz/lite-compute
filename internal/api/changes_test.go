@@ -78,3 +78,45 @@ func TestChangesAttachment(t *testing.T) {
 		})
 	}
 }
+
+func TestConversionReview(t *testing.T) {
+	dir := t.TempDir()
+	body := []byte{5}
+	if err := os.WriteFile(filepath.Join(dir, "membership"), body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, example := range []struct {
+		label  string
+		mutate func(Map, Map)
+		valid  bool
+	}{
+		{"keep", func(m, step Map) {}, true},
+		{"replace", func(m, step Map) { delete(step, "keepUnitLabels"); m["unitLabels"] = "target" }, true},
+		{"uniform", func(m, step Map) {
+			delete(step, "keepUnitLabels")
+			delete(step, "unitColumn")
+			delete(m, "unitLabels")
+			m["unitColumn"] = ""
+		}, true},
+		{"old", func(m, step Map) { m["version"] = "1.2.0" }, false},
+		{"other label", func(m, step Map) { m["unitColumn"] = "other" }, false},
+		{"unannounced overwrite", func(m, step Map) { m["unitLabels"] = "target" }, false},
+		{"no disposition", func(m, step Map) { delete(m, "unitLabels") }, false},
+		{"no field", func(m, step Map) { delete(m, "unitColumn") }, false},
+		{"lost row", func(m, step Map) { m["after"] = 2. }, false},
+		{"different sample", func(m, step Map) { m["changed"] = []int{2, 3} }, false},
+		{"different count", func(m, step Map) { m["changedCount"] = 1. }, false},
+	} {
+		t.Run(example.label, func(t *testing.T) {
+			entry := Map{"version": "1.3.0", "unitLabels": "source", "unitColumn": "label", "before": 3., "after": 3.,
+				"changed": []int{1, 3}, "changedSample": []int{1, 3}, "changedCount": 2.,
+				"maps": Map{"changed": ordinalSet{3, 2, 0, Sum(body)}}}
+			step := Map{"op": "convert", "unitColumn": "label", "keepUnitLabels": true}
+			example.mutate(entry, step)
+			n, err := verifyChanges(dir, []any{entry}, []Map{step}, 0, 3, 1)
+			if (err == nil) != example.valid || err == nil && n != 1 {
+				t.Fatal(n, err)
+			}
+		})
+	}
+}

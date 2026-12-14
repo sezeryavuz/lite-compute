@@ -101,6 +101,9 @@ func verifyChanges(dir string, audit []any, steps []Map, lookup, limit int, maxB
 			if e != nil || Digest(bitPage(b, 0, 64)) != Digest(entry[kind+"Sample"]) {
 				return 0, ErrStorage
 			}
+			if kind == "changed" && (entry["after"] != n || Digest(entry["changed"]) != Digest(entry["changedSample"])) {
+				return 0, ErrStorage
+			}
 			if kind == "excluded" || kind == "unmatched" && step["how"] == "inner" {
 				if entry["after"] != float64(p.Rows-p.Count) || entry["excludedCount"] != float64(p.Count) || Digest(entry["excluded"]) != Digest(entry[kind+"Sample"]) {
 					return 0, ErrStorage
