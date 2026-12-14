@@ -15,6 +15,7 @@ from repository import png
 assets = Path("docs/assets")
 readme = Path("README.md").read_text()
 picture = re.match(r"<picture>.*?</picture>", readme, re.S)[0]
+fallback = picture
 assert "alt=" in picture and "LiteCompute" in picture and "five" in picture
 prefix = json.loads(Path("testdata/vectors.json").read_text())["core"][0][:12]
 assert prefix in readme
@@ -127,7 +128,17 @@ with sync_playwright() as pw:
                       return b.left>=0 && b.right<=innerWidth
                     })"""
                 ), (mode, width)
+                # The network is blocked. Verify the accessible name even
+                # when the selected alternative cannot be displayed.
+                page.set_content('<base href="https://offline.invalid/">' + fallback)
+                broken = page.get_by_role(
+                    "img", name=re.compile(r"LiteCompute.*five.*two metres.*replay")
+                )
+                assert broken.count() == 1 and broken.evaluate("e => e.complete && !e.naturalWidth")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 page.close()
     finally:
         browser.close()
-print("Verified seven captures, diagrams, digest, points, captions and four responsive hero variants")
+print(
+    "Verified seven captures, diagrams, digest, points, captions and four responsive hero variants with and without images"
+)

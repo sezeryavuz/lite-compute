@@ -7,7 +7,10 @@
 
 **LiteCompute** keeps local dataset versions and shows which measurements, decisions and methods produced a result you can replay offline.
 
-**Single-owner development build.** Run the examples locally on Apple silicon or Linux arm64 or amd64. Check the [tested platforms and open reviews](docs/status.md) before installing. Independent scientific, security and distribution reviews remain open. If you have an earlier result, [check for calculation changes](#review-an-earlier-result).
+**Single-owner development build** for macOS on Apple silicon and Linux on arm64 or amd64. Check the [tested platforms and open reviews](docs/status.md). Scientific, security and distribution reviews remain open. [Review earlier results](#review-an-earlier-result) before reusing them.
+
+* **Laptop defaults** allow a source up to 512 MiB, two million rows and 256 columns. Methods have lower limits. Review binary64 conversion before numerical analysis.
+* **Exact CSV** accepts up to 8 MiB, 50,000 rows and 16 columns. Enter up to six decimal places. The fitted line and summaries retain rational values.
 
 ## Run your first study
 
@@ -26,7 +29,7 @@
 
 3. **Fit and verify.** Choose **Open Motion sample**, confirm the sample rights and freeze the version. Choose **Preview selection**. At the missing-distance stop, choose **Use complete pairs** and preview again. Check the rows, then **Run analysis → Replay here → Confirm local replay**. Look for **Fresh replay · exact match**. No provider setup is needed.
 
-For a terminal check, run `python3 -B tests/contract/motion.py ./litecompute`. It uses two fresh libraries and checks both versions, including negative cases. The [local guide](docs/operations/local.md) covers the offline archive, startup failures, storage, removal and recovery.
+For a terminal check, run `python3 -B tests/contract/motion.py ./litecompute`. It uses two fresh libraries and checks both versions, including negative cases. See [offline checksums](docs/operations/local.md#assemble-and-unpack-a-local-archive), [starting and reopening](docs/operations/local.md#start-and-reopen), [removal](docs/operations/local.md#remove-the-application) or the [disconnected container exercise](docs/operations/hosting.md#measure-before-considering-a-host).
 
 ## Why five pairs?
 
@@ -87,11 +90,9 @@ Check [the replay in a fresh library](docs/assets/replay.png) or [its narrow dar
 
 One Go coordinator serves the embedded UI and [`/api/v1`](docs/api.md), validates grants, manages the private catalogue and bounds work. It starts isolated workers for parsing and computation. If the isolation check fails, the job stops. Research inputs cannot supply executable code, SQL or a network destination.
 
-The default laptop profile admits typed tables up to 512 MiB, two million rows and 256 columns. Each analysis has its own lower limits. Exact CSV uses decimal millionths and rational results for up to 50,000 rows, 16 columns and 8 MiB. Other numerical methods require review of binary64 conversion.
-
 * Import CSV, TSV, flat JSON, JSONL and flat Parquet. Review source rights, stable IDs, [types, missing tokens and units](docs/methods/interpretation.md). [Resume an unfinished check](docs/api.md#resume-or-cancel-an-import) in the library.
 * Prepare a derived table with typed expressions, grouping, joins or reshaping. Use [Explore records and sources](docs/api.md#trace-observations) to follow a transformed value through both tables in a join.
-* Search the [method catalogue](internal/api/methods.go) for summaries, association, group tests, linear models, family adjustments and distribution calculations. Check [withdrawn versions](docs/methods/compatibility.md#comparison-notes) before reusing older calculations. [Choose the sampling unit](docs/methods/design.md) before using a test with repeated, clustered or weighted observations. **Tukey/Kramer and Games–Howell are unavailable** during [numerical review](docs/methods/discrepancies.md).
+* Search the [method catalogue](internal/api/methods.go) for summaries, association, group tests, linear models, family adjustments and distribution calculations. Check [withdrawn versions](docs/methods/compatibility.md#comparison-notes) before reusing older calculations. [Identify the sampling unit](docs/methods/design.md) and any pairing. Unsupported dependence, clustering or weighting blocks inference. Descriptive work remains available. **Tukey/Kramer and Games–Howell are unavailable** during [numerical review](docs/methods/discrepancies.md).
 * [Provider settings](docs/operations/providers.md) open offline. Optional public discovery requires separate configuration and confirmation. The numerical runtimes are pinned build inputs. The reference suite and maintainer tools are separate downloads.
 * Review the [scientific checks](docs/methods/verification.md), [measured performance](docs/evidence/performance.md), [disconnected container rehearsal](docs/evidence/disconnected.md), [hosting requirements and costs](docs/operations/hosting.md), [operator recovery procedure](docs/maintenance/release.md) and [standalone receipt client](examples/receipt_client.py). Simulation does not certify hosted operation.
 

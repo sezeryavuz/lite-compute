@@ -7,6 +7,7 @@ import posixpath
 import re
 import struct
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -53,17 +54,46 @@ def png(data):
     assert kind == b"IEND" and offset == len(data)
 
 
+@lru_cache(maxsize=None)
+def anchors(path):
+    # This project's headings use plain ATX form. Ignore shell comments
+    # inside examples. Check a section even when its file still exists.
+    result = set()
+    fence = ""
+    for line in Path(path).read_text().splitlines():
+        if fence:
+            if re.fullmatch(re.escape(fence) + r"\s*", line):
+                fence = ""
+            continue
+        if match := re.match(r"^(`{3,}|~{3,})", line):
+            fence = match[1]
+            continue
+        if heading := re.match(r"^#{1,6}\s+(.+)", line):
+            base = re.sub(r"[^\w -]", "", heading[1].strip().lower()).replace(" ", "-")
+            slug, count = base, 0
+            while slug in result:
+                count += 1
+                slug = f"{base}-{count}"
+            result.add(slug)
+    return result
+
+
 def markdown(name, data, names):
     for link in re.findall(r"!?\[[^\]]*\]\(([^)\s]+)", data):
         url = urlsplit(link)
         if url.scheme:
             assert url.scheme in ("https", "http") and not url.username and not url.password
             continue
-        if not url.path:
-            continue
-        path = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(url.path)))
+        if url.netloc:
+            raise SystemExit("Ambiguous repository link in " + name)
+        path = name
+        if url.path:
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(url.path)))
         if not (path in names or any(n.startswith(path + "/") for n in names)):
             raise SystemExit("Broken repository link in " + name)
+        if url.fragment and path in names and path.endswith(".md"):
+            if Path(path).is_symlink() or unquote(url.fragment) not in anchors(path):
+                raise SystemExit("Missing repository section in " + name)
 
 
 def check(name, data, names=None):
@@ -109,6 +139,12 @@ def audit():
         assert path.parts[0] not in (".local", "build", "dist", "data", ".env")
         assert path.suffix not in {".pem", ".pfx", ".key", ".sqlite", ".parquet", ".lcr", ".log", ".pyc"}
         check(name, path.read_bytes(), names)
+    for link in ("#missing-heading-in-example", "README.md#missing-heading-in-example", "//invalid"):
+        try:
+            markdown("README.md", f"[example]({link})", names)
+        except SystemExit:
+            continue
+        raise AssertionError("A broken link passed review")
     assert "Apache License" in Path("LICENSE").read_text()
     notice = Path("NOTICE").read_text()
     assert all(token in notice for token in ("CC0-1.0", "Apache-2.0", "CC-BY-4.0"))

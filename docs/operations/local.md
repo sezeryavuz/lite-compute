@@ -394,7 +394,9 @@ should be encrypted and tracked independently, including current suppression
 and accounting controls. Restore to a new location and compare authorized
 runs. A stale snapshot alone cannot safely establish current permissions.
 
-To remove the application, stop it, verify the backup and remove only your
+## Remove the application
+
+Stop the service, verify the backup and remove only your
 unpacked application directory or disposable source build. Keep the library,
 controls, reviewed exports and backups according to their own retention
 obligations. Deleting a checkout containing `data/` also deletes the library.
