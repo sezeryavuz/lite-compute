@@ -857,3 +857,41 @@ we supplied the checksum index digest from the other and ran
 `packaging/verify_candidate.py` and `tests/maintenance/candidate.py`.
 Both verified 2,162 archive entries and 16 SPDX packages and refused
 80 deliberate alterations each. These archives are unsigned.
+
+## Offline builds with diagnostic pages
+
+At `8a8929075b0b022dc390ef0e37a1f3bcb488c44c` we staged
+618 tracked inputs for the [disconnected procedure](#verifying-the-installed-tree-and-calculation-in-a-disconnected-guest)
+and contract tests. Both fresh, uncached arm64 builds produced the
+same executable and installed files. The Docker exports differed.
+
+| Local image ID | Compressed export bytes |
+| --- | ---: |
+| `836cc81a73754003d2dba1c5549ae091f60b3f4da0f5a4b75559eafa803eb239` | 89,834,017 |
+| `48219525ea156c22a4e1af05f5646bf3b2849a296a4f99d4ca2c9db818096932` | 89,845,100 |
+
+The inventory covered 2,222 entries and 284,526,000 regular file bytes.
+Its SHA-256 was `2123e082f11dc4d13f31697b8385d8acef03f71bd5ae4122465bde11b83c1a7f`.
+The executable SHA-256 was `611aa2ca34a10faf5c4e5a28003aae1727d405b1bb6f8c0817b51f24a6fdb6c8`.
+Each [container check](#scratch-reserve-and-the-numerical-check) verified
+isolation, a protected reserve refusal at 512 MiB and a synthetic Welch
+fit at 528 MiB. The guest had no swap. Docker could not apply a separate
+swap limit.
+
+We also cross-compiled the Go tests on macOS arm64. All 37 top-level
+catalogue tests and 44 API tests ran and passed on Linux arm64. Each
+test program ran separately as UID 65532 in a read-only container
+using the earlier `723be15` filesystem with one CPU, 1 GiB and no
+network. These results cover the test programs built from `8a89290`.
+For the service itself, use the first new image above.
+
+```sh
+mkdir -p build
+for suite in catalog api
+do
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -trimpath \
+        -mod=readonly -buildvcs=false -o "build/$suite.test" "./internal/$suite"
+done
+```
+
+Run each program on the target with `-test.v -test.count=1 -test.timeout=160s`.
