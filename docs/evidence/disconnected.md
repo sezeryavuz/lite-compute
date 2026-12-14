@@ -743,3 +743,44 @@ All three replays passed in each job and final scratch, staging and
 reservation usage was zero. Separate [client measurements](exchange.md#checking-the-two-amd64-clients)
 show why exact replay on one host does not guarantee identical results
 on another.
+
+## Recovery after preserving shared labels
+
+These four offline runs used `3938a6b890b09d09b1db25facd716ca29b73b6c5`
+on the Linux arm64 guest. Docker built image
+`a8dcacca4a5528b28261d15b8a86685065b670109d44b5d075a591db4674bbe3`
+without network access. There was one CPU per service, a 1 GiB memory
+limit, no swap and 3,149,816 KiB available on the ext4 volume. The
+migration runs began and ended on `559e6dc`. Both workflows use
+the original [Assay input](../../web/examples/assay.csv), which has
+one measurement and a single unit column.
+
+| Trial | Ready s | Replacements or update s | Rollback s | Cgroup peak bytes | Mean bytes | CPU s / sampled s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-3938a6b.jsonl) | 0.638 | 0.964, 1.876 | 2.573 | 232,558,592 | 100,784,568 | 60.503 / 68.183 |
+| [REST with migration](hosted-3938a6b.jsonl) | 0.722 | 0.699, 2.417 | 2.919 | 264,417,280 | 112,015,457 | 83.009 / 90.113 |
+| [Browser](browser-current-3938a6b.jsonl) | 0.947 | 0.806 | 0.779 | 159,952,896 | 51,274,095 | 17.853 / 30.661 |
+| [Browser with migration](browser-upgrade-3938a6b.jsonl) | 1.055 | 1.077 | 1.229 | 166,944,768 | 51,719,427 | 21.637 / 35.413 |
+
+Run `python3 -B tests/performance/report.py docs/evidence/hosted*-3938a6b.jsonl docs/evidence/browser*-3938a6b.jsonl`.
+The 14 service lifetimes recorded 7,243 samples. Each trial used a
+further 0.182 to 0.267 CPU seconds before the first samples. Across
+the REST trials the worker reached 195,686,400 bytes. The object store
+reached 199,651,328 bytes, staging 20,545,536, scratch 26,116,096 and
+the journal 57,344. These maxima were measured separately.
+
+Both REST trials revalidated four interrupted jobs, checked the design
+boundary of 125,000 versus 125,001 records, 128 source columns, 32 design
+columns, 16 matrix columns and one million cells. Twenty duplicate
+submissions left one active job and four waiting. Cancellation took
+at most 7.04 ms to acknowledge and 20.96 ms to stop. The same-format
+backup contained 140,394,630 bytes and took 0.665 s. All three replays
+matched after each restore.
+
+From startup through export the browser took 15.007 s on the current
+format and 18.079 s on the earlier one. Payloads in both directions
+including replay totalled 26,816,724 and 26,457,836 bytes respectively.
+The highest combined browser and driver RSS was 1,111,797,760 bytes,
+measured on the client outside the service budget. Shared pages can
+count twice. Both browser journeys checked zero provider usage and
+replayed all three studies in a new browser after rollback.

@@ -981,3 +981,29 @@ The test also inserts a second missing increase and a discontinuity
 after zero. The reporter now checks the study outputs and the complete
 counter sequence before identifying the trials without an event.
 The earlier success on `96218f9` remains a separate observation.
+
+## Native spill with the diagnostic overview
+
+The [macOS arm64 series](spill-mac-4a08381.jsonl) at `4a08381` used
+the 16 GiB M1 Pro with other tests active. One warm-up and 30 timed
+launches each used a new library and processed 1.5 million rows.
+Executable SHA-256
+`b4517617d94a719450e3becce58a1af470911243d94137b16452cbd29a4c094e`.
+All source, result, rejection and cleanup checks passed. Minimum
+starting free space was 6,200,184,832 bytes. There was no cgroup cap.
+The [separate guest run](#a-warm-up-below-the-pressure-threshold)
+failed its pressure check.
+
+| Stage | Median s | p95 s | Maximum s |
+| --- | ---: | ---: | ---: |
+| Upload | 4.319 | 6.101 | 12.740 |
+| Validate | 24.200 | 32.350 | 34.620 |
+| Filter | 6.088 | 6.784 | 6.930 |
+| Group | 1.957 | 2.587 | 4.453 |
+| Sort | 20.303 | 24.855 | 25.054 |
+
+CPU across the timed trials totalled 1,380.640 seconds. Including the
+warm-up, service and worker RSS reached 555,139,072 bytes together.
+Worker RSS reached 525,991,936 bytes. Scratch peaked at 319,696,896
+bytes, including up to 31,948,800 bytes of spill. Library allocation
+reached 739,102,720 bytes and steady storage 436,211,712 bytes.

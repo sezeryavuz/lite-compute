@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| REST rollback after preserving shared labels | 3938a6b | passed | [Two disconnected REST runs](evidence/disconnected.md#recovery-after-preserving-shared-labels). Linux arm64, 3,149,816 KiB free. Measured limits, saturation, interruption, old and new formats, exact A–C replays, service peak 264,417,280 bytes. |
+| Browser rollback after preserving shared labels | 3938a6b | passed | Two isolated browser runs. All six replays exact after rollback, no provider usage. Highest service charge 166,944,768 bytes, separate client RSS up to 1,111,797,760 bytes. |
+| Native spill with the whole-fit overview | 4a08381 | passed | [M1 Pro, 16 GiB](evidence/performance.md#native-spill-with-the-diagnostic-overview). One warm-up and 30 timed trials. All checks passed, at most 32.351 s p95 per stage, 555,139,072 bytes combined peak RSS. |
 | Identifier and continuity checks on a quiet warm-up | 750e496 | passed | The pressure verifier retained the original failure at trial 0, located an added failure at trial 18, rejected an interruption after zero and rechecked all six earlier successful spill archives. |
 | A quiet warm-up in a Linux spill series | 4a08381 | failed | [31 launches](evidence/performance.md#a-warm-up-below-the-pressure-threshold). The first child peaked at 642,613,248 bytes. Its parent recorded no high event in that trial. All 30 timed launches recorded events. No hard-limit or OOM events. |
 | Five paired native traces and two client configurations | 84e4efb | passed | [Paired test](methods/factorial.md#changing-only-the-library-target-on-a-native-runner) at c98e63b. Two native amd64 jobs each reproduced the two discrepancies on one runner. One automatic result confirmed the smaller discrepancy. Verified both client estimate records, all three installations and 16 altered observations. |
