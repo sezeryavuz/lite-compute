@@ -34,6 +34,58 @@ def read(spec, success=True):
         assert p.stdout == "" and p.stderr.startswith("No verified summary.")
 
 
+def exact_extremes(owner):
+    """Check the complete fit, including quantities omitted from the receipt."""
+    from fractions import Fraction
+
+    from edge_lines import answers, digest, encode
+
+    expected = answers()
+    dataset = owner.dataset("Exact decimal boundaries")
+    rights = dict(
+        datasets=[dataset],
+        expires=int(time.time()) + 120,
+        grants=["methods:read", "run:read", "export:result"],
+    )
+    grant = owner.post("/clients", rights)
+    spec = dict(api="v1", port=int(owner.host.split(":")[1]), token=grant["token"])
+    for label, case in expected.items():
+        x, y = schema["columns"]
+        fields = case["metrics"]
+        columns = [dict(x, unit=fields["xUnit"]), dict(y, unit=fields["unit"])]
+        source = case["source"].encode()
+        version = owner.upload(dataset, source, dict(schema, columns=columns))
+        assert version["raw"]["sha256"] == digest(source), label
+        n = fields["n"]
+        counts = dict(total=n, selected=n, used=n)
+        run = owner.fit(version, dict(recipe, where=[]))
+        replay = owner.replay(version, owner.export(run))
+        for item in (run, replay):
+            out = item["result"]
+            for key, expected_value in (
+                ("estimates", fields),
+                ("diagnostics", case["diagnostics"]),
+                ("counts", counts),
+                ("warnings", case["warnings"]),
+            ):
+                assert encode(out[key]) == encode(expected_value), (label, key)
+            for key, reference in (
+                ("core", "core"),
+                ("typed", "typed"),
+                ("selected", "mask"),
+                ("used", "mask"),
+                ("diagnostics", "detail"),
+            ):
+                assert out["hashes"][key] == case[reference], (label, key)
+        checked = read(dict(spec, original=run["id"], replay=replay["id"]))
+        assert checked["sameSummary"] and checked["counts"] == counts
+        assert checked["unit"] == checked["comparisonUnit"] == fields["slope"]["unit"]
+        assert checked["coreSHA256"] == checked["comparisonSHA256"] == case["core"]
+        assert Fraction(checked["slope"]) == Fraction(fields["slope"]["value"])
+    owner.call("DELETE", "/clients/" + grant["client"]["id"])
+    print(len(expected), "independent decimal lines, diagnostics, exports and fresh replays matched")
+
+
 def client_test(a):
     d = a.dataset("Local reader")
     v = a.upload(d, raw, schema)
@@ -147,7 +199,9 @@ def client_test(a):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-consumer-") as d:
         with service(Path(d) / "library") as (host, code, _):
-            req = client_test(Client(host, code))
+            owner = Client(host, code)
+            req = client_test(owner)
+            exact_extremes(owner)
         read(req, False)
     print(
         "Both frozen cores, change, relabelling, constant, rounding, denials and 20 export retries passed"
