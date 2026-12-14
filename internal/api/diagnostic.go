@@ -95,24 +95,59 @@ type diagnosticSummary struct {
 	Blocks       []diagnosticBlock `json:"blocks"`
 }
 
-func (s *diagnosticSummary) add(pos, id int, row Map, exact bool) bool {
+// Recheck the saved decision in the same number system as the fit.
+// Both cutoffs are strict. An undefined Cook's distance supplies no flag.
+type reviewRule struct {
+	minimum, maximum, cutoff *big.Rat
+	hatLimit, cookLimit      float64
+}
+
+func fitReviewRule(r *Run, exact bool) (*reviewRule, bool) {
+	n := r.Result.Counts.Used
+	if n < 3 || n > r.Result.Counts.Total {
+		return nil, false
+	}
+	if exact {
+		return &reviewRule{minimum: big.NewRat(1, int64(n)), maximum: big.NewRat(1, 1), cutoff: big.NewRat(4, int64(n))}, true
+	}
+	p, ok := r.Result.Estimates["rank"].(float64)
+	terms, _ := r.Result.Estimates["coefficients"].([]any)
+	if !ok || p < 2 || p >= float64(n) || p != float64(len(terms)) || r.Result.Estimates["residualDf"] != float64(n)-p {
+		return nil, false
+	}
+	return &reviewRule{hatLimit: 2 * p / float64(n), cookLimit: 4 / float64(n)}, true
+}
+
+func (rule *reviewRule) check(row Map) (diagnosticNumber, diagnosticNumber, bool) {
+	exact := rule.cutoff != nil
 	flagged, ok := row["influential"].(bool)
-	residual, rOK := diagnosticValue(row["residual"], exact)
-	leverage, lOK := diagnosticValue(row["leverage"], exact)
-	if !ok || !rOK || !lOK || leverage.binary < 0 || (exact && leverage.exact.Sign() < 0) {
-		return false
+	h, valid := diagnosticValue(row["leverage"], exact)
+	var cook diagnosticNumber
+	value, present := row["cook"]
+	if !ok || !valid || exact == present {
+		return h, cook, false
 	}
-	// Exact lines have no Cook field. Numerical fits preserve a null
-	// when the distance is undefined, for example at exact fit.
-	c, present := row["cook"]
-	if (exact && present) || (!exact && !present) {
-		return false
+	if exact {
+		return h, cook, h.exact.Cmp(rule.minimum) >= 0 && h.exact.Cmp(rule.maximum) <= 0 &&
+			flagged == (h.exact.Cmp(rule.cutoff) > 0)
 	}
-	if c != nil {
-		cook, ok := diagnosticValue(c, false)
+	if value != nil {
+		cook, ok = diagnosticValue(value, false)
 		if !ok || cook.binary < 0 {
-			return false
+			return h, cook, false
 		}
+	}
+	return h, cook, h.binary >= 0 && flagged == (h.binary > rule.hatLimit || cook.binary > rule.cookLimit)
+}
+
+func (s *diagnosticSummary) add(pos, id int, row Map, rule *reviewRule) bool {
+	exact := rule.cutoff != nil
+	leverage, cook, ok := rule.check(row)
+	residual, rOK := diagnosticValue(row["residual"], exact)
+	if !ok || !rOK {
+		return false
+	}
+	if c := row["cook"]; c != nil {
 		if s.PeakCook == nil {
 			s.PeakCook = new(diagnosticMark)
 		}
@@ -123,7 +158,7 @@ func (s *diagnosticSummary) add(pos, id int, row Map, exact bool) bool {
 	block := &s.Blocks[(pos*k-1)/s.Count]
 	block.Minimum.consider(pos, id, row["residual"], residual, true)
 	block.Maximum.consider(pos, id, row["residual"], residual, false)
-	if flagged {
+	if row["influential"] == true {
 		s.Flagged++
 		block.Flagged++
 		if block.FirstFlag == nil {
@@ -145,7 +180,8 @@ func (s *diagnosticSummary) add(pos, id int, row Map, exact bool) bool {
 func scanDiagnostics(ctx context.Context, in io.Reader, r *Run, used []byte, exact bool) (*diagnosticSummary, bool) {
 	counts := r.Result.Counts
 	n := counts.Used
-	if n < 3 || n > counts.Total || !canonicalMask(used, counts.Total) || population(used) != n {
+	rule, ok := fitReviewRule(r, exact)
+	if !ok || !canonicalMask(used, counts.Total) || population(used) != n {
 		return nil, false
 	}
 	method, _ := r.Recipe["method"].(string)
@@ -174,7 +210,7 @@ func scanDiagnostics(ctx context.Context, in io.Reader, r *Run, used []byte, exa
 			return nil, false
 		}
 		id := int(rec)
-		if used[(id-1)/8]&(1<<((id-1)%8)) == 0 || !s.add(pos, id, row, exact) {
+		if used[(id-1)/8]&(1<<((id-1)%8)) == 0 || !s.add(pos, id, row, rule) {
 			return nil, false
 		}
 		previous = id

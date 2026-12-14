@@ -346,6 +346,16 @@ which tied-looking record appears first.
   use `GET /versions/{version}/records?offset={record-1}&limit=1`.
   The two offsets can differ after selection or missingness.
 
+The service checks the review flag on each row it returns and on every row
+of a complete scan. Let n count the fitted rows. In an exact line, leverage
+is between 1/n and 1. A flag means leverage strictly above 4/n. For a
+numerical fit, let p be the saved rank including the intercept. It must
+equal the coefficient count and leave n − p positive residual degrees
+of freedom. A flag means leverage above 2p/n or a defined Cook’s distance
+above 4/n, or both. Equality alone never qualifies. A null distance
+still allows a leverage flag. These are checks of the saved decisions.
+To check the fit itself, request a fresh replay.
+
 For corrected Motion the peak residual is −2/5 m at position 4.
 Position 5 ties it in magnitude with +2/5 m. In the [two-level test](../tests/science/diagnostic_overview.py)
 the greatest residual is at position 66, which came from record 68.

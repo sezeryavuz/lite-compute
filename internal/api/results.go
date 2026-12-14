@@ -122,6 +122,16 @@ func (s *Service) details(c *call) answer {
 	if !page && len(lines) < limit && off+len(lines) < total {
 		return fail(422, "PAGE_LIMIT", "Request fewer diagnostic rows or use view=page and follow nextOffset.")
 	}
+	var rule *reviewRule
+	method, _ := r.Recipe["method"].(string)
+	kind, _, _ := strings.Cut(method, "@")
+	if kind == "ols1" || kind == "linear" || kind == "hc3" {
+		var valid bool
+		rule, valid = fitReviewRule(&r, kind == "ols1")
+		if !valid || total != r.Result.Counts.Used {
+			return storage()
+		}
+	}
 	items := make([]Map, len(lines))
 	for i, line := range lines {
 		if ctx.Err() != nil {
@@ -129,6 +139,11 @@ func (s *Service) details(c *call) answer {
 		}
 		if Decode(line, &items[i]) != nil || items[i] == nil {
 			return storage()
+		}
+		if rule != nil {
+			if _, _, valid := rule.check(items[i]); !valid {
+				return storage()
+			}
 		}
 	}
 	reply := Map{"items": items}

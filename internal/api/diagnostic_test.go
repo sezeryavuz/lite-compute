@@ -15,14 +15,17 @@ import (
 func summaryRun(text string) *Run {
 	return &Run{
 		Detail: Object{SHA: Sum([]byte(text)), Bytes: int64(len(text))},
-		Result: Result{Counts: Counts{Total: 4, Selected: 4, Used: 3}, Estimates: Map{"influences": float64(1)}},
+		Result: Result{
+			Counts:    Counts{Total: 4, Selected: 4, Used: 3},
+			Estimates: Map{"rank": 2.0, "residualDf": 1.0, "coefficients": make([]any, 2), "influences": 1.0},
+		},
 		Recipe: Map{"method": "hc3@1.0.4"},
 	}
 }
 
 const threeCases = `{"record":1,"influential":false,"residual":0,"leverage":0.5,"cook":null}
 {"record":3,"influential":true,"residual":-7,"leverage":0.9,"cook":4}
-{"record":4,"influential":false,"residual":7,"leverage":0.9,"cook":2}
+{"record":4,"influential":false,"residual":7,"leverage":0.9,"cook":1}
 `
 
 func TestOverviewChecksEveryRecord(t *testing.T) {
@@ -47,7 +50,7 @@ func TestOverviewChecksEveryRecord(t *testing.T) {
 	}
 	// A valid final record with a different value must fail even if
 	// order, byte count, ties and the flag count are otherwise unchanged.
-	bad(strings.Replace(threeCases, `"cook":2`, `"cook":1`, 1), r, 13)
+	bad(strings.Replace(threeCases, `"cook":1`, `"cook":0`, 1), r, 13)
 	bad(threeCases+" ", r, 13)
 	modified := *r
 	modified.Detail.Bytes++
@@ -57,8 +60,8 @@ func TestOverviewChecksEveryRecord(t *testing.T) {
 		{`"record":3`, `"record":3.5`}, {`"record":4`, `"record":5`},
 		{`"record":4`, `"record":null`}, {`"record":4`, `"record":4,"record":4`},
 		{`"residual":0`, `"residual":"0/1"`}, {`"residual":7`, `"residual":1e9999`},
-		{`"residual":7`, `"residual":null`}, {`"cook":2`, `"cook":-1`},
-		{`,"cook":2`, ""}, {`"leverage":0.9`, `"leverage":-1`},
+		{`"residual":7`, `"residual":null`}, {`"cook":1`, `"cook":-1`},
+		{`,"cook":1`, ""}, {`"leverage":0.9`, `"leverage":-1`},
 		{`"influential":true`, `"influential":false`}, {`"influential":false`, `"influential":1`},
 		{`"record":1`, strings.Repeat(" ", 4096) + `"record":1`},
 	} {
@@ -91,7 +94,7 @@ func (r cancelRead) Read(p []byte) (int, error) {
 func TestOverviewRationalOrder(t *testing.T) {
 	// Second residual differs by less than half of a binary64 ulp.
 	const text = `{"record":1,"influential":false,"residual":"1/1","leverage":"1/2"}
-{"record":3,"influential":true,"residual":"9007199254740993/9007199254740992","leverage":"1/1"}
+{"record":3,"influential":false,"residual":"9007199254740993/9007199254740992","leverage":"1/1"}
 {"record":4,"influential":false,"residual":"-1/1","leverage":"1/2"}
 `
 	r := summaryRun(text)
