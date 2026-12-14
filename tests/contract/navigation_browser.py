@@ -125,6 +125,136 @@ def navigation(c, page, seen):
     print("Late responses left the new import and earlier version intact")
 
 
+def bindings(c, page):
+    d = c.dataset("Motion", example)
+    version = c.upload(d, raw, schema)
+    other = c.upload(d, raw.replace(b"4,8", b"4,9"), schema, parent=version["id"])
+    start = c.fit(version, recipe)
+    fewer = dict(recipe, where=[dict(recipe["where"][0], bounds=["0", "3"])])
+    end = c.fit(other, fewer)
+    listed = c.get("/runs?dataset=" + d)["items"]
+    assert len(listed) == 2
+    a, b = [next(r for r in listed if r["id"] == x["id"]) for x in (start, end)]
+    assert a["counts"] == dict(total=7, selected=6, used=5)
+    assert b["counts"] == dict(total=7, selected=4, used=4)
+    open_run(page, d, end)
+    box = page.locator("#comparison")
+    caption = box.locator("p").filter(has_text="Current run")
+    choice = page.locator("#reference")
+    enter(page, "Compare runs")
+    expect(choice).to_be_enabled()
+    assert "undefined" not in caption.inner_text(), "Missing method in the current run caption"
+    expect(caption).to_contain_text(end["recipe"]["method"])
+    expect(caption).to_contain_text("7 present · 4 selected · 4 used")
+    expect(choice.locator("option")).to_contain_text("7 present · 6 selected · 5 used")
+    narrow(page)
+
+    # Every reference comes from the requested dataset. A damaged or
+    # unrelated response must leave no previous option to select.
+    listing = "**/api/v1/runs?dataset=*&offset=0&limit=11"
+    message = "The list of saved runs is unavailable"
+    for rows in (
+        [None],
+        [a, a],
+        [dict(a, id="bad")],
+        [dict(a, dataset=other["id"])],
+        [dict(a, version="")],
+        [dict(a, method=None)],
+        [dict(a, created=10**17)],
+        [dict(a, counts=dict(total=7, selected=4, used=5))],
+        [dict(a, counts=dict(total=7, selected=8, used=5))],
+        [dict(a, counts=dict(total=7, selected=6, used=True))],
+        [dict(a, id="A" * 25 + k) for k in "ABCDEFGHIJKL"],
+    ):
+        page.route(listing, lambda route: route.fulfill(json={"items": rows}), times=1)
+        enter(page, "Compare runs")
+        expect(page.get_by_role("alert")).to_contain_text(message)
+        expect(choice).to_have_count(0)
+        expect(page.locator("#verify")).to_be_enabled()
+
+    open_study(page, d)
+    history = page.locator("#history")
+    expect(history.locator("article")).to_have_count(2)
+    expect(history).to_contain_text("7 present · 6 selected · 5 used")
+    expect(history).to_contain_text("7 present · 4 selected · 4 used")
+    for index in range(2):
+        if version["id"][:8] in page.locator(f"#v{index}").inner_text():
+            break
+    else:
+        raise AssertionError("Missing original version")
+    target = "**/api/v1/runs?*version=" + version["id"]
+    page.route(target, lambda route: route.fulfill(json={"items": [b]}), times=1)
+    page.locator(f"#filterRuns{index}").press("Enter")
+    expect(page.get_by_role("alert")).to_contain_text(message)
+    expect(history.locator("article")).to_have_count(0)
+    history.get_by_role("button", name="Retry history").press("Enter")
+    expect(history.locator("article")).to_have_count(1)
+    expect(history).to_contain_text(start["id"][:8])
+    expect(page.get_by_role("alert")).to_have_count(0)
+    for item, payload in (
+        ("/runs/" + start["id"], end),
+        ("/runs/" + start["id"], dict(start, result=dict(start["result"], counts=b["counts"]))),
+        ("/runs/" + start["id"], dict(start, recipe=dict(recipe, method="wrong@1.0.0"))),
+        ("/versions/" + version["id"], other),
+    ):
+        page.route("**/api/v1" + item, lambda route: route.fulfill(json=payload), times=1)
+        history.locator("#run0").press("Enter")
+        expect(page.get_by_role("alert")).to_contain_text("The run does not match this history entry")
+        expect(page.locator("#verify")).to_have_count(0)
+
+    history.locator("#run0").press("Enter")
+    expect(page.locator("#verify")).to_be_enabled()
+    expect(page.get_by_role("alert")).to_have_count(0)
+    narrow(page)
+    print("Both method captions, two masks, 12 invalid lists and four mismatched records checked")
+
+
+def history(c, page):
+    d = c.dataset("Motion", example)
+    original = c.upload(d, raw, schema)
+    updated = c.upload(d, raw.replace(b"4,8", b"4,9"), schema, parent=original["id"])
+    runs = [c.fit(v, recipe) for v in (original, updated)]
+    open_study(page, d)
+    box = page.locator("#history")
+    expect(box.locator("article")).to_have_count(2)
+    expect(page.locator("#versions article")).to_have_count(2)
+    buttons = [page.locator(f"#v{i}").inner_text().split()[-1] for i in range(2)]
+    versions = [original, updated]
+    if buttons[0] == updated["id"][:8]:
+        versions.reverse()
+        runs.reverse()
+    assert buttons == [v["id"][:8] for v in versions]
+
+    def choose(i):
+        page.locator(f"#filterRuns{i}").press("Enter")
+        expect(box.locator("article")).to_have_count(1)
+        expect(box).to_contain_text(runs[i]["id"][:8])
+
+    for i, width in enumerate((320, 1180)):
+        page.set_viewport_size({"width": width, "height": 850})
+        hold(page, "GET", "/runs")
+        submit(page, f"#filterRuns{1 - i}")
+        ready(page)
+        choose(i)
+        restore(page)
+        assert runs[i]["id"][:8] in box.inner_text(), "Late version filter replaced the new history"
+        expect(box).not_to_contain_text(runs[1 - i]["id"][:8])
+        narrow(page)
+        # Loading an old record while a new filter is being chosen cannot
+        # navigate away from the requested version.
+        hold(page, "GET", "/runs/*")
+        submit(page, "#run0")
+        ready(page)
+        choose(1 - i)
+        restore(page)
+        expect(page.locator("#verify")).to_have_count(0)
+        expect(box).to_contain_text(runs[1 - i]["id"][:8])
+        narrow(page)
+        print(width, "newer version filter protected against a late history page and run read")
+        enter(page, "Show all runs")
+        expect(box.locator("article")).to_have_count(2)
+
+
 def incomplete(c, page):
     d = c.dataset("Motion", example)
     v = c.upload(d, raw, schema)
@@ -325,7 +455,7 @@ def grants(c, page):
 
 
 def run(browser, root):
-    for i, test in enumerate((examples, navigation, incomplete, grants)):
+    for i, test in enumerate((examples, navigation, incomplete, grants, history, bindings)):
         with service(root / test.__name__) as (host, code, _):
             c = Client(host, code)
             errors, seen = [], []
