@@ -12,7 +12,8 @@ before_keys = "25204cf82df5eb9f53f136461fd656bb54903be936fba8e0cfa2c29979804f93"
 before_alignment = "d81f3f45e2a1e4e5d434c2c923ab01146c51e2fb82e2c4e3a8604477555b1992"
 prior_analysis = "7d253b22800c6a6fdc8c0f2f9bd84d75877adade20988d3a1a95a459912829ef"
 pre_visit_analysis = "c3871ea493b91466619cd0a4f01c5664d8b967ef77fab91725fc64dcc5da00b1"
-current = "adf1d2521f42477a4dca1ac15a4f7ea6e36664350bc3e934858c567d053fdb2f"
+pre_decimal_analysis = "adf1d2521f42477a4dca1ac15a4f7ea6e36664350bc3e934858c567d053fdb2f"
+current = "9c8ddbbc01a5579948f7a280c01b0f2125d22a4189401f6e7b528cfe32b345a3"
 before_adjustment = "8f59f1290741ebf7c3842c2361cba038a480a84c272556d029eab65f3786653b"
 before_spread = "47889f8a52095e883b89b2eb3c352c502af1a835da0fd4bf6676e32b2c52e657"
 before_order = "a9319c8a13c2b9792f9e73dbffa72351bff70f594cc9f3e18ebc1092fbaf2343"
@@ -21,7 +22,8 @@ before_levels = "0e099e10b2eb5d09f2272f69f6211b403ba111a62d5da2457982f2820ef8640
 earlier_reader = "4ba106756cf2111609b91da2c67d65b98d9e38ccb416a95331d2ff3e8349cb32"
 prior_reader = "9e1ea2068c0cc45fd14b3f7ed053d3f594f7aebb8654075bb8be24593f03d00b"
 pre_visit_reader = "03ec553f6b17a8009e4f3470c4cc60d2c71443823fa64121ccd4468c24b1fb9d"
-reader = "ab21982c0118e22d5db2cd32828b37e5483f46749029d0cc63d61e241aa3662a"
+pre_decimal_reader = "ab21982c0118e22d5db2cd32828b37e5483f46749029d0cc63d61e241aa3662a"
+reader = "7e46520a21381b3b65114adf621310f43c1f899e9f06604ffd62042039cb6593"
 reader_sources = "common main parquet_guard precision readers units data_worker inspection".split()
 names = """
 centering common data_worker discrete inference linear main normal_cutoff
@@ -45,7 +47,8 @@ first_keys = "01d9bb0c9c863c4f8fd0493a5d50ada976e70c963ea89092cefcb65c3e0567ca"
 prepared_keys = "009b76ddb9e7cbde4c9159549566111866fd25d0277ce73bef171f204193a118"
 prior_preparation = "2940a3b6d4039d7a681bcd486f7a727c016f8efd8fcbd6c7171e4fa280bb53ef"
 pre_visit_preparation = "0de8d9afcc5d5a8ab0413add9c3ce3866e13ca8a35508faba25f10c3d77da2e8"
-new_preparation = "8e7e90b82209eafa1c8406b326d7e29a86a82896970751888ded22648b83eec6"
+pre_decimal_preparation = "8e7e90b82209eafa1c8406b326d7e29a86a82896970751888ded22648b83eec6"
+new_preparation = "2918b37c4a6823c1ac7f8c8e28ccd57e7a40c6a645528b0743a79c3494622d60"
 previous_spread = "7642889fe307272761b55e9e2bcbee80424fc115feb8df452ba8fdcfd7d79961"
 preparation_sources = """
 common main parquet_guard precision readers units data_worker expressions
@@ -182,6 +185,7 @@ def mac_layers(
     prior_spread=False,
     prior_adjustment=False,
     prior_visits=False,
+    prior_decimals=False,
 ):
     """Preserve the archived Apple silicon values and derive the changed bindings."""
     root = source_files()
@@ -189,7 +193,27 @@ def mac_layers(
     old = json.loads((root / "testdata/replay-8463f08" / (name + ".json")).read_bytes())["hashes"]
     expected = {**old, **binding(name, recipe)}
     transition(name, old, expected, recipe, current, new_preparation, reader)
-    assert sum((prior_keys, prior_lines, prior_ranks, prior_spread, prior_adjustment, prior_visits)) <= 1
+    assert (
+        sum(
+            (
+                prior_keys,
+                prior_lines,
+                prior_ranks,
+                prior_spread,
+                prior_adjustment,
+                prior_visits,
+                prior_decimals,
+            )
+        )
+        <= 1
+    )
+    if prior_decimals:
+        expected["parser"] = reader_binding(name, pre_decimal_reader)
+        expected["transform"] = preparation_binding(name, pre_decimal_preparation)
+        if name != "A":
+            expected["method"] = checksum(
+                dict(method=recipe["method"], implementation=pre_decimal_analysis)
+            )
     if prior_ranks or prior_spread or prior_adjustment or prior_visits:
         expected["parser"] = reader_binding(name, pre_visit_reader)
     if prior_adjustment or prior_visits:
@@ -228,6 +252,7 @@ def check():
             (old, expected, prior_preparation),
             (old, expected, previous_spread),
             (old, expected, pre_visit_preparation),
+            (old, expected, pre_decimal_preparation),
             (dict(old, transform="0" * 64), expected, new_preparation),
             (old, dict(expected, transform="1" * 64), new_preparation),
         ]
@@ -283,6 +308,7 @@ def check():
             (old, expected, recipe, before_spread),
             (old, expected, recipe, before_adjustment),
             (old, expected, recipe, pre_visit_analysis),
+            (old, expected, recipe, pre_decimal_analysis),
         ]:
             try:
                 transition(name, *tampered, new_preparation, reader)
@@ -290,7 +316,7 @@ def check():
                 rejected += 1
             else:
                 raise AssertionError("Unexpected study method or recipe accepted")
-        for stale in (earlier_reader, prior_reader, pre_visit_reader):
+        for stale in (earlier_reader, prior_reader, pre_visit_reader, pre_decimal_reader):
             try:
                 transition(name, old, expected, recipe, current, new_preparation, stale)
             except AssertionError:
@@ -310,12 +336,14 @@ def check():
             assert difference == dict(A=set(), B={"method", "transform"}, C={"method"})[name]
         prior = mac_layers(name, prior_lines=True)
         difference = {k for k, v in mac_layers(name).items() if v != prior[k]}
+        prior_pages = mac_layers(name, prior_decimals=True)
+        assert {k for k, v in mac_layers(name).items() if v != prior_pages[k]} == difference
         assert (
             difference == dict(A=set(), B={"parser", "transform", "method"}, C={"parser", "method"})[name]
         )
-    assert rejected == 88
+    assert rejected == 97
     print(
-        "Reader, analysis and preparation source sets, three study transitions and 88 counterexamples checked"
+        "Reader, analysis and preparation source sets, three study transitions and 97 counterexamples checked"
     )
 
 

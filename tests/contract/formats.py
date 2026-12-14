@@ -57,6 +57,66 @@ def schema_width(c):
     print("Accepted 128 columns, refused 129 twice and preserved the original review")
 
 
+def scaled_data(c):
+    # Keep all comparisons on characters and integers. These two versions
+    # differ by two units of 10^-38 in the reading of specimen 003.
+    d = c.dataset("Small increments")
+    schema = dict(format="csv", columns=[col("sample", "id"), col("n", "decimal", unit="m", scale=38)])
+    versions = []
+    for sign in ("-", ""):
+        raw = f"sample,n\n001,0\n002,1e-7\n003,{sign}1e-38\n004,1e-38\n"
+        v = c.upload(d, raw.encode("ascii"), schema, versions[0]["id"] if versions else "")
+        expected = [
+            ["001", "0." + "0" * 38],
+            ["002", "0." + "0" * 6 + "1" + "0" * 31],
+            ["003", sign + "0." + "0" * 37 + "1"],
+            ["004", "0." + "0" * 37 + "1"],
+        ]
+        assert v["table"]["sample"] == expected
+        versions.append(v)
+    recipe = dict(method="profile@1.0.1", columns=["n"], design=dict(kind="unknown", unitKey="sample"))
+    return versions, [c.fit(v, recipe) for v in versions]
+
+
+def scaled_reads(c, versions, runs):
+    for v in versions:
+        page = c.get("/versions/" + v["id"] + "/records")
+        assert [r["values"] for r in page["items"]] == v["table"]["sample"]
+    changes = c.get("/runs/" + runs[0]["id"] + "/compare?with=" + runs[1]["id"])["rowChanges"]
+    assert changes["changed"] == 1 and not changes["truncated"] and len(changes["edits"]) == 1
+    edit = changes["edits"][0]
+    assert (edit["column"], edit["record"], edit["otherRecord"]) == ("n", 3, 3)
+    unit = "0." + "0" * 37 + "1"
+    assert (edit["before"], edit["after"]) == ("-" + unit, unit)
+
+
+def all_scales(c):
+    fields = [col(f"d{i}", "decimal", scale=i, unit="m") for i in range(39)]
+
+    def fixed(n, scale):
+        digits = str(abs(n)).zfill(scale + 1)
+        return ("-" if n < 0 else "") + (digits[:-scale] + "." + digits[-scale:] if scale else digits)
+
+    # Smallest signed quantum, zero, trailing zero and both 38-digit limits.
+    values = [0, 1, -1, 10, 10**38 - 1, 1 - 10**38]
+    expected = [[fixed(n, s) for s in range(39)] for n in values]
+    csv = "\n".join([",".join(f["name"] for f in fields), *(",".join(row) for row in expected)]) + "\n"
+    v = c.upload(c.dataset("Decimal scale"), csv.encode("ascii"), dict(format="csv", columns=fields))
+    assert v["table"]["sample"] == expected
+    read = lambda table: c.get("/versions/" + table["id"] + "/records")["items"]
+    assert [r["values"] for r in read(v)] == expected
+    w = c.transform(v, [dict(op="sort", keys=["d38"], descending=True)])
+    perm = sorted(range(len(values)), key=values.__getitem__, reverse=True)
+    assert [(r["left"], r["values"]) for r in read(w)] == [([i + 1], expected[i]) for i in perm]
+    versions, runs = scaled_data(c)
+    scaled_reads(c, versions, runs)
+    repeated = c.replay(versions[1], c.export(runs[1]))
+    assert repeated["result"]["hashes"] == runs[1]["result"]["hashes"]
+    print(
+        "All 39 fixed-point scales, six values, reordering, a last-place edit and offline replay passed"
+    )
+
+
 def main():
     with lab() as c, tempfile.TemporaryDirectory(prefix="lite-compute-dev-format-") as tmp:
         schema_width(c)
@@ -102,9 +162,14 @@ conn.execute("COPY (SELECT ['bad'] AS x) TO 'nested.parquet' (FORMAT parquet)")
             assert peek["inspection"]["sample"][0][0] == "001"
             v = c.upload(d, data, dict(format=fmt, columns=cols))
             assert v["table"]["sample"] == [["001", "0.00000001"], ["002", None]]
+            # A reader must return the reviewed fixed-point spelling,
+            # including when a Decimal object would print an exponent.
+            page = c.get("/versions/" + v["id"] + "/records")
+            assert [r["values"] for r in page["items"]] == [["001", "0.00000001"], ["002", None]]
             typed.add(v["table"]["typed"])
         assert len(typed) == 1
         print("cross-format", next(iter(typed)))
+        all_scales(c)
         bad = [
             ("csv", b"key,n\n\n", "BLANK_OR_CR"),
             ("csv", b'key,n\nab"c,3\n', "QUOTING"),

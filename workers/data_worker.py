@@ -40,6 +40,13 @@ def string(v):
     return v
 
 
+def display_value(v):
+    # Records and change lists use the reviewed scale. str(Decimal) can
+    # emit exponents even for zero. Keep the existing analytical inputs
+    # and grouping key digests on their original serialization.
+    return format(v, "f") if isinstance(v, Decimal) else string(v)
+
+
 def sql_cols(cols):
     return ["f%d" % i for i in range(len(cols))]
 
@@ -253,7 +260,7 @@ def execute(q, db, source, right):
         # Read older labels without allowing their reuse in arithmetic.
         schema_check(schema, q["limits"], stored=q["action"] in ("records", "compare"))
         if q["action"] == "records":
-            return provenance.page(q, db, source, string)
+            return provenance.page(q, db, source, display_value)
         if q["action"] == "validate":
             quality = {}
             rows = records(db, source, schema, quality, q["limits"])
@@ -375,7 +382,7 @@ def display_values(db, path, indexed, physical, fields, edits, side):
         params = ",".join("?" for _ in positions)
         sql = f"SELECT ordinal,{expr} FROM read_parquet(?) WHERE ordinal IN ({params})"
         for ordinal, value in db.execute(sql, [path, *positions]).fetchall():
-            values[positions[ordinal]] = string(value)
+            values[positions[ordinal]] = display_value(value)
     return values
 
 
