@@ -5,12 +5,14 @@ import math
 import tempfile
 from pathlib import Path
 
+from affine_limits import series as orthogonal
 from centres import CONTRAST
 from client import Client, service
-from domain import col, independent, method_id, source
+from domain import close, col, independent, method_id, references, source
 from nearly_affine import REQUEST, series
 from playwright.sync_api import sync_playwright
 from replay_browser import local, narrow
+from secondary import secondary
 from unit_scale import column, floating, groups
 
 
@@ -22,9 +24,11 @@ def exercise(browser, root):
         page = local(browser, c, errors, [])
         page.locator("#dataset0, #datasets, #owner, main button").first.wait_for()
 
-        def render(v, method, **opts):
+        def render(v, method, *, capture=None, **opts):
             req = dict(method=method_id(method), floatReview=True, **opts)
             run = c.fit(v, req)
+            if capture is not None:
+                capture.extend(run["result"]["diagnostics"])
             page.evaluate(
                 """r=>{
                 const box=document.createElement("section");
@@ -99,6 +103,33 @@ def exercise(browser, root):
         )
         assert probabilities == est["raw"]
         require("adjacent probabilities", all(str(v) in text for v in probabilities + est["adjusted"]))
+        # Two distinct log tails round to the same seven significant digits.
+        records = []
+        v = floating(c, [column("x")], [(40,), (40.0000001,)])
+        _, text = render(
+            v,
+            "distribution",
+            capture=records,
+            response="x",
+            distribution="norm",
+            operation="survival",
+            parameters=dict(location=0, scale=1),
+        )
+        a, b = (d["logValue"] for d in records)
+        close(a, secondary["tailNormal"][0], 1e-6)
+        assert all(d["value"] is None for d in records)
+        # The normal hazard at x > 0 lies between x and x + 1/x.
+        gap = 40.0000001 - 40
+        assert 40 * gap < a - b < (40.0000001 + 1 / 40) * gap
+        require("two distinct log tails", str(a) in text and str(b) in text)
+
+        est, text = render(orthogonal(c, 1074, 2, 1), "pearson", **REQUEST)
+        pair = est["pairs"][0]
+        assert pair["p"] is None and pair["statistic"] is None
+        ref = references["rightAngle2"][references["rightAnglePowers"].index(1074)]
+        close(pair["logP"], ref, 1e-6)
+        require("log probability", str(pair["logP"]) in text)
+        require("log test statistic", str(pair["logAbsStatistic"]) in text)
         assert not errors, errors
         assert not missed, missed
 
