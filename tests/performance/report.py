@@ -28,6 +28,9 @@ def aggregate(values):
 def summarize(name, records):
     assert not any(row.get("failed") for row in records)
     assert len({row["revision"] for row in records}) == 1
+    assert re.fullmatch("[0-9a-f]{40}", records[0]["revision"])
+    assert len({row["profile"] for row in records}) == 1
+    assert all(row["steady"] > 0 and row["peak"]["rss"] > 0 for row in records)
     assert len({row["source"] for row in records}) == 1
     assert len({row["core"] for row in records}) == 1
     assert all(re.fullmatch("[a-f0-9]{64}", records[0][k]) for k in ("source", "core"))
@@ -168,20 +171,57 @@ def check_charge(row):
     assert peak == row["peak"]["cgroupPeak"]
 
 
-def spill(records):
-    if any("charges" in row for row in records):
-        for row in records:
-            check_charge(row)
-    combined = []
+def pressure(records):
+    # The parent lasts across all trials. The container cgroup is new each time.
+    reclaim = any("reclaimBytes" in r or "reclaimEvents" in r for r in records)
+    charged = reclaim or any("charges" in r or "cgroupPeak" in r["peak"] for r in records)
+    previous = 0
     for row in records:
+        if charged:
+            check_charge(row)
+        if reclaim:
+            assert row["reclaimBytes"] == 896 * MIB
+            count = row["reclaimEvents"]
+            assert type(count) is int and count >= previous
+            previous = count
+    if reclaim:
+        return dict(highBytes=896 * MIB, finalHighEvents=previous)
+    return None
+
+
+def spill(records):
+    policy = pressure(records)
+    combined = []
+    names = ["upload", "validate", "designLimit", "filter", "group", "sort"]
+    for row in records:
+        profile = row["profile"]
+        assert profile in ("laptop", "large")
+        source = json.loads((root / ("spill-bytes-" + profile + ".json")).read_bytes())
+        assert row["sourceBytes"] == source["sourceBytes"] and row["raw"] == source["raw"]
+        assert row["free"] >= (33 if profile == "large" else 5) * 2**30
+        assert [s["stage"] for s in row["events"]] == names
         stages = {item["stage"]: item for item in row["events"]}
+        assert all(math.isfinite(s["seconds"]) and s["seconds"] > 0 for s in stages.values())
+        assert row["seconds"] == {
+            name: stage["seconds"] for name, stage in stages.items() if name != "designLimit"
+        }
+        assert row["withinTarget"] == (
+            max(row["seconds"].values()) <= (540 if profile == "large" else 110)
+        )
+        assert row["processHighWater"] > 0 and row["cpuSeconds"] > 0
+        peak = row["peak"]
+        assert 0 < peak["worker"] <= peak["rss"]
+        assert 0 < peak["spill"] <= peak["scratch"] <= peak["total"]
         assert stages["designLimit"]["code"] == "DESIGN_LIMIT"
         ref = "spill-large.json" if row["profile"] == "large" else "spill.json"
         for name, expect in json.loads((root / ref).read_text()).items():
             assert all(stages[name][k] == v for k, v in expect.items())
         assert row["clean"] and row["peak"]["spill"] > 0
         combined.append(dict(row, core=stages["sort"]["typed"], source=row["raw"]))
-    return summarize("D", combined)
+    result = summarize("D", combined)
+    if policy:
+        result["reclaim"] = policy
+    return result
 
 
 def cold(records):

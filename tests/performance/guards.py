@@ -1,9 +1,11 @@
 """An archive may exceed a budget or lack measurements. Neither case is a pass."""
 
 # SPDX-License-Identifier: Apache-2.0
+import json
 from copy import deepcopy
+from pathlib import Path
 
-from report import MIB, check_charge, summarize
+from report import MIB, check_charge, spill, summarize
 
 
 def fixture():
@@ -72,8 +74,65 @@ def charges():
         raise AssertionError("Invalid cgroup measurement accepted")
 
 
+def spill_guards():
+    path = Path(__file__).resolve().parents[2] / "docs/evidence/spill-linux-96218f9.jsonl"
+    series = [json.loads(line) for line in path.read_bytes().splitlines()]
+    assert spill(series)["reclaim"] == dict(highBytes=896 * MIB, finalHighEvents=210863)
+    for fault in (
+        "charges",
+        "cgroupPeak",
+        "reclaimEvents",
+        "reclaimBytes",
+        "regression",
+        "raw",
+        "sourceBytes",
+        "mixed",
+        "time",
+        "duplicate",
+        "absent",
+        "scratch",
+        "worker",
+        "zero",
+        "space",
+        "memory",
+    ):
+        copy = deepcopy(series)
+        row = copy[4]
+        if fault in ("charges", "reclaimEvents", "reclaimBytes"):
+            del row[fault]
+        elif fault in ("worker", "cgroupPeak", "scratch"):
+            row["peak"][fault] = 0
+        elif fault == "regression":
+            row["reclaimEvents"] = copy[3]["reclaimEvents"] - 1
+        elif fault == "mixed":
+            row["profile"] = "large"
+        elif fault == "raw":
+            for r in copy:
+                r["raw"] = "f" * 64
+        elif fault == "sourceBytes":
+            row["sourceBytes"] -= 1
+        elif fault == "time":
+            row["seconds"]["filter"] /= 2
+        elif fault == "zero":
+            row["events"][2]["seconds"] = 0
+        elif fault == "duplicate":
+            row["events"].append(row["events"][-1])
+        elif fault == "absent":
+            row["events"].pop()
+        elif fault == "space":
+            row["free"] = 5 * 2**30 - 1
+        elif fault == "memory":
+            row["reclaimBytes"] += 1
+        try:
+            spill(copy)
+        except (KeyError, AssertionError):
+            continue
+        raise AssertionError(("Invalid spill series accepted", fault))
+
+
 def run():
     charges()
+    spill_guards()
     records = fixture()
     baseline = summarize("B", records)
     assert baseline["exceeded"] == []

@@ -58,6 +58,20 @@ six stage events and the final resource record. The archived line joins
 the source and resource fields, wraps the events in `events` and adds
 `revision`, `trial` and `warmup`.
 
+To check the input generator, use an independent traversal of the padded
+CSV, without opening a library. These secondary checks were added after
+the first timing series. They match both earlier source identities. The
+typed output and grouped-sum [references](../../tests/science/spill_reference.py)
+were fixed separately. The report rejects a wrong source hash even if the
+same wrong hash recurs at every trial, inconsistent stage times or a reset
+parent pressure counter.
+
+```sh
+python3 -IB tests/science/spill_bytes.py | cmp - testdata/spill-bytes-laptop.json
+python3 -IB tests/science/spill_bytes.py --large | cmp - testdata/spill-bytes-large.json
+python3 -B tests/performance/guards.py
+```
+
 ## Cold starts
 
 * [ba38ad6](cold-ba38ad6.jsonl) with harness `be0986e`. Median 1.890 s,
