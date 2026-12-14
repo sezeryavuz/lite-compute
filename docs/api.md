@@ -1262,6 +1262,39 @@ saved run stays available for inspection and export within its rights.
 Jobs and replay using the retired ID stop. The replacement creates a
 separate run after a new review.
 
+## Reviewing copied fields and time offsets
+
+When a `derive` expression is just a column reference, the new field
+receives its missing reasons and any original time offsets. Either
+`{"column":"stamp"}` or `{"prefix":[{"column":"stamp"}]}` names the
+same source field. A `cast` to `timestamp` records the written offset
+before UTC normalization. Converting that instant to the same type
+again keeps the original offset. A calculated expression such as
+`abs(dist)` can have a missing result without a unique source reason.
+Inspect its operands in the input version.
+
+Omit `annotationRule` on the first proposal. The reviewed recipe and
+history both contain `field-annotations@1` for direct copies and
+timestamp conversions. The history entry has version `1.7.0`.
+Keep the returned rule if resubmitting that recipe. An unexpected
+rule or a rule applied to a different operation stops the request.
+
+A saved recipe without this assurance gets `reviewAnnotations` in
+version and run history and comparisons. The notice follows descendants
+and either side of a join. A matching typed digest alone cannot
+establish which missing reason or offset belonged to a field. Earlier
+exports do not contain a per-field proof of what survived. The service
+therefore asks for review even when every visible sample value is
+present. Authorized owners can inspect the earlier records.
+`ANNOTATION_REVIEW` stops reuse, limited receipts, exports and replay.
+A prior download handle cannot bypass the check. An unauthorized
+audience still receives a generic refusal.
+
+Choose **Review source versions** and repeat the affected steps on the
+original version. Compare the original dates, the recorded offsets and
+the excluded counts by reason. The [five-record example](methods/interpretation.md#copying-a-field-with-its-source-notes)
+includes a combination of missing tokens and different offsets.
+
 ## Checking a selection threshold
 
 Pass `where` values as strings, in the declared unit. For a binary64

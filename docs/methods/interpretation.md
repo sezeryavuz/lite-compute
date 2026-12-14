@@ -134,6 +134,42 @@ python3 -B tests/contract/decimal_upgrade.py "$earlier" ./litecompute
 For the second command set `earlier` to a verified executable built
 from `633e847`. Both executables need their matching worker directories.
 
+### Copying a field with its source notes
+
+Consider two instruments that reported the same instant.
+
+| Reading in the source | Stored instant | Original offset |
+| --- | --- | --- |
+| `2024-12-01T13:00:30.001-03:30` | `2024-12-01T16:30:30.001000+00:00` | `-03:30` |
+| `2024-12-01T16:30:30.001Z` | `2024-12-01T16:30:30.001000+00:00` | `Z` |
+
+**Change type** can read a text field as a timestamp. Choose
+**Calculate a column** with that field as its only operand. Open
+the field view in **Explore records and sources** and check the
+offset on both the converted field and the copy. A stable sort may
+bring the two observations together. Each keeps its own offset.
+
+In the [JSONL example](../../tests/contract/interpretation.py), the
+distance was measured once. Four distances were missing. One instrument
+reported `NA` for a failed measurement. Another record had a blank
+for a structural absence. The fourth record contained JSON null and
+the fifth omitted the key. Profile the distance and its copy. Both
+show one of each reason. A result of four generic nulls loses the
+distinction between the instrument failure and the structural absence.
+
+For a [flagged earlier table](../api.md#reviewing-copied-fields-and-time-offsets),
+rebuild from the original. A restored snapshot keeps its earlier
+limitations. The following offline checks use synthetic records.
+For the last command, set `earlier` to a verified `5cd8243` executable
+with matching workers. The browser checks use the separate maintainer
+tools and a local Chrome installation.
+
+```sh
+python3 -B tests/contract/interpretation.py ./litecompute
+python3 -B tests/contract/unit_labels_browser.py ./litecompute
+python3 -B tests/contract/annotation_upgrade.py "$earlier" ./litecompute
+```
+
 ## Which fields identify the same observation?
 
 When two files use the same sampling key, a unique value in each one

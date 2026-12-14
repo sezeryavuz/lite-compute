@@ -47,6 +47,19 @@ No data import or outside lookup is needed to read a receipt-only export.
 
 ## Comparison notes
 
+* For a [direct copy or timestamp conversion](../api.md#reviewing-copied-fields-and-time-offsets),
+  inspect the original records before reuse. From `5cd8243` to `06b8831`
+  the 13-file preparation digest changed from
+  `2918b37c4a6823c1ac7f8c8e28ccd57e7a40c6a645528b0743a79c3494622d60`
+  to `457fa126e7f08130da7b8f999be32590ef17ff88b682df977a3ddac39ffd802b`.
+  The parser and analysis digests remained identical. The four affected
+  preparations in the [upgrade trial](../../tests/contract/annotation_upgrade.py)
+  remained available for inspection. The corrected version kept the same
+  typed values and restored the missing reasons and written offsets.
+  Motion and Factorial kept 27 of 27 calculation hashes. Assay changed
+  only `transform`. A repeat on the new build matched all three. The
+  22,033,924-byte backup restored with the later withdrawal in effect.
+
 * The [visit comparison](../api.md#follow-a-visit-after-reordering)
   changes a shared worker file. The reader, preparation and analysis
   digests all change, even though the statistical formulas stay the same.

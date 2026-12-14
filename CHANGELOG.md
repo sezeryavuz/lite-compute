@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Preserve missing reasons and written time offsets](docs/api.md#reviewing-copied-fields-and-time-offsets) on direct field copies and conversions to timestamps. Earlier recipes without the field rule remain available for inspection. Rebuild affected versions from the originals before reuse.
+
 * [Inspect one record by field](docs/api.md#trace-observations). Search by field name, ID or unit. Check source offsets, missing reasons and shortened values. A joined record keeps its source selection after a lookup.
 
 * [Read small decimals](docs/methods/interpretation.md#check-a-small-decimal-after-import) at the reviewed scale. This fixes a 503 error on saved observations and changed cells. General-table replays report new implementation identifiers.
