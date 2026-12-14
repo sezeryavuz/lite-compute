@@ -479,3 +479,30 @@ workers to the trusted checkout without invoking the candidate.
 Follow the [verification procedure](../operations/local.md#check-a-transferred-candidate-before-extraction)
 with the digest for your build. The two checkouts shared a Mac.
 Independent host reproduction, provenance signatures and review remain open.
+
+## Linux arm64 installations at 6b939a1
+
+In the same [disconnected guest](disconnected.md#replacing-a-build-without-changing-the-study-recipes)
+we rebuilt `6b939a1c30a74189d03590ba34ca4bcf08934467` from a new source
+directory, the same local base images and the checked offline input
+archives. No external interface or system swap was available. The
+second build used `--no-cache --network none --provenance=false
+--load --platform linux/arm64`, `OFFLINE=1` and the full revision.
+See the [offline build instructions](../operations/hosting.md#rebuild-a-container-without-network-access).
+
+| Build | Local image ID | Compressed export bytes |
+| --- | --- | ---: |
+| First | `f448e330f0d6f58ec1b5ff4b06a1e333352027609a79a8137451a2bdf0e00311` | 89,760,832 |
+| Repeated | `e2fbb31bbe8c570c9f6ff1dd8677b207bacd8529e538943da897b72b99f63c05` | 89,754,295 |
+
+The [image reader](../../tests/maintenance/image_tree.py) matched
+2,222 entries, 284,322,438 installed bytes, all modes, owners, group
+IDs and links. Both executable digests were
+`7539b2cdcaad94d4fb10abffc730e50f06b2f7b433514e3d6857392930b85480`.
+Both inventory digests were
+`87122879d0ba9b28e08dd0028715d2c0f2fc85ab1ba94104151d4f95c60d095a`.
+The two image exports differed. The second image passed `probe` as
+UID and GID 65532 under a read-only root with no network, one CPU,
+72 tasks and a 1 GiB memory limit. Docker warned that swap limits
+were unavailable. The first executable also matched all [31 fresh
+spill trials](performance.md#spill-on-a-dedicated-virtual-disk).
