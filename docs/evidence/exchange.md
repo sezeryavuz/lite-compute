@@ -1,6 +1,6 @@
 # Replaying synthetic exports across systems
 
-Eight trials moved full exports from macOS arm64 into a fresh Linux arm64
+Nine trials moved full exports from macOS arm64 into a fresh Linux arm64
 library. The Linux client and service ran inside a disconnected network
 namespace in a separate virtual machine. Both machines used one numerical
 thread and the same dependency versions. The operating systems, BLAS
@@ -19,6 +19,7 @@ the source and transfer. It does not establish authorship.
 | [050a1eb](exchange-050a1eb.json) | `401563411fe6ecd062ee21bb49256af1b8196819fe95658348d938df5fc6bcd0` | Exact | Exact | Within tolerance |
 | [8463f08](exchange-8463f08.json) | `767c88a51e42c51b0f765be22080e15eb5c8f36de3a22e661d7d51b72a9705db` | Exact | Exact | Within tolerance |
 | [796909d](exchange-796909d.json) | `f7c57a63b2de688db3d84b3e08dda93d7f72a42dab674c4a15afd5e1c0b347db` | Exact | Exact | Within tolerance |
+| [3f331f1](exchange-3f331f1.json) | `5563ec9cba77c0f7bd4aab3eea6f4ac84a37ff6e7e66111702356dffeae59ee1` | Exact | Exact | Within tolerance |
 
 The first harness was committed at `e05c499`. The second ran at `a365502`.
 The third repeated the transfer after the [large baseline correction](../methods/translation.md).
@@ -46,7 +47,7 @@ bytes and 56.688 seconds including verification under concurrent load.
 [Repeated timings](performance.md#repeated-fits-after-reducing-input-copies)
 give the separate results on the two platforms.
 
-The last three trials exported the recomputed result back out of the
+Trials six through eight exported the recomputed result back out of the
 destination library. The independent client checked both sides from the
 full exports. Motion retained all 22 estimate fields, Assay all 26 estimate
 and 35 diagnostic fields. Factorial had 13 differences in 49 estimate
@@ -57,11 +58,35 @@ The service cgroup recorded 177,250,304 bytes over 17.301 s at `050a1eb`,
 12.655 s at `796909d`. The client shared the
 network namespace and had a separate memory budget.
 
+## A separate digest for each execution
+
+The ninth transfer at `3f331f1` recorded the runtime settings in both
+exports. The independent client hashed each environment file before
+checking the two digests in the report, in source and destination order.
+The macOS library used Accelerate. On Linux, both statistical workers
+reported two OpenBLAS targets named `NeoverseN1` on arm64. Exact Motion
+did not invoke a statistical worker. These are names reported by the
+libraries inside the guest. They do not identify the physical processor.
+
+| System and study | SHA-256 of environment |
+| --- | --- |
+| macOS, all three | `270c3ab2af929167d8b0278395078df6242d20c6d4648578e48f5c418b49efc2` |
+| Linux, Motion | `842df959b09241e3edb2029d54e89b01f09c51cdfa3e706a0b86bc5a88f803eb` |
+| Linux, Assay and Factorial | `de5ceab3a3d0c23bc6c95c5451943bc6bcabda7ef0bd4c00a4eb13d20cb70a19` |
+
+Motion and Assay matched exactly across all 48 estimates and 35
+diagnostic fields. Factorial differed in 13 of 49 estimates and 240,006
+of 840,000 diagnostic fields. Every change met the original limit. All
+three reports identified the environment first and recorded no cache
+use. Service peak was 181,149,696 bytes, including workers. Sampling ran
+for 14.128 seconds and covered 10.64 CPU seconds after the first sample.
+The separate client checked all diagnostic records and both manifests.
+
 ## Independent checks
 
 The [offline audit](../../tests/performance/exchange_review.py) recalculates
 the decision for each **recorded example** using decimal arithmetic on
-the unrounded binary64 inputs. It checked 627 examples across the eight
+the unrounded binary64 inputs. It checked 704 examples across the nine
 trials, including 396 from the first five. The reports include totals and selected
 examples. The audit checks the earlier failure explicitly and
 rejects inconsistent examples. On `a365502`, `4cfe54a`, `8463f08` and `796909d` it also

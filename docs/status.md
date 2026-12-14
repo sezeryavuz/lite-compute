@@ -73,7 +73,7 @@ history to verify the revision references and count outcomes.
 | Complete export check | eed86ee | passed | `exchange_check` against 3938a6b on macOS and disconnected Linux arm64. All 97 estimates and 840,035 diagnostic fields checked with historical exports and independent references. Last-record substitution refused. |
 | Preparation and export identity | eed86ee | passed | [Ten Assay rows and 32 substitutions](evidence/exchange.md#checking-an-update-to-preparation). Historical and current preparation digests independently reconstructed. All 120,007 diagnostic records checked on macOS with 3938a6b. |
 | Statistical worker digest | 6cb0e20 | passed | [Coordinator checks](operations/local.md#verify-a-numerical-result). Eight frozen examples, 64 combinations and 15 malformed or altered frames on macOS. Both arm64 platforms passed the 64-operation REST check. |
-| Recomputation between systems | 796909d | passed | [macOS to disconnected Linux arm64](evidence/exchange.md). Both exports checked. Motion and Assay matched exactly. All 13 changed Factorial estimates and 240,006 diagnostic differences met the fixed tolerances. |
+| Recomputation between systems | 3f331f1 | passed | [macOS to disconnected Linux arm64](evidence/exchange.md#a-separate-digest-for-each-execution). Every field and both environment hashes verified. Exact Motion and Assay. All 13 estimate and 240,006 diagnostic differences in Factorial met the fixed limits. |
 | Client isolation | 3bb1b33 | passed | [Distinct scoped receipts](api.md#compare-two-exact-line-receipts) on macOS and disconnected Linux arm64. Four local refusals, 38 response faults, both frozen hashes, a unit change, denied, incompatible and unavailable endpoints. |
 | Browser exchange | 1aa9fe1 | passed | `browser`, `replay_browser` and `component_browser` on macOS. Four complete replays in a fresh library, restricted inputs, malformed frames and retained summaries at 320 px. |
 | Separate transfer storage | 15bdf02 | passed | A two-library comparison passed in Docker with a separate 64 MiB tmpfs for client exports. The earlier shared-volume attempt stopped below 3 GiB free. |
@@ -83,7 +83,7 @@ history to verify the revision references and count outcomes.
 
 | Area | Revision | Status | Evidence |
 | --- | --- | --- | --- |
-| HP1 local isolation | ebdd9ac | passed | `canary`, `access`. Scope, worker, export, backup and recovery checks with synthetic values. |
+| HP1 local isolation | 3f331f1 | passed | `canary`, `access` and `aggregate_grants` in disconnected Linux arm64 containers. Worker, response, receipt, persisted state, control, backup, restore, scope and withdrawal checks. |
 | Provider address limits | 4f264dc | passed | Provider address and connected peer tests with synthetic inputs. No live provider check. |
 | HP1 external surfaces | ebdd9ac | untested | No live bridge, remote log service, provider secret or deployed service. |
 | HP2 session lifecycle | 960241c | passed | `providers` and `provider_access`. Rotation, expiry, withdrawal, restart. Simulated credentials only. |
