@@ -122,3 +122,31 @@ def study(c):
     other = c.fit(changed, choice("welch_anova"))
     close(estimate(other)["statistic"], target(1)["welch_anova"][0])
     return saved, other
+
+
+# Integer spacing at 2^52 is exactly one. A shift of -1/5 in the last
+# group mean disappears from an absolute binary64 display. The offsets
+# from the first observation still expose both that change and the limits.
+translated_title = "Temperature offsets"
+base = 2**52
+
+
+def translated(c):
+    cols = [*fields[:2], col("y", "int64", unit="°C")]
+    versions = pair(
+        c,
+        translated_title,
+        cols,
+        *[[(key, g, base + y) for key, g, y in rows(edit)] for edit in (False, True)],
+    )
+    runs = [c.fit(v, choice("welch_anova")) for v in versions]
+    for i, run in enumerate(runs):
+        e = estimate(run)
+        assert e["workingOrigin"] == base + 1 and e["groups"]["C"]["mean"] == base + 13
+        expected = target(i)
+        close(e["statistic"], expected["welch_anova"][0])
+        for j, key in enumerate(labels):
+            group = e["groups"][key]
+            close(group["meanFromOrigin"], expected["means"][j] - 1)
+            close(group["intervalFromOrigin"], [v - 1 for v in expected["limits"][j]])
+    return runs
