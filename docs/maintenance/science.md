@@ -39,14 +39,14 @@ OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/
 python3 tests/contract/rare_events.py "$exe"
 python3 tests/contract/subnormal.py "$exe"
 python3 -IB tests/science/centred_checks.py
-python3 -IB tests/science/unit_scale.py
+python3 -IB tests/science/reference_unit_scale.py
 python3 -IB tests/science/fit_scales.py
 python3 tests/contract/regression_scale.py "$exe"
 python3 tests/contract/unit_scale.py "$exe"
 python3 tests/contract/centres.py "$exe"
 python3 tests/contract/nearly_affine.py "$exe"
 python3 tests/contract/contrast_bounds.py "$exe"
-python3 -IB tests/science/order_statistics.py | cmp - testdata/order-statistics.json
+python3 -IB tests/science/reference_order_statistics.py | cmp - testdata/order-statistics.json
 python3 -IB tests/science/order_limits.py | cmp - testdata/order-limits.json
 python3 -IB tests/science/check_order_statistics.py
 python3 tests/contract/order_statistics.py "$exe"

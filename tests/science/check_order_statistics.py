@@ -11,8 +11,8 @@ root = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(root / "tests/science"), str(root / "workers")]
 from common import Reject
 from order_limits import cases, edges, evenly_spaced
-from order_statistics import quantile
 from reductions import Ordered, as_number, inside_edge
+from reference_order_statistics import quantile
 
 
 def check():

@@ -40,12 +40,12 @@ case "$target" in
     linux-*) "build/$target/python/bin/python3" -I -B tests/maintenance/cgroups.py --worker ;;
 esac
 python3 tests/maintenance/apispec.py
-python3 -IB tests/science/rank_order.py | cmp - testdata/rank-order.json
-python3 -IB tests/science/order_statistics.py | cmp - testdata/order-statistics.json
+python3 -IB tests/science/reference_rank_order.py | cmp - testdata/rank-order.json
+python3 -IB tests/science/reference_order_statistics.py | cmp - testdata/order-statistics.json
 python3 -IB tests/science/order_limits.py | cmp - testdata/order-limits.json
 python3 -IB tests/science/family_tails.py | cmp - testdata/family-tails.json
 python3 -IB tests/science/check_order_statistics.py
-python3 -IB tests/science/rank_balance.py | cmp - testdata/rank-balance.json
+python3 -IB tests/science/reference_rank_balance.py | cmp - testdata/rank-balance.json
 python3 -IB tests/science/study_bytes.py | cmp - testdata/study-bytes.json
 python3 -IB tests/science/range_grid.py
 python3 -IB tests/science/fitted_changes.py
@@ -62,19 +62,19 @@ python3 tests/science/range_reference.py --unequal | cmp - tests/science/range-u
 "build/$target/python/bin/python3" -IB tests/maintenance/row_streams.py
 python3 -IB tests/science/accumulator.py
 python3 -IB tests/science/centred_checks.py
-python3 -IB tests/science/affine_limits.py
+python3 -IB tests/science/reference_affine_limits.py
 python3 -IB tests/science/tiny.py
 python3 -IB tests/science/factorial_tails.py
 python3 -IB tests/science/refinement.py
 "build/$target/python/bin/python3" -IB tests/maintenance/solver_trace.py
-python3 -IB tests/science/unit_scale.py
+python3 -IB tests/science/reference_unit_scale.py
 python3 -IB tests/science/fit_scales.py
 python3 -IB tests/science/continuous.py
 python3 -IB tests/science/scaled_limits.py
 python3 -IB tests/science/shape_limits.py | cmp - tests/science/shape_limits.json
 python3 -IB tests/science/check_shapes.py
 python3 -IB tests/science/shape_inverses.py | cmp - tests/science/shape_inverses.json
-python3 -IB tests/science/normal_offsets.py | cmp - tests/science/normal_offsets.json
+python3 -IB tests/science/reference_normal_offsets.py | cmp - tests/science/normal_offsets.json
 python3 -IB tests/science/quantile_reference.py
 python3 -IB tests/science/count_bounds.py
 python3 -IB tests/science/conditional.py | cmp - tests/science/conditional.tsv

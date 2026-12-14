@@ -137,7 +137,7 @@ rational statistics and 85-digit decimal probabilities. The checks
 apply 1e−12 plus 1e−10 times the absolute unrounded reference.
 For probabilities below 1e−8 compare log probabilities within
 1e−6. Reproduce with
-`python3 -IB tests/science/rank_balance.py | cmp - testdata/rank-balance.json`.
+`python3 -IB tests/science/reference_rank_balance.py | cmp - testdata/rank-balance.json`.
 The ordinary multi-group and ordinal checks against
 [R](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/kruskal.test.html)
 use the [separate R script](../../tests/science/oracle.R).
@@ -224,7 +224,7 @@ imperfect pair rounds to either endpoint, the reader needs a visible
 warning. The [analytic targets](../../testdata/rank-order.json) retain
 the rational square and 85-digit reference for each sample size.
 Reconstruct them with
-`python3 -IB tests/science/rank_order.py | cmp - testdata/rank-order.json`.
+`python3 -IB tests/science/reference_rank_order.py | cmp - testdata/rank-order.json`.
 
 ### Earlier endpoint display
 

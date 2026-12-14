@@ -119,7 +119,7 @@ Pearson 1.0.4 retains the exact squared ratio until inference is requested.
 The Student probability is the regularized incomplete beta integral
 at z = 1 / (1 + 4ᵏ), with shapes df/2 and 1/2. For ratios of at least 2⁴⁸⁰,
 replacing the factor (1 − u)⁻¹ᐟ² by 1 changes the log integral by at most
-−log(1 − z)/2. The [decimal check](../../tests/science/affine_limits.py)
+−log(1 − z)/2. The [decimal check](../../tests/science/reference_affine_limits.py)
 uses both endpoint bounds. At df = 2 the null correlation is uniform
 and the independent formula for p is 1 − |r|. Compute this difference
 by rationalization to avoid subtracting two rounded numbers.
@@ -142,10 +142,10 @@ contrast before testing the application. The [decimal tail check](../../tests/sc
 and explicit pairwise distances give separate comparisons.
 
 ```sh
-python3 -IB tests/science/unit_scale.py
+python3 -IB tests/science/reference_unit_scale.py
 python3 -IB tests/science/centred_checks.py
 python3 -IB tests/science/tiny.py
-python3 -IB tests/science/affine_limits.py
+python3 -IB tests/science/reference_affine_limits.py
 for test in unit_scale centres nearly_affine affine_limits contrast_bounds subnormal translation
 do
   python3 -B "tests/contract/$test.py" ./litecompute || exit 1

@@ -142,7 +142,7 @@ Their [difference](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/IQR.
 is 1/2. Both fences coincide with measurements. Exactly two records lie
 **strictly** beyond them. A fence is a diagnostic. Keep every observation.
 
-The [reference](../../tests/science/order_statistics.py) uses rational
+The [reference](../../tests/science/reference_order_statistics.py) uses rational
 arithmetic, including for the nine probability positions and all
 absolute deviations. It generates [14 groups](../../testdata/order-statistics.json).
 Check the original and reversed input, the negative reflection, a
@@ -150,7 +150,7 @@ change of scale, both grouped preparation and descriptive analysis.
 The narrow-range control also has separate R values in `shiftOrder`.
 
 ```sh
-python3 -IB tests/science/order_statistics.py | cmp - testdata/order-statistics.json
+python3 -IB tests/science/reference_order_statistics.py | cmp - testdata/order-statistics.json
 ```
 
 Require the frozen sample membership and outside flags exactly. Compare

@@ -7,6 +7,17 @@ import tempfile
 from pathlib import Path
 
 
+def unique_modules(root):
+    # Some contracts also import independent calculators. Prepending their
+    # directory to sys.path must never replace another contract's helper.
+    modules = {}
+    for section in ("contract", "science", "performance", "maintenance"):
+        for path in (root / section).glob("*.py"):
+            key = path.stem.casefold()
+            assert key not in modules, (path, modules.get(key))
+            modules[key] = path
+
+
 def inventory():
     root = Path("tests/contract")
     runnable = {p.stem for p in root.glob("*.py") if "__main__" in p.read_text()}
@@ -35,9 +46,20 @@ def dispatch(directory, *args, fail="", code=0):
 
 
 def check():
+    unique_modules(Path("tests"))
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-checks-") as temp:
         folder = Path(temp)
         (folder / "tests/maintenance").mkdir(parents=True)
+        for section in ("contract", "science"):
+            path = folder / "tests" / section
+            path.mkdir()
+            (path / "units.py").touch()
+        try:
+            unique_modules(folder / "tests")
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("ambiguous contract module accepted")
         source = Path("tests/maintenance/studies.sh").read_bytes()
         (folder / "studies.sh").write_bytes(source)
         # No study is run and no program is installed. A deliberate failure

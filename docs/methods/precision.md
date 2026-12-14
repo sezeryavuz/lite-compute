@@ -42,7 +42,7 @@ smaller normal tail to the density. It accepts a correction below 1e−46
 within four evaluations and checks the precision left after translation
 and binary rounding. A failed check stops that calculation.
 
-The [independent values](../../tests/science/normal_offsets.py) use
+The [independent values](../../tests/science/reference_normal_offsets.py) use
 Machin's formula for π, [alternating integration](https://dlmf.nist.gov/7.6.E1)
 or [integration by parts](https://dlmf.nist.gov/7.12.E1), then bisection
 of the local probability difference. They bracket each displacement
@@ -135,7 +135,7 @@ separately pinned local image. The last diagnostic deliberately returns
 a nonzero status on a direct R disagreement.
 
 ```sh
-python3 -IB tests/science/normal_offsets.py | cmp - tests/science/normal_offsets.json
+python3 -IB tests/science/reference_normal_offsets.py | cmp - tests/science/normal_offsets.json
 python3 -IB tests/science/shape_limits.py | cmp - tests/science/shape_limits.json
 python3 -IB tests/science/shape_inverses.py | cmp - tests/science/shape_inverses.json
 sh tests/science/reference.sh shapes | cmp - tests/science/small_shapes.tsv
