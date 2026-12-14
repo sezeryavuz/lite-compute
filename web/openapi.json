@@ -10888,6 +10888,10 @@
       "Run": {
         "type": "object",
         "properties": {
+          "reviewFilter": {
+            "type": "boolean",
+            "description": "An earlier binary64 selection rounded a filter threshold. Inspect the recorded membership and run again with a reviewed limit before replay or export."
+          },
           "reviewSampling": {
             "type": "boolean",
             "description": "An older calculation could use blank sampling keys. Check the original records and rerun."
@@ -11086,6 +11090,10 @@
                 "reviewUnits": {
                   "type": "boolean",
                   "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
+                },
+                "reviewFilter": {
+                  "type": "boolean",
+                  "description": "An earlier binary64 selection rounded a filter threshold. Inspect the recorded membership and run again with a reviewed limit before replay or export."
                 },
                 "reviewSampling": {
                   "type": "boolean",
@@ -11320,6 +11328,10 @@
           },
           "basis": {
             "type": "string"
+          },
+          "reviewFilter": {
+            "type": "boolean",
+            "description": "An earlier binary64 selection rounded a filter threshold. Inspect the recorded membership and run again with a reviewed limit before replay or export."
           },
           "reviewSampling": {
             "type": "boolean",

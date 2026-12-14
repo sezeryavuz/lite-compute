@@ -61,16 +61,21 @@ func (s *Service) history(c *call) answer {
 	}
 	q := c.r.URL.Query()
 	items := []Map{}
-	reviews := map[string]preparationReview{}
+	type sourceReview struct {
+		preparationReview
+		schema Schema
+	}
+	reviews := map[string]sourceReview{}
 	var reviewErr error
 	e := s.recent(kind, q.Get("dataset"), func(id string) bool {
-		var item Map
+		var item, recipe Map
 		if kind == "run" {
 			var r Run
 			if !s.get(c, id, kind, &r) {
 				return true
 			}
 			item = Map{"id": id, "method": r.Recipe["method"], "created": r.Created, "counts": r.Result.Counts, "dataset": r.Dataset, "version": r.Version}
+			recipe = r.Recipe
 			if reviewSampling(r) {
 				item["reviewSampling"] = true
 			}
@@ -101,13 +106,18 @@ func (s *Service) history(c *call) answer {
 			id := item["version"].(string)
 			hold, known := reviews[id]
 			if !known {
-				hold, reviewErr = s.reviewPreparation(c.p, id)
+				var g graph
+				g, reviewErr = s.lineage(c.p, id)
 				if reviewErr != nil {
 					return false
 				}
+				hold = sourceReview{g.review(), g[len(g)-1].Table.Schema}
 				reviews[id] = hold
 			}
 			hold.annotate(item)
+			if CheckThresholds(hold.schema, recipe) != nil {
+				item["reviewFilter"] = true
+			}
 		}
 		items = append(items, item)
 		return len(items) < n

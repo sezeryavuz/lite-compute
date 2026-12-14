@@ -40,7 +40,8 @@ func (e Engine) checkStage(q Request) *Fault {
 		}
 	case "run", "preview":
 		if q.Schema.Format == "csv@1.0.0" || e.Statistics() {
-			return nil
+			// Repeat admission for queued work recovered after an upgrade.
+			return CheckThresholds(q.Schema, q.Recipe)
 		}
 	case "stats", "stats-probe", "compare-diagnostics":
 		if e.Statistics() {

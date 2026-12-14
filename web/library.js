@@ -177,7 +177,7 @@ async function runPage(d,offset=0,version=""){
   box.innerHTML=(version?'<p>Version '+esc(smallID(version))+'</p>'+button("allRuns","Show all runs"):"")+
     (rows.length?rows.map((r,i)=>'<article><h3>'+esc(r.method)+'</h3><p>Version '+esc(smallID(r.version))+' · '+
     r.counts.used.toLocaleString("en")+' used · '+dayStamp(r.created)+'</p>'+
-    (r.reviewUnits||r.reviewKeys?reviewBadge(r):r.reviewSampling?'<p class="notice">Review sampling keys</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
+    (r.reviewFilter?'<p class="notice">Review filter precision</p>':r.reviewUnits||r.reviewKeys?reviewBadge(r):r.reviewSampling?'<p class="notice">Review sampling keys</p>':r.reviewTransfer?'<p class="notice">Review the original transfer</p>':
       r.verification?'<p>Recorded replay · '+esc(r.verification)+'</p>':"")+
     button("run"+i,"Inspect "+smallID(r.id))+'</article>').join(""):"<p>No saved runs here yet. Select a version to begin.</p>")+
     pager("runs",offset,items.length>6);

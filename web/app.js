@@ -390,7 +390,7 @@ async function result(r,d,v,fresh=false){
   const held=retiredMethod(r.recipe.method);
   const inputHold=r.reviewUnits||v.reviewUnits||r.reviewKeys||v.reviewKeys;
   const outcome=inputHold?preparationNotice(r,v):historyWarning?'<p class="notice" role="alert">'+esc(historyWarning)+'</p>':
-    match&&!held?'<p class="'+(match.state==="exact match"&&!match.environmentChanged?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
+    match&&!held&&!r.reviewFilter?'<p class="'+(match.state==="exact match"&&!match.environmentChanged?"good":"notice")+'">'+(fresh?"Fresh":"Recorded")+
       ' replay · '+esc(match.state)+(match.first?" · "+esc(match.first):"")+'</p>':"";
   let change="",comparison;
   if(previous&&previous.id!==r.id&&previous.dataset===d.id&&(previous.version===v.parent||previous.version===v.id)){
@@ -404,7 +404,7 @@ async function result(r,d,v,fresh=false){
     canonicalJSON(v.table.schema)===canonicalJSON(motionSchema)&&
     canonicalJSON(r.recipe)===canonicalJSON({...motionRecipe,missing:"complete_pairs"});
   const quantityNotice=previousQuantityWarning(e,r.recipe.method.split("@")[0]);
-  const actions=inputHold?"":button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
+  const actions=inputHold?"":r.reviewFilter?button("again","Review filter",true):button("export","Export",true)+(available?button("verify","Replay here"):"")+button("again",held?"Review "+held.replacement:"Change choices")+
     (canCorrect?button("correct","Correct record 5"):"");
   const x=v.table.schema.columns.find(c=>c.id===r.recipe.x);
   const y=v.table.schema.columns.find(c=>c.id===r.recipe.y);
@@ -412,7 +412,8 @@ async function result(r,d,v,fresh=false){
   show('<div class="row"><div>'+heading(r.recipe.method+" · "+v.id.slice(0,8),title)+'</div><div class="actions">'+actions+'</div></div>'+
     '<div class="row"><p>Run '+esc(smallID(r.id))+' · '+esc(d.title)+' · '+dayStamp(r.created)+'</p><div class="actions">'+
       button("compareRuns","Compare runs")+button("reopen","Study history")+'</div></div>'+
-    outcome+(match&&!held&&!inputHold&&!historyWarning?replayReview(match):"")+(match?details("Verification report",match):"")+
+    (r.reviewFilter?thresholdNotice(r.recipe,v.table.schema.columns,true):"")+
+    outcome+(match&&!held&&!inputHold&&!r.reviewFilter&&!historyWarning?replayReview(match):"")+(match?details("Verification report",match):"")+
     (quantityNotice?'<p class="notice" role="alert">'+esc(quantityNotice)+'</p>':"")+
     (!held&&!available?'<p class="notice">This method is unavailable on this installation. You can still inspect the saved calculation.</p>':"")+
     (held?'<p class="notice" role="alert">'+esc(held.reason)+' This saved result is preserved. Review the replacement before starting a new analysis.</p>':"")+
@@ -440,6 +441,7 @@ async function result(r,d,v,fresh=false){
   previous=r;
   if(inputHold)return;
   bind("#again",()=>prepare(d,v,held?{...r.recipe,method:held.replacement,floatReview:false}:r.recipe));
+  if(r.reviewFilter)return;
   bind("#export",()=>exportsFor(r,d,v));
   if(available)bind("#verify",async()=>{
     const path="/runs/"+r.id+"/replays";

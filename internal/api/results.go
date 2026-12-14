@@ -15,26 +15,38 @@ import (
 	"github.com/sezeryavuz/lite-compute/internal/verification"
 )
 
+// A historical receipt may be requested without data access. Return an
+// advisory without revealing the column name, threshold or original rows.
+func savedSelection(schema Schema, recipe Map) *Fault {
+	if CheckThresholds(schema, recipe) == nil {
+		return nil
+	}
+	return Fail("FILTER_REVIEW", "An earlier filter used a rounded threshold. Inspect the saved selection and run again with a reviewed limit before replay or export.")
+}
+
 func (s *Service) run(c *call) answer {
 	var r Run
 	if !s.get(c, c.id(), "run", &r) {
 		return hidden()
 	}
-	hold, err := s.reviewPreparation(c.p, r.Version)
+	g, err := s.lineage(c.p, r.Version)
 	if err != nil {
 		return problem(err)
 	}
-	if f := hold.fault(); f != nil {
-		if !c.p.has("data:read") {
+	hold := g.review()
+	filter := savedSelection(g[len(g)-1].Table.Schema, r.Recipe)
+	if !c.p.has("data:read") {
+		if f := hold.fault(); f != nil {
 			return problem(f)
 		}
-		return ok(heldRun{r, hold, reviewSampling(r)})
-	}
-	if !c.p.has("data:read") {
+		if filter != nil {
+			return problem(filter)
+		}
 		return ok(receipt(r))
 	}
-	if reviewSampling(r) {
-		return ok(heldRun{r, hold, true})
+	sampling := reviewSampling(r)
+	if hold.fault() != nil || sampling || filter != nil {
+		return ok(heldRun{Run: r, preparationReview: hold, ReviewSampling: sampling, ReviewFilter: filter != nil})
 	}
 	return ok(r)
 }
@@ -197,6 +209,9 @@ func (s *Service) compare(c *call) answer {
 		"warnings": [][]string{a.Result.Warnings, b.Result.Warnings},
 		"recipes":  []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
+	if CheckThresholds(v.Table.Schema, a.Recipe) != nil || CheckThresholds(w.Table.Schema, b.Recipe) != nil {
+		response["reviewFilter"] = true
+	}
 	if reviewSampling(a) || reviewSampling(b) {
 		response["reviewSampling"] = true
 	}

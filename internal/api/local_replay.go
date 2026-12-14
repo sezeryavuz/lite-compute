@@ -28,6 +28,9 @@ func (s *Service) localReplay(c *call) answer {
 		return problem(f)
 	}
 	v := g[len(g)-1].Version
+	if f := savedSelection(v.Table.Schema, r.Recipe); f != nil {
+		return problem(f)
+	}
 	if !s.installed(r.Recipe, v.Table.Schema.Format) {
 		return fail(422, "BLOCKED", "The original method is unavailable.")
 	}

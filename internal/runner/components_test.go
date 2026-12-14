@@ -34,3 +34,13 @@ func TestDisabledStages(t *testing.T) {
 		}
 	}
 }
+
+func TestUnreviewedFilterStopsBeforeDispatch(t *testing.T) {
+	for _, action := range []string{"preview", "run"} {
+		q := Request{Action: action, Schema: Schema{Format: "parquet", Columns: []Column{{ID: "x", Type: "float64"}}}, Recipe: Map{"where": []any{Map{"column": "x", "op": "lt", "value": "9007199254740993"}}}}
+		out := (Engine{}).Run(t.Context(), q, "", "", "")
+		if out.Error == nil || out.Error.Code != "FILTER_PRECISION" || out.Error.Column != "x" {
+			t.Fatalf("selection dispatched for %s", action)
+		}
+	}
+}

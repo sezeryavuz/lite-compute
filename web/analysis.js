@@ -284,6 +284,45 @@ function allowedMissing(m){
   return ["complete_cases","Use common complete cases"];
 }
 
+// Compare decimal spellings without converting the requested value first.
+// The service independently checks the stored schema and every bound.
+function decimalIdentity(value){
+  const m=/^([+-]?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]{1,3}))?$/.exec(value);
+  if(!m)return;
+  const places=m[3]||"";
+  const digits=(m[2]+places).replace(/^0+/,"");
+  if(!digits)return "0";
+  const significant=digits.replace(/0+$/,"");
+  const power=Number(m[4]||0)-places.length+digits.length-significant.length;
+  return (m[1]==="-"?"-":"")+significant+"e"+power;
+}
+function roundedLimits(r,cols){
+  const rows=[];
+  for(const f of r.where||[]){
+    const col=cols.find(c=>c.id===f.column);
+    if(col?.type!=="float64")continue;
+    const inputs=f.op==="between"?f.bounds:[f.value];
+    inputs.forEach((raw,i)=>{
+      if(typeof raw!=="string"||raw.length>128)return;
+      const key=decimalIdentity(raw);
+      if(!key)return;
+      const rounded=Number(raw);
+      if(!Number.isFinite(rounded)||rounded===0||decimalIdentity(String(rounded))===key)return;
+      const edge=f.op==="between"?(i?"upper":"lower"):filterTypes.find(([key])=>key===f.op)?.[1]||f.op;
+      rows.push([col.name+" · "+edge,raw,String(rounded)]);
+    });
+  }
+  return rows;
+}
+function thresholdNotice(r,cols,recorded=false){
+  const rows=roundedLimits(r,cols);
+  if(!recorded&&!rows.length)return "";
+  const text=recorded?
+    "An earlier calculation used a rounded threshold. Keep this result for inspection. Review the original records and choose a new limit before running again.":
+    "This threshold would change the selection limit. Choose a reviewed limit or use an exact decimal column. Check the selected records.";
+  return '<p class="notice"'+(recorded?' role="alert"':'')+'><b>Review filter precision.</b> '+text+'</p>'+
+    (rows.length?responsiveTable("Rounded thresholds",["Column and comparison","Entered","Binary64 limit"],rows):"");
+}
 function analysisChoices(m,v,r,invalidate){
   const root=$("#choices"),json=$("#recipe"),missing=$("#missing");
   const cols=v.table.schema.columns;
@@ -293,12 +332,14 @@ function analysisChoices(m,v,r,invalidate){
     const review=$("#designReview");
     if(review&&id&&!id.startsWith("filter"))review.checked=false;
     json.value=JSON.stringify(r,null,2);
+    const limits=$("#filterLimits");
+    if(limits)limits.innerHTML=thresholdNotice(r,cols);
   };
   function render(){
     const ui=controls(root,changed,render);
     const family=["holm","bh"].includes(m.id.split("@")[0]);
     root.innerHTML='<h3>Measurements</h3>'+variableControls(ui,r,m,cols)+
-      (family?"":selectionControls(ui,r,cols,exact))+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
+      (family?"":selectionControls(ui,r,cols,exact)+'<div id="filterLimits" aria-live="polite">'+thresholdNotice(r,cols)+'</div>')+(exact?"":designControls(ui,r,m,cols)+requiredReview(ui,r,m))+
       (m.design!=="descriptive"||r.inference?check("designReview","I reviewed the design and assumptions for this analysis."):"");
   }
   function load(){

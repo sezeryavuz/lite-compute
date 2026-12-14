@@ -460,17 +460,22 @@ func (s *Service) recoverJobs() error {
 		return ErrStorage
 	}
 	for _, j := range jobs {
+		reason := Fail("INTERRUPTED", "Interrupted during restart.")
 		if j.State == "queued" && j.OwnerSubmitted {
 			var v Version
-			if Get(db, j.Version, "version", &v) == nil && s.queue.enqueue(j, v, Principal{Owner: true, ID: "recovery"}, true, "").status == 202 {
-				continue
+			if Get(db, j.Version, "version", &v) == nil {
+				if f := CheckThresholds(v.Table.Schema, j.Recipe); f != nil {
+					reason = f
+				} else if s.queue.enqueue(j, v, Principal{Owner: true, ID: "recovery"}, true, "").status == 202 {
+					continue
+				}
 			}
 		}
 		if j.State == "cancelling" {
 			j.State = "cancelled"
 		} else {
 			j.State = "failed"
-			j.Error = Fail("INTERRUPTED", "Interrupted during restart.")
+			j.Error = reason
 		}
 		j.Progress = 100
 		if e := s.store.Tx(func(tx *sql.Tx) error { return Update(tx, j.ID, j) }); e != nil {
@@ -516,6 +521,7 @@ func (s *Service) job(c *call) answer {
 		j.OwnerSubmitted = false
 		if j.Error != nil {
 			j.Error.Records = nil
+			j.Error.Column = ""
 		}
 	}
 	return ok(j)
@@ -548,6 +554,9 @@ func (s *Service) analysis(c *call) answer {
 		} else if f := hold.fault(); f != nil {
 			return problem(f)
 		}
+	}
+	if f := CheckThresholds(v.Table.Schema, recipe); f != nil {
+		return problem(f)
 	}
 	tag := s.ticket(c, []any{v, recipe, s.env})
 	if strings.HasSuffix(c.r.URL.Path, "/jobs") {

@@ -57,6 +57,9 @@ func (s *Service) packageRun(c *call, r Run, mode, audience string) (manifest, m
 	if fault := g.review().fault(); fault != nil {
 		return m, nil, fault
 	}
+	if f := savedSelection(g[len(g)-1].Table.Schema, r.Recipe); f != nil {
+		return m, nil, f
+	}
 	if !validTargets(r.Environment, g[len(g)-1].Table.Schema.Format) {
 		return m, nil, Fail("CORRUPT", "Stored numerical environment differs.")
 	}
@@ -106,7 +109,7 @@ func (s *Service) export(c *call) answer {
 		return invalid()
 	}
 	m, _, e := s.packageRun(c, r, x.Mode, x.Audience)
-	if f, ok := e.(*Fault); ok && (f.Code == "UNIT_REVIEW" || f.Code == "KEY_REVIEW") {
+	if f, ok := e.(*Fault); ok && (f.Code == "UNIT_REVIEW" || f.Code == "KEY_REVIEW" || f.Code == "FILTER_REVIEW") {
 		return problem(f)
 	}
 	if e != nil {
@@ -360,6 +363,9 @@ func (s *Service) inspect(x Replay) answer {
 		return fail(422, "BLOCKED", "Originals exceed this library's total capacity.")
 	}
 	if f := g.review().fault(); f != nil {
+		return problem(f)
+	}
+	if f := savedSelection(g[len(g)-1].Table.Schema, x.Plan.Recipe); f != nil {
 		return problem(f)
 	}
 	if !s.installed(x.Plan.Recipe, g[len(g)-1].Table.Schema.Format) {
