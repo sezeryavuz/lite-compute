@@ -70,6 +70,15 @@ def main():
             thread = threading.Thread(target=gateway.serve_forever, daemon=True)
             thread.start()
             try:
+                untrusted = http.client.HTTPSConnection(gateway.allowed, timeout=10)
+                try:
+                    untrusted.connect()
+                except ssl.SSLCertVerificationError:
+                    pass
+                else:
+                    raise AssertionError("Untrusted HTTPS origin accepted")
+                finally:
+                    untrusted.close()
                 result = exercise(owner, Path("/app/litecompute"), "https://" + gateway.allowed, ca=cert)
                 print(json.dumps(result))
             finally:

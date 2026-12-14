@@ -11,8 +11,10 @@ import json
 import os
 import re
 import secrets
+import ssl
 import time
 from fractions import Fraction
+from functools import partial
 from urllib.parse import urlsplit
 
 raw = b"time,distance\n0,0\n1,2\n2,4\n3,6\n4,8\n5,\n6,30\n"
@@ -60,7 +62,8 @@ class API:
             and "@" not in u.netloc
         )
         if u.scheme == "https":
-            self.connect = http.client.HTTPSConnection
+            context = ssl.create_default_context(cafile=env.get("SSL_CERT_FILE"))
+            self.connect = partial(http.client.HTTPSConnection, context=context)
         else:
             require(u.scheme == "http" and u.hostname == "127.0.0.1" and u.port)
             self.connect = http.client.HTTPConnection
