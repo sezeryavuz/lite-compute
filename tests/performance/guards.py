@@ -413,6 +413,7 @@ def linux_cold_guards():
         (0, 0, 1),
         (0, 1, 1),
         (1, 0, 0),
+        (2, 0, 10**9 + 1),
         (8, 1, 1),
         (17, 3, 128 * MIB),
         (30, 2, 0),
@@ -427,7 +428,7 @@ def linux_cold_guards():
         changed = deepcopy(rows)
         changed[-3]["idle"]["readings"][i][field] = value
         refused(changed)
-    print("Checked 301 idle samples, a one-byte RSS excess and 26 changed startup records")
+    print("Checked 301 idle samples, a one-byte RSS excess and 27 changed startup records")
 
 
 def cold_guards():

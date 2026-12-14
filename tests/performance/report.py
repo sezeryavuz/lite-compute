@@ -350,6 +350,42 @@ def service_window(records):
             validate(record)
 
 
+def linux_idle(measurement, resources):
+    """Derive the five-minute observation from service counters, without process IDs."""
+    assert set(measurement) == {"readings"}
+    samples = measurement["readings"]
+    assert type(samples) is list and len(samples) == 301
+    last, used, gap, peak, charged = 0, 0, 0, 0, 0
+    for i, row in enumerate(samples):
+        assert type(row) is list and len(row) == 5
+        elapsed, cpu, rss, memory, workers = row
+        assert size(workers, 0) == 0
+        assert size(elapsed, 0) >= last and size(cpu, 0) >= used
+        if i:
+            assert elapsed - last >= 10**9
+            gap = max(gap, elapsed - last)
+        else:
+            assert elapsed == cpu == 0
+        last, used = elapsed, cpu
+        peak = max(peak, size(rss))
+        charged = max(charged, size(memory))
+    assert 300 * 10**9 <= last <= size(resources["elapsedNs"])
+    assert used <= size(resources["cpuUs"]) - size(resources["cpuStartUs"], 0)
+    assert charged <= size(resources["cgroupPeak"])
+    return dict(
+        interval=last / 1e9,
+        rss=rss,
+        cgroup=memory,
+        cpuSeconds=used / 1e6,
+        fraction=(used / 1e6) / (last / 1e9),
+        samples=len(samples),
+        workers=0,
+        peakRSS=peak,
+        peakCgroup=charged,
+        maxGapNs=gap,
+    )
+
+
 def cold(records):
     # Order matters. The idle measurement belongs to the last running service.
     assert len(records) == 42
@@ -367,11 +403,19 @@ def cold(records):
     assert records[-1] == dict(p95=results["p95"], max=results["maximum"])
     number(records[-1]["max"])
     number(records[-1]["p95"])
+    basic = {"interval", "fraction", "cpuSeconds", "rss"}
+    native = launches[0].get("platform") == "darwin-arm64"
+    container = "platform" in launches[0] and not native
+    if container:
+        idle = linux_idle(idle, resources[-1])
+    elif native:
+        assert set(idle) == basic | {"samples", "workers", "peakRSS"}
+    else:
+        assert set(idle) == basic | {"cgroup"}
     seconds = number(idle["interval"], 300)
     assert math.isclose(number(idle["fraction"]), number(idle["cpuSeconds"]) / seconds, rel_tol=1e-12)
     idle_peak = size(idle["rss"])
     peak = dict(rss=max(size(r["rss"]) for r in resources))
-    native = "platform" in launches[0]
     meta = {}
     if native:
         revision, binary = launches[0]["revision"], launches[0]["binary"]
@@ -392,7 +436,13 @@ def cold(records):
         cpu = sum(r["cpuSeconds"] for r in resources)
         assert resources[-1]["cpuSeconds"] >= idle["cpuSeconds"]
     else:
-        assert all(set(row) == {"launch", "seconds"} for row in launches)
+        if container:
+            meta = {k: launches[0][k] for k in ("revision", "binary", "image", "platform", "profile")}
+            assert meta["platform"] in ("linux-amd64", "linux-arm64") and meta["profile"] == "small"
+            assert re.fullmatch("[0-9a-f]{40}", meta["revision"])
+            assert all(re.fullmatch("[0-9a-f]{64}", meta[k]) for k in ("binary", "image"))
+            idle_peak = idle["peakRSS"]
+        assert all(row == dict(launch=row["launch"], seconds=row["seconds"], **meta) for row in launches)
         service_window(resources)
         disk = ("catalog.sqlite", "catalog.sqlite-journal", "objects", "scratch", "staging")
         for row in resources:
