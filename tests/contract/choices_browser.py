@@ -118,7 +118,26 @@ def journey(browser, root):
         assert jobs[0]["design"]["unitKey"] == "sample"
         assert jobs[0]["design"]["studyType"] == "assigned"
         assert jobs[0]["exploratory"] and jobs[0]["family"] == "Post hoc differences"
+        # Make exactly one exploratory exclusion in the UI. The old group
+        # definition and three-digit identifier must survive the round trip.
         press("again")
+        press("addFilter")
+        select("filter1Key", "sample")
+        select("filter1Op", "ne")
+        el("filter1Value").fill("008")
+        el("designReview").check()
+        press("preview")
+        expect(el("population")).to_contain_text("10present8selected6used")
+        press("run")
+        expect(el("comparison")).to_contain_text("sample different from 008", timeout=20000)
+        expect(el("comparison")).to_contain_text("Estimate changed from 2 to 1.333333 mg/L")
+        assert jobs[1]["where"] == [
+            *jobs[0]["where"],
+            dict(column="sample", op="ne", value="008"),
+        ]
+        assert dict(jobs[1], where=jobs[0]["where"]) == jobs[0]
+        press("again")
+        press("filter1Remove")
         el("methodSearch").fill("Grouped moments")
         select("group", "arm")
         select("divisor", "0")
@@ -128,7 +147,7 @@ def journey(browser, root):
         press("preview")
         press("run")
         expect(page.get_by_role("heading", name="Descriptive statistics")).to_be_visible(timeout=20000)
-        assert jobs[1]["method"] == "moments@1.0.0"
+        assert jobs[2]["method"] == "moments@1.0.0"
         press("again")
         el("methodSearch").fill("")
         options = el("method").locator("option").all()
@@ -146,7 +165,7 @@ def journey(browser, root):
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert not errors, errors
         page.close()
-        print("Method search, blocked designs, missing-data stop, changed filters and Welch passed")
+        print("Method search, blocked designs, missing-data stop and one Welch exclusion passed")
 
 
 if __name__ == "__main__":
