@@ -1429,3 +1429,40 @@ The client checked all 66 successful REST operations, the first
 change in each of three implementation layers and a final-row edit
 among 120,007 diagnostic records. The [two-way verification](exchange.md#replaying-the-timed-builds-in-both-directions)
 uses the same executable with independent exports.
+
+## Recovery on three SkylakeX jobs
+
+Three Linux amd64 jobs ran the [same disconnected rehearsal](#recovery-on-the-two-observed-amd64-targets)
+with the tree at `723be15e57fd389b60b3c48611126fa7567ba9ed`. The
+two draft jobs built merge `e1c8ed0f605545cabaaa31da79e42298a39184bf`
+with that same tree. All six installed trees had 2,225 entries and
+302,735,500 regular file bytes. Each initial build matched its own
+offline rebuild. The two draft executables matched each other. The push
+build carries the branch revision. Compressed exports varied between
+100,364,220 and 100,368,153 bytes.
+
+| Job | Samples | Measured s | CPU s | Mean bytes | Peak bytes | Worker high water, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Push](https://github.com/sezeryavuz/lite-compute/actions/runs/49339860978/job/151831806125) | 2,080 | 63.498 | 59.219 | 90,127,954 | 219,701,248 | 196,239,360 |
+| [Draft update](https://github.com/sezeryavuz/lite-compute/actions/runs/49339865937/job/151831824505) | 2,506 | 83.602 | 76.783 | 90,163,206 | 220,741,632 | 196,071,424 |
+| [Draft edit](https://github.com/sezeryavuz/lite-compute/actions/runs/49339940567/job/151832096623) | 2,195 | 68.707 | 62.662 | 89,551,478 | 219,590,656 | 196,653,056 |
+
+| Job | Initial ready s | Replacement one s | Backup s | Backup bytes | Replacement two s | Rollback s | A / B / C replay s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Push | 0.642 | 0.804 | 0.559 | 138,304,359 | 1.801 | 1.864 | 0.045 / 2.418 / 4.387 |
+| Draft update | 0.838 | 0.993 | 1.292 | 138,304,359 | 2.893 | 2.991 | 0.086 / 3.213 / 5.775 |
+| Draft edit | 0.777 | 0.919 | 1.612 | 138,304,359 | 3.071 | 2.940 | 0.056 / 2.602 / 4.749 |
+
+The measurements include the worker with the coordinator and exclude
+the separate test client. Samples cover four service lifetimes. CPU time
+before sampling was 0.239, 0.315 and 0.287 seconds respectively. Each
+queue reached one active and four waiting jobs. Twenty duplicate
+submissions in each job shared an operation. The slowest cancellation
+acknowledgement took 5.69 ms, with execution stopped in 19.32 ms.
+All three runs refused the incompatible catalogue and retained the
+withdrawal across rollback.
+
+Verify the [three observations](dispatch-723be15.jsonl) using
+`python3 -IB tests/maintenance/dispatch_observations.py` at `bcdccb6`.
+The [solver comparison](exchange.md#one-target-across-three-more-runners)
+is separate from the browser and overall workflow results.

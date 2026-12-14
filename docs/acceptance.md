@@ -7,6 +7,9 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Paired amd64 installs at 723be15 | 723be15 | passed | [Six builds](evidence/disconnected.md#recovery-on-three-skylakex-jobs) with 2,225 installed entries and 302,735,500 regular file bytes. Each pair matched. Compressed sizes varied. |
+| Numerical comparison across amd64 runners at 723be15 | bcdccb6 | passed | [Three reports for 723be15](evidence/exchange.md#one-target-across-three-more-runners), one CPU target, matching A–C cores and 24 rejected alterations. |
+| Repeated amd64 recovery at 723be15 | 723be15 | passed | [Three service jobs](evidence/disconnected.md#recovery-on-three-skylakex-jobs). Peak 220,741,632 bytes. Two replacements per job and A–C recovery. Incompatible catalogue refused and withdrawal preserved. |
 | Mac browser imports at f89b778 | f89b778 | failed | [Clean checkouts](evidence/rebuild.md#clean-installs-and-the-browser-import-failure) from the public and local repositories. Each passed 128 of 136 scripts and stopped at the same import collision. Seven scripts unrun per checkout. |
 | Offline Linux arm64 builds at 723be15 | 723be15 | passed | [Two uncached builds](evidence/rebuild.md#two-further-offline-builds-on-linux-arm64) with identical installed trees. Image IDs and compressed archive sizes differed. Each met the containment, reserve and Welch checks. |
 | Private CPU limits on a dedicated spill disk | 6cd644f | passed | [31 fresh Linux arm64 containers](evidence/performance.md#repeating-the-spill-series-with-measured-cpu-limits). Two CPUs, 192 MiB query buffer. Exact hashes, dense design refusals and final cleanup verified. No measured excess or OOM. Thirty trials reached the full GiB. |

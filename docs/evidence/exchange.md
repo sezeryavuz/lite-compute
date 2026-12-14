@@ -691,3 +691,15 @@ reports, their file hashes and the 15 altered return cases. It also
 matches the three numerical hashes to each of the 31 observations
 per study on each system in the [timing series](performance.md#six-studies-in-a-disconnected-arm64-container).
 The reports are unsigned and cover the synthetic inputs only.
+
+## One target across three more runners
+
+In the [three jobs](disconnected.md#recovery-on-three-skylakex-jobs)
+at `723be15` both numerical libraries reported SkylakeX in Assay and
+Factorial. The [reports](dispatch-723be15.jsonl) matched across jobs
+for all three study digests. The Factorial core began `a9cdddb5ff`
+and its solver value was `3c726e625fd5b07f` in binary64, approximately
+1.599 × 10⁻¹⁷ above zero. No job exercised Haswell here. The
+[earlier cross-target difference](#different-targets-in-two-draft-jobs)
+therefore remains open. The verifier at `bcdccb6` also rejected 24
+deliberately altered reports for this revision.
