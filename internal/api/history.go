@@ -61,6 +61,8 @@ func (s *Service) history(c *call) answer {
 	}
 	q := c.r.URL.Query()
 	items := []Map{}
+	reviews := map[string]bool{}
+	var reviewErr error
 	e := s.recent(kind, q.Get("dataset"), func(id string) bool {
 		var item Map
 		if kind == "run" {
@@ -92,11 +94,28 @@ func (s *Service) history(c *call) answer {
 			off--
 			return true
 		}
+		if kind == "run" {
+			id := item["version"].(string)
+			hold, known := reviews[id]
+			if !known {
+				hold, reviewErr = s.reviewUnits(c.p, id)
+				if reviewErr != nil {
+					return false
+				}
+				reviews[id] = hold
+			}
+			if hold {
+				item["reviewUnits"] = true
+			}
+		}
 		items = append(items, item)
 		return len(items) < n
 	})
 	if e != nil {
 		return storage()
+	}
+	if reviewErr != nil {
+		return problem(reviewErr)
 	}
 	return ok(Map{"items": items})
 }

@@ -384,8 +384,19 @@ func (s *Service) version(c *call) answer {
 	if !s.get(c, c.id(), "version", &v) {
 		return hidden()
 	}
-	c.tag(Digest(v))
-	return ok(v)
+	return s.versionResponse(c, v, 200)
+}
+func (s *Service) versionResponse(c *call, v Version, status int) answer {
+	var body any = v
+	if len(v.Inputs) > 0 {
+		if hold, err := s.reviewUnits(c.p, v.ID); err != nil {
+			return problem(err)
+		} else if hold {
+			body = heldVersion{v, true}
+		}
+	}
+	c.tag(Digest(body))
+	return answer{status, body}
 }
 func (s *Service) revoke(c *call) answer {
 	id := c.id()

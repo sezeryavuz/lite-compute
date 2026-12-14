@@ -70,6 +70,14 @@ func (s *Service) transform(c *call) answer {
 	if f := estimate.propose(s.store.Limits, v.Table, r.Table, x.Steps, size); f != nil {
 		return problem(f)
 	}
+	var labels [2]labelState
+	for i, g := range branches {
+		state, safe := g.labelState()
+		if !safe {
+			return problem(unitReview())
+		}
+		labels[i] = state
+	}
 	if !s.queue.acquire("parquet", v.Dataset) {
 		return busy()
 	}
@@ -127,6 +135,13 @@ func (s *Service) transform(c *call) answer {
 		mapSize, err := verifyChanges(dir, audit, x.Steps, r.Table.Rows, s.store.Limits.Rows, estimate.MembershipBytes)
 		if err != nil {
 			return storage()
+		}
+		// Validate the complete recipe, including label use across versions,
+		// before issuing a preview ticket or publishing any worker output.
+		for _, step := range x.Steps {
+			if !labels[0].apply(step, labels[1]) {
+				return problem(unitReview())
+			}
 		}
 		preview := Map{"inputs": inputs, "recipe": q.Recipe, "before": v.Table.Rows, "table": o.Table, "note": x.Note, "estimate": estimate}
 		tag := s.ticket(c, preview)

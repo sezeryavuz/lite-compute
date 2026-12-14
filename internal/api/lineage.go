@@ -22,6 +22,9 @@ type node struct {
 type graph []node
 
 func (g graph) checkLimits(l Limits) *Fault {
+	if f := g.checkLabels(); f != nil {
+		return f
+	}
 	for _, n := range g {
 		if f := n.CheckLimits(l); f != nil {
 			return f

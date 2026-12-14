@@ -19,6 +19,16 @@ func (s *Service) run(c *call) answer {
 	if !s.get(c, c.id(), "run", &r) {
 		return hidden()
 	}
+	hold, err := s.reviewUnits(c.p, r.Version)
+	if err != nil {
+		return problem(err)
+	}
+	if hold {
+		if !c.p.has("data:read") {
+			return problem(unitReview())
+		}
+		return ok(heldRun{r, true})
+	}
 	if !c.p.has("data:read") {
 		return ok(receipt(r))
 	}
@@ -179,6 +189,9 @@ func (s *Service) compare(c *call) answer {
 		"warnings": [][]string{a.Result.Warnings, b.Result.Warnings},
 		"recipes":  []Map{a.Recipe, b.Recipe}, "schemas": []Schema{v.Table.Schema, w.Table.Schema}, "sampleEdits": edits,
 		"basis": "Source ordinals in preview only. Compare unique IDs before attributing a change."}
+	if g[len(g)-1]["reviewUnits"] == true || h[len(h)-1]["reviewUnits"] == true {
+		response["reviewUnits"] = true
+	}
 	sameExact := v.Table.Schema.Format == "csv@1.0.0" && w.Table.Schema.Format == "csv@1.0.0"
 	comparable := sameExact || v.Material.ID != "" && w.Material.ID != ""
 	if comparable && v.Table.Typed == w.Table.Typed {

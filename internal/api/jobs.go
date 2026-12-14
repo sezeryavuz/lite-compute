@@ -291,6 +291,10 @@ func (q *queue) execute(t *task) {
 	if e != nil {
 		return
 	}
+	if fault := g.checkLabels(); fault != nil {
+		failure = fault
+		return
+	}
 	limits := st.Limits
 	limits.Scratch = t.claim.ScratchLimit()
 	input := st.Path(v.Input())
@@ -537,6 +541,13 @@ func (s *Service) analysis(c *call) answer {
 	}
 	if fault := v.CheckLimits(s.store.Limits); fault != nil {
 		return problem(fault)
+	}
+	if len(v.Inputs) > 0 {
+		if hold, err := s.reviewUnits(c.p, v.ID); err != nil {
+			return problem(err)
+		} else if hold {
+			return problem(unitReview())
+		}
 	}
 	tag := s.ticket(c, []any{v, recipe, s.env})
 	if strings.HasSuffix(c.r.URL.Path, "/jobs") {

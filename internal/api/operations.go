@@ -137,7 +137,7 @@ func (s *Service) prior(c *call, status int, target string) answer {
 		if !s.get(c, id, "version", &v) {
 			return hidden()
 		}
-		return answer{status, v}
+		return s.versionResponse(c, v, status)
 	case "export":
 		var x export
 		if !s.get(c, id, "export", &x) {

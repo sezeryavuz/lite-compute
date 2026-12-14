@@ -51,6 +51,25 @@ def check(c, v):
     return t["typed"]
 
 
+def later_cast(c):
+    # The second value may only be given a unit after the first conversion.
+    # A target label cannot serve as evidence of the source unit even after
+    # saving a version or copying the label to a new column.
+    cols = list(schema["columns"])
+    cols[2] = col("far", "text", nulls=["NA"])
+    v = c.upload(c.dataset("Late measurement review"), SOURCE, dict(schema, columns=cols))
+    cast = dict(op="cast", column="far", type="decimal", scale=0, unit="mixed")
+    replace = original[0]
+    b = keep[1]
+    c.transform(v, [replace, cast, b], error="UNIT_REVIEW")
+    first = c.transform(v, [replace])
+    c.transform(first, [cast, b], error="UNIT_REVIEW")
+    copy = dict(op="derive", id="alias", name="Earlier labels", expr=dict(column="symbol"))
+    c.transform(first, [copy, cast, dict(b, unitColumn="alias")], error="UNIT_REVIEW")
+    check(c, c.transform(v, [keep[0], cast, b]))
+    print("Three reuses after a late cast refused. Preserved labels matched the original targets")
+
+
 def run(c):
     controls()
     assert typed() == expected_digest
@@ -97,3 +116,4 @@ def run(c):
 if __name__ == "__main__":
     with lab() as client:
         run(client)
+        later_cast(client)

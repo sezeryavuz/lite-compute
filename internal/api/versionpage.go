@@ -34,6 +34,7 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 	ids := []string{}
 	items := []jsontext.Value{}
 	more := false
+	var reviewErr error
 	e := s.recent("version", dataset, func(id string) bool {
 		if c.r.Context().Err() != nil {
 			return false
@@ -54,8 +55,21 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 			return true
 		}
 		var payload any = v
+		hold := false
+		if len(v.Inputs) > 0 {
+			hold, reviewErr = s.reviewUnits(c.p, v.ID)
+			if reviewErr != nil {
+				return false
+			}
+		}
 		if summary {
-			payload = versionSummary(v)
+			item := versionSummary(v)
+			if hold {
+				item["reviewUnits"] = true
+			}
+			payload = item
+		} else if hold {
+			payload = heldVersion{v, true}
 		}
 		b := Canon(payload)
 		if len(items) > 0 && len(b) > available {
@@ -69,6 +83,9 @@ func (s *Service) versionPage(c *call, dataset string) answer {
 	})
 	if e != nil {
 		return storage()
+	}
+	if reviewErr != nil {
+		return problem(reviewErr)
 	}
 	if !s.auth.valid(c.p) || c.r.Context().Err() != nil {
 		return hidden()

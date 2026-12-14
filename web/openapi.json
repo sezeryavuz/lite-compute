@@ -6379,6 +6379,10 @@
       "Version": {
         "type": "object",
         "properties": {
+          "reviewUnits": {
+            "type": "boolean",
+            "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
+          },
           "id": {
             "$ref": "#/components/schemas/Identifier"
           },
@@ -6436,6 +6440,10 @@
       "VersionSummary": {
         "type": "object",
         "properties": {
+          "reviewUnits": {
+            "type": "boolean",
+            "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
+          },
           "id": {
             "$ref": "#/components/schemas/Identifier"
           },
@@ -10790,6 +10798,10 @@
       "Run": {
         "type": "object",
         "properties": {
+          "reviewUnits": {
+            "type": "boolean",
+            "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
+          },
           "id": {
             "$ref": "#/components/schemas/Identifier"
           },
@@ -10969,6 +10981,10 @@
                 "verification": {
                   "type": "string",
                   "description": "Recorded outcome under the rules at the time of the run."
+                },
+                "reviewUnits": {
+                  "type": "boolean",
+                  "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
                 },
                 "reviewTransfer": {
                   "type": "boolean",
@@ -11198,6 +11214,10 @@
           },
           "basis": {
             "type": "string"
+          },
+          "reviewUnits": {
+            "type": "boolean",
+            "description": "When true, keep this material for inspection only. Rebuild from the original with source unit labels retained."
           },
           "rowChanges": {
             "$ref": "#/components/schemas/ChangeReport"
