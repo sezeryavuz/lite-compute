@@ -539,3 +539,38 @@ The latter command covers 18 transfer cases and six scheme checks. It
 exercises the exact timeout, repeated interruption, changed archives,
 invalid certificates, linked destinations and a missing offline input.
 See [operator guidance](../operations/local.md#if-an-archive-download-stops).
+
+## Two rank updates on Apple silicon
+
+A local clone and an independent GitHub clone at each revision ran
+on a 16 GiB M1 Pro with two Go scheduler threads. Within each revision
+the fresh builds and their offline reproductions had identical unsigned
+archives, executables, inventory, provenance and checksum lists. Both
+public checkouts passed the quickstart, restart, Motion replay and
+independent client. Each clone ran 117 contracts at `57c1430` or
+119 at `cc56008`. See the [initial interruption](#interruptions-before-the-first-archive)
+before the two successful builds at the second revision.
+
+These single observations include concurrent work. The download column
+covers six files totalling 135,441,540 bytes. The total includes those
+downloads and the Go module step. It excludes Git and test dependencies.
+The [offline build](../../tests/maintenance/rebuild.sh) reused verified
+inputs. Times end at the worker probe and exclude subsequent assembly
+of the distribution archive. The hashes below identify these builds.
+They do not authenticate a download.
+
+| Revision | Source | Downloads (s) | Go modules (s) | Total to probe (s) | Offline install (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `57c1430` | Local | 3.632 | 2.486 | 37.933 | 30.826 |
+| `57c1430` | Public | 3.305 | 2.552 | 34.924 | 31.136 |
+| `cc56008` | Local | 3.291 | 3.012 | 38.892 | 29.948 |
+| `cc56008` | Public | 3.081 | 2.975 | 38.632 | 35.271 |
+
+| Output | `57c1430` | `cc56008` |
+| --- | --- | --- |
+| Archive bytes | 57,636,184 | 57,639,092 |
+| Extracted bytes | 175,237,059 | 175,239,487 |
+| `litecompute-darwin-arm64.tar.gz` SHA-256 | `6c4dc607219a7267dae05a33a3fdf353d2c8748e262c497542d42cce6e05cbf8` | `206e463e3fbcae4e089c91864a2f6cb607cae62fb94ead48d586e27d670a06e5` |
+| `sbom.spdx.json` SHA-256 | `ff3812280670eecbd03074a0b6f847479a43cadc2ec5312a5d6924738601e667` | `fb1b37e99c9d6201349a81e0d42972b2aad353705d7447574f8349ad6cf52039` |
+| `provenance.json` SHA-256 | `ed8be6e693976a7198dc3a8138a52b65a887f33dd5b33261a3d64c018215819a` | `b5997ecd6d7a24e37bcffacaaff1831569feeb219f8eddaff95920301c0bb040` |
+| Executable SHA-256 | `c033565b581d444d58c31f5b6cfdfe5faba2a796570b317ddb8b510f8fdd7be0` | `d55e6d3d476ae3fb889f204901b4b60855c883b906f24ac0c502c98204220e61` |
