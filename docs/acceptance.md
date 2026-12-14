@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Two-way offline replay with repeated workload digests | 6b939a1 | passed | [All six manifests](evidence/exchange.md#a-second-two-way-replay), 186 core digests and 77 reciprocal examples agreed. The client and server checked all diagnostic records. Fifteen altered reports were rejected. |
 | Native Apple silicon at 6b939a1 | 6b939a1 | passed | Two clean clones passed all 114 contract suites on a 16 GiB M1 Pro. The GitHub clone also passed install, start, restart, Motion, the independent client and offline packaging. |
 | Cold and idle measurements at 6b939a1 | 6b939a1 | passed | [20 launches](evidence/performance.md#clean-starts-and-idle-cost-on-arm64) on disconnected Linux arm64. Readiness p95 0.678 s, final RSS 27,713,536 bytes and 0.0360% idle CPU. No workers at either idle check. |
 | Apple silicon startup at 6b939a1 | 6b939a1 | passed | [20 launches](evidence/performance.md#clean-starts-and-idle-cost-on-arm64) on M1 Pro. Readiness p95 0.575 s, final RSS 12,566,528 bytes and 0.0309% idle CPU. No workers in 300 idle samples. |

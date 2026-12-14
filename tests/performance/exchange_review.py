@@ -361,6 +361,17 @@ def review(directory):
     check_counterexamples()
     check_inconsistent_totals()
     execution_controls()
+    paired = {
+        "4ed61ad": (
+            "38fca06a0d9f9d0308acab5f3f23f0a6cc75b1c5c0ac26c15e85263cdabe2848",
+            "26e90ae61c253cfcb5c664f9c43fc59cba14b752d8c8e132738ae64208d1f013",
+        ),
+        "6b939a1": (
+            "eead4ddc8dcff6214b285896c738d904e925136b927473036bbe71daebde3f78",
+            "d884dd9782980b04d5d87231bc4c581137fcb929adb36c04264c4f4a9428a56e",
+        ),
+    }
+    assert {p.name for p in directory.glob("return-*.json")} == {f"return-{key}.json" for key in paired}
     paths = sorted(directory.glob("exchange-*.json"))
     revisions = {}
     examples = matched = returns = 0
@@ -369,24 +380,18 @@ def review(directory):
         rev = path.stem.split("-")[-1]
         revisions[rev] = studies["A"]["source"]
         examples += seen
-        if rev == "4ed61ad":
+        if rev in paired:
             reverse = directory / f"return-{rev}.json"
             other, count = review_revision(reverse)
             reciprocal_checks(studies, other)
-            assert (
-                hashlib.sha256(path.read_bytes()).hexdigest()
-                == "38fca06a0d9f9d0308acab5f3f23f0a6cc75b1c5c0ac26c15e85263cdabe2848"
-            )
-            assert (
-                hashlib.sha256(reverse.read_bytes()).hexdigest()
-                == "26e90ae61c253cfcb5c664f9c43fc59cba14b752d8c8e132738ae64208d1f013"
-            )
+            assert hashlib.sha256(path.read_bytes()).hexdigest() == paired[rev][0]
+            assert hashlib.sha256(reverse.read_bytes()).hexdigest() == paired[rev][1]
             examples += count
             returns += 1
         for target, side in (("mac", "before"), ("linux", "after")):
             records = directory / f"run-{target}-{rev}.jsonl"
             if not records.exists():
-                assert rev not in {"4cfe54a", "a365502"}
+                assert rev not in {"4cfe54a", "a365502", "6b939a1"}
                 continue
             rows = [json.loads(line) for line in records.read_bytes().splitlines()]
             for name, entry in studies.items():
@@ -394,7 +399,7 @@ def review(directory):
                 assert sorted(r["trial"] for r in group) == list(range(31))
                 assert all(r["core"] == entry[side] and r["revision"] == entry["source"] for r in group)
                 matched += len(group)
-    assert historic <= revisions.keys() and returns == 1
+    assert historic <= revisions.keys() and paired.keys() <= revisions.keys() and returns == len(paired)
     print(
         len(paths) + returns,
         "transfers of three studies,",

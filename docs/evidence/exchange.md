@@ -21,6 +21,7 @@ the source and transfer. It does not establish authorship.
 | [796909d](exchange-796909d.json) | `f7c57a63b2de688db3d84b3e08dda93d7f72a42dab674c4a15afd5e1c0b347db` | Exact | Exact | Within tolerance |
 | [3f331f1](exchange-3f331f1.json) | `5563ec9cba77c0f7bd4aab3eea6f4ac84a37ff6e7e66111702356dffeae59ee1` | Exact | Exact | Within tolerance |
 | [4ed61ad](exchange-4ed61ad.json) | `b2ae9ff51f409d9e8f4541e37a869fb70a22a43b78330e068b4963a5e0ade4a6` | Exact | Exact | Within tolerance |
+| [6b939a1](exchange-6b939a1.json) | `f448e330f0d6f58ec1b5ff4b06a1e333352027609a79a8137451a2bdf0e00311` | Exact | Exact | Within tolerance |
 
 The first harness was committed at `e05c499`. The second ran at `a365502`.
 The third repeated the transfer after the [large baseline correction](../methods/translation.md).
@@ -526,3 +527,31 @@ the dispatch target. Report the observed digests separately from the
 other jobs' library labels. The verification script checks the reader
 change for Assay and Factorial and the preparation change for Assay
 against the archived comparison.
+
+## A second two-way replay
+
+At `6b939a1c30a74189d03590ba34ca4bcf08934467`, the [macOS to Linux transfer](exchange-6b939a1.json)
+and [reverse transfer](return-6b939a1.json) repeated the
+[paired procedure](#replaying-in-both-directions). All six manifests
+matched the independently generated files. Execution environment was
+the first difference every time. Motion and Assay agreed exactly.
+Factorial stayed within the fixed limits on each of 13 changed estimate
+fields out of 49 and 240,006 changed diagnostic fields out of 840,000,
+in both directions. All 77 examples reversed exactly, including their
+binary64 encodings. The client checked every one of the 120,007
+diagnostic records in each direction.
+
+The Linux arm64 guest had no network interface beyond loopback.
+The service verifying macOS files ran with one CPU and 1 GiB. Across
+499 samples in 13.635 s, mean memory was 74,854,265 bytes and the
+cgroup peaked at 180,043,776 bytes. CPU reached 10.457 seconds from
+service launch. The verification client ran outside that cgroup.
+The client creating fresh Linux exports shared its service's 1 GiB
+limit. Both Mac operations used a local library and loopback.
+
+The [review](../../tests/performance/exchange_review.py) pins the four
+reports from both paired experiments by digest. It rejected all 15
+altered return reports for each pair and checked the source and
+destination core hashes against the 186 corresponding Motion, Assay
+and Factorial records in the [latest timings](performance.md#fresh-libraries-at-both-widths).
+Run `python3 -IB tests/performance/exchange_review.py` from the checkout.
