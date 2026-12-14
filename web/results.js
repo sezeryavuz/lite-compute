@@ -30,12 +30,11 @@ function previousQuantityWarning(e,k){
 function earlierReplayWarning(r){
   if(r.verification?.state!=="within tolerance"||!r.recipe.method.startsWith("distribution@"))return "";
   const rule=r.environment?.tolerances;
-  if(rule?.countCutoffs==="exact"&&rule?.distributionProbabilities==="log tail")return "";
   const discrete=["binom","pois"].includes(r.recipe.distribution),op=r.recipe.operation;
-  if(op==="quantile"&&discrete){
+  if(op==="quantile"&&discrete&&rule?.countCutoffs!=="exact"){
     return "Review the original transfer. This earlier replay could accept different integer cutoffs. Compare the original reference again in Replay. Replaying this saved run only checks the local answer.";
   }
-  if(op==="cdf"||op==="survival"||op==="density"&&discrete){
+  if((op==="cdf"||op==="survival"||op==="density"&&discrete)&&rule?.distributionProbabilities!=="log tail"){
     return "Review the original transfer. This earlier replay could accept a change to a tiny probability. Compare the original reference again in Replay. Replaying this saved run only checks the local answer.";
   }
   return "";

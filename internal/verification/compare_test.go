@@ -70,3 +70,28 @@ func TestDiagnosticUnits(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewTransfer(t *testing.T) {
+	current := Map{"tolerances": Policy()}
+	for _, tc := range []struct {
+		method, family, operation string
+		review                    bool
+	}{
+		{"distribution@1.0.5", "binom", "quantile", true},
+		{"distribution@1.0.1", "pois", "density", true},
+		{"distribution@1.0.5", "norm", "survival", true},
+		{"distribution@1.0.3", "t", "cdf", true},
+		{"distribution@1.0.5", "norm", "quantile", false},
+		{"distribution@1.0.5", "f", "density", false},
+		{"one@1.0.2", "", "", false},
+	} {
+		recipe := Map{"method": tc.method, "distribution": tc.family, "operation": tc.operation}
+		if ReviewTransfer(recipe, nil, "within tolerance") != tc.review ||
+			ReviewTransfer(recipe, current, "within tolerance") ||
+			ReviewTransfer(recipe, nil, "different") ||
+			ReviewTransfer(recipe, nil, "exact match") ||
+			ReviewTransfer(recipe, nil, nil) {
+			t.Error(tc)
+		}
+	}
+}

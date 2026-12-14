@@ -52,6 +52,8 @@ def check(library, old, new):
             page.get_by_label("Owner code").fill(code)
             page.keyboard.press("Enter")
             page.locator("#dataset0").press("Enter")
+            expect(page.locator("#history")).to_contain_text("Review the original transfer")
+            expect(page.locator("#history")).not_to_contain_text("within tolerance")
             page.locator("#run0").press("Enter")
             main = page.locator("main")
             expect(main).to_contain_text("Review the original transfer")
@@ -63,10 +65,16 @@ def check(library, old, new):
     with service(library, False, executable=new) as (host, code, _):
         c = Client(host, code)
         assert c.get("/runs/" + saved["id"]) == saved
+        history = c.get("/runs?dataset=" + v["dataset"])["items"]
+        assert len(history) == 2 and history[0]["id"] == saved["id"]
+        assert history[0]["reviewTransfer"] and history[0]["verification"] == "within tolerance"
+        assert "reviewTransfer" not in history[1]
         current = changed_run(c, v, package, 49, math.ulp(49.0), 40)
         assert current["verification"]["state"] == "different"
         assert current["verification"]["diagnostics"]["sample"][0]["rule"] == "exact count"
         assert c.get("/runs/" + saved["id"]) == saved
+        history = c.get("/runs?dataset=" + v["dataset"])["items"]
+        assert [item["id"] for item in history if item.get("reviewTransfer")] == [saved["id"]]
         print(
             "Preserved old verdict, visible review notice, exact new comparison and no automatic replay"
         )

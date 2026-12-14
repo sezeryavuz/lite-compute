@@ -10907,7 +10907,12 @@
                   "$ref": "#/components/schemas/Counts"
                 },
                 "verification": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Recorded outcome under the rules at the time of the run."
+                },
+                "reviewTransfer": {
+                  "type": "boolean",
+                  "description": "When true, check the original reference again before relying on the recorded outcome."
                 }
               },
               "additionalProperties": false,

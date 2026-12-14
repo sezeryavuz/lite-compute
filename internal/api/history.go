@@ -2,6 +2,7 @@
 package api
 
 import (
+	"github.com/sezeryavuz/lite-compute/internal/verification"
 	"strings"
 
 	. "github.com/sezeryavuz/lite-compute/internal/catalog"
@@ -70,6 +71,9 @@ func (s *Service) history(c *call) answer {
 			item = Map{"id": id, "method": r.Recipe["method"], "created": r.Created, "counts": r.Result.Counts, "dataset": r.Dataset, "version": r.Version}
 			if state := r.Verification["state"]; state != nil {
 				item["verification"] = state
+				if verification.ReviewTransfer(r.Recipe, r.Environment, state) {
+					item["reviewTransfer"] = true
+				}
 			}
 		} else {
 			var j Job

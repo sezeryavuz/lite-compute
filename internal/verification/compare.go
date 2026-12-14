@@ -64,6 +64,23 @@ func ForRecipe(recipe Map) Report {
 	return Report{unit: unit}
 }
 
+// ReviewTransfer flags only historical, non-exact verdicts whose rules
+// allowed a difference the current recipe would reject. It never rewrites
+// either a recorded verdict or its original environment.
+func ReviewTransfer(recipe, environment Map, state any) bool {
+	if state != "within tolerance" {
+		return false
+	}
+	rules, _ := environment["tolerances"].(Map)
+	switch ForRecipe(recipe).unit {
+	case count:
+		return rules["countCutoffs"] != "exact"
+	case probability:
+		return rules["distributionProbabilities"] != "log tail"
+	}
+	return false
+}
+
 type Report struct {
 	unit    comparisonUnit
 	Changed int   `json:"changed"`
