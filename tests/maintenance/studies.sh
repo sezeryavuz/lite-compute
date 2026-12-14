@@ -21,7 +21,7 @@ contracts() {
     fi
 }
 
-contracts studies motion interface allocation validation lifetimes slow_upload supervision \
+contracts studies motion interface allocation validation lifetimes slow_upload upload_crash supervision \
     differences compare_keys library version_pages formats text_bounds parquet_pages partitions \
     interpretation binary_edges quantities temperature reductions transform trees budget changes \
     ancestry providers provider_settings provider_access provider_late provider_quarantine domain \

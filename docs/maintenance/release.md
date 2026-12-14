@@ -180,6 +180,7 @@ After acquiring the check tools on a disposable checkout, run
 . tests/maintenance/env.sh
 python3 -B tests/maintenance/fault_binary.py "$exe"
 python3 -B tests/contract/damage.py "$exe"
+python3 -B tests/contract/upload_crash.py "$exe"
 ```
 
 The first script uses a Go build overlay for a temporary executable and
@@ -199,5 +200,13 @@ intact queued owner review may restart. A failed interpretation must have
 no approved table or materialized object.
 The separate damage test removes or redirects links in a copy and
 requires startup refusal before reclamation. Never run on a real library.
+The upload test starts a disposable, unmodified coordinator. It stops
+that child after observing 33 or 65 MiB of a declared 66 MiB upload.
+Neither partial file may appear as a draft. The original request key
+must report an uncertain result. Verify the staged prefix digest, its
+grace period and expiry, the earlier Motion export and no-cache replay,
+then a complete upload under a new key. Finally audit the catalogue and
+all object hashes with a separate reader.
+
 A process exit leaves the kernel and disk powered. Test actual device
 durability independently on the intended storage.
