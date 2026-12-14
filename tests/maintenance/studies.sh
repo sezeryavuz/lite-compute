@@ -30,7 +30,7 @@ contracts studies motion interface allocation validation lifetimes slow_upload u
 
 contracts numerics matrix families comparisons secondary rare_events subnormal unit_scale centres \
     nearly_affine affine_limits contrast_bounds ordinal models thresholds width math_checks \
-    translation tails quantiles count_limits inversion wide_t tiny_t scaled_inputs tiny_f
+    translation tails quantiles count_limits inversion wide_t tiny_t scaled_inputs tiny_f small_shapes normal_offsets
 
 contracts studies browser replay_browser provider_browser record_browser provider_edits \
     owner_browser component_browser import_browser choices_browser matrix_browser family_browser \

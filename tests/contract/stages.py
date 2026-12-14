@@ -28,7 +28,7 @@ def versions():
         parser=stage(read + " data_worker inspection"),
         transform=stage(read + " data_worker expressions grouping provenance reductions transforms"),
         analysis=stage(
-            "centering common data_worker discrete inference linear main options population precision readers reductions row_io scaled statistics_worker student tails tallies units"
+            "centering common data_worker discrete inference linear main normal_cutoff options population precision readers reductions row_io scaled statistics_worker student tails tallies units"
         ),
     )
 

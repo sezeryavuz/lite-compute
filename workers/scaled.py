@@ -6,6 +6,7 @@ import sys
 
 import numpy as np
 from common import need
+from normal_cutoff import cutoff
 from scipy import special
 
 LOG_MIN = math.log(sys.float_info.min)
@@ -39,17 +40,7 @@ def from_log(row, ell):
 def normal(row, fn, location, scale):
     x = float(row["input"])
     if fn == "ppf":
-        # The unrounded product can exceed the floating-point range.
-        score = float(special.ndtri(x))
-        check = float(special.log_ndtr(-abs(score)))
-        need(
-            math.isfinite(score)
-            and (score < 0) == (x < 0.5)
-            and abs(check - math.log(min(x, 1 - x))) < 1e-8,
-            "NUMERICAL_FAILURE",
-        )
-        row["value"] = math.fma(scale, score, location)
-        need(math.isfinite(row["value"]), "NUMERICAL_FAILURE")
+        row["value"] = cutoff(x, location, scale)
         return
     diff = x - location
     # Subtraction overflows only with opposite signs. In that case an
@@ -61,12 +52,39 @@ def normal(row, fn, location, scale):
     tail = z if fn == "cdf" else -z
     p = float(special.ndtr(tail))
     need(0 <= p <= 1, "NUMERICAL_FAILURE")
-    if p < sys.float_info.min:
-        from_log(row, float(special.log_ndtr(tail)))
-    else:
-        row["value"] = p
+    if tail >= -26:
+        check = math.erfc(-tail / math.sqrt(2)) / 2
+        need(p > 0 and abs(p - check) <= check * 1e-11, "NUMERICAL_FAILURE")
         if p < 1e-8:
-            row["logValue"] = float(special.log_ndtr(tail))
+            ell = float(special.log_ndtr(tail))
+            need(abs(ell - math.log(check)) <= 1e-10, "NUMERICAL_FAILURE")
+            row["logValue"] = ell
+        row["value"] = p
+        return
+
+    # Use a separate check of log Q(z) from repeated integration
+    # by parts. For z > 26 the term after z^-16 is below 2e-18.
+    z = -tail
+    r = (1 / z) ** 2
+    term = 1.0
+    correction = []
+    for k in range(1, 9):
+        term *= (1 - 2 * k) * r
+        correction.append(term)
+    expected = math.fsum((LOG_NORMAL, -(z / 2) * z, -math.log(z), math.log1p(math.fsum(correction))))
+    ell = float(special.log_ndtr(tail))
+    need(
+        math.isfinite(expected)
+        and math.isfinite(ell)
+        and abs(ell - expected) <= max(1e-10, 8 * math.ulp(expected)),
+        "NUMERICAL_FAILURE",
+    )
+    if p < sys.float_info.min:
+        need(ell < LOG_MIN + 1e-10, "NUMERICAL_FAILURE")
+        from_log(row, ell)
+    else:
+        need(abs(math.log(p) - ell) <= 1e-10, "NUMERICAL_FAILURE")
+        row.update(value=p, logValue=ell)
 
 
 def probability(row, ell, complement):
@@ -76,6 +94,60 @@ def probability(row, ell, complement):
         from_log(row, math.log(-math.expm1(ell)))
     else:
         from_log(row, ell)
+
+
+# Use the convergent series for log Gamma(1+a) through a^4. At
+# a <= 2^-10 the omitted absolute log term divided by a is below
+# 2e-13. This matters in an inverse, which divides the result by a.
+TINY_SHAPE = 2.0**-10
+EULER = 0.57721566490153286061
+ZETA_2 = math.pi**2 / 6
+ZETA_3 = 1.2020569031595942854
+ZETA_4 = math.pi**4 / 90
+
+
+def gamma_normalizer(a):
+    if a > TINY_SHAPE:
+        return float(special.gammaln(1 + a))
+    return a * (-EULER + a * (ZETA_2 / 2 + a * (-ZETA_3 / 3 + a * ZETA_4 / 4)))
+
+
+def beta_normalizer(a, b):
+    """Log(a B(a,b)), retaining small departures from one.
+
+    Move both gamma arguments away from zero using the recurrence.
+    The change in log Gamma(1+b) over a is expanded using its
+    derivatives. At order n >= 2 the two zeta terms differ by no
+    more than zeta(n), so the same absolute error bound applies.
+    """
+    if b == 1:
+        return 0.0
+    if a > TINY_SHAPE:
+        return math.fsum([math.log(a), float(special.betaln(a, b))])
+    start = 1 + b
+    shift = math.log1p(a / b) if a <= b else math.fsum([math.log(a), -math.log(b), math.log1p(b / a)])
+    second = (ZETA_2 - float(special.zeta(2, start))) / 2
+    third = (float(special.zeta(3, start)) - ZETA_3) / 3
+    fourth = (ZETA_4 - float(special.zeta(4, start))) / 4
+    diff = math.fsum([-EULER, -float(special.digamma(start)), a * (second + a * (third + a * fourth))])
+    return math.fsum([shift, a * diff])
+
+
+def beta_interior(row, small, a, b, complement):
+    # An extreme x and a tiny degree of freedom can balance each
+    # other. In that case the beta argument is an interior point.
+    z = math.exp(small)
+    need(sys.float_info.min <= z <= 0.5, "NUMERICAL_FAILURE")
+    routine = special.betaincc if complement else special.betainc
+    p = float(routine(a, b, z))
+    need(
+        sys.float_info.min <= p <= 1,
+        "NUMERICAL_FAILURE",
+        "The transformed F probability is unresolved at this precision.",
+    )
+    row["value"] = p
+    if p < 1e-8:
+        row["logValue"] = math.log(p)
 
 
 def f_tail(row, fn, first, second):
@@ -99,15 +171,14 @@ def f_tail(row, fn, first, second):
     # On [0,z] the multiplier (1-t)^(b-1) stays between 1 and
     # (1-z)^(b-1). Guard the resulting log error before omitting it.
     bound = logsmall + math.log(max(b, 1.0))
-    need(bound < -40, "NUMERICAL_FAILURE", "The F tail needs a resolved beta argument.")
-    norm = math.fsum([math.log(a), logbeta])
-    ell = math.fsum([a * logsmall, -norm])
-    # For tiny a, subtraction in the log normalizer can erase a small
-    # complement. Withhold unresolved precision instead of a false zero.
-    need(ell < -1e-8 or b == 1, "NUMERICAL_FAILURE")
-    if b == 1:
-        ell = a * logsmall
-    probability(row, ell, upper != (fn == "sf"))
+    complement = upper != (fn == "sf")
+    if bound >= -40:
+        beta_interior(row, logsmall, a, b, complement)
+        return
+    # For the small complementary probability the error is smaller
+    # still. The integral weights the leading perturbation by a/(1+a).
+    ell = math.fsum([a * logsmall, -beta_normalizer(a, b)])
+    probability(row, ell, complement)
 
 
 def chi_tail(row, fn, df):
@@ -119,8 +190,7 @@ def chi_tail(row, fn, df):
     if fn == "pdf":
         from_log(row, math.fsum([base, -logx, -float(special.gammaln(a))]))
         return
-    ell = math.fsum([base, -float(special.gammaln(a + 1))])
-    need(ell < -1e-8, "NUMERICAL_FAILURE")
+    ell = math.fsum([base, -gamma_normalizer(a)])
     probability(row, ell, fn == "sf")
 
 
@@ -149,12 +219,12 @@ def verify_cutoffs(y, targets, family, parameters):
         if family == "f":
             b = parameters[1] / 2
             need(b > 0, "NUMERICAL_FAILURE")
-            normalizer = math.fsum([math.log(a), float(special.betaln(a, b))])
+            normalizer = beta_normalizer(a, b)
             logz = (logp + normalizer) / a
             need(logz + math.log(max(b, 1)) - math.log(min(a, 1)) < -40, "NUMERICAL_FAILURE")
             logq = math.fsum([logz, math.log(b), -math.log(a)])
         else:
-            logq = (logp + float(special.gammaln(a + 1))) / a - LOG_HALF
+            logq = (logp + gamma_normalizer(a)) / a - LOG_HALF
             need(logq - math.log(min(a, 1)) < -40, "NUMERICAL_FAILURE")
         need(math.isfinite(logq) and logq <= LOG_MAX, "NUMERICAL_FAILURE")
         q = float(y[index])
@@ -169,6 +239,14 @@ def verify_cutoffs(y, targets, family, parameters):
             "NUMERICAL_FAILURE",
             "The positive cutoff is outside the representable range.",
         )
+        if a <= TINY_SHAPE:
+            # Near probability one a coarse cutoff can pass a check
+            # of the CDF alone. Also require relative resolution of q.
+            need(
+                abs(math.log(q) - logq) <= 1e-10,
+                "NUMERICAL_FAILURE",
+                "The positive cutoff loses precision after rounding.",
+            )
         check = dict(input=q)
         compute(check, family, "cdf", parameters)
         recovered = check["logValue"] if "logValue" in check else math.log(check["value"])

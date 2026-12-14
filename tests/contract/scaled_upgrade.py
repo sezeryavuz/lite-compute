@@ -11,7 +11,7 @@ from review_record import review_record, review_screen
 from tiny_f import expected, targets
 
 OLD = "distribution@1.0.3"
-NEW = "distribution@1.0.4"
+NEW = "distribution@1.0.5"
 
 
 def save(c):

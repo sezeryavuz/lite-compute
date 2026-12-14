@@ -40,6 +40,7 @@ python3 -IB tests/science/scaled_limits.py
 python3 -IB tests/science/shape_limits.py | cmp - tests/science/shape_limits.json
 python3 -IB tests/science/check_shapes.py
 python3 -IB tests/science/shape_inverses.py | cmp - tests/science/shape_inverses.json
+python3 -IB tests/science/normal_offsets.py | cmp - tests/science/normal_offsets.json
 python3 -IB tests/science/quantile_reference.py
 python3 -IB tests/science/count_bounds.py
 python3 -IB tests/science/conditional.py | cmp - tests/science/conditional.tsv
@@ -48,6 +49,7 @@ OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/science/orde
 OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/odds_fault.py
 OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/solver_fault.py
 OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/student_fault.py
+OPENBLAS_NUM_THREADS=1 "build/$target/python/bin/python3" -IB tests/maintenance/scaled_fault.py
 python3 tests/science/legacy.py | cmp - testdata/legacy.json
 python3 -IB tests/science/spill_bytes.py | cmp - testdata/spill-bytes-laptop.json
 python3 tests/science/spill_reference.py | cmp - testdata/spill.json

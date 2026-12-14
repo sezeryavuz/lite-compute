@@ -44,7 +44,9 @@ def source(c, rows, cols, title="Synthetic data", grant=rights):
 
 
 def method_id(k):
-    if k in {"pearson", "distribution"}:
+    if k == "distribution":
+        return k + "@1.0.5"
+    if k == "pearson":
         return k + "@1.0.4"
     if k in ("linear", "hc3", "anova", "welch_anova", "one"):
         return k + "@1.0.3"
