@@ -138,6 +138,24 @@ measurements or independently authenticate a capture. Check the source
 revision and executable digest against the build record before relying
 on a report.
 
+### Check a short memory peak
+
+The sampled total is the sum of the coordinator and its workers at one
+instant. A short burst can fall between samples. For the six studies,
+also check the maximum recorded for an individual process on macOS and
+the worker high-water RSS on Linux. From `fdc0cb6`, either a sampled sum
+or a recorded process peak above the study ceiling fails the report.
+Keep both values. Adding maxima from different instants would count
+memory that may never have been resident together.
+
+For instance, a worker reaching 513 MiB in Assay exceeds the 512 MiB
+study limit even if the sampled peak is lower and the 704 MiB heavy
+reservation holds. The service cgroup has its own ceiling, which includes
+page cache. A passing observation still cannot exclude an unobserved
+burst across several processes. Run `python3 -B tests/performance/guards.py`
+to check the limit and one byte above it on the warm-up, first and last
+timed trials of both profiles.
+
 ### Capture a new spill series
 
 Use a build stamped with its full Git revision. The runner checks the
@@ -1624,3 +1642,26 @@ For network isolation at the machine boundary see the
 python3 -B tests/performance/native_cold.py ./litecompute > cold.jsonl
 python3 -B tests/performance/report.py cold.jsonl
 ```
+
+## Apple silicon startup after the comparison fix
+
+The [20 native starts](cold-mac-d0c93c5.jsonl) used
+`d0c93c527de9ea90d5c073462efa43cab2d60363` and executable SHA-256
+`5278959a32f1a8ce2227042c29a9fc0c0f8b77710890e50d9079d09482954533`.
+The same 16 GiB M1 Pro and SSD ran other synthetic trials, including a
+10-million-row table. Low power mode was off, disk caches could be warm
+and every library was new. At least 29,188,030,464 bytes were free before
+each launch. The owner service used loopback, providers were off and
+the worker isolation probe passed. The host had network access.
+
+Readiness took 0.539337 s at the median, 0.580603 s at p95 and at most
+0.601183 s. No start failed. Empty libraries occupied at most 102,400
+allocated bytes. The largest launch RSS sample was 32,489,472 bytes.
+Process high-water RSS reached 64,061,440 bytes. CPU totalled 10.694926 s
+including the last idle period.
+
+Over 300.628 s of idle time the sampler saw no workers in 300 checks.
+The service used 0.090677 CPU s, 0.03016% of one core. Its idle RSS
+peaked at 32,129,024 bytes and ended at 15,466,496 bytes. The
+[launch commands](#apple-silicon-startup-with-distribution-comparisons)
+apply to this build too. These numbers leave the 8 GiB M1 check open.
