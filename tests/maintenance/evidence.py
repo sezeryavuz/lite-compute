@@ -14,6 +14,7 @@ from copy import deepcopy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
+import browser_records
 from exchange_review import review
 from service_meter import period
 
@@ -369,6 +370,7 @@ if __name__ == "__main__":
     hosts = check_runner(Path("docs/evidence"))
     hosts.update(check_continuity(Path("docs/evidence")))
     observed = check_recovery(Path("docs/evidence"))
+    browser_records.review(Path("docs/evidence"), observed)
     transfers = review(Path("docs/evidence"))
     data = Path("docs/acceptance.md").read_text()
     rows = register(data)

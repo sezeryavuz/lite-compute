@@ -859,3 +859,19 @@ in the same image with their client sharing the 1 GiB service budget.
 `overview`, `changes`, `transform`, `damage`, `receipt_checks` and `consumer`
 passed. The [Mac transfer](exchange.md#a-separate-digest-for-each-execution)
 used a separate client and the same revision on both systems.
+
+### Verify the browser observations
+
+Run `python3 -IB tests/maintenance/evidence.py` from a checkout.
+The [browser record check](../../tests/performance/browser_records.py)
+verifies the phase order, finished reports, application timings, all
+population counts and both sets of hashes. It compares response body
+sizes with the three full exports. In the current trial the three input
+files total 1,644,213 bytes. The REST measurement records 19,855,900
+additional bytes of diagnostics. The replay request bodies must cover
+at least their sum. The earlier client did not stage these files.
+Twenty-two in-memory alterations check that missing or inconsistent
+evidence fails, including a byte count one below that minimum.
+
+These checks detect inconsistent summaries. Preserve the complete study
+and both environment records separately for scientific review.
