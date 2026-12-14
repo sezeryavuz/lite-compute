@@ -109,3 +109,35 @@ measurement or the [independent R ranks](../../tests/science/oracle.R)
 and replays each result. A single prespecified Pearson pair can request
 a 95% Fisher interval under the stated sampling assumptions. A matrix
 of many pairs is descriptive.
+
+## Nearly equal rank sums
+
+The [rank-sum formula](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/kruskwal.htm)
+and [tie correction](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.tiecorrect.html)
+give two independent checks for the Kruskal–Wallis calculation.
+For a binary response with t high observations in N records,
+midranks are an affine transformation of the binary indicator.
+Its total sum of squares is t(N−t)/N. H equals N−1 times the
+between-group share of that total and the tie factor is
+3t(N−t)/(N²−1). With one high observation in an arm of size m,
+H reduces to N/m − 1. This is a severe numerical check. A large
+sample with a single unusual value does not make the asymptotic
+chi-square approximation a dependable basis for inference.
+
+For distinct ranks, assign complementary pairs i and N+1−i to the
+same arm. Three equally sized groups of m measurements now have
+identical mean ranks and H = 0. Exchange ranks one and two across
+arms. Two rank sums move by one and the third stays fixed. This gives
+H = 24 / (mN(N+1)). The probability calculations use the exponential
+upper tail at two degrees of freedom and its first-order polynomial
+multiple at four.
+
+[Analytic targets](../../testdata/rank-balance.json) contain exact
+rational statistics and 85-digit decimal probabilities. The checks
+apply 1e−12 plus 1e−10 times the absolute unrounded reference.
+For probabilities below 1e−8 compare log probabilities within
+1e−6. Reproduce with
+`python3 -IB tests/science/rank_balance.py | cmp - testdata/rank-balance.json`.
+The ordinary multi-group and ordinal checks against
+[R](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/kruskal.test.html)
+use the [separate R script](../../tests/science/oracle.R).
