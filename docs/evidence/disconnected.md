@@ -784,3 +784,26 @@ The highest combined browser and driver RSS was 1,111,797,760 bytes,
 measured on the client outside the service budget. Shared pages can
 count twice. Both browser journeys checked zero provider usage and
 replayed all three studies in a new browser after rollback.
+
+### Checking a shared unit in the image
+
+In 14 separate read-only containers in the guest, the `3938a6b` image
+passed the following [contract scripts](../../tests/contract) at `eed86ee`.
+
+* `unit_labels`, `transform`, `changes`, `ancestry`, `interpretation`,
+  `quantities`, `version_pages` and `stages` checked conversion order,
+  zero and missing values, shared labels, schema, membership and source
+  hashes. The eight-record example matched its independently generated
+  typed digest.
+* `components`, `aggregate_grants`, `access` and `interface` checked
+  admission after component removal, protected summaries, revocation
+  and all 65 REST operations. Only the interface test used the separate
+  schema validator.
+* `exchange_check` checked all 120,007 diagnostic records and rejected
+  the altered last record. `overview` found the last influential record
+  and checked ties, missing Cook distances, authorization and withdrawal.
+
+The client ran in each container alongside the service with the same
+one CPU and 1 GiB total. They used a temporary filesystem for independent
+libraries. Run the scripts from a [prepared checkout](../maintenance/implementation.md).
+The preceding measurements use the separate ext4 volume.

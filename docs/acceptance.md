@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Isolated conversion, permissions and replay checks | 3938a6b | passed | [14 scripts at eed86ee](evidence/disconnected.md#checking-a-shared-unit-in-the-image) in separate containers. All 65 REST operations, both conversion orders, complete Assay and Factorial comparison with 120,007 rows, independent final-row rejection, diagnostic scan and withdrawal. |
 | REST rollback after preserving shared labels | 3938a6b | passed | [Two disconnected REST runs](evidence/disconnected.md#recovery-after-preserving-shared-labels). Linux arm64, 3,149,816 KiB free. Measured limits, saturation, interruption, old and new formats, exact A–C replays, service peak 264,417,280 bytes. |
 | Browser rollback after preserving shared labels | 3938a6b | passed | Two isolated browser runs. All six replays exact after rollback, no provider usage. Highest service charge 166,944,768 bytes, separate client RSS up to 1,111,797,760 bytes. |
 | Native spill with the whole-fit overview | 4a08381 | passed | [M1 Pro, 16 GiB](evidence/performance.md#native-spill-with-the-diagnostic-overview). One warm-up and 30 timed trials. All checks passed, at most 32.351 s p95 per stage, 555,139,072 bytes combined peak RSS. |
