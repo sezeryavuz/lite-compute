@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Mac startup and process counters | 8463f08 | passed | `native_cold.py` at d083b71, installation from local clone. 20 readiness checks, no workers in 301 samples, idle 0.033% CPU and 102,400 allocated bytes for an empty library. |
+| Earlier 1 GiB migration comparison | 8463f08 | failed | `admin.py` from 3f9a751 on macOS stopped before rollback. Three coefficient tail labels changed. Separate synthetic comparison confirmed identical numbers and diagnostics. A strict check for these text changes is required. |
 | First offline dual-export comparison | 050a1eb | passed | `exchange.py` and `exchange_review.py`. First dual-export transfer between macOS and Linux arm64, all 97 estimate fields and 840,035 diagnostic fields independently checked. |
 | Repeated dual-export comparison | 8463f08 | passed | [Transfers](evidence/exchange.md). Exact Motion and Assay. Every one of 240,019 changed Factorial fields met the original tolerance. 550 examples across seven transfers checked. |
 | Local and public clone packages | 8463f08 | passed | [Output digests](evidence/rebuild.md#the-browser-comparison-build) and two rebuilds, installation, service restart, independent client and fresh replay on macOS arm64. |

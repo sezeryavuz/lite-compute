@@ -98,6 +98,7 @@ history to verify the revision references and count outcomes.
 | Shared macOS runtime in Docker | 1af6b65 | failed | The [worker probe](evidence/disconnected.md#runtime-location) failed on direct shared storage. Keep the runtime on native storage and recheck the image on the target. |
 | Cold and idle measurements | 08612c0 | passed | [Guest observations](evidence/performance.md#cold-starts). Twenty launches, p95 2.002 s. Idle for five minutes with one process, 31,682,560 bytes RSS and 0.060% of one CPU. |
 | Startup record verification | d083b71 | passed | `guards.py` rejected malformed, incomplete and over-budget reports. Four historical guest series passed. |
+| Apple silicon startup | 8463f08 | passed | [Twenty M1 Pro launches](evidence/performance.md#native-apple-silicon) with harness d083b71. P95 0.921 s and 17,219,584 bytes final idle RSS over 300.912 s. Reference M1 pending. |
 | Repeated A to C | 4cfe54a | passed | [Six groups on each platform](evidence/performance.md#repeated-fits-after-reducing-input-copies). Thirty measured trials after warm-up. C fit p95 5.302 s on macOS and 7.875 s on Linux. Wide repeat 5.372 and 11.033 s. |
 | Capacity estimates | 4cfe54a | passed | [CPU, storage and memory](evidence/performance.md#repeated-fits-after-reducing-input-copies). Maximum service cgroup charge 284,925,952 bytes. Near-limit case reached 72.73% of its 320 MiB worker allowance on the Mac. |
 | Disk spill | f301b41 | passed | [Out-of-core trials](evidence/performance.md#out-of-core-operations). 1.5 million rows and three 10 million row trials. |

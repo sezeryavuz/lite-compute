@@ -140,6 +140,41 @@ host policy. Keep the two series separate even if one fails.
   operation only. See [earlier numerical contracts](../methods/compatibility.md)
   before interpreting saved results.
 
+### Native Apple silicon
+
+[Twenty fresh starts](cold-mac-8463f08.jsonl) at `8463f08` used harness
+`d083b71` on the M1 Pro. Median readiness was 0.676 s, p95 0.921 s and
+maximum 0.933 s. Measurement starts before invoking the service and
+includes initialization and the first successful loopback readiness
+response. At least 15,539,335,168 bytes were available before launch.
+The empty library took 102,400 allocated bytes. Maximum ready RSS was
+37,896,192 bytes. The highest per-process high-water mark was 64,307,200
+bytes. Child CPU time over all 20 trials including idle was 11.417 s.
+
+During 300.912 s of idle observation on the last start, 301 samples
+found no remaining child. Service RSS peaked at 35,651,584 bytes and
+ended at 17,219,584 bytes. Service user and system CPU together took
+0.099348 s or 0.033% of one core. The probe reads the process task
+counters and converts Mach ticks with the local timebase. It polls the
+service once per second. Shorter activity can occur between samples.
+This test has no browser. The host network remained available to the
+operator. The application ran local-only with no configured providers.
+
+Run on native Apple silicon with an installed binary and a new output
+file in private temporary storage.
+
+```sh
+python3 -B tests/performance/native_cold.py "$exe" > "$work/native-cold.jsonl"
+python3 -B tests/performance/report.py "$work/native-cold.jsonl"
+```
+
+The startup verifier pairs every launch with a resource record and
+recomputes the maximum, p95 and idle CPU fraction. It rejects missing
+observations, mixed builds in native measurements, invalid counters
+and excessive memory. Historical Linux records lack individual build
+IDs and report the allocated catalogue, journal, objects, staging
+and scratch separately.
+
 ## Baseline timings
 
 The [Linux](run-linux-f301b41.jsonl) and [macOS](run-mac-f301b41.jsonl)
