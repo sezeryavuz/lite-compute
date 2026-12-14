@@ -33,9 +33,69 @@ def decision(field, x, y):
     return abs(a - b) <= absolute + relative * abs(a), "absolute plus relative"
 
 
-def inspect_section(label, section, size):
+# The first five reports predate dual export. Only those reports can omit
+# field counts from the independent client. Scalar counts include strings,
+# nulls and flags. A uses exact vectors without a separate diagnostic part.
+historic = {"7508f4c", "4cfe54a", "a365502", "559e6dc", "88ceb69"}
+# Name -> diagnostic rows, fields per row, estimate fields
+layout = {"A": (0, 0, 14 + 2 + 2 * 3), "B": (7, 5, 14 + 2 * 6), "C": (120000, 7, 19 + 3 * 10)}
+
+
+def check_details(name, item):
+    rows, width, estimates = layout[name]
+    audit = item["independent"]
+    report = item["report"]
+    assert set(audit) == {
+        "rows",
+        "estimates",
+        "diagnostics",
+        "destinationManifest",
+        "referenceDetails",
+        "destinationDetails",
+    }
+    assert type(audit["rows"]) is int and audit["rows"] == rows
+    for key in ("destinationManifest", "referenceDetails", "destinationDetails"):
+        assert re.fullmatch(r"[0-9a-f]{64}", audit[key])
+    for section, fields in (("estimates", estimates), ("diagnostics", rows * width)):
+        totals = audit[section]
+        assert set(totals) == {"fields", "changed"}
+        assert type(totals["fields"]) is type(totals["changed"]) is int
+        assert totals["fields"] == fields and 0 <= totals["changed"] <= fields
+        assert totals["changed"] == report.get(section, {}).get("changed", 0)
+        assert bool(totals["changed"]) == (section in (report["differences"] or ()))
+    different = audit["referenceDetails"] != audit["destinationDetails"]
+    assert different == bool(audit["diagnostics"]["changed"])
+
+
+def check_field(name, label, keys):
+    assert keys[0] == label
+    if label == "diagnostics":
+        assert len(keys) == 3 and re.fullmatch("0|[1-9][0-9]{0,5}", keys[1])
+        assert int(keys[1]) < layout[name][0]
+        if name == "B":
+            assert keys[2] == "normalQuantile"
+        else:
+            assert keys[2] in {"cook", "leverage", "normalQuantile", "residual", "fitted"}
+        return
+    assert label == "estimates" and name in {"B", "C"}
+    if name == "B":
+        assert re.fullmatch(
+            r"(df|estimate|p|se|statistic|interval/[01]|groups/[AB]/(min|max|mean|variance|skewness))",
+            "/".join(keys[1:]),
+        )
+    else:
+        assert re.fullmatch(
+            r"(sse|tss|r2|adjustedR2|rmse|residualSD|orthogonality|qrDifference|rawCondition|"
+            r"scaledCondition|coefficients/[012]/(estimate|statistic|logP|se|interval/[01]))",
+            "/".join(keys[1:]),
+        )
+
+
+def inspect_section(label, section, name):
     n, f = section["changed"], section["failed"]
-    assert type(n) is type(f) is int and 0 <= f <= n and n > 0
+    rows, width, estimates = layout[name]
+    limit = rows * width if label == "diagnostics" else estimates
+    assert type(n) is type(f) is int and 0 <= f <= n and 0 < n <= limit
     entries = section["sample"]
     assert len(entries) == min(64, n)
     paths = set()
@@ -45,9 +105,7 @@ def inspect_section(label, section, size):
         assert path not in paths
         paths.add(path)
         keys = path.split("/")
-        assert keys[0] == label
-        if label == "diagnostics":
-            assert len(keys) == 3 and 0 <= int(keys[1]) < size
+        check_field(name, label, keys)
         field = keys[-2] if keys[-1].isdigit() else keys[-1]
         ok, rule = decision(field, e["reference"], e["observed"])
         assert ok is e["within"] and rule == e["rule"], path
@@ -67,6 +125,9 @@ def review_revision(path):
         assert entry["source"] == revision == entry["destination"]
         for key in ("manifest", "before", "after"):
             assert re.fullmatch("[a-f0-9]{64}", entry[key])
+        assert ("independent" in entry) == (rev not in historic)
+        if "independent" in entry:
+            check_details(name, entry)
         report = entry["report"]
         assert report["cache"] is False and report["environmentChanged"] is True
         layers = report["differences"]
@@ -77,7 +138,7 @@ def review_revision(path):
         for label in ("estimates", "diagnostics"):
             assert (label in layers) == (label in report)
             if label in report:
-                seen += inspect_section(label, report[label], counts[name][2])
+                seen += inspect_section(label, report[label], name)
                 errors += report[label]["failed"]
         if rev == "7508f4c" and name == "C":
             assert report["estimates"]["failed"] == 2 and report["diagnostics"]["failed"] == 60000
@@ -99,25 +160,71 @@ def check_counterexamples():
         rule="absolute plus relative",
     )
     section = dict(changed=1, failed=0, sample=[example])
-    assert inspect_section("diagnostics", section, 7) == 1
+    assert inspect_section("diagnostics", section, "C") == 1
     for change in (
         dict(failed=1),
         dict(changed=2, sample=[example, example]),
         dict(sample=[dict(example, observed=1.01)]),
         dict(sample=[dict(example, observed=math.inf)]),
-        dict(sample=[dict(example, path="diagnostics/7/residual")]),
+        dict(sample=[dict(example, path="diagnostics/120000/residual")]),
+        dict(sample=[dict(example, path="diagnostics/01/residual")]),
+        dict(sample=[dict(example, path="diagnostics/1/mean")]),
         dict(sample=[dict(example, path="diagnostics/6/record")]),
         dict(sample=[dict(example, rule="absolute log probability")]),
     ):
         try:
-            inspect_section("diagnostics", dict(section, **change), 7)
+            inspect_section("diagnostics", dict(section, **change), "C")
         except AssertionError:
             continue
         raise AssertionError("Invalid diagnostic evidence accepted")
 
 
+def check_inconsistent_totals():
+    details = dict(
+        rows=7,
+        estimates=dict(fields=26, changed=1),
+        diagnostics=dict(fields=35, changed=0),
+        destinationManifest="a" * 64,
+        referenceDetails="b" * 64,
+        destinationDetails="b" * 64,
+    )
+    report = dict(differences=["environment", "estimates"], estimates=dict(changed=1))
+    check_details("B", dict(report=report, independent=details))
+    for invalid in [
+        {},
+        dict(details, rows=6),
+        dict(details, rows=7.0),
+        dict(details, diagnostics=dict(fields=28, changed=0)),
+        dict(details, estimates=dict(fields=26, changed=0)),
+        dict(details, estimates=dict(fields=26, changed=True)),
+        dict(details, destinationDetails="c" * 64),
+        dict(details, destinationManifest="d" * 63),
+    ]:
+        try:
+            check_details("B", dict(report=report, independent=invalid))
+        except AssertionError:
+            continue
+        raise AssertionError("Invalid totals accepted")
+    examples = [
+        dict(
+            path=f"diagnostics/{i}/residual",
+            reference=1.0,
+            observed=1.00000000001,
+            within=True,
+            rule="absolute plus relative",
+        )
+        for i in range(64)
+    ]
+    try:
+        inspect_section("diagnostics", dict(changed=840001, failed=0, sample=examples), "C")
+    except AssertionError:
+        return
+    raise AssertionError("More changes than fields accepted")
+
+
 def review(directory):
     check_counterexamples()
+    check_inconsistent_totals()
     paths = sorted(directory.glob("exchange-*.json"))
     revisions = {}
     examples = matched = 0
@@ -137,7 +244,7 @@ def review(directory):
                 assert sorted(r["trial"] for r in group) == list(range(31))
                 assert all(r["core"] == entry[side] and r["revision"] == entry["source"] for r in group)
                 matched += len(group)
-    assert {"7508f4c", "4cfe54a", "a365502", "559e6dc", "88ceb69"} <= revisions.keys()
+    assert historic <= revisions.keys()
     print(
         len(paths),
         "transfers of three studies,",

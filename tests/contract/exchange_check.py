@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "performance"))
 from client import lab
 from exchange import generate, inspect
 from exchange_details import Layer, digest, reference
+from exchange_review import check_details
 
 
 def check(directory):
@@ -19,6 +20,7 @@ def check(directory):
     assert set(studies) == set("ABC")
     for name, item in studies.items():
         assert item["report"]["state"] == "exact match" and item["before"] == item["after"]
+        check_details(name, item)
         independent = item["independent"]
         assert independent["rows"] == dict(A=0, B=7, C=120000)[name]
         assert independent["diagnostics"] == dict(fields=dict(A=0, B=35, C=840000)[name], changed=0)
