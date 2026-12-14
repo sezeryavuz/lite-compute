@@ -48,7 +48,7 @@ history to verify the revision references and count outcomes.
 | Signs of numeric zero | 4a6847f | passed | [Four observations](methods/population.md#which-zero-counts). Shared zero, separate text labels, profile keys, Welch, paired duplicates, Wilson, Fisher and Pearson chi-square. Independent arithmetic and exact replay, including keyboard checks at 320 and 1180 px. |
 | Centre and spread | 960241c | passed | `domain`, `reductions` and `translation`. Grouped results, NumAcc4, shifted inputs. |
 | Covariance and ranks | 960241c | passed | `matrix` and `ordinal`. Common rows, ties, Fisher intervals and constant columns. |
-| Spearman order at the endpoints | 57c1430 | failed | Five imperfect pairs at the large vector limit lacked a warning when rounding to ±1. [Earlier endpoint display](methods/ranks.md#earlier-endpoint-display). |
+| Spearman order at the endpoints | a987bc1 | passed | [Three vector limits](methods/ranks.md#observations-on-apple-silicon) checked. Five rounded associations distinguished from one exact reversal. All 18 pairs replayed exactly, including the million-row case. |
 | Nearly perfect associations | 8bb6e19 | passed | `nearly_affine`, `affine_limits` and three historical upgrades on macOS. [Pearson 1.0.4](methods/centering.md#beyond-a-finite-squared-statistic) retains six formerly refused estimates and checks 45 log tails. |
 | Mean contrasts | 88ceb69 | passed | `comparisons`, `centres` and `contrast_bounds`. One-sample, Welch, pooled and paired. Assay uses seven of ten observations. |
 | Cancellation and units | 965604e | passed | `unit_scale` and `centres` on macOS and disconnected Linux arm64. 55 scale comparisons and 23 cancellation or separation checks. Additional differences have their own check. |

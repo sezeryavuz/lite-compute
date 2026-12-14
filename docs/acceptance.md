@@ -7,6 +7,8 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Rank order at three vector limits | a987bc1 | passed | `rank_order` with 150,000, 250,000 and 1,000,000 rows on macOS arm64. All 18 pairs replayed exactly. [Five imperfect endpoints](methods/ranks.md#observations-on-apple-silicon) warned. `check_rank_order` passed 54 positive and negative pairs, ten endpoints, perfect ties, zero and constant. |
+| Transfer after both rank updates | a987bc1 | passed | `rank_order_upgrade` and `rank_balance_upgrade` from 57c1430. Preserved archives and full rank diagnostics, blocked each old replay. Both signs of rounded Spearman and a nonzero H appeared on 320 px keyboard review. |
 | Spearman endpoints at a million records | 57c1430 | failed | `rank_order.py` with the large profile on macOS arm64. All six coefficients met the numeric tolerance, but five imperfect orderings rounded to ±1 without a warning. [Analytic targets](methods/ranks.md#when-one-rank-changes) frozen in 708ac7d. |
 | Centred Kruskal–Wallis comparison | a1b68fc | passed | macOS arm64 `rank_balance`, `ordinal`, `comparisons` and `subnormal` with unchanged tolerances. Seven analytic cases, 1,164 exact comparisons, 20-group boundary and one million values in the [numerical helper](methods/ranks.md#centred-midranks-in-kruskal101). |
 | Earlier rank study and fresh review | a1b68fc | passed | `rank_balance_upgrade` from 57c1430. Preserved both receipts and byte-identical exports, blocked obsolete replay, explicitly reviewed by keyboard at 320 px, replayed both new results exactly. `result_browser` verified 43 replacement IDs and 28 rendered results. |

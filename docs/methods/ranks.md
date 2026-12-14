@@ -275,3 +275,29 @@ python3 -B tests/contract/rank_order.py "$CURRENT"
 python3 -B tests/contract/rank_order.py "$CURRENT" large
 python3 -B tests/contract/rank_order_upgrade.py "$EARLIER" "$CURRENT"
 ```
+
+### Observations on Apple silicon
+
+Using `a987bc1` on macOS arm64, all six pairs replayed exactly at
+each vector limit. The table shows 17 significant digits for
+the increasing first column. Its reversed counterpart gave the
+corresponding negative values.
+
+| Complete rows | Swap | New tie | Warned pairs out of six |
+| ---: | ---: | ---: | ---: |
+| 150,000 | 0.99999999999999645 | 0.99999999999999911 | 0 |
+| 250,000 | 0.99999999999999922 | 0.99999999999999978 | 0 |
+| 1,000,000 | 1 | 1 | 5 |
+
+The exact reversal remained −1 with zero differences in each case.
+The other five pairs each had two differing ranks. The million-row
+upgrade retained the diagnostic digest and original export. After a
+keyboard review at 320 CSS pixels the browser identified rounded
+values of both signs. The older recipe was ineligible for replay.
+Two Kruskal–Wallis upgrades from the same earlier build also preserved
+the original exports and replayed the replacement results exactly.
+
+The tested executable SHA-256 was
+`9cf31355164524a2b30ace0e8d94b30645ccb061fe78d707ac9ddc87b7143347`.
+These checks cover rank calculations, presentation and repeatability.
+Independent scientific review remains open.
