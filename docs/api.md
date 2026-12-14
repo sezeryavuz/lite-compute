@@ -331,6 +331,13 @@ The first run is the reference. `first` names the earliest differing
 layer and `differences` lists the rest along with that layer. Inspect both
 recipes and schemas before interpreting changes to estimates.
 
+A comparison reads two saved results. After a new calculation or replay,
+the browser shows the result before it requests a comparison. If that
+second request returns `429`, choose **Compare runs** and pick the reference
+again when the library is available. There is no need to repeat the fit
+or replay. Opening a saved result leaves that choice to you. Changing
+the reference clears the old explanation and discards late replies.
+
 For an exact line, compare both `estimates.slope.value` and
 `estimates.intercept.value` as reduced fractions. The six-place display
 can conceal a real change. In Motion, raising the last used distance from

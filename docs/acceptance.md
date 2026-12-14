@@ -7,6 +7,7 @@ remain under review. Unmeasured targets stay open.
 
 | Experiment | Revision | Status | Reproduction and limits |
 | --- | --- | --- | --- |
+| Completed replay while the comparison is busy | 2338d2b | passed | `navigation_browser` at 470701c on macOS arm64. Busy automatic and manual reads cleared separately. A successful replay remained inspectable and exportable. Opening a saved result made no comparison request. Two stale replies could not reinstate the previous choice. All 16 selected browser contracts passed, including A, B and C in 2.445, 5.515 and 8.458 seconds on this run. |
 | Replay with a busy comparison | b522595 | failed | `navigation_browser` at 470701c held the GET after a successful local replay. On macOS, the recorded result said exact match while the browser stayed at Calculating after the simulated 429. |
 | Delayed navigation before using explicit references | b522595 | failed | `navigation_browser` waited for a comparison while opening a saved result. Repeated at cdc2909. The old expectation was inconsistent with explicit reference choice. The test at 470701c checks both the absence of this request and delayed responses to explicit and fresh comparisons. |
 | Distribution comparison controls | b522595 | passed | `evaluations_browser` and `compare_evaluations` across both directions, 320 and 1180 px, 20 and 200 positions per page and the last input of 10,000. Digest pairs checked. The browser rejected 59 altered responses, a busy read and a wrong version. The separate navigation check failed. |

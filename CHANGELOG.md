@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Inspect a finished result even if a comparison is busy. [Retry the comparison](docs/api.md#account-for-a-changed-measurement) from **Compare runs**. A late reply can no longer replace a later choice.
+
 * [Find changed evaluations](docs/methods/distributions.md#which-inputs-changed-the-answer) beyond the first 40 answers. Compare positions before filtering, including exact boundary zeros and positive tails on the log scale.
 
 * [Follow a corrected visit](docs/api.md#follow-a-visit-after-reordering) in a paired study. Review whether both files have exact and unique unit and visit identifiers. Opening saved results leaves the reference choice to the reader.
