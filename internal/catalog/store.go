@@ -342,7 +342,9 @@ func (s *Store) valid(o Object) bool {
 	return true
 }
 
-func (s *Store) verifiedFile(o Object) *os.File {
+// openObject checks file identity and size. Callers must also verify
+// the complete content before trusting any bytes.
+func (s *Store) openObject(o Object) *os.File {
 	p := s.Path(o)
 	st, e := os.Lstat(p)
 	if e != nil || !singleFile(st) || st.Size() != o.Bytes {
@@ -355,6 +357,14 @@ func (s *Store) verifiedFile(o Object) *os.File {
 	info, e := f.Stat()
 	if e != nil || !singleFile(info) || !os.SameFile(info, st) || info.Size() != o.Bytes {
 		f.Close()
+		return nil
+	}
+	return f
+}
+
+func (s *Store) verifiedFile(o Object) *os.File {
+	f := s.openObject(o)
+	if f == nil {
 		return nil
 	}
 	sum, n, e := Hash(f)
