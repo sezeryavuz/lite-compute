@@ -49,7 +49,7 @@ function compareOdds(both,r,sizes){
         e.columns.length!==2||e.event!==r.event||e.event!==e.columns[0]||e.reference!==e.columns[1]||
         !valid(e.estimate)||!validCountInterval(e,valid)))return "";
   if(a.reference!==b.reference)return '<p class="notice">The reference outcome changed. Read each conditional odds ratio with its own labels.</p>';
-  const direction=r.contrast.map(reviewText).join(" relative to ");
+  const direction=r.contrast.map(operandText).join(" relative to ");
   const populations=a.rows.map((group,i)=>[reviewText(group),...both.flatMap(e=>e.table[i])]);
   return '<h3>Conditional odds</h3>'+whitespaceNote([a.rows,a.columns])+
     '<p>'+esc(direction)+'. Event · '+esc(reviewText(a.event))+' · Other outcome · '+esc(reviewText(a.reference))+

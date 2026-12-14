@@ -108,6 +108,7 @@ def run(browser, host, code, width):
 def saved_groups(c):
     # Include visually indistinguishable line endings and null-like labels.
     data = raw + b"5,missing,x\r\n6,<em>arm</em>,x\r\n"
+    data += "7,AB,x\r\n8,A\u200bB,x\r\n9,A\u00a0B,x\r\n10,A\u2066B,x\r\n".encode()
     version = c.upload(
         c.dataset("Group labels"),
         data,
@@ -139,7 +140,156 @@ def review_groups(browser, host, code, width):
     )
     seen = {int(r[headers.index("record")]): r[headers.index("group")] for r in rows}
     expected = [display[0], *[display[1]] * 3, '"missing"', "<em>arm</em>"]
+    expected.extend(["AB", r'"A\u200bB"', r'"A\u00a0B"', r'"A\u2066B"'])
     assert len(rows) == len(expected) and seen == dict(enumerate(expected, 1)), seen
+    fit(page)
+    assert not errors
+    page.close()
+
+
+def split_groups(c):
+    from domain import independent, method_id, source
+
+    arms = ["A minus B", "C"]
+    rows = [(f"id-{i}", arms[i // 45], 1 + i % 45 + 100 * (i // 45)) for i in range(90)]
+    version = source(
+        c, rows, [col("id", "id"), col("arm", "text"), col("n", "int64", unit="m")], "Group pages"
+    )
+    r = c.fit(
+        version,
+        dict(
+            method=method_id("welch"),
+            response="n",
+            group="arm",
+            contrast=arms,
+            design=independent,
+            floatReview=True,
+        ),
+    )
+    e = r["result"]["estimates"]
+    assert e["estimate"] == -100 and e["df"] == 88
+    assert [e["groups"][g]["mean"] for g in arms] == [23, 123]
+
+
+def page_groups(browser, host, code, width):
+    page, errors = open_page(browser, host, code, width, "Group pages")
+
+    def press(name):
+        page.locator("#" + name).press("Enter")
+
+    press("run0")
+    expect(page.locator(".split h2").first).to_have_text('"A minus B" minus C')
+    press("diagnose>summary")
+    press("readPage")
+    charts = page.locator("#pagePlots")
+    switch = page.get_by_label("Group shown in these plots")
+    expect(charts).to_contain_text("Group · A minus B · 40 of 45")
+    expect(switch).to_have_count(0)
+    press("detailsNext")
+    expect(charts).to_contain_text("Group · A minus B · 5 of 45")
+    expect(switch.locator("option")).to_have_text(["A minus B", "C"])
+    switch.select_option(label="C")
+    expect(charts).to_contain_text("Group · C · 35 of 45")
+    expect(charts.locator("figure").first.locator("circle")).to_have_count(35)
+    choice = page.locator("#detailRecord")
+    expect(choice.locator("option").nth(4)).to_have_text("Position 45 · record 45 · A minus B")
+    expect(choice.locator("option").nth(5)).to_have_text("Position 46 · record 46 · C")
+    fit(page)
+    press("detailsNext")
+    expect(charts).to_contain_text("Group · C · 10 of 45")
+    expect(switch).to_have_count(0)
+    press("detailsBack")
+    expect(charts).to_contain_text("Group · A minus B · 5 of 45")
+    press("detailsBack")
+    expect(charts).to_contain_text("Group · A minus B · 40 of 45")
+    fit(page)
+    assert not errors
+    page.close()
+
+
+def contrasts(c):
+    from domain import independent, method_id
+
+    design = dict(response="n", group="arm", design=independent, floatReview=True, contrast=labels)
+    schema = dict(
+        format="csv",
+        columns=[
+            col("id", "id"),
+            col("arm", "category", levels=labels, reference=labels[0]),
+            col("n", "int64", unit="m"),
+        ],
+    )
+    dataset = c.dataset("Two line endings")
+    # Three units per group. The first mean stays 3. The other goes
+    # from 9 to 10 after the final value changes from 11 to 14.
+    samples = [f'{i + 1},"{labels[i % 2]}",{amount}\r\n' for i, amount in enumerate([1, 7, 3, 9, 5, 11])]
+    data = ("id,arm,n\r\n" + "".join(samples)).encode()
+    v = c.upload(dataset, data, schema)
+    w = c.upload(dataset, data.replace(b",11\r\n", b",14\r\n"), schema, parent=v["id"])
+    welch = [c.fit(version, dict(design, method=method_id("welch"))) for version in (v, w)]
+    for i, run in enumerate(welch):
+        result = run["result"]["estimates"]
+        assert result["estimate"] == -6 - i
+        assert [result["groups"][label]["mean"] for label in labels] == [3, 9 + i]
+    ranks = c.fit(v, dict(design, method=method_id("mann_whitney")))
+    est = ranks["result"]["estimates"]
+    assert est["estimate"] == est["statistic"] == 0 and est["calculation"] == "exact"
+    assert abs(est["p"] - 2 / 20) < 1e-12
+    return [r["id"] for r in [*welch, ranks]]
+
+
+def review_contrasts(browser, host, code, width, ids):
+    page, errors = open_page(browser, host, code, width, "Two line endings")
+    reference, current, ranks = ids
+
+    def open_run(key):
+        page.get_by_role("button", name="Inspect " + key[:8], exact=True).press("Enter")
+        expect(page.locator("#compareRuns")).to_be_visible()
+
+    def press(key):
+        page.locator("#" + key).press("Enter")
+
+    open_run(current)
+    comparison = " minus ".join(display)
+    expect(page.locator(".split h2").first).to_have_text(comparison)
+    outcome = page.locator(".split .panel").first
+    expect(outcome).to_contain_text("CRLF")
+    summary = outcome.locator("table").first
+    for name in display:
+        expect(summary.get_by_text(name, exact=True)).to_be_visible()
+    press("diagnose>summary")
+    press("readPage")
+    charts = page.locator("#pagePlots")
+    switch = page.get_by_label("Group shown in these plots")
+    expect(switch.locator("option")).to_have_text(display)
+    for i, name in enumerate(display):
+        switch.select_option(label=name)
+        expect(charts).to_contain_text("Group · " + name)
+        expect(charts).to_contain_text("3 of 3")
+        expect(charts.locator("figure")).to_have_count(2)
+        expect(charts.locator("figure").first).to_contain_text("Value by normal quantile")
+        expect(charts.locator("figure").first.locator("circle")).to_have_count(3)
+        expect(charts).to_contain_text("from 7 to 14" if i else "from 1 to 5")
+        expect(page.locator("#diagnosticRows table tbody tr")).to_have_count(6)
+        fit(page)
+    press("diagnose>summary")
+    press("compareRuns")
+    page.locator("#reference").select_option(reference)
+    press("checkDifference")
+    diff = page.locator("#difference")
+    expect(diff.get_by_role("heading", name=comparison, exact=True)).to_be_visible()
+    groups = diff.get_by_role("region", name="Group comparison")
+    rows = groups.locator("tbody tr").evaluate_all("rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent))")
+    assert [r[0] for r in rows] == display, rows
+    assert [list(map(float, r[1:])) for r in rows] == [[3, 3, 3, 3], [3, 3, 9, 10]]
+    fit(page)
+    press("reopen")
+    open_run(ranks)
+    expect(outcome).to_contain_text(" versus ".join(display))
+    for name in display:
+        plot = outcome.get_by_role("img", name="Empirical distribution · " + name, exact=False)
+        expect(plot).to_be_visible()
+        expect(outcome.get_by_role("heading", name=name, exact=True)).to_be_visible()
     fit(page)
     assert not errors
     page.close()
@@ -192,6 +342,8 @@ if __name__ == "__main__":
             c.upload(c.dataset(title), raw, schema)
             reference = change(c)
             saved_groups(c)
+            contrast_runs = contrasts(c)
+            split_groups(c)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="chrome", args=["--disable-background-networking"])
             try:
@@ -202,9 +354,13 @@ if __name__ == "__main__":
                         compare(browser, host, code, width, reference)
                     with service(root, False) as (host, code, _):
                         review_groups(browser, host, code, width)
+                    with service(root, False) as (host, code, _):
+                        review_contrasts(browser, host, code, width, contrast_runs)
+                    with service(root, False) as (host, code, _):
+                        page_groups(browser, host, code, width)
                     print(
                         width,
-                        "quoted labels, exact selection, missing text and unchanged category review passed",
+                        "quoted categories, saved contrasts and paged group plots passed",
                     )
             finally:
                 browser.close()

@@ -251,7 +251,7 @@ function distributionSteps(e){
   const data=entries.flatMap(([,s])=>s.points.map(row=>row[0]));
   const min=Math.min(...data),max=Math.max(...data);
   const x=v=>40+296*scaledPosition(v,min,max),y=f=>132-110*f;
-  const label=v=>e.order?e.order[v-1]:String(v);
+  const label=v=>e.order?reviewText(e.order[v-1]):String(v);
   const [left,right]=axisRange(min,max);
   const description=e.order?"Level in the declared order":"Value"+(e.locationUnit?" ("+e.locationUnit+")":"");
   return '<h3>Empirical distributions</h3><p>Vertical axis · fraction at or below each value. Horizontal axis · '+esc(description)+'. All groups share the same scale.</p>'+
@@ -259,8 +259,8 @@ function distributionSteps(e){
     '<div class="fields">'+entries.map(([g,s])=>{
       const path=s.shortened?s.points.map(([a,n])=>'<circle r="2.6" cx="'+x(a)+'" cy="'+y(n/s.n)+'" fill="var(--teal)"/>').join(""):
         '<path d="M40 132'+s.points.map(([a,n])=>' H'+x(a)+' V'+y(n/s.n)).join("")+' H336" stroke="var(--teal)" stroke-width="2.7" fill="none"/>';
-      const caption=g+" · n = "+s.n+" · "+s.distinct+" distinct values";
-      return '<figure><h4>'+esc(g)+'</h4>'+
+      const caption=reviewText(g)+" · n = "+s.n+" · "+s.distinct+" distinct values";
+      return '<figure><h4>'+esc(reviewText(g))+'</h4>'+
         '<svg role="img" aria-label="'+esc("Empirical distribution · "+caption)+'" viewBox="0 0 360 146">'+
         '<path d="M40 22V132H336M40 77H336" stroke="currentColor" stroke-opacity=".35" fill="none"/>'+path+
         '<g fill="currentColor" font-size="13"><text x="15" y="27">1</text><text x="9" y="81">.5</text><text x="15" y="135">0</text>'+
@@ -272,30 +272,30 @@ function distributionSteps(e){
 function comparisonView(e,k,r){
   const rank=k==="signed_rank"||k==="mann_whitney",trim=k==="yuen";
   const groups=Object.entries(e.groups);
-  const title=e.direction||(k==="kruskal"?"Kruskal–Wallis":"One-way ANOVA");
-  let text='<h2>'+esc(title)+'</h2>';
+  const title=directionText(e,r)||(k==="kruskal"?"Kruskal–Wallis":"One-way ANOVA");
+  let text='<h2>'+esc(title)+'</h2>'+whitespaceNote([groups.map(([g])=>g),r.contrast||[],e.order||[]]);
   if(e.direction){
     const name={one:"Mean difference from "+String(e.reference)+" "+(r.nullUnit||e.locationUnit||e.unit),paired:"Mean paired difference",
-      signed_rank:"Signed rank-biserial correlation",mann_whitney:"Estimated probability · "+r.contrast?.join(" versus "),yuen:"Difference of 20% trimmed means"}[k]||"Difference of means";
+      signed_rank:"Signed rank-biserial correlation",mann_whitney:"Estimated probability · "+r.contrast?.map(operandText).join(" versus "),yuen:"Difference of 20% trimmed means"}[k]||"Difference of means";
     text+=metric(name,fmt(e.estimate)+(rank?"":" "+e.unit));
     if(e.interval)text+=band(e);
     if(e.d!=null||e.dz!=null)text+='<p>The interval describes the mean difference in the original units. The standardized difference below is a point estimate in units of the '+(e.d!=null?"pooled standard deviation":"standard deviation of the paired differences")+'.</p>';
-    if(trim)text+=table(["Group","Trimmed mean","Effective n"],r.contrast.map((label,i)=>[label,fmt(e.trimmedMeans[i]),e.effectiveSizes[i]]));
+    if(trim)text+=table(["Group","Trimmed mean","Effective n"],r.contrast.map((label,i)=>[reviewText(label),fmt(e.trimmedMeans[i]),e.effectiveSizes[i]]));
     if(rank)text+="<p>"+esc(e.reason)+" No continuity correction.</p>";
   }
   if(k==="mann_whitney"||k==="kruskal")text+="<p>These tests compare distributions. A shift in the median requires additional assumptions about shape.</p>";
-  if(k==="kruskal")text+=table(["Group","n"],groups);
-  else if(rank&&e.empirical)text+=table(["Group","n"],groups.map(([g,v])=>[g,v.n]));
+  if(k==="kruskal")text+=table(["Group","n"],groups.map(([g,n])=>[reviewText(g),n]));
+  else if(rank&&e.empirical)text+=table(["Group","n"],groups.map(([g,v])=>[reviewText(g),v.n]));
   else text+=table(["Group","n","Mean · "+(e.locationUnit||e.unit),"Variance · "+varianceUnit(e.locationUnit||e.unit),...(e.df1?["95% interval"]:[])],
-    groups.map(([g,t])=>[g,t.n,t.mean,fmt(t.variance),...(e.df1?[rangeText(t.interval)]:[])]));
+    groups.map(([g,t])=>[reviewText(g),t.n,t.mean,fmt(t.variance),...(e.df1?[rangeText(t.interval)]:[])]));
   if(groups.some(([,t])=>t.min!=null&&t.max!=null)){
     text+=table(["Group","Minimum","Maximum","Skewness"],groups.map(([name,t])=>[
-      name,t.min,t.max,t.skewness!=null?fmt(t.skewness):t.n<3?"Needs three observations":"No variation"]));
+      reviewText(name),t.min,t.max,t.skewness!=null?fmt(t.skewness):t.n<3?"Needs three observations":"No variation"]));
   }
   const shifted=groups.filter(([,t])=>t.meanFromOrigin!=null);
   if(shifted.length)text+='<p>Read these offsets when rounding at a large baseline hides a difference.</p>'+
     table(["Group","Working origin","Mean from origin",...(e.df1?["Interval from origin"]:[])],
-      shifted.map(([g,t])=>[g,e.workingOrigin??e.workingOrigins?.[g],t.meanFromOrigin,...(e.df1?[rangeText(t.intervalFromOrigin)]:[])]));
+      shifted.map(([g,t])=>[reviewText(g),e.workingOrigin??e.workingOrigins?.[g],t.meanFromOrigin,...(e.df1?[rangeText(t.intervalFromOrigin)]:[])]));
   if(e.rounding)text+="<p>Paired differences rounded to "+esc(e.precision)+" decimal places using "+esc(e.rounding)+". Zero differences are excluded from the ranks.</p>";
   text+=distributionSteps(e);
   if(e.df1)text+="<p>"+esc(e.intervalType)+" in "+esc(e.unit)+". The omnibus test does not identify which pairs differ.</p>";

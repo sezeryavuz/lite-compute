@@ -447,7 +447,7 @@ function reviewSelection(r,v,policy,pop,estimate){
   if(r.exploratory)terms.push(["Analysis intent","Exploratory"]);
   if(r.columns)terms.push(["Variables",r.columns.map(col).join(", ")]);
   if(r.predictors)terms.push(["Predictors",r.predictors.map(col).join(", ")]);
-  if(r.contrast)terms.push(["Ordered levels",r.contrast.map(reviewText).join(" then ")]);
+  if(r.contrast)terms.push(["Ordered levels",r.contrast.map(operandText).join(" then ")]);
   return '<h2>'+esc($("#method").selectedOptions[0].textContent)+'</h2>'+
     (terms.length?table(["Role","Column or level"],terms):"")+
     '<h3>Selection</h3><p>'+esc(filters.join(" and ")||"All records")+'</p>'+

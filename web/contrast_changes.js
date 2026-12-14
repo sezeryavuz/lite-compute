@@ -101,7 +101,7 @@ function meanChange(both,r,kind){
     ["Degrees of freedom","df"],["Two-sided p",probabilityText]];
   if(!trimmed)fields.unshift([paired?"Complete pairs":"Measurements",e=>e.groups.difference.n]);
   if(paired)fields.push(["Paired standardized difference dz","dz"]);
-  const title=kind==="one"?"Mean minus "+r.null+" "+r.nullUnit:r.contrast.map(reviewText).join(" minus ");
+  const title=kind==="one"?"Mean minus "+r.null+" "+r.nullUnit:r.contrast.map(operandText).join(" minus ");
   let html='<h3>'+esc(title)+'</h3>'+reportContrast("Mean differences",both,fields);
   if(paired)html+='<p>Each interval describes the mean paired difference. The standardized difference dz is a point estimate.</p>';
   if(trimmed){

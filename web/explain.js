@@ -197,7 +197,7 @@ function choiceComparison(diff){
   const variance=new Map([["welch","Welch"],["student","Pooled variance"],
     ["linear","Classical"],["hc3","HC3"],["welch_anova","Welch"],["anova","Pooled variance"]]);
   if(kind(left)!==kind(right))add("Variance assumption",variance.get(kind(left)),variance.get(kind(right)));
-  add("Direction",reviewText(diff.before.direction),reviewText(diff.after.direction));
+  add("Direction",directionText(diff.before,left),directionText(diff.after,right));
   if(kind(left)===kind(right)){
     if(kind(left)==="one")add("Reference value",...[left,right].map(r=>r.null+" "+r.nullUnit));
     if(kind(left)==="signed_rank")add("Decimal places for differences",left.precision,right.precision);
@@ -261,12 +261,12 @@ function compareContrast(a,b,r){
     ["Degrees of freedom",...pairedDigits(a.df,b.df)],
     ["Two-sided p",probabilityText(a),probabilityText(b)]
   ];
-  let html="<h3>"+esc(a.direction)+"</h3>"+
+  let html="<h3>"+esc(directionText(a,r))+"</h3>"+whitespaceNote([r.contrast||[]])+
     responsiveTable("Contrast comparison",["Quantity","Reference","Current"],tableRows);
   if(a.groups&&b.groups&&r.contrast?.every(label=>Object.hasOwn(a.groups,label)&&Object.hasOwn(b.groups,label))){
     const groups=r.contrast.map(label=>{
       const x=a.groups[label],y=b.groups[label];
-      return [label,x.n,y.n,...pairedDigits(x.mean,y.mean)];
+      return [reviewText(label),x.n,y.n,...pairedDigits(x.mean,y.mean)];
     });
     html+="<h3>Group means · "+esc(a.locationUnit||a.unit)+"</h3>"+
       responsiveTable("Group comparison",["Group","Reference n","Current n","Reference mean","Current mean"],groups);
@@ -308,7 +308,7 @@ function varianceEvidence(diff){
     if(recipes.find(r=>r.method==="student@1.0.2").commonVariance!==true||
         ![a,b].every(p=>finite(p)&&p.confidence===0.95&&p.alternative==="two-sided"&&p.df>0)||
         !a.direction||!a.groups||a.direction!==b.direction||a.estimate!==b.estimate||canonicalJSON(a.groups)!==canonicalJSON(b.groups))return "";
-    return heading+'<p>Both estimates of '+esc(reviewText(a.direction))+' are '+esc(a.estimate)+' '+esc(a.unit)+
+    return heading+'<p>Both estimates of '+esc(directionText(a,recipes[0]))+' are '+esc(a.estimate)+' '+esc(a.unit)+
       '. Review the two estimates separately against their assumptions. The pooled test assumes a common population variance. Welch allows unequal variances.</p>'+
       responsiveTable("Uncertainty for one contrast",["Quantity",...names],[
         ["Standard error · "+a.unit,a.se,b.se],["Degrees of freedom",a.df,b.df],
@@ -693,6 +693,8 @@ async function diagnosticPageMatches(run,data,offset,limit,mark){
   for(const [i,row] of items.entries()){
     if(!valid(row?.record))return false;
     seen.add(row.record);
+    const groups=run.result.estimates.groups;
+    if(run.recipe.group&&groups&&(typeof row.group!=="string"||!Object.hasOwn(groups,row.group)))return false;
     if("secondRecord" in row){
       if(!["signed_rank","paired"].includes(kind)||!valid(row.secondRecord))return false;
       seen.add(row.secondRecord);
@@ -713,7 +715,8 @@ function rowOrigins(rows,recipe,offset){
   const side=i=>paired?" · "+(i?"second":"first")+" in contrast · "+reviewText(recipe.contrast[i]):"";
   for(const [i,row] of rows.entries()){
     const label="Position "+(offset+i+1)+" · record ";
-    choices.push([row.record,label+row.record+side(0)]);
+    const group=!paired&&recipe.group&&typeof row.group==="string"?" · "+reviewText(row.group):"";
+    choices.push([row.record,label+row.record+side(0)+group]);
     if(row.secondRecord)choices.push([row.secondRecord,label+row.secondRecord+side(1)]);
   }
   if(!paired||!rows.length)return {choices,note:""};
@@ -732,6 +735,53 @@ function diagnosticTable(rows,keys){
   const cells=rows.map(row=>keys.map(k=>row[k]));
   return whitespaceNote(cells)+table(keys,cells.map(row=>row.map(value=>
     value!==null&&typeof value==="object"?JSON.stringify(value):reviewText(value))));
+}
+
+// Each normal score for a group comparison was calculated within its
+// own group. Never superimpose those scores as if they came from one fit.
+function pagePlotGroups(run,rows){
+  if(!run.recipe.group||run.recipe.design?.kind==="paired"||!run.result.estimates.groups||!rows.length||
+    !rows.every(row=>typeof row.group==="string"))return [];
+  return [...new Set(rows.map(row=>row.group))];
+}
+
+function pageCharts(run,rows){
+  const e=run.result.estimates;
+  const tagged=(label,u)=>u?label+" ("+u+")":label;
+  const residual={vertical:tagged("residual",intervalUnit(e.unit))};
+  const value={vertical:e.order?"declared level number":tagged("value",e.locationUnit||e.unit)};
+  if(rows.some(row=>"residual" in row))
+    return diagnosticChart(rows,"x","residual","Residual by predictor",{...residual,horizontal:tagged(run.recipe.x,e.xUnit)})+
+      diagnosticChart(rows,"fitted","residual","Residual by fitted value",{...residual,horizontal:tagged("fitted",e.unit)})+
+      diagnosticChart(rows,"record","residual","Residual by record",residual)+
+      diagnosticChart(rows,"normalQuantile","residual","Residual by normal quantile",residual)+
+      diagnosticChart(rows,"leverage","cook","Cook’s distance by leverage");
+  return diagnosticChart(rows,"x","y","Paired values")+
+    diagnosticChart(rows,"normalQuantile","value","Value by normal quantile",value)+
+    diagnosticChart(rows,"record","value","Value by record",value);
+}
+
+function diagnosticPlots(run,rows,groups){
+  const controls=groups.length>1?
+    select("plotGroup","Group shown in these plots",groups.map((g,i)=>[i,reviewText(g)])):"";
+  const group=groups[0];
+  const points=groups.length?rows.filter(p=>p.group===group):rows;
+  const chart=pageCharts(run,points);
+  if(!chart)return "";
+  return '<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p>'+
+    (groups.length?'<p>Each group has its own axes. The table and source list include all groups on this page.</p>':"")+
+    controls+'<div id="pagePlots">'+groupPlot(run,group,points,chart)+'</div>';
+}
+
+function groupPlot(run,group,points,chart){
+  let text="";
+  if(group!==undefined){
+    const e=run.result.estimates.groups[group];
+    const n=typeof e==="number"?e:e.n;
+    text='<p role="status">Group · '+esc(reviewText(group))+' · '+points.length+" of "+esc(n)+
+      ' observations on this page.</p>';
+  }
+  return text+'<div class="fields">'+chart+'</div>';
 }
 
 async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
@@ -759,18 +809,7 @@ async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
   const inspected=row=>run.recipe.method==="ols1@1.0.0"?row:null;
   const keys=Array.from(new Set(rows.flatMap(Object.keys)));
   const association=run.result.estimates.pairs&&["spearman","pearson","covariance"].includes(run.recipe.method.split("@")[0]);
-  const e=run.result.estimates;
-  const tagged=(label,u)=>u?label+" ("+u+")":label;
-  const residual={vertical:tagged("residual",intervalUnit(e.unit))};
-  const chart=association?"" :keys.includes("residual")?
-    diagnosticChart(rows,"x","residual","Residual by predictor",{...residual,horizontal:tagged(run.recipe.x,e.xUnit)})+
-    diagnosticChart(rows,"fitted","residual","Residual by fitted value",{...residual,horizontal:tagged("fitted",e.unit)})+
-    diagnosticChart(rows,"record","residual","Residual by record",residual)+
-    diagnosticChart(rows,"normalQuantile","residual","Residual by normal quantile",residual)+
-    diagnosticChart(rows,"leverage","cook","Cook’s distance by leverage"):
-    diagnosticChart(rows,"x","y","Paired values")+
-    diagnosticChart(rows,"normalQuantile","value","Value by normal quantile",{vertical:tagged("value",e.locationUnit||e.unit)})+
-    diagnosticChart(rows,"record","value","Value by record",{vertical:tagged("value",e.locationUnit||e.unit)});
+  const groups=pagePlotGroups(run,rows);
   target.innerHTML=(mark?'<h3 id="locatedRow" tabindex="-1">Record '+esc(mark.record)+' · diagnostic position '+esc(mark.position)+'</h3>'+
     '<div class="actions">'+(openRecord?button("inspectInput","Inspect input record "+mark.record):"")+
     button("backToOverview","Back to overview")+'</div>':"")+
@@ -780,9 +819,18 @@ async function diagnosticPage(run,offset,mark=null,openRecord=null,trail=[]){
     (choices.length?'<div class="actions">'+select("detailRecord","Source of a diagnostic row",choices)+
       button("detailSource","Open input record")+'</div>':"")+
     (association?'<div id="pairPage"></div>':"")+
-    (chart?'<p>These charts show this page only. Larger orange points flag observations for review. Repeated coordinates overlap.</p><div class="fields">'+chart+'</div>':"")+
+    (association?"":diagnosticPlots(run,rows,groups))+
     (rows.length?diagnosticTable(rows,keys):"")+
     pager("details",offset,data.nextOffset!==undefined);
+  if($("#plotGroup")){
+    const control=$("#plotGroup");
+    control.setAttribute("aria-controls","pagePlots");
+    control.onchange=()=>{
+      const group=groups[control.selectedIndex];
+      const points=rows.filter(p=>p.group===group);
+      $("#pagePlots").innerHTML=groupPlot(run,group,points,pageCharts(run,points));
+    };
+  }
   const page=$("#pairPage");
   if(page){
     page.points=rows;

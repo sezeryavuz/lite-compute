@@ -9,19 +9,33 @@ const esc = escapeText;
 // The HTML parser canonicalizes raw CR and CRLF before a control receives
 // its value. Numeric character references preserve each code point.
 const optionValue=value=>esc(value).replace(/\r/g,"&#13;").replace(/\n/g,"&#10;");
+// Escape invisible spacing and direction controls before HTML layout.
+const layoutControl=/[\u007f-\u00a0\u00ad\u061c\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]/g;
 function reviewText(value){
   if(typeof value!=="string")return value;
   // Make layout characters and apparent null markers distinguishable
   // from ordinary text. Use the recipe spelling for copy and comparison.
   if(value===""||value==="missing"||/^⟨.*⟩$/.test(value)||
-     /(^\s|\s$|  |["\\\x00-\x1f\x7f-\x9f\u2028\u2029])/.test(value))
+     /(^\s|\s$|  |["\\\x00-\x1f])/.test(value)||value.search(layoutControl)!==-1)
     return JSON.stringify(value).replace(/ {2,}/g,s=>"\\u0020".repeat(s.length))
-      .replace(/[\x7f-\x9f\u2028\u2029]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+      .replace(layoutControl,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
   return value;
+}
+// Quote a connector embedded in a label so the contrast still has two
+// unambiguous operands, including "A minus B" compared with "C".
+function operandText(value){
+  const shown=reviewText(value);
+  return shown===value&&typeof value==="string"&&/\b(minus|versus|then|relative to)\b/i.test(value)?
+    JSON.stringify(value):shown;
+}
+function directionText(e,r){
+  const names=r.contrast;
+  return Array.isArray(names)&&names.length===2&&e.direction===names.join(" minus ")?
+    names.map(operandText).join(" minus "):reviewText(e.direction);
 }
 function whitespaceNote(rows){
   if(!rows?.some(row=>row.some(cell=>cell!==reviewText(cell))))return "";
-  return '<p class="examplesText">Quoted text shows exact characters. Read <code>\\r\\n</code> as CRLF, <code>\\n</code> as LF and <code>\\t</code> as a tab. <code>""</code> is empty text.</p>';
+  return '<p class="examplesText">Quoted text shows exact characters. Read <code>\\r\\n</code> as CRLF, <code>\\n</code> as LF and <code>\\t</code> as a tab. <code>""</code> is empty text. A <code>\\u</code> escape gives a character by code point.</p>';
 }
 const pretty = x => esc(JSON.stringify(x,null,2));
 const details = (title,x) => "<details><summary>"+esc(title)+"</summary><pre>"+pretty(x)+"</pre></details>";

@@ -156,7 +156,9 @@ or a different string. For example, `"missing"` is text, `""` is empty
 text and an unquoted **missing** marks a missing cell. A tab appears as
 `\t`, a carriage return as `\r` and a line feed as `\n`. Two adjacent
 ordinary spaces appear as `\u0020\u0020`. A literal backslash appears
-twice inside the quotes. The original bytes stay in the library.
+twice inside the quotes. The browser shows invisible separators and
+direction controls such as a zero-width space (`\u200b`) or a nonbreaking
+space (`\u00a0`) as Unicode escapes. The original bytes stay in the library.
 
 | Record | Label as shown | Measurement, m |
 | ---: | --- | ---: |
@@ -193,6 +195,28 @@ selection, contrasts, reusing a category dictionary and comparing the
 two lengths with a keyboard. The [reader example](../../tests/contract/text_bounds.py)
 also checks four equivalent files, the missing sentinel, source line
 spans, the receipt and the original bytes.
+
+### Follow a group comparison
+
+In the [contrast example](../../tests/contract/quoted_browser.py), three
+independent measurements labelled `"A\r\nB"` are 1, 3 and 5 m. The other
+three, labelled `"A\nB"`, are 7, 9 and 11 m. The difference in means
+in that order is 3 − 9 = −6 m. Change the last reading to 14 m in a
+new version. The first mean stays at 3 m, the second becomes 10 m,
+and the new difference is −7 m. Check the labels on the contrast and
+in the comparison table. A level called `A minus B` appears in quotes
+when it is an operand, as in `"A minus B" minus C`.
+
+Open **Inspect diagnostic rows** and choose **Show rows**. Each group
+has its own normal scores in a mean comparison. Choose **Group shown in
+these plots** to inspect the observations for one group at a time. The
+axes reflect the displayed points. Check their ranges before comparing
+plots. The table and the links to the original observations retain all
+groups on the page. The selector appears only when multiple groups are
+present on that page. For example, at 45 readings per group, a page
+beginning at position 41 can show the last five from the first group
+and the first 35 from the other. Switching groups leaves the calculation
+and its row selection unchanged.
 
 ## Verify typed partitions
 
