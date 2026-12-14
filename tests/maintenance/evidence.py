@@ -245,19 +245,38 @@ def continuity(record):
     assert times["backupAndChecks"] + times["migration"] <= times["updateToReady"]
     observed = times["updateToReady"] + times["rollbackToReady"]
     legacy = new == "9e150b2d5a31d88525d713787df441c1d926d162"
+    earlier_keys = new == "c54528e8f39872e04e43e89604eeba87a9264a22"
+    assert ("binaries" in record) == (not legacy)
     if not legacy:
         binaries = record["binaries"]
         assert type(binaries) is list and len(binaries) == len(set(binaries)) == 2
         assert all(re.fullmatch("[0-9a-f]{64}", h) for h in binaries)
     environments = {}
-    if (
-        old == "3f331f1caa0b0aee4c0157413206577b4d13d608"
-        and new == "c54528e8f39872e04e43e89604eeba87a9264a22"
-    ):
+    if legacy:
+        assert old == "6529b0065800b389409fd577ad3c5d022bd4341a"
+    elif earlier_keys:
+        assert old == "3f331f1caa0b0aee4c0157413206577b4d13d608"
+        assert binaries == [
+            "7c772712de69324b2618c837edcb45d89f00419ec0f8720b9d9141f2cae0e3a3",
+            "896ad2e7fe4fbbcc802859f47d124218f4a907bb13eb53f5e8ab31dc8c1f6e48",
+        ]
         # Replacing only the executable digest and build identifier in
         # the prior environment gives the expected updated file hash.
         base = "270c3ab2af929167d8b0278395078df6242d20c6d4648578e48f5c418b49efc2"
         updated = "5a73c3bfbeed0f9a7d5b8ca7f5157749080bbcb13403d56b0ba46401ec80cd4a"
+        environments.update(original=base, restoredReplays=base, updatedReplays=updated)
+    else:
+        # Both builds include the sampling-key reader. Derive the prior
+        # environment from the independently transferred 4ed61ad export,
+        # substituting only the earlier build and executable digest.
+        assert new == "4ed61ad5263a3195b523cc37fdd3ea790197e23b"
+        assert old == "aa1fcf72f525afe1bfa671bedf2982d4d2393dcb"
+        assert binaries == [
+            "2c2b442c2c0f74a30caff2259df5f82f70cd3029a1af2169b51efbea1ee32a73",
+            "bbe5ce2db5876b43066645cd74a12c44ac2f4bd9ad6dd77b92d505cc9ad40130",
+        ]
+        base = "8989ed0ad5641dc5258958859d2dcfc3121494d124119cbdab990c58e4899750"
+        updated = "4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f"
         environments.update(original=base, restoredReplays=base, updatedReplays=updated)
     for phase in ("updatedReplays", "restoredReplays"):
         assert set(record[phase]) == set("ABC")
@@ -268,7 +287,7 @@ def continuity(record):
                 stored = Path("testdata/replay-8463f08") / (name + ".json")
                 h = json.loads(stored.read_bytes())["hashes"]
             else:
-                h = mac_layers(name, prior_keys=True)
+                h = mac_layers(name, prior_keys=earlier_keys)
                 source, target = r["environments"]
                 for digest in (source, target):
                     assert re.fullmatch("[0-9a-f]{64}", digest)
@@ -305,6 +324,8 @@ def check_continuity(directory):
             ("seconds", "updateAndRollback", 1.0),
             ("seconds", "backupAndChecks", 601),
             ("prior", new),
+            ("prior", "0" * 40),
+            ("candidate", "1" * 40),
             ("withdrawalPreserved", False),
             ("migrated", True),
             ("versionChecks", 10),
@@ -313,6 +334,8 @@ def check_continuity(directory):
             faults.extend(
                 [
                     ("binaries", [record["binaries"][0]] * 2),
+                    ("binaries", record["binaries"][::-1]),
+                    ("binaries", ["0" * 64, record["binaries"][1]]),
                     (
                         "updatedReplays",
                         "C",

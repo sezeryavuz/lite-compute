@@ -999,3 +999,43 @@ and 13.78 ms to stop. All three studies recovered in each trial.
 The client ran outside the service cgroup. Its RSS includes the browser
 and driver, so it can count shared pages more than once. Body counts
 describe local connections. No live deployment took place.
+
+## Disconnected recovery at 4ed61ad
+
+These four drills exercised storage reservations across service interruptions. The tested revision was
+`4ed61ad5263a3195b523cc37fdd3ea790197e23b` and the Linux arm64 image was
+`b2ae9ff51f409d9e8f4541e37a869fb70a22a43b78330e068b4963a5e0ade4a6`.
+The guest had no external route and no swap. The service ran with
+one CPU, 1 GiB including helpers and a separate 1 GiB saved-data limit.
+The ext4 volume started with 3,149,816 KiB available. The two upgrade
+trials began and ended on `559e6dc`.
+
+| Trial | Ready s | Replacements or update s | Rollback s | Cgroup peak bytes | Mean bytes | CPU s / sampled s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [REST](hosted-current-4ed61ad.jsonl) | 0.695 | 1.031, 2.179 | 2.137 | 233,914,368 | 102,179,754 | 64.476 / 70.384 |
+| [REST with migration](hosted-4ed61ad.jsonl) | 0.727 | 0.931, 2.879 | 2.145 | 267,739,136 | 110,289,025 | 83.872 / 89.952 |
+| [Browser](browser-current-4ed61ad.jsonl) | 0.849 | 0.817 | 0.860 | 181,596,160 | 57,452,694 | 17.317 / 29.455 |
+| [Browser with migration](browser-upgrade-4ed61ad.jsonl) | 0.936 | 0.914 | 0.994 | 166,240,256 | 52,594,736 | 19.537 / 31.617 |
+
+There were 7,187 samples over 14 service lifetimes. Recompute with
+`python3 -B tests/performance/report.py docs/evidence/hosted*-4ed61ad.jsonl docs/evidence/browser*-4ed61ad.jsonl`.
+The worker peaked at 194,527,232 bytes. The separate maxima for
+objects, staging, worker scratch and the journal were 199,651,328,
+19,857,408, 26,116,096 and 61,440 bytes.
+
+The same-format backup covered 140,394,630 bytes in 0.738 s.
+The upgrade backup covered 101,509,802 bytes in 0.625 s and
+the migration verified 101,506,861 bytes in 0.708 s. Both REST
+runs exercised the 125,000 and 125,001 row boundary, width and cell
+limits, 20 duplicate submissions, one running job, four queued jobs and
+four interruptions. Cancellation took at most 11.57 ms to acknowledge
+and 14.39 ms to stop. All three studies recovered in each trial.
+
+| Browser trial including restore | Initial export s | Requests | HTTP bodies sent / received, bytes | Peak client RSS bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Same format | 13.902 | 310 | 23,456,461 / 23,250,851 | 1,089,286,144 |
+| Migration | 14.635 | 319 | 23,077,224 / 3,370,672 | 1,094,746,112 |
+
+The client ran outside the service cgroup. Its RSS includes the browser
+and driver, so it can count shared pages more than once. Body counts
+describe local connections. No live deployment took place.

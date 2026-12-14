@@ -1179,3 +1179,42 @@ above. Recompute with `python3 -B tests/performance/report.py docs/evidence/run-
 | laptop | near-limit | 2.050 / 2.290 | 1.456 / 1.644 | 1.493 / 1.847 | 122.37 | 262.81 | 233.11 | — | 24.28 | 8.94 |
 | laptop | C | 4.341 / 6.165 | 3.450 / 4.861 | 4.160 / 5.517 | 277.70 | 195.14 | 163.34 | — | 39.77 | 22.38 |
 | laptop | C64 | 6.169 / 8.104 | 3.577 / 4.595 | 5.806 / 6.971 | 378.72 | 196.16 | 166.50 | — | 53.69 | 34.24 |
+
+## Checking one GiB after the reservation change
+
+Two local Apple silicon trials used the laptop profile, the
+[administration client](../../tests/performance/admin.py) at
+`4ed61ad` and 1,073,741,824 original bytes per library. Use the
+[commands for separate executables](#replacement-with-one-gib-and-independent-execution-checksums)
+with the earlier and updated builds below. An incomplete test directory
+without its runtime refused to start. The migration below used the
+complete prior installation with the same executable checksum.
+
+| Interval or resource | [Migration from 559e6dc](admin-4ed61ad.json) | [Replacement of aa1fcf7](continuity-4ed61ad.json) |
+| --- | ---: | ---: |
+| Source preparation, s | 34.119 | 36.319 |
+| Backup including verification and independent read, s | 4.121 | 4.280 |
+| Update to ready, s | 9.376 | 6.509 |
+| Rollback to ready, s | 4.893 | 5.224 |
+| Update and rollback including replays, s | 38.552 | 37.957 |
+| CPU s including preparation | 66.977 | 66.431 |
+| Verified bytes | 1,097,668,064 | 1,097,714,456 |
+| Allocated backup bytes | 1,097,728,000 | 1,097,785,344 |
+| Preparation peak process tree RSS bytes | 338,067,456 | 337,166,336 |
+| Preparation peak scratch bytes | 135,147,520 | 151,031,808 |
+
+Both trials verified 11 versions and kept the withdrawal after rollback.
+The first applied the schema migration in 3.847 s, required explicit
+replacements of two earlier methods and recovered all three original
+calculations. The second kept the same schema and methods. The comparison
+verified all 27 measurement digests per study after updating and after
+rollback, through both local and export replay.
+
+Before the same-method test we took the macOS environment from the
+[reciprocal exports](exchange.md#replaying-in-both-directions) and
+changed only the build and executable identities. The predicted prior
+checksum was `8989ed0ad5641dc5258958859d2dcfc3121494d124119cbdab990c58e4899750`.
+The update restored `4fb5ad9fbca0ee1efd24982abd543c7bf874dcab9dae0d73a05e3877fca6d56f`.
+The audit checked both binaries and rejected 21 modified records.
+The measurements overlap, include concurrent system activity and
+exclude operator time. They cover this fixture size and hardware only.
