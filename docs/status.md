@@ -199,6 +199,7 @@ history to verify the revision references and count outcomes.
 | Recovery under unchanged methods | aa13a37 | passed | [Update from 4ed61ad](evidence/performance.md#one-gib-with-block-checks) on macOS. Verified 81 study hashes, both executable identities and the predicted environment. Rejected 21 altered records. |
 | Review after a paired restore | 6b939a1 | passed | [Native checks](evidence/disconnected.md#what-survived-the-change) against ba396c7 using 1739810. Historical 2/4 held for review. Verified corrected 4/4, withdrawn data and revoked client access. |
 | One GiB across a reader update | 6b939a1 | passed | [Paired Apple silicon recovery](evidence/performance.md#one-gib-across-a-change-to-the-reader) from ba396c7 using 403342a. Rechecked 11 versions. Backup and verification 4.751 s. Update, replay and rollback 40.393 s. |
+| One GiB across a preparation update | 06b8831 | passed | [Local upgrade from 5cd8243](evidence/performance.md#one-gib-across-a-change-to-field-annotations) with 4b244d4. Verified 11 versions, independent rehash and withdrawal on rollback. Backup checks 5.003 s, total 39.283 s. Record test e4ef4e8. |
 | Reference machines | ebdd9ac | untested | Base M1 with 8 GiB, 8 GiB Intel laptop and four-core x86-64 workstation still needed. |
 | Physical media loss | ebdd9ac | untested | Software process interruptions do not establish durability under physical storage failure. |
 

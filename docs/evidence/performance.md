@@ -2095,3 +2095,56 @@ python3 -B tests/performance/report.py docs/evidence/spill-raw-linux-3fdeddc.jso
 python3 -B tests/performance/guards.py
 python3 -B tests/performance/exceeded.py
 ```
+
+## One GiB across a change to field annotations
+
+The [local administration record](upgrade-06b8831.json) covers the
+upgrade from `5cd82433b4cb29a7850dba7eaaffa7173e0f55e5` to
+`06b88314580e01d53b50bef65be5450a18350af2`. These are two Apple
+silicon builds of format 2. The test used the laptop profile on a
+16 GiB M1 Pro with other tests active. No provider was connected.
+There were 16,794,492,928 bytes free at the start. The client at
+`4b244d4` first refused the executables in reverse order. To reproduce,
+use the two binaries identified by their SHA-256 values in the record,
+with at least 6 GiB free in a private temporary directory.
+
+```sh
+python3 -EsB tests/performance/admin.py --field-annotations "$old" "$new"
+```
+
+| Phase | Seconds |
+| --- | ---: |
+| Prepare Motion, Assay, Factorial and eight 128 MiB files | 33.806 |
+| Write backup | 3.675 |
+| Verify backup with the incoming binary | 0.755 |
+| Independently read and hash the catalogue and objects | 0.568 |
+| Stop through end of backup checks | 5.003 |
+| Check whether migration is needed | 0.759 |
+| Stop through update readiness | 6.849 |
+| Stop through rollback readiness | 6.660 |
+| Entire change including replay and rollback | 39.283 |
+| CPU including preparation | 65.640 |
+
+The timing windows overlap. The backup contained 1,097,714,456
+verified bytes and used 1,097,785,344 bytes on disk. Preparation
+reached a sampled 338,788,352 bytes RSS across the service and its
+workers, including up to 303,890,432 bytes for a single worker.
+The maximum observed library size was 1,233,039,360 bytes. Scratch
+reached 135,143,424 bytes and staging reached 134,217,728 bytes.
+
+No spill blocks were seen at the disk polling interval of about
+40 ms or longer. Brief allocations could escape sampling. The first
+report check required positive spill for this backup test and
+rejected the record. The [revised check](../../tests/performance/admin_records.py)
+pins both original reports and requires an integer spill count
+between zero and the observed scratch peak. It rejects 34 changes
+to this report and 26 to the earlier one. The separate forced spill
+test still requires evidence of disk use.
+
+The update retained 27 of 27 hashes on Motion and Factorial, and
+26 on Assay. The preparation implementation changed on Assay.
+The estimate and diagnostics stayed the same. Each repeat on the
+new build matched. Checks on 11 saved versions passed and the
+rollback respected a withdrawal made after backup. Local and file
+replay on the restored build reproduced the original 27 hashes for
+each study.
