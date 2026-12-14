@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from service_meter import blocks, controls, disk, group_of, resident, summarize, validate
+from study_dispatch import studies
 from update_pair import historical_methods
 
 if not __debug__:
@@ -349,10 +350,7 @@ def run():
     items = study["items"]
     emit(
         {
-            "studies": {
-                k: {"elapsed": v["elapsed"], "fit": v["fit"], "core": v["hashes"]["core"]}
-                for k, v in items.items()
-            },
+            "studies": studies(items, allow_legacy=baseline != updated),
             "usage": study["storage"]["usage"],
         }
     )

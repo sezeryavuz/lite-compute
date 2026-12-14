@@ -15,6 +15,7 @@ import models
 import motion
 from client import Client, sha
 from comparisons import close, references, welch
+from study_dispatch import capture
 from transform import assay, assay_schema, clean
 
 host = "127.0.0.1:8761"
@@ -61,9 +62,14 @@ def check(c, items, replay=False):
         v = c.get("/versions/" + items[name]["version"])
         r = c.get("/runs/" + items[name]["run"])
         assert r["result"]["hashes"] == items[name]["hashes"]
+        observe = name == "A" or "numerics" in items[name]
+        if observe:
+            assert capture(name, r) == items[name].get("numerics")
         if replay:
             fresh = c.replay(v, c.export(r))
             assert fresh["result"]["hashes"] == r["result"]["hashes"]
+            if observe:
+                assert capture(name, fresh) == items[name].get("numerics")
         timings[name] = round(now() - start, 5)
     return timings
 
@@ -181,7 +187,7 @@ def assay_result(run):
     close([e["statistic"], e["df"], e["se"], e["p"], *e["interval"]], references["welch"])
 
 
-def primary(c, historical=False):
+def primary(c, historical=False, *, observe=False):
     items = {}
 
     def record(k, v, r, start, fit):
@@ -192,6 +198,10 @@ def primary(c, historical=False):
             elapsed=round(now() - start, 5),
             fit=round(now() - fit, 5),
         )
+        if observe:
+            observation = capture(k, r)
+            if observation is not None:
+                items[k]["numerics"] = observation
 
     start = now()
     a = c.upload(c.dataset("Motion"), motion.raw, motion.schema)
@@ -329,7 +339,10 @@ def main(request):
 
         return evaluate(c, prior)
     if step == "primary":
-        return {"items": primary(c, historical=prior["historical"]), "storage": c.get("/storage")}
+        return {
+            "items": primary(c, historical=prior["historical"], observe=True),
+            "storage": c.get("/storage"),
+        }
     if step == "boundaries":
         return boundaries(c)
     if step == "dimensions":

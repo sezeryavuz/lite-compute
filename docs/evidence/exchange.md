@@ -555,3 +555,38 @@ altered return reports for each pair and checked the source and
 destination core hashes against the 186 corresponding Motion, Assay
 and Factorial records in the [latest timings](performance.md#fresh-libraries-at-both-widths).
 Run `python3 -IB tests/performance/exchange_review.py` from the checkout.
+
+## Read the numerical targets from the same container
+
+Run `python3 -IB tests/maintenance/container_targets.py` offline. It
+checks the [report fields](../../tests/performance/study_dispatch.py)
+against the public API, exercises saved and fresh receipts and injects
+60 changes. The synthetic client strips unreported fields before
+printing a summary. It rejects malformed timing, core hashes, library
+observations and solver discrepancies outside the original absolute
+tolerance of 10⁻¹². Earlier reports without the observation cannot
+identify which library ran inside the service.
+
+For a new measurement, follow the [container rehearsal](../operations/hosting.md#measure-before-considering-a-host)
+on a compatible Linux host. Find the `studies` entry in the JSON output.
+
+* Motion uses exact arithmetic. It has no numerical library observation.
+* Assay and Factorial each report `numerics.arch` and `numerics.targets`
+  from their own worker receipts. Keep both names in observation order.
+  An empty list means there was no complete recognized pair. The two
+  workers can have different observations.
+* Factorial also records the big-endian binary64 encoding of the
+  difference between solvers, `numerics.solverBits`. This is independent
+  of the displayed rounded coefficients. It does not imply a CPU name.
+
+The client reads all three results back after each replacement. It
+checks each captured pair and the solver value again on a fresh replay
+after restore. Compare across jobs separately. An exact replay within
+each job cannot establish identical bytes across machines.
+
+For example, rechecking the three saved Linux arm64 exports from the
+[second transfer](#a-second-two-way-replay) at `6b939a1` verified the
+three manifest hashes and all 14 parts. The two statistical receipts
+each contained two NeoverseN1 observations. Factorial's solver
+difference encoded as `3c52ae2b782ae29a`. This is a reading of the
+earlier exports. It does not measure a new container.

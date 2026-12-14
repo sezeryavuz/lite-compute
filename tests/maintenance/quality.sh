@@ -31,6 +31,7 @@ python3 -IB tests/maintenance/observations.py
 python3 -IB tests/maintenance/runner_observations.py
 python3 -IB tests/maintenance/solver_observations.py
 python3 -IB tests/maintenance/target_observations.py
+python3 -IB tests/maintenance/container_targets.py
 python3 -I -B tests/maintenance/cgroups.py
 case "$target" in
     linux-*) "build/$target/python/bin/python3" -I -B tests/maintenance/cgroups.py --worker ;;
