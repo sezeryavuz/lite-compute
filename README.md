@@ -79,6 +79,8 @@ Move the **Predictor position** slider in **Compare the fitted lines**. At 4 s t
 
 For an [exact summary of the same distances](docs/api.md#compare-two-exact-summaries), keep the five available readings in the 0–5 s window. Correcting the last pair raises the mean from 4 to 4.2 m. The sum rises from 20 to 21 m.
 
+[Find an edit beyond the preview](docs/api.md#find-changes-beyond-the-preview). With four fair coin flips, the chance of more than three heads is 1/16. For more than four heads it is zero. **Find changed evaluations** locates that one change among 10,000 inputs.
+
 ### Compare two independent groups
 
 In **Assay**, review the category correction and the conversion from µg/L to mg/L. Freeze the prepared table. Confirm the synthetic sampling design and select common complete cases. One control leaves nine specimens. Two missing values leave three in A and four in B. The Welch difference **B − A = 2 mg/L** has a 95% interval of approximately **−0.347 to 4.347 mg/L**, with 5 degrees of freedom and a two-sided p-value near 0.0800. The interval includes zero.

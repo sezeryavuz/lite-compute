@@ -246,6 +246,68 @@ For the derivation and the exact Cook's distance, see
 Consult the measurement record before making a correction. A large residual
 alone provides no reason to exclude that observation.
 
+## Find changes beyond the preview
+
+Use two `distribution@1.0.5` runs from one dataset. This example asks
+how often four independent fair flips produce **more** heads than
+each input. Keep `distribution` set to `binom`, `operation` to `survival`
+and `parameters` to `{"n":4,"probability":0.5}`. Changing the last of
+10,000 inputs from 3 to 4 changes the answer from 1/16 to zero. The
+first 40 answers agree. The first complete comparison page contains
+just the edit at position 10,000.
+
+1. Send `GET /runs/{reference}/compare?with={current}&match=study`.
+   Inspect `differences` in order. For these two distribution runs,
+   retain `diagnosticDigests` in reference and current order.
+2. Send `GET /runs/{reference}/diagnostics/changes?with={current}&offset=0&limit=50`.
+   Check `runs`, `versions`, `evaluated`, `sha256`, `operation`, `distribution`
+   and `unit`. Both hashes should agree with `diagnosticDigests`. Keep
+   the two IDs and the reported totals fixed across pages.
+3. Increase `offset` by the number of items received, stopping at `total`.
+   The default limit is 50 and the accepted range is 1–200. Offset
+   counts entries in the report. The one-based `record` identifies the
+   position in each run's full input table, **before** the selection.
+   No entity or visit is inferred. Check row order and source identities.
+
+In the four-flip case the single item is
+
+```json
+{
+  "record": 10000,
+  "change": "both",
+  "before": {"record": 10000, "input": 3, "value": 0.0625},
+  "after": {"record": 10000, "input": 4, "value": 0, "boundary": true}
+}
+```
+
+| `change` | Interpretation |
+| --- | --- |
+| `input` | The stored numerical input differs and the stored outputs agree. |
+| `output` | Equal numerical inputs have differing output records. Check the complete calculation history. |
+| `both` | Input and output differ. |
+| `reference_only`, `current_only` | One run did not evaluate the position. The corresponding whole side is `null`. |
+| `unresolved` | At least one shared result lacks a resolved probability or log value. No agreement or numerical difference is claimed. |
+
+`shared` counts all common positions, including unchanged ones.
+`inputChanges` and `outputChanges` count changes at shared positions.
+They overlap. An unresolved position counts toward `unresolved` and can
+also have a changed input. The comparison uses the saved binary64
+inputs. Check original decimal spellings and typed changes separately.
+A null `value` with a finite `logValue` and a range warning describes a
+positive number. An exact boundary zero is tagged separately.
+
+Both `run:read` and `data:read` must cover the complete source graphs.
+The reader requires matching definitions, units, parameters, environment
+and computation. A selection, missing-data policy or exploratory flag
+may differ. The service verifies both graphs and memberships and scans
+both diagnostic files on **every** request. It reserves execution
+capacity and performs no new fit. Wait on 429. A review hold or
+incompatible pair gives 422. Integrity failure withholds the page.
+
+See [the derivations](../tests/contract/evaluation_examples.py) and
+[the REST checks](../tests/contract/compare_evaluations.py) for exact
+cutoffs, filtered positions, damaged files and expired access.
+
 ## Browse large collections
 
 `GET /datasets/{id}/versions?view=summary&limit=20` returns identifiers,

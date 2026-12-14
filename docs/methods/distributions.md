@@ -21,6 +21,34 @@ State the output unit for a normal quantile. Check singular densities at
 a support boundary. One request admits up to 10,000 evaluations.
 The result page previews 40 values and the diagnostic pages retain the rest.
 
+## Which inputs changed the answer?
+
+In **Study history**, open the current result and choose **Compare runs**.
+Choose the other run as the reference, then **Compare with current**.
+Use **Find changed evaluations** to inspect the entire pair, including
+positions after the preview. Each page checks both files. An input and
+its result appear together. The table lists changes, rows evaluated
+on just one side and any unresolved shared tails.
+
+* For the binomial distribution with two trials and probability 0.5,
+  the lower tail at zero is 0.25. A requested quantile of 0.25 gives
+  zero. A request of 0.250001 gives one. A move from 0.5 to 0.75 keeps
+  the cutoff at one.
+* For a chi-square variable with two degrees of freedom, survival at
+  x equals exp(−x/2). At 1,600 and 1,602 the natural logs are −800 and
+  −801. Both tails are positive. The second probability is 1/e times
+  the first.
+* A filter can change the positions in the two result files. Suppose
+  the reference evaluates rows 1, 2, 3 and 5, and the correction
+  evaluates 1, 3, 4 and 5. Row 3 remains a shared position, even
+  though it moves from the third to the second evaluation.
+
+Check that the same observation occupies a position before attributing
+a change to it. Compare the original records for edits lost in
+floating-point conversion. Changing a distribution, parameter or unit
+requires separate interpretation. See the [complete comparison
+contract](../api.md#find-changes-beyond-the-preview).
+
 ## Reading small values
 
 At revision `0f787bf` a regression check found that binomial survival for

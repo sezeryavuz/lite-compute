@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* [Find changed evaluations](docs/methods/distributions.md#which-inputs-changed-the-answer) beyond the first 40 answers. Compare positions before filtering, including exact boundary zeros and positive tails on the log scale.
+
+* [Follow a corrected visit](docs/api.md#follow-a-visit-after-reordering) in a paired study. Review whether both files have exact and unique unit and visit identifiers. Opening saved results leaves the reference choice to the reader.
+
 * [Read exact summary differences](docs/api.md#compare-two-exact-summaries) as decimals or fractions. A one-millionth edit across 1,000 measurements remains visible in the mean.
 
 * [Compare independent groups](docs/api.md#compare-three-groups-after-a-correction) after a measurement change. Inspect the common group labels, rank tie correction and marginal mean intervals. Review Welch and classical one-way ANOVA on the same records with fresh design confirmations.
