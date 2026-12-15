@@ -17,14 +17,9 @@ var dnsLabel = regexp.MustCompile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 var libraryPattern = regexp.MustCompile("^[A-Z2-7]{26}$")
 
 func hostedSettings(host, verifier, library, gateway string) bool {
-	if len(host) > 253 || !strings.Contains(host, ".") || len(verifier) != 64 || strings.Trim(verifier, "0123456789abcdef") != "" ||
+	if !validDNS(host) || len(verifier) != 64 || strings.Trim(verifier, "0123456789abcdef") != "" ||
 		strings.Trim(verifier, "0") == "" || !libraryPattern.MatchString(library) {
 		return false
-	}
-	for _, label := range strings.Split(host, ".") {
-		if !dnsLabel.MatchString(label) {
-			return false
-		}
 	}
 	peer, e := netip.ParseAddr(gateway)
 	return e == nil && peer.Zone() == "" && (peer.IsLoopback() || peer.IsPrivate())

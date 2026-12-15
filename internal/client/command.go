@@ -16,6 +16,7 @@ func help() {
 	fmt.Println("  litecompute client schema TOOL")
 	fmt.Println("  litecompute mcp [--profile local|hosted] [--write]")
 	fmt.Println("JSON in and out. Set LITECOMPUTE_URL and a scoped LITECOMPUTE_TOKEN in the private process environment.")
+	fmt.Println("For mutual TLS use --profile hosted and a private LITECOMPUTE_MTLS_DIR.")
 	fmt.Println("Read-only by default. --write also requires a server budget and the corresponding grants.")
 	for _, t := range tools {
 		fmt.Printf("  %-13s %s\n", t.name, t.summary)

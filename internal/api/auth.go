@@ -30,13 +30,14 @@ func (p Principal) has(want string) bool { return p.Owner || slices.Contains(p.G
 func (p Principal) sees(id string) bool  { return p.Owner || slices.Contains(p.Datasets, id) }
 
 type Access struct {
-	Gateway  string
-	mu       sync.Mutex
-	sessions map[string]Principal
-	pairing  string
-	until    int64
-	attempts []int64
-	hosted   bool
+	Gateway   string
+	MutualTLS bool
+	mu        sync.Mutex
+	sessions  map[string]Principal
+	pairing   string
+	until     int64
+	attempts  []int64
+	hosted    bool
 }
 
 func NewAccess(verifier string) (*Access, string) {

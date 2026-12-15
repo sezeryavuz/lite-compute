@@ -62,9 +62,22 @@ class API:
             and "@" not in u.netloc
         )
         if u.scheme == "https":
-            context = ssl.create_default_context(cafile=env.get("SSL_CERT_FILE"))
+            if "LITECOMPUTE_MTLS_DIR" in env:
+                from pathlib import Path
+
+                directory = Path(env["LITECOMPUTE_MTLS_DIR"])
+                require(directory.is_absolute() and directory.is_dir() and not directory.is_symlink())
+                require(not directory.stat().st_mode & 0o077)
+                for name in ("client.crt", "server.crt", "client.key"):
+                    file = directory / name
+                    require(file.is_file() and not file.is_symlink() and not file.stat().st_mode & 0o077)
+                context = ssl.create_default_context(cafile=str(directory / "server.crt"))
+                context.load_cert_chain(directory / "client.crt", directory / "client.key")
+            else:
+                context = ssl.create_default_context(cafile=env.get("SSL_CERT_FILE"))
             self.connect = partial(http.client.HTTPSConnection, context=context)
         else:
+            require("LITECOMPUTE_MTLS_DIR" not in env)
             require(u.scheme == "http" and u.hostname == "127.0.0.1" and u.port)
             self.connect = http.client.HTTPConnection
         self.host = u.netloc

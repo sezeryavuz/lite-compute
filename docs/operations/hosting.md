@@ -1,10 +1,10 @@
 # Single-service hosting rehearsal
 
-**Status** — local synthetic trials only. No hosting integration is needed for
-LiteCompute. The following procedure is for a future, separately authorized
-operator. Live platform compatibility, deployment, backups and billing have
-not been verified. Keep source integrations, automatic deploys and pull
-request environments disconnected during development.
+The measurements below come from disconnected trials. This guide covers
+the strict Docker profile. For Railway or a Linux container host without
+a fixed gateway address or read-only root, follow the [managed configuration](managed.md).
+Verify each host separately. Keep source integrations, automatic deploys
+and pull request environments disconnected during development.
 
 ## Measure before considering a host
 
@@ -320,7 +320,7 @@ monthly outbound GB by 0.05. Add the four amounts before rounding.
 
 The intensive scenario substitutes a day at 0.80 GB mean RAM and 0.32
 vCPU, adds 3 GB of outgoing transfers and assumes higher disk use.
-These are planning inputs. There are no hosted measurements. The estimates
+These are planning inputs. They exclude private deployment measurements. The estimates
 do not apply shared credits, allocate a subscription fee, include taxes,
 independent backup services or promise a cap. Throttling incoming files
 does not bound downloads. At 24,040,439 response bytes per browser
