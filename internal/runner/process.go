@@ -159,6 +159,9 @@ func (e Engine) Run(ctx context.Context, q Request, source, right, scratch strin
 		}
 		cmd = exec.CommandContext(ctx, filepath.Join(e.Runtime, "python/bin/python3"), "-I", "-B", filepath.Join(e.Runtime, "workers/main.py"), source, right, q.Action, q.Limits.Profile)
 	}
+	// A confined coordinator cannot open /dev/null for writing. Drain a
+	// private pipe instead, including during the first isolation probe.
+	cmd.Stderr = io.Discard
 	cmd.Dir = scratch
 	cmd.Env = []string{"TZ=UTC", "LANG=C", "LC_ALL=C", "GOMAXPROCS=1", "GOTRACEBACK=none", "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VECLIB_MAXIMUM_THREADS=1", "MKL_NUM_THREADS=1", "HOME=/nonexistent", "TMPDIR=" + scratch}
 	cmd.Env = append(cmd.Env, "LC_SCRATCH_BYTES="+strconv.FormatInt(budget.ScratchBytes, 10), "LC_BUFFER_MIB="+strconv.Itoa(budget.BufferMiB))

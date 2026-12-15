@@ -40,12 +40,17 @@ func main() {
 	syscall.Umask(0077)
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "tunnel":
+			if len(os.Args) != 2 {
+				os.Exit(2)
+			}
+			os.Exit(client.Tunnel())
 		case "client", "mcp":
 			os.Exit(client.Main(os.Args[1:]))
 		case "help", "--help":
 			fmt.Println("LiteCompute", revision)
-			fmt.Println("Use serve --help, probe [--numerics], sqlite-info, policy, controls, migrate, backup, verify-backup or restore.")
-			fmt.Println("For scoped REST clients use client --help or mcp --help.")
+			fmt.Println("Use managed on a prepared Linux host, serve --help, probe [--numerics], sqlite-info, policy, controls, migrate, backup, verify-backup or restore.")
+			fmt.Println("For scoped REST clients use client --help or mcp --help. Use tunnel with a paired HTTPS host.")
 			return
 		}
 	}
@@ -57,6 +62,12 @@ func main() {
 func run() error {
 	if len(os.Args) < 2 {
 		return errors.New("use litecompute serve [--init] --data DIRECTORY")
+	}
+	switch os.Args[1] {
+	case "managed", "managed-child":
+		return routeManaged()
+	case "serve":
+		return start(os.Args[2:], nil)
 	}
 	database, e := catalog.VerifySQLite()
 	if e != nil {
@@ -99,9 +110,19 @@ func run() error {
 		_, e = fmt.Println("Synthetic Welch check passed. Seven observations gave B minus A = 2 mg/L and df = 5.")
 		return e
 	}
-	if os.Args[1] != "serve" {
-		return errors.New("unknown command")
+	return errors.New("unknown command")
+}
+
+func start(args []string, m *managed) error {
+	database, e := catalog.VerifySQLite()
+	if e != nil {
+		return e
 	}
+	binary, e := os.Executable()
+	if e != nil {
+		return errors.New("binary unavailable")
+	}
+	engine := runner.Engine{Binary: binary, Runtime: filepath.Dir(binary)}
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	root := fs.String("data", "data", "private library directory")
 	init := fs.Bool("init", false, "create a new library")
@@ -113,7 +134,7 @@ func run() error {
 	live := fs.Bool("zenodo", false, "permit separately confirmed public Zenodo operations")
 	sim := fs.Bool("simulate-providers", false, "synthetic in-process provider only")
 	hosted := fs.Bool("hosted", false, "hosted mode with a mounted volume and authenticated gateway")
-	if e := fs.Parse(os.Args[2:]); e != nil || fs.NArg() != 0 {
+	if e := fs.Parse(args); e != nil || fs.NArg() != 0 {
 		return errors.New("invalid arguments")
 	}
 	if *live && *sim {
@@ -145,7 +166,16 @@ func run() error {
 		*profile = "small"
 		debug.SetMemoryLimit(160 * MiB)
 		runtime.GOMAXPROCS(1)
-		if e != nil || *port < 1 || *port > 65535 || !hostedSettings(host, verifier, library, gateway) || !hostedRuntime() {
+		if e != nil || *port < 1 || *port > 65535 {
+			return errors.New("hosted runtime requirements unmet")
+		}
+		if m != nil {
+			if *port == 9443 || *init || *live || *sim || *providerFile != "" || len(args) != 1 {
+				return errManaged
+			}
+			*root = managedRoot
+			host, library, verifier, gateway = m.authority, m.library, m.verifier, ""
+		} else if !hostedSettings(host, verifier, library, gateway) || !hostedRuntime() {
 			return errors.New("hosted runtime requirements unmet")
 		}
 	}
@@ -158,6 +188,12 @@ func run() error {
 	inventory, e := engine.Inventory()
 	if e != nil {
 		return errors.New("runtime integrity unavailable. Verify the complete installation")
+	}
+	if m != nil && !m.checkRestore {
+		*init, e = firstStart(*root, library)
+		if e != nil {
+			return e
+		}
 	}
 	st, e := catalog.OpenBound(*root, *profile, *init, library)
 	if errors.Is(e, catalog.ErrMigration) {
@@ -172,6 +208,9 @@ func run() error {
 	}
 	if engine.ProbeRuntime(filepath.Join(st.Root, "scratch"), st.Limits) != nil {
 		return errors.New("numerical worker isolation unavailable. Run the probe on the installed runtime and check scratch storage")
+	}
+	if m != nil && m.checkRestore {
+		return checkRestore(st, library)
 	}
 	input, e := os.Open(binary)
 	if e != nil {
@@ -197,6 +236,7 @@ func run() error {
 	}
 	auth, code := api.NewAccess(verifier)
 	auth.Gateway = gateway
+	auth.MutualTLS = m != nil
 	app, e := api.New(st, engine, auth, host, env, *live, *sim, disabled, providerLimits)
 	if e != nil {
 		return errors.New("could not reconcile jobs")
@@ -219,7 +259,12 @@ func run() error {
 		}
 		close(closed)
 	}()
-	e = server.Serve(limitConnections(ln, 64*st.Limits.Slots))
+	if m != nil {
+		fmt.Println("Managed runtime verified", revision, runtime.GOOS, runtime.GOARCH, sum)
+		e = serveManaged(server, ln, m.credentials)
+	} else {
+		e = server.Serve(limitConnections(ln, 64*st.Limits.Slots))
+	}
 	if e == http.ErrServerClosed {
 		<-closed
 		return nil

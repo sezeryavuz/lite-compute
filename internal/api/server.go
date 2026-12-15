@@ -265,7 +265,11 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.auth.hosted && r.URL.Path != "/healthz" && r.URL.Path != "/readyz" {
 		peer, _, e := net.SplitHostPort(r.RemoteAddr)
-		if e != nil || peer != s.auth.Gateway || len(r.Header.Values("X-Forwarded-Proto")) != 1 || r.Header.Get("X-Forwarded-Proto") != "https" {
+		allowed := e == nil && peer == s.auth.Gateway && len(r.Header.Values("X-Forwarded-Proto")) == 1 && r.Header.Get("X-Forwarded-Proto") == "https"
+		if s.auth.MutualTLS {
+			allowed = r.TLS != nil && len(r.TLS.VerifiedChains) > 0 && len(r.Header.Values("X-Forwarded-Proto")) == 0 && len(r.Header.Values("Forwarded")) == 0
+		}
+		if !allowed {
 			w.WriteHeader(403)
 			return
 		}
