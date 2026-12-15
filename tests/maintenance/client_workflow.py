@@ -133,7 +133,7 @@ def experiment(owner, exe, environment, folder, server_pid=None):
     return observed, dataset, run
 
 
-def exercise(owner, exe, origin, ca=None, server_pid=None):
+def exercise(owner, exe, origin, ca=None, server_pid=None, transport=None):
     with tempfile.TemporaryDirectory(prefix="lite-compute-dev-client-") as name:
         folder = Path(name)
 
@@ -141,6 +141,8 @@ def exercise(owner, exe, origin, ca=None, server_pid=None):
             env = dict(
                 PATH="/usr/bin:/bin", HOME=name, LITECOMPUTE_URL=origin, LITECOMPUTE_TOKEN=item["token"]
             )
+            if transport:
+                env["LITECOMPUTE_MTLS_DIR"] = str(transport)
             if ca:
                 env["SSL_CERT_FILE"] = str(ca)
             return env

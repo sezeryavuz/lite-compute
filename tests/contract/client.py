@@ -39,10 +39,11 @@ def sha(b):
 
 
 class Client:
-    def __init__(self, host, code=None, bearer=None, timeout=160):
+    def __init__(self, host, code=None, bearer=None, timeout=160, context=None):
+        self.context = context
         self.timeout = timeout
         self.host = host
-        self.headers = {"Origin": "http://" + host}
+        self.headers = {"Origin": ("https://" if context else "http://") + host}
         if bearer:
             self.headers["Authorization"] = "Bearer " + bearer
         if code:
@@ -51,7 +52,10 @@ class Client:
             self.headers["X-CSRF-Token"] = session["csrf"]
 
     def call(self, method, path, value=None, match=None, expected=None, key=None, raw=False):
-        c = http.client.HTTPConnection(self.host, timeout=self.timeout)
+        if getattr(self, "context", None):
+            c = http.client.HTTPSConnection(self.host, timeout=self.timeout, context=self.context)
+        else:
+            c = http.client.HTTPConnection(self.host, timeout=self.timeout)
         headers = {**self.headers, "Idempotency-Key": key or uuid.uuid4().hex}
         if match:
             headers["If-Match"] = match

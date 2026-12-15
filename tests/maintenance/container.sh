@@ -8,3 +8,4 @@ test "$(docker image inspect "$image" --format '{{.Config.User}}')" = "65532:655
 python3 -IB tests/maintenance/image_probe.py "$image"
 LC_HOSTED_FULL=1 python3 -B tests/performance/hosted.py "$image"
 python3 -B tests/performance/client_host.py "$image"
+python3 -B tests/maintenance/managed_container.py "$image"
