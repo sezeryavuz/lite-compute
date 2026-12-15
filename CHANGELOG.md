@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Run the same studies in a managed Linux container](docs/operations/managed.md). The optional profile adds a paired HTTPS connection, a loopback browser tunnel and an isolated restore check. Local installs and strict Docker retain their original defaults.
+
 * [Connect a scoped CLI or MCP client](docs/connect.md). Check reader availability, review a recipe, run and cancel jobs, inspect permitted results and replay them over loopback or an authenticated HTTPS API. Owner settings now support expiring request, job and upload budgets.
 
 * [See why a fitted observation was flagged](docs/api.md#inspect-a-possible-recording-error). The diagnostic table distinguishes high leverage, Cook’s distance and both together. Scans and pages check each displayed decision at its stored precision.

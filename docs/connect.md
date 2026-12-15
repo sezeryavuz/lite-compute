@@ -32,7 +32,11 @@ data. It cannot authorize a new operation or a statistical claim.
    grant. Review existing jobs and artifacts separately.
 4. Use the printed origin. Local mode requires `http://127.0.0.1:PORT`.
    Hosted mode requires an explicit trusted HTTPS origin, a reachable
-   [authenticated gateway](operations/hosting.md) and a valid certificate.
+   [authenticated gateway](operations/hosting.md) or a
+   [paired TLS connection](operations/managed.md#connect-and-verify).
+   For paired access set `LITECOMPUTE_MTLS_DIR` to the absolute path of
+   the private `transport` directory in the adapter process. Keep the
+   token and owner credential out of client configuration.
    A private service name on a cloud network is not a desktop address.
 
 | Owner choice | Scope on the selected dataset |

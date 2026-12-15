@@ -4,8 +4,9 @@ Use this index to find a specific check and the revision it covered.
 Each pass applies only to the named cases. A later commit needs its own
 verification. The [experiment log](acceptance.md) retains earlier results,
 including failures. This is an unsigned development build. Two post-hoc
-procedures remain disabled. No public service was contacted to test
-data discovery or hosted deployment.
+procedures remain disabled. This public register covers offline checks.
+Use the [managed service procedure](operations/managed.md) to verify a
+specific deployment privately.
 
 Names without an extension refer to [contract scripts](../tests/contract).
 Also see the [scientific references](../tests/science), [maintenance
