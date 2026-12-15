@@ -53,9 +53,19 @@ func connect(profile string, write bool) *connection {
 	} else if profile != "hosted" || u.Scheme != "https" {
 		return nil
 	}
+	conf := &tls.Config{MinVersion: tls.VersionTLS12}
+	if dir, enabled := os.LookupEnv("LITECOMPUTE_MTLS_DIR"); enabled {
+		if profile != "hosted" {
+			return nil
+		}
+		conf = paired(dir)
+		if conf == nil {
+			return nil
+		}
+	}
 	return &connection{base + "/api/v1", token, write, &http.Client{
 		Timeout:       125 * time.Second,
-		Transport:     &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, MaxResponseHeaderBytes: 32768, DisableCompression: true, MaxConnsPerHost: 1, IdleConnTimeout: 15 * time.Second},
+		Transport:     &http.Transport{TLSClientConfig: conf, MaxResponseHeaderBytes: 32768, DisableCompression: true, MaxConnsPerHost: 1, IdleConnTimeout: 15 * time.Second},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 }
